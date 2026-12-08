@@ -9,6 +9,13 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`Scripts/check_isa.py` holds every field of a decode row to the
+  instruction table (#33).** Each row of `SAPHO/instr_dec.v` already had its
+  opcode and its ALU operation checked; now its control lines (push, pop,
+  memory write, input, output, indirect read and write, FFT order) must be
+  what the row's columns in `Compilers/common/isa.tsv` say, so a row that
+  pops when the table says it does not fails the regression before any
+  program runs.
 - **An instruction-set simulator, and random programs that compare it with
   the RTL (#32).** `Scripts/iss/sapho_iss.c` runs a program from its memory
   images, written from `Compilers/common/isa.tsv` and the ALU references of
