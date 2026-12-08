@@ -9,6 +9,11 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The integer division by zero is checked under Verilator too (#34).**
+  `test118` is `test116` with its input as a `.in` file, which sends it to
+  the C++ phase's Verilator step: the quotient and remainder of a division
+  by zero, defined in the instruction reference, come out the same as under
+  Icarus.
 - **`Scripts/check_isa.py` holds every field of a decode row to the
   instruction table (#33).** Each row of `SAPHO/instr_dec.v` already had its
   opcode and its ALU operation checked; now its control lines (push, pop,
