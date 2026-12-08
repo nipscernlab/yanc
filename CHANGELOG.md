@@ -447,6 +447,12 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **The costs of the mathematical functions in the manual match the
+  compiler again (#214).** `docs/library.md` gave the costs of 2026-10-13;
+  measured on main they differed (a data word more for every function, and
+  `sqrt`, `log`, `tan`, `atan`, `tanh` in instructions). `Scripts/lib_costs.py`
+  measures them with a written method and the regression checks the page
+  against it, so the table moves with the routines.
 - **asmcomp refuses a word that is not an instruction.** The scanner reads
   a mnemonic it does not know (`P_XPO_M`, where the set has `XPO_M`) as an
   operand, and an operand that no instruction or directive waited for was

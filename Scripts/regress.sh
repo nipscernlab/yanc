@@ -1644,6 +1644,13 @@ if command -v python3 >/dev/null 2>&1; then
     else
         fail=$((fail + 1)); failed_names+=("changelog-links")
     fi
+    # and the cost of each mathematical function in docs/library.md, measured
+    # again with this yanc (issue #214)
+    if YANC_BIN="$YANC" python3 "$ROOT/Scripts/lib_costs.py" --check; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1)); failed_names+=("lib-costs")
+    fi
     # and every combination of the Dirac notation through cmmcomp
     # (Compilers/CMMComp/DiracCases/cases.tsv)
     dirac_cmm="$CMMCOMP"
