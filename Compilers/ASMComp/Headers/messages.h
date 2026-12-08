@@ -139,6 +139,15 @@ void fatal(const char *fmt, ...);
 #define MSG_ERR_FP_EXPO_SHORT \
     M("Erro: o expoente é curto demais para a mantissa (NBMANT %d, NBEXPO %d). Tem que ser NBMANT < 2^(NBEXPO-1): sem bit escondido, 1.0 é 2^(NBMANT-1) x 2^-(NBMANT-1), e esse expoente precisa caber. Aumente NBEXPO ou diminua NBMANT.\n", \
       "Error: the exponent is too short for the mantissa (NBMANT %d, NBEXPO %d). You need NBMANT < 2^(NBEXPO-1): with no hidden bit, 1.0 is 2^(NBMANT-1) x 2^-(NBMANT-1), and that exponent has to fit. Widen NBEXPO or narrow NBMANT.\n")
+/* the float multiplier at #FROUND 2 keeps a guard, a round and a sticky bit
+   below the mantissa, and the float divider halves it: under these widths
+   their Verilog does not elaborate (#191) */
+#define MSG_ERR_FP_MANT_FMLT \
+    M("Erro: o multiplicador de float com #FROUND 2 precisa de pelo menos 4 bits de mantissa, e o programa tem NBMANT %d. Aumente NBMANT ou use #FROUND 0 ou 1.\n", \
+      "Error: the float multiplier at #FROUND 2 needs at least 4 mantissa bits, and the program has NBMANT %d. Widen NBMANT or use #FROUND 0 or 1.\n")
+#define MSG_ERR_FP_MANT_FDIV \
+    M("Erro: o divisor de float precisa de pelo menos 2 bits de mantissa, e o programa tem NBMANT %d. Aumente NBMANT.\n", \
+      "Error: the float divider needs at least 2 mantissa bits, and the program has NBMANT %d. Widen NBMANT.\n")
 
 #define MSG_ERR_FFTSIZ_RANGE \
     M("Erro: #FFTSIZ %d está fora da faixa. v[k) inverte de 1 a 30 bits baixos do índice.\n", \

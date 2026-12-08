@@ -466,6 +466,14 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **asmcomp refuses a float too narrow for the multiplier or the divider
+  (#191).** At `#FROUND 2` the float multiplier needs 4 mantissa bits and
+  the float divider needs 2 at any level; narrower, their Verilog did not
+  elaborate, and asmcomp built the processor anyway (an 8-bit float with 3
+  mantissa bits and `F_MLT`, a 4-bit one with `F_DIV`). Now it stops with
+  the minimum (two new messages, NegTests `fpfmt_fmlt` and `fpfmt_fdiv`),
+  and docs/directives.md says so. Checked with `tb_ula.v` at 8/3/4,
+  8/4/3, 5/2/2, 6/2/3 and 7/3/3: everything else elaborates and computes.
 - **The costs of the mathematical functions in the manual match the
   compiler again (#214).** `docs/library.md` gave the costs of 2026-10-13;
   measured on main they differed (a data word more for every function, and

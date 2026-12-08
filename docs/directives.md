@@ -34,6 +34,12 @@ writes only what it changes. A C++ program says the same with
   a 16-bit processor with float is, for example, `#NUBITS 16`, `#NBMANT 10`,
   `#NBEXPO 5`, and one without float needs only `#NUBITS 16`. YANC is
   maintained at 32 bits; narrower words work, wider ones are not supported.
+- **The float multiplier at `#FROUND 2` needs `#NBMANT` of 4 or more, and the
+  float divider 2 or more**: the multiplier keeps a guard, a round and a
+  sticky bit below the mantissa, the divider halves it, and narrower their
+  Verilog does not exist. The assembler stops on a program that has the
+  unit and a narrower mantissa (an 8-bit float with 3 mantissa bits is fine
+  at `#FROUND` 0 and 1, and without `F_MLT` at 2).
 - **`#NUGAIN` must be a power of two.** `norm(x)` is `x / NUGAIN` in
   hardware: a power of two is a shift, any other value would be a divider
   on the processor's critical path, so the compilers refuse it.
