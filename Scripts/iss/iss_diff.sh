@@ -3,39 +3,71 @@
 #
 # For each seed, Scripts/iss/rand_asm.py writes a program, yanc builds its
 # processor, and the program runs on the instruction-set simulator
-# (Scripts/iss/sapho_iss.c) and on the RTL under Icarus (Scripts/iss/tb_iss.v);
-# the two traces, cycle by cycle (the fetch address, every data-memory write,
-# input read and output, the depth of both stacks), must be the same. Half the seeds are #ITRAD
-# programs, with the interrupt pin raised in one or two cycles the seed picks.
+# (Scripts/iss/sapho_iss.c) and on the RTL under Icarus (Scripts/iss/tb_iss.v),
+# and with -V under Verilator as well; each RTL trace, cycle by cycle (the
+# fetch address, every data-memory write, input read and output, the depth of
+# both stacks), must be the ISS's. Half the seeds are #ITRAD programs, with the
+# interrupt pin raised in one or two cycles the seed picks.
 #
 # Usage: bash Scripts/iss/iss_diff.sh [-s first_seed] [-n seeds] [-z size]
-#                                     [-H sapho_dir] [-k] [-q]
+#                                     [-H sapho_dir] [-V] [-k] [-q]
 #   -s, -n   seeds first_seed .. first_seed+n-1 (default 1, 50)
 #   -z       blocks per program (rand_asm.py --size, default 24)
 #   -H       the SAPHO Verilog to simulate (default SAPHO/; a mutant's copy)
+#   -V       simulate each seed under Verilator too (#223): its own build,
+#            about 10 seconds a seed; $VERILATOR, or verilator on PATH, and
+#            $YANC_VL_CFLAGS as Scripts/env.sh sets it (-D_GLIBCXX_ASSERTIONS
+#            under MSYS2, so that Verilator's C++ links, #117). On Windows run
+#            it from an MSYS2 UCRT64 shell, as regress.sh runs
 #   -k       keep going after the first difference
 #   -q       print only the summary
-# Needs bin/yanc built (or YANC_BIN set to one), gcc, python and iverilog. Exit status 1 on any
-# difference or on a program that does not build or run.
+# Needs bin/yanc built (or YANC_EXE set to one), gcc, python and iverilog.
+# Exit status 1 on any difference or on a program that does not build or run.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 
-S0=1; N=50; SIZE=24; H="$ROOT/SAPHO"; KEEP=0; QUIET=0
-while getopts "s:n:z:H:kq" o; do
+S0=1; N=50; SIZE=24; H="$ROOT/SAPHO"; KEEP=0; QUIET=0; VL=0
+while getopts "s:n:z:H:Vkq" o; do
     case $o in
         s) S0=$OPTARG ;; n) N=$OPTARG ;; z) SIZE=$OPTARG ;;
-        H) H=$(cd "$OPTARG" && pwd) ;; k) KEEP=1 ;; q) QUIET=1 ;;
-        *) sed -n '2,20p' "$0"; exit 2 ;;
+        H) H=$(cd "$OPTARG" && pwd) ;; V) VL=1 ;; k) KEEP=1 ;; q) QUIET=1 ;;
+        *) sed -n '2,26p' "$0"; exit 2 ;;
     esac
 done
 
 PY=python3; command -v python >/dev/null 2>&1 && python -c "" 2>/dev/null && PY=python
-# the yanc to build with: $YANC_BIN (regress.sh passes its own), or bin/yanc
-YANC="${YANC_BIN:-$ROOT/bin/yanc}"; [ -x "$YANC" ] || YANC="$YANC.exe"
-[ -x "$YANC" ] || { echo "iss_diff: ${YANC_BIN:-bin/yanc} not built (make)"; exit 1; }
+# the yanc to build with: $YANC_EXE (regress.sh passes its own), or bin/yanc
+# (not $YANC_BIN, which Scripts/env.sh sets to the bin folder)
+YANC="${YANC_EXE:-$ROOT/bin/yanc}"; [ -f "$YANC" ] || YANC="$YANC.exe"
+[ -f "$YANC" ] || { echo "iss_diff: ${YANC_EXE:-bin/yanc} not built (make)"; exit 1; }
+
+if [ $VL -eq 1 ]; then
+    VERILATOR="${VERILATOR:-$(command -v verilator 2>/dev/null)}"
+    [ -n "$VERILATOR" ] || { echo "iss_diff: -V and no verilator (Scripts/setup.sh)"; exit 1; }
+    if [ -z "${YANC_VL_CFLAGS+set}" ]; then
+        case "$(uname -s)" in MINGW*|MSYS*|UCRT*|CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;; *) YANC_VL_CFLAGS="" ;; esac
+    fi
+    # Verilator's g++ needs a temporary folder in Windows form (regress.sh)
+    if command -v cygpath >/dev/null 2>&1; then
+        mkdir -p /tmp; export TMP="$(cygpath -m /tmp)" TEMP="$(cygpath -m /tmp)" TMPDIR="$(cygpath -m /tmp)"
+    fi
+fi
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+
+# compare an RTL trace with the ISS's: prints the first difference, returns 1
+compare() {   # <simulator> <trace>
+    LC_ALL=C sort -k1,1n -k2 "$2" > "$d/b" 2>/dev/null
+    cmp -s "$d/a" "$d/b" && return 0
+    local first
+    first=$(diff "$d/a" "$d/b" | grep '^[<>]' | head -1 | awk '{print $2}')
+    echo "FAIL (seed $seed): the ISS and the RTL under $1 differ from cycle $first${icyc:+ (interrupt at $icyc)}"
+    echo "  ISS:"; awk -v c="$first" '$1 >= c && $1 < c + 3' "$d/a" | sed 's/^/    /'
+    echo "  $1:"; awk -v c="$first" '$1 >= c && $1 < c + 3' "$d/b" | sed 's/^/    /'
+    if [ -n "$ISS_KEEP" ]; then mkdir -p "$ISS_KEEP"; cp -r "$d" "$ISS_KEEP/"; echo "  kept in $ISS_KEEP/s$seed"; fi
+    return 1
+}
 
 ISS="$TMP/sapho_iss"
 if ! gcc -O2 -Wall -Werror -o "$ISS" Scripts/iss/sapho_iss.c -lm 2>"$TMP/gcc.log"; then
@@ -104,18 +136,26 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     (cd "$d" && vvp -n tb.vvp +N=$ncyc +T=rtl.trace $plus >vvp.log 2>&1)
 
     # in cycle order, the lines of one cycle in one order on both sides
-    LC_ALL=C sort -k1,1n -k2 "$d/iss.trace" > "$d/a"; LC_ALL=C sort -k1,1n -k2 "$d/rtl.trace" > "$d/b" 2>/dev/null
-    if cmp -s "$d/a" "$d/b"; then
+    LC_ALL=C sort -k1,1n -k2 "$d/iss.trace" > "$d/a"
+    ok=1
+    compare Icarus "$d/rtl.trace" || ok=0
+    if [ $ok -eq 1 ] && [ $VL -eq 1 ]; then
+        vdef=(+define+YANC_TRACE +define+PROC=rnd +define+PINST=dut.p_rnd +define+NU=$nu
+              +define+NI=$((ni+1)) +define+NO=$((no+1)))
+        [ -n "$idef" ] && vdef+=(+define+ITR)
+        [ -n "$cdef" ] && vdef+=(+define+CAL)
+        if ! (cd "$d" && "$VERILATOR" --binary --timing -j 4 -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN                 -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY                 ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv                 "$ROOT/Scripts/iss/tb_iss.v" rnd.v "$H/processor.v" "$H/core.v" "$H/ula.v"                 "$H/addr_dec.v" "$H/instr_dec.v" >vl.log 2>&1); then
+            echo "FAIL (seed $seed): Verilator does not build it"; grep -m3 -i error "$d/vl.log"; ok=0
+        else
+            (cd "$d" && ./obj_dir/simv +N=$ncyc +T=vl.trace $plus >vlrun.log 2>&1)
+            compare Verilator "$d/vl.trace" || ok=0
+        fi
+    fi
+    if [ $ok -eq 1 ]; then
         pass=$((pass+1))
-        [ $QUIET -eq 1 ] || echo "PASS (seed $seed)  [$(sed -n 2p "$d/rnd.asm" | sed 's#// rand_asm.py [0-9]* --size [0-9]*##'), $ncyc cycles${icyc:+, interrupt at $icyc}]"
+        [ $QUIET -eq 1 ] || echo "PASS (seed $seed)  [$(sed -n 2p "$d/rnd.asm" | sed 's#// rand_asm.py [0-9]* --size [0-9]*##'), $ncyc cycles${icyc:+, interrupt at $icyc}$([ $VL -eq 1 ] && echo ', Icarus and Verilator')]"
     else
         fail=$((fail+1)); failed+=($seed)
-        # the first difference in cycle order
-        first=$(diff "$d/a" "$d/b" | grep '^[<>]' | head -1 | awk '{print $2}')
-        echo "FAIL (seed $seed): the ISS and the RTL differ from cycle $first${icyc:+ (interrupt at $icyc)}"
-        echo "  ISS:"; awk -v c="$first" '$1 >= c && $1 < c + 3' "$d/a" | sed 's/^/    /'
-        echo "  RTL:"; awk -v c="$first" '$1 >= c && $1 < c + 3' "$d/b" | sed 's/^/    /'
-        if [ -n "$ISS_KEEP" ]; then mkdir -p "$ISS_KEEP"; cp -r "$d" "$ISS_KEEP/"; echo "  kept in $ISS_KEEP/s$seed"; fi
         [ $KEEP -eq 1 ] || break
     fi
 done

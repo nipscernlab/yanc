@@ -9,6 +9,13 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The random differential test runs under Verilator too (#223).**
+  `Scripts/iss/iss_diff.sh -V` builds each program's testbench with
+  Verilator as well and compares its trace with the ISS's, as it does for
+  Icarus; the regression runs seeds 1 to 8 that way. The link failure that
+  had kept it out is MSYS2's libstdc++, which `-D_GLIBCXX_ASSERTIONS`
+  (`Scripts/env.sh`, #117) already works around for the other Verilator
+  calls.
 - **The integer division by zero is checked under Verilator too (#34).**
   `test118` is `test116` with its input as a `.in` file, which sends it to
   the C++ phase's Verilator step: the quotient and remainder of a division

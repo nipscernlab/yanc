@@ -30,8 +30,8 @@ Three pieces, in `Scripts/iss/`:
   and divisions, with up to four subroutines.
 
 `iss_diff.sh` puts them together: for each seed it writes the program,
-builds it with `yanc`, runs it on the ISS and under Icarus, and compares the
-two traces line by line. Half the seeds are `#ITRAD` programs, run with the
+builds it with `yanc`, runs it on the ISS and under Icarus (with `-V`, under
+Verilator as well), and compares each RTL trace with the ISS's line by line. Half the seeds are `#ITRAD` programs, run with the
 interrupt pin raised in one or two cycles the seed picks; every other one of
 those aims its first pulse at a cycle with `INC` in decode or, if there is
 none, at one where the data stack holds words, where a pulse shows the most. `iss_mutants.sh`
@@ -103,6 +103,17 @@ compiles it with gcc, and it does not ship.
   an INC), the third by seed 4 from cycle 356. The whole battery again
   after the changes: 13 caught, none survived, each by seed 1, 2 or 4.
 
+## Verilator (#223, 2026-12-08)
+
+`iss_diff.sh -V` runs each seed under Verilator as well (`--binary --timing`,
+`tb_iss.v` with `+define+YANC_TRACE`), and the regression runs seeds 1 to 8
+that way after the 40 under Icarus. The link failure of the first try was
+MSYS2's libstdc++ (gcc 16) without the `std::string` move constructor
+Verilator's code needs; `-D_GLIBCXX_ASSERTIONS` as `-CFLAGS`, which
+`Scripts/env.sh` already sets for every Verilator call (#117), makes the
+compiler instantiate it. Seeds 1 to 12 give the same trace on the ISS, Icarus
+and Verilator, about 10 seconds a seed under Verilator (its build).
+
 ## Found on the way
 
 asmcomp drops a line whose mnemonic it does not know, without an error or a
@@ -114,10 +125,6 @@ changed here.
 
 ## Not done
 
-- **Verilator (#223).** The issue asks for the RTL under Icarus and Verilator.
-  `tb_iss.v` verilates (Verilator 5.050, `--binary --timing`), but on the
-  machine it was tried on the link fails on the C++ library, the problem the regression goes
-  around with a PowerShell step for its C++ phase. Only Icarus runs.
 - **`TOM` and `CAD` (#222).** They need a partner processor; neither the ISS nor
   the generator has one.
 - **What the processor leaves undefined:** a stack past its depth, an

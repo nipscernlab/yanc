@@ -21,7 +21,7 @@ The page's table, the one between the markers
 script's output; --check compares the two, so a change to a routine that
 moves a cost fails the regression until the page says so.
 
-Uses bin/yanc, or $YANC_BIN.
+Uses bin/yanc, or $YANC_EXE (not $YANC_BIN, which Scripts/env.sh sets to the bin folder).
 """
 
 import os
@@ -56,7 +56,7 @@ CPLX = 'complex(fin(0), fin(0))'
 
 
 def yanc():
-    y = os.environ.get('YANC_BIN') or os.path.join(ROOT, 'bin', 'yanc')
+    y = os.environ.get('YANC_EXE') or os.path.join(ROOT, 'bin', 'yanc')
     if not os.path.exists(y) and os.path.exists(y + '.exe'):
         y += '.exe'
     return y

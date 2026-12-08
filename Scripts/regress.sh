@@ -68,8 +68,9 @@
 #
 #   3d. The whole processor against the instruction-set simulator: 40
 #      random programs (Scripts/iss/rand_asm.py) on Scripts/iss/sapho_iss.c
-#      and on the RTL under Icarus, traces compared cycle by cycle (#32;
-#      skipped by --no-sim and --cpp-only).
+#      and on the RTL under Icarus, the first 8 under Verilator as well,
+#      traces compared cycle by cycle (#32, #223; skipped by --no-sim and
+#      --cpp-only).
 #
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
@@ -1646,7 +1647,7 @@ if command -v python3 >/dev/null 2>&1; then
     fi
     # and the cost of each mathematical function in docs/library.md, measured
     # again with this yanc (issue #214)
-    if YANC_BIN="$YANC" python3 "$ROOT/Scripts/lib_costs.py" --check; then
+    if YANC_EXE="$YANC" python3 "$ROOT/Scripts/lib_costs.py" --check; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1)); failed_names+=("lib-costs")
@@ -1812,12 +1813,13 @@ fi
 # cycle by cycle (fetch address, data-memory writes, input reads, outputs,
 # the stacks' depths), must be the same: the decoder, the jumps, calls,
 # stacks, memory, I/O and interrupt, where the unit testbenches above check
-# the ALU. About 2.5 seconds a seed. Scripts/iss/iss_mutants.sh, not run here, checks that this catches
-# a broken core.v or instr_dec.v.
+# the ALU. About 2.5 seconds a seed; seeds 1 to 8 then under Verilator too
+# (#223), about 10 seconds a seed. Scripts/iss/iss_mutants.sh, not run here,
+# checks that this catches a broken core.v or instr_dec.v.
 if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
     echo ""
     echo "==> the processor against the instruction-set simulator"
-    if t_out=$(YANC_BIN="$YANC" bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 40 -q 2>&1); then
+    if t_out=$(YANC_EXE="$YANC" bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 40 -q 2>&1); then
         echo "PASS (iss_diff): $(printf '%s
 ' "$t_out" | tail -1 | sed 's/^iss_diff: //')"
         pass=$((pass + 1))
@@ -1826,6 +1828,22 @@ if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
         printf '%s
 ' "$t_out" | tail -14 | sed 's/^/    /'
         fail=$((fail + 1)); failed_names+=("iss_diff")
+    fi
+    # the first 8 seeds under Verilator as well (#223): its own build, about
+    # 10 seconds a seed
+    if [ -n "${VERILATOR:-}" ]; then
+        if t_out=$(YANC_EXE="$YANC" VERILATOR="$VERILATOR" YANC_VL_CFLAGS="${YANC_VL_CFLAGS:-}"                    bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 8 -V -q 2>&1); then
+            echo "PASS (iss_diff-verilator): $(printf '%s
+' "$t_out" | tail -1 | sed 's/^iss_diff: //')"
+            pass=$((pass + 1))
+        else
+            echo "FAIL (iss_diff-verilator):"
+            printf '%s
+' "$t_out" | tail -14 | sed 's/^/    /'
+            fail=$((fail + 1)); failed_names+=("iss_diff-verilator")
+        fi
+    else
+        echo "SKIP (iss_diff-verilator): verilator not found"
     fi
 fi
 
