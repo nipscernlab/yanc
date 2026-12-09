@@ -100,6 +100,16 @@ This applies when the person running the agent is an administrator of this repos
 - **Nothing heavy alongside the job:** no second fit, no regression, no build of the whole tree while a fit or the regression runs.
 - **Each finding goes to the person as soon as it is found**, without waiting for the job to end, with its file and line and whether it was checked or deduced, so that the two can discuss it while the job runs.
 
+## No clutter: one clone, branches only for a pull request
+
+Luciano, 2026-12-09, as in the pesquisa repository ("Toda hora uma nova tarefa copia uma branch, cria um clone etc e vai deixando bagunça por todos os lugares. Não deixa isso acontecer"). For people and agents alike, on every machine and on GitHub.
+
+- **One clone per machine**, `C:\nipscern\yanc` on the lab PC. No worktree, second clone or copy of the folder. A variant to try is a branch in that clone; an old version to read is `git archive` into the scratchpad, deleted at the end.
+- **A branch exists only for a pull request**, and it leaves, local and remote, in the session that merges or abandons it. A stash is not storage: it becomes a branch for a pull request or it leaves.
+- **Whoever creates, deletes.** Before it ends, a session checks what it created (branches, stashes, worktrees, build and test files out of place, drafts in the scratchpad) and says in one line what it deleted.
+- **Build and simulation outputs go only where `.gitignore` already covers them** (`.smoke/`, `bin/`, `docs/_build/`); nothing loose in the root or in a source folder.
+- **Where it runs.** What is heavy and runs on Linux (a Quartus fit, a long Verilator or Questa run) goes to the aurorar15, with a word to the Manutencao session before and at the end; its `~/LEIAME.md` says what is installed there. The Windows PC keeps what runs only on Windows. A new environment or program, on any machine, only with Luciano's OK.
+
 ## Rules of this repository
 
 1. **C± is not C.** Complex numbers are a native type, so `i` is the imaginary unit and never a loop counter. A float has the sizes of IEEE 754 single precision but not its encoding, so it cannot be read or written bit for bit as an IEEE float ([`docs/floating-point.md`](docs/floating-point.md)). There are no pointers, no recursion and no dynamic memory. Read [`docs/language-cmm.md`](docs/language-cmm.md) before writing or generating C±.
