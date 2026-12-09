@@ -59,7 +59,7 @@ Heads up: variable 'v' in function 'n1' is never read, so it's out of the progra
 Heads up: variable 'fw' in function 'main' is never read, so it's out of the program and the waveform (#WAVE fw, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
 Info: implementing interruption handling
-Info: 1017 instructions and 70 variables were found
+Info: 1017 instructions and 71 variables were found
 Info: adding cade (CAD), which takes a value from the partner processor
 Info: adding data input handling
 Info: ULA resource -> ^ operator
@@ -110,7 +110,7 @@ Processor sapho_all_b
   multiplier    int and float; divider int and float
   data stack    8 words (set by #NDSTAC)
   call stack    8 words (set by #SDEPTH)
-  memories      1017 instructions, 70 data words
+  memories      1017 instructions, 71 data words
 Sweet: the processor is good to go.
 ## variables
 global s 1
@@ -1262,7 +1262,7 @@ lang C+-
 986 LOD __log_x
 987 F_SCL __log_ne
 988 SET __log_m
-989 F_SU1 1.0
+989 F_ADD -1.0
 990 SET __log_t1
 991 LOD __log_m
 992 F_ADD 1.0

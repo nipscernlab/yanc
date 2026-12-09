@@ -49,14 +49,14 @@ They take a `float` (an `int` is converted) and return a `float`.
 |---|---|---|
 | `sqrt(x)` | 28, 2 | yes (47, 4) |
 | `exp(x)` | 27, 10 | yes (77, 19) |
-| `log(x)` | 38, 11 | yes (136, 25) |
+| `log(x)` | 38, 12 | yes (136, 26) |
 | `sin(x)` | 40, 10 | yes (90, 20) |
 | `cos(x)` | 41, 11 | yes (91, 20) |
 | `tan(x)` | 54, 15 | yes (103, 21) |
 | `atan(x)` | 44, 11 | yes (154, 27) |
 | `sinh(x)`, `cosh(x)` | 33, 12 | no |
 | `tanh(x)` | 37, 12 | no |
-| `pow(x, y)` | 68, 18 | no |
+| `pow(x, y)` | 68, 19 | no |
 | `floor(x)` | 10, 3 | no |
 | `ceil(x)` | 11, 3 | no |
 | `round(x)` | 6, 2 | no |

@@ -7,7 +7,7 @@ Info: 1 variables written and never read removed (1 instructions)
 Info: 13 variables share 3 data words (10 saved)
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
-Info: 98 instructions and 19 variables were found
+Info: 98 instructions and 20 variables were found
 Info: adding stack memory for function calls
 Info: ULA resource -> float-point multiplier
 Info: ULA resource -> float to int converter
@@ -21,7 +21,7 @@ Info: ULA resource -> base-2 exponent extraction of float
 Info: ULA resource -> integer negative operation
 Info: ULA resource -> float-point divider (not recomended for high frequency opperation)
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 27% of the ULA operations
 Processor cmm_log
   word          32 bits
@@ -29,7 +29,7 @@ Processor cmm_log
   multiplier    float; divider float
   data stack    1 words (worked out from the program)
   call stack    1 words (worked out from the program)
-  memories      98 instructions, 19 data words
+  memories      98 instructions, 20 data words
 Sweet: the processor is good to go.
 ## variables
 main x 2
@@ -116,7 +116,7 @@ lang C+-
 68 LOD __log_x
 69 F_SCL __log_ne
 70 SET __log_m
-71 F_SU1 1.0
+71 F_ADD -1.0
 72 SET __log_t1
 73 LOD __log_m
 74 F_ADD 1.0

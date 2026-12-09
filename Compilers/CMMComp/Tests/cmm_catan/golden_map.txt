@@ -442,7 +442,7 @@ lang C+-
 391 LOD __log_x
 392 F_SCL __log_ne
 393 SET __log_m
-394 F_SU1 1.0
+394 F_ADD -1.0
 395 SET __log_t1
 396 LOD __log_m
 397 F_ADD 1.0

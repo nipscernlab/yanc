@@ -1040,7 +1040,7 @@ F_QUO
             F_SCL __log_ne                 // m = x * 2^(-e)  -> [1,2)
             SET   __log_m
 
-            F_SU1 1.0                    // m-1   (acc - X)
+            F_ADD -1.0                   // m-1: the same sum as F_SU1 1.0, on the adder log uses anyway (#178)
             SET   __log_t1
             LOD   __log_m
             F_ADD 1.0                    // m+1

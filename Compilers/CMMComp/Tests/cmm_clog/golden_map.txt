@@ -21,7 +21,7 @@ Info: ULA resource -> integer negative operation
 Info: ULA resource -> float scale by a power of two (2^k)
 Info: ULA resource -> int to float converter
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 19% of the Assembly Instruction Set
+Info: using 18% of the Assembly Instruction Set
 Info: using 30% of the ULA operations
 Processor cmm_clog
   word          32 bits
@@ -436,7 +436,7 @@ lang C+-
 384 LOD __log_x
 385 F_SCL __log_ne
 386 SET __log_m
-387 F_SU1 1.0
+387 F_ADD -1.0
 388 SET __log_t1
 389 LOD __log_m
 390 F_ADD 1.0

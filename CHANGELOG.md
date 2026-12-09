@@ -146,6 +146,17 @@ tags consumed by Aurora.
   (95 in `dirac_shapes`).
 
 ### Changed
+- **`log` no longer brings `F_SU1` (#178).** `float_log.asm` computes
+  `m - 1` as `F_ADD -1.0`, the same sum `F_SU1 1.0` gave, on the adder the
+  routine uses anyway: a program with `log` and no subtraction of its own
+  has one decoder row and one ALU input less (79 gates fewer in `cmm_log`,
+  Yosys without abc), the same instructions and cycles, and one data word
+  more (the constant -1.0). The integer `NEG` that negates the exponent
+  stays: dropping it would cost two words and two cycles a call for a
+  negator most programs have anyway. Goldens changed on purpose, the
+  `F_SU1 1.0` line and the counts of the map only: `cmm_catan`, `cmm_clog`,
+  `cmm_cov_lib`, `cmm_exp`, `cmm_log`, `cmm_pow`, `sapho_all`,
+  `sapho_all_a`, `sapho_all_b`.
 - **The waveform is FST (#217).** The testbench writes `<name>_tb.fst`, and
   the manual's commands run `vvp -fst` and Verilator `--trace-fst`. On three
   tests the FST was 7 to 34 times smaller than the VCD; both AURORAs already
