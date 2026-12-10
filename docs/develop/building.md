@@ -80,8 +80,9 @@ copies and the manual's instruction page to `Compilers/common/isa.tsv`,
 holds the manual's message reference to the compilers' sources, lints the
 processor's Verilog with Verilator (`Scripts/hw/lint.sh`, whose waivers in
 `Scripts/hw/lint.vlt` each say why), runs 40 random programs on the
-processor and on an instruction-set simulator written from the instruction
-table and compares the two cycle by cycle (`Scripts/iss/iss_diff.sh`,
+processor (under Icarus, the first 8 under Verilator as well) and on an
+instruction-set simulator written from the instruction table and compares
+them cycle by cycle (`Scripts/iss/iss_diff.sh`,
 [the design note](../design/iss.md)), holds the
 link lines at the foot of `CHANGELOG.md` to its version headings, runs
 every combination of the Dirac notation in

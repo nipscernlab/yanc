@@ -68,8 +68,9 @@
 #
 #   3d. The whole processor against the instruction-set simulator: 40
 #      random programs (Scripts/iss/rand_asm.py) on Scripts/iss/sapho_iss.c
-#      and on the RTL under Icarus, traces compared cycle by cycle (#32;
-#      skipped by --no-sim and --cpp-only).
+#      and on the RTL under Icarus, the first 8 under Verilator as well,
+#      traces compared cycle by cycle (#32, #223; skipped by --no-sim and
+#      --cpp-only).
 #
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
@@ -1644,6 +1645,13 @@ if command -v python3 >/dev/null 2>&1; then
     else
         fail=$((fail + 1)); failed_names+=("changelog-links")
     fi
+    # and the cost of each mathematical function in docs/library.md, measured
+    # again with this yanc (issue #214)
+    if YANC_EXE="$YANC" python3 "$ROOT/Scripts/lib_costs.py" --check; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1)); failed_names+=("lib-costs")
+    fi
     # and every combination of the Dirac notation through cmmcomp
     # (Compilers/CMMComp/DiracCases/cases.tsv)
     dirac_cmm="$CMMCOMP"
@@ -1805,12 +1813,13 @@ fi
 # cycle by cycle (fetch address, data-memory writes, input reads, outputs,
 # the stacks' depths), must be the same: the decoder, the jumps, calls,
 # stacks, memory, I/O and interrupt, where the unit testbenches above check
-# the ALU. About 2.5 seconds a seed. Scripts/iss/iss_mutants.sh, not run here, checks that this catches
-# a broken core.v or instr_dec.v.
+# the ALU. About 2.5 seconds a seed; seeds 1 to 8 then under Verilator too
+# (#223), about 10 seconds a seed. Scripts/iss/iss_mutants.sh, not run here,
+# checks that this catches a broken core.v or instr_dec.v.
 if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
     echo ""
     echo "==> the processor against the instruction-set simulator"
-    if t_out=$(YANC_BIN="$YANC" bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 40 -q 2>&1); then
+    if t_out=$(YANC_EXE="$YANC" bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 40 -q 2>&1); then
         echo "PASS (iss_diff): $(printf '%s
 ' "$t_out" | tail -1 | sed 's/^iss_diff: //')"
         pass=$((pass + 1))
@@ -1819,6 +1828,22 @@ if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
         printf '%s
 ' "$t_out" | tail -14 | sed 's/^/    /'
         fail=$((fail + 1)); failed_names+=("iss_diff")
+    fi
+    # the first 8 seeds under Verilator as well (#223): its own build, about
+    # 10 seconds a seed
+    if [ -n "${VERILATOR:-}" ]; then
+        if t_out=$(YANC_EXE="$YANC" VERILATOR="$VERILATOR" YANC_VL_CFLAGS="${YANC_VL_CFLAGS:-}"                    bash "$ROOT/Scripts/iss/iss_diff.sh" -s 1 -n 8 -V -q 2>&1); then
+            echo "PASS (iss_diff-verilator): $(printf '%s
+' "$t_out" | tail -1 | sed 's/^iss_diff: //')"
+            pass=$((pass + 1))
+        else
+            echo "FAIL (iss_diff-verilator):"
+            printf '%s
+' "$t_out" | tail -14 | sed 's/^/    /'
+            fail=$((fail + 1)); failed_names+=("iss_diff-verilator")
+        fi
+    else
+        echo "SKIP (iss_diff-verilator): verilator not found"
     fi
 fi
 
@@ -2034,11 +2059,13 @@ fi
 # port_*: an INN or an OUT on a port the processor does not have (#177).
 # unknown_mnemonic: a word that is not an instruction, read as an operand
 # nobody waits for and dropped.
+# fpfmt_fmlt, fpfmt_fdiv: a mantissa too narrow for the float multiplier at
+# #FROUND 2 or for the float divider (#191).
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> float format (asmcomp)"
     neg_work="$SCRATCH/work_neg"
-    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction"; do
+    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits"; do
         fixture="${fe%%|*}"; expect="${fe#*|}"; name="asm:$fixture"
         neg_listed+=("$fixture.cmm" "$fixture.asm")
         rm -rf "$neg_work"; mkdir -p "$neg_work/p"

@@ -9,6 +9,25 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The random differential test runs under Verilator too (#223).**
+  `Scripts/iss/iss_diff.sh -V` builds each program's testbench with
+  Verilator as well and compares its trace with the ISS's, as it does for
+  Icarus; the regression runs seeds 1 to 8 that way. The link failure that
+  had kept it out is MSYS2's libstdc++, which `-D_GLIBCXX_ASSERTIONS`
+  (`Scripts/env.sh`, #117) already works around for the other Verilator
+  calls.
+- **The integer division by zero is checked under Verilator too (#34).**
+  `test118` is `test116` with its input as a `.in` file, which sends it to
+  the C++ phase's Verilator step: the quotient and remainder of a division
+  by zero, defined in the instruction reference, come out the same as under
+  Icarus.
+- **`Scripts/check_isa.py` holds every field of a decode row to the
+  instruction table (#33).** Each row of `SAPHO/instr_dec.v` already had its
+  opcode and its ALU operation checked; now its control lines (push, pop,
+  memory write, input, output, indirect read and write, FFT order) must be
+  what the row's columns in `Compilers/common/isa.tsv` say, so a row that
+  pops when the table says it does not fails the regression before any
+  program runs.
 - **An instruction-set simulator, and random programs that compare it with
   the RTL (#32).** `Scripts/iss/sapho_iss.c` runs a program from its memory
   images, written from `Compilers/common/isa.tsv` and the ALU references of
@@ -447,6 +466,20 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **asmcomp refuses a float too narrow for the multiplier or the divider
+  (#191).** At `#FROUND 2` the float multiplier needs 4 mantissa bits and
+  the float divider needs 2 at any level; narrower, their Verilog did not
+  elaborate, and asmcomp built the processor anyway (an 8-bit float with 3
+  mantissa bits and `F_MLT`, a 4-bit one with `F_DIV`). Now it stops with
+  the minimum (two new messages, NegTests `fpfmt_fmlt` and `fpfmt_fdiv`),
+  and docs/directives.md says so. Checked with `tb_ula.v` at 8/3/4,
+  8/4/3, 5/2/2, 6/2/3 and 7/3/3: everything else elaborates and computes.
+- **The costs of the mathematical functions in the manual match the
+  compiler again (#214).** `docs/library.md` gave the costs of 2026-10-13;
+  measured on main they differed (a data word more for every function, and
+  `sqrt`, `log`, `tan`, `atan`, `tanh` in instructions). `Scripts/lib_costs.py`
+  measures them with a written method and the regression checks the page
+  against it, so the table moves with the routines.
 - **asmcomp refuses a word that is not an instruction.** The scanner reads
   a mnemonic it does not know (`P_XPO_M`, where the set has `XPO_M`) as an
   operand, and an operand that no instruction or directive waited for was

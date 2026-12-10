@@ -672,6 +672,13 @@ void eval_finish()
     if (opc_float()) eval_fp_check();
     if (fround < 0 || fround > 2)  fatal(MSG_ERR_FROUND_RANGE  );
 
+    // the narrowest mantissas the float multiplier and divider are built for
+    // (#191): ula_fmlt at #FROUND 2 selects mult[NBMANT-4:0] for its sticky
+    // bit, ula_fdiv and ula_div_sh m1[NBMANT-1:1]; narrower, their Verilog
+    // does not elaborate. Only a program that has the unit is held to it.
+    if (opc_unit("MLT", 1) && fround == 2 && nbmant < 4) fatal(MSG_ERR_FP_MANT_FMLT, nbmant);
+    if (opc_unit("DIV", 1) && nbmant < 2)                fatal(MSG_ERR_FP_MANT_FDIV, nbmant);
+
     // norm() divides by NUGAIN in hardware (ula_nrm: in / NUGAIN). A power of
     // two is a shift; anything else infers a constant divider that becomes
     // the ALU's critical path (Yosys, 32 bits: 100 -> 70 LUT levels, 3 -> 38,

@@ -40,13 +40,21 @@ literal, which is the part that stays true when the HDL is edited:
      ula.v's output muxes, and every other 6'dN in ula.v names operation N on
      its line, in the code or in the comment (#174). core.v's flow opcodes
      are checked in every module that writes them (OP_TOM and OP_CAD are in
-     two).
+     two),
+ 14. the control lines of each row of instr_dec.v, {ula_op, push, pop,
+     mem_wr, req_in, out_en, ldi, sti, fft}, are what the row's effect
+     columns say: push and pop the stack column, mem_wr an operand written
+     (w, base_w; INC's rw is written by core.v a cycle later, not by the
+     row), req_in and out_en the io column, ldi an indirect read (base_r),
+     sti an indirect write (base_w), fft a row whose description says
+     "(FFT)" (#33). With 8 and 13, every field of a decode row is held to
+     the table: adding an instruction is a row of the table, its ALU
+     operation in ula.v, and a decode row this check holds to both.
 
-It does NOT verify the control lines of each row of instr_dec.v nor what
-ula.v computes: that is execution, which Scripts/iss/iss_diff.sh checks
-(issue #32: the instruction-set simulator against the RTL on random
-programs) and Scripts/hw/tb_ula.sh for the ALU. Generating the decode rows
-from the table is issue #33.
+It does NOT verify what ula.v computes or what the processor does with the
+lines: that is execution, which Scripts/iss/iss_diff.sh checks (issue #32:
+the instruction-set simulator against the RTL on random programs) and
+Scripts/hw/tb_ula.sh for the ALU.
 
 usage: python3 Scripts/check_isa.py [repo-root]     (exit 1 on any mismatch)
 """
@@ -64,6 +72,7 @@ NAME_SUFFIX = ('M', 'V', 'P')               # and after it (SET_P: SET and POP)
 
 
 effects = {}          # mnemonic -> (acc, stack, opnd, flow, io), filled by read_table
+descriptions = {}     # mnemonic -> its description, filled by read_table
 
 
 def read_table(path):
@@ -89,6 +98,7 @@ def read_table(path):
             sys.exit(f'{path}:{n}: unknown operand class {cls!r}')
         out[mn] = (int(op), cls)
         effects[mn] = eff
+        descriptions[mn] = parts[8].strip() if len(parts) > 8 else ''
     return out
 
 
@@ -267,6 +277,19 @@ def alu_name(mn):
 
 # a row of instr_dec.v: generate if ((NAME) != 0) ... (opcode == 7'dN) ? {6'dALU, ...}
 DEC_ROW = r"generate\s+if\s*\(\(\s*(\w+)\s*\)\s*!=\s*0\)\s*begin\s*:\s*\w+\s+assign\s+\w+\s*=\s*\(opcode\s*==\s*7'd(\d+)\s*\)\s*\?\s*\{6'd(\d+)"
+
+
+# the same row with every field of its constant
+DEC_CTL = DEC_ROW + r"\s*,\s*" + r"\s*,\s*".join(["1'b([01])"] * 8) + r"\s*\}"
+CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
+
+
+def ctl_from_table(mn):
+    """The control lines the table's columns give a decode row (check 14)."""
+    acc, stack, opnd, flow, io = effects[mn]
+    return (stack == 'push', stack == 'pop', opnd in ('w', 'base_w'),
+            io == 'in', io == 'out', opnd == 'base_r', opnd == 'base_w',
+            '(FFT)' in descriptions.get(mn, ''))
 
 
 def read_decoder(path):
@@ -484,6 +507,22 @@ def main():
             elif not re.search(r'(?<![A-Z_])' + name + r'(?![A-Z_0-9])', line):
                 bad.append(f'ula.v:{k}: op 6\'d{lit} is {name}, which the line does not name')
 
+    # 14: the control lines of every decode row, against the effect columns
+    nrow = 0
+    for m in re.finditer(DEC_CTL, dec_text):
+        nrow += 1
+        mn = m.group(1)
+        if mn not in effects:
+            continue                      # 8 already says so
+        got = tuple(b == '1' for b in m.groups()[3:11])
+        want = ctl_from_table(mn)
+        for name, g, w in zip(CTL_NAMES, got, want):
+            if g != w:
+                bad.append(f'instr_dec.v: {mn} has {name} = {int(g)}, its columns in isa.tsv say {int(w)}')
+    if nrow != len(re.findall(DEC_ROW, dec_text)):
+        bad.append(f'instr_dec.v: {len(re.findall(DEC_ROW, dec_text)) - nrow} decode rows whose '
+                   "constant is not {6'dN, 1'bX x 8}: their control lines are not checked")
+
     # 12: the dividers' cycle counts, in the HDL and in the compilers
     ash = open(os.path.join(root, 'Compilers', 'common', 'asm_share.h'),
                encoding='utf-8', errors='replace').read()
@@ -513,7 +552,7 @@ def main():
         return 1
     print(f'check_isa: {len(table)} mnemonics, {len(opcodes)} opcodes '
           f'(0..{opcodes[-1]}); ASMComp.l, core.v, instr_dec.v, asm_share.c, the effect columns, '
-          f"the ALU operation numbers and the dividers' cycles agree")
+          f"the ALU operation numbers, the decode rows' control lines and the dividers' cycles agree")
     return 0
 
 

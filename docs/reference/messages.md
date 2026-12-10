@@ -318,6 +318,8 @@ value. What the common ones mean and how to get past them is in
 - Error: #NUGAIN <n> is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift (~12 LUT levels); anything else becomes a constant divider (38 to 70 levels, measured), the critical path of the whole ALU.
 - Error: floating-point setup doesn't add up. You gotta have NUBITS = NBMANT + NBEXPO + 1 (NUBITS <n>, NBMANT <n>, NBEXPO <n> add up to <n>). A program without float needs no #NBMANT or #NBEXPO.
 - Error: the exponent is too short for the mantissa (NBMANT <n>, NBEXPO <n>). You need NBMANT < 2^(NBEXPO-1): with no hidden bit, 1.0 is 2^(NBMANT-1) x 2^-(NBMANT-1), and that exponent has to fit. Widen NBEXPO or narrow NBMANT.
+- Error: the float multiplier at #FROUND 2 needs at least 4 mantissa bits, and the program has NBMANT <n>. Widen NBMANT or use #FROUND 0 or 1.
+- Error: the float divider needs at least 2 mantissa bits, and the program has NBMANT <n>. Widen NBMANT.
 - Error: #FFTSIZ <n> is out of range. v[k) reverses 1 to 30 low bits of the index.
 - Error: #FFTSIZ <n> reverses <n> bits of the index in v[k), but the data memory has <n> words (<n> address bits). The array of a 2^<n>-point FFT has 2^<n> words: make the array longer or #FFTSIZ smaller.
 - Error: the data stack holds <n> word(s) right before the #ITRAD point (C±'s #PRACA). The itr pulse empties both stacks, and the code after that point would lose those words: put #PRACA where the data stack is empty, between two statements.
