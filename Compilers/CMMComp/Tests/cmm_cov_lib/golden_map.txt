@@ -10907,7 +10907,7 @@ lang C+-
 10168 LOD __log_x
 10169 F_SCL __log_ne
 10170 SET __log_m
-10171 F_SU1 1.0
+10171 F_ADD -1.0
 10172 SET __log_t1
 10173 LOD __log_m
 10174 F_ADD 1.0

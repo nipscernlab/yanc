@@ -21,7 +21,7 @@ Info: ULA resource -> base-2 exponent extraction of float
 Info: ULA resource -> integer negative operation
 Info: ULA resource -> float-point divider (not recomended for high frequency opperation)
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 27% of the ULA operations
 Processor cmm_exp
   word          32 bits
@@ -116,7 +116,7 @@ lang C+-
 68 LOD __log_x
 69 F_SCL __log_ne
 70 SET __log_m
-71 F_SU1 1.0
+71 F_ADD -1.0
 72 SET __log_t1
 73 LOD __log_m
 74 F_ADD 1.0
