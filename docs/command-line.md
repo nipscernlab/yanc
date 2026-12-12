@@ -48,7 +48,10 @@ An `.asm` written by hand assembles the same way. Without the compiler's
 tables beside it (`prog_log.txt`, `pc_<name>_mem.txt`) there is no source
 behind it: the waveform shows the assembly but no source line and no
 variable names, and the files the program reads (`input_N.txt`, array
-initialisation) are looked for in the `.asm`'s own folder.
+initialisation) are looked for in the `.asm`'s own folder. Code no path
+reaches leaves the processor, as it does for a compiled program: a routine
+nobody calls brings no hardware, its divider included, and stays in the
+file.
 
 The processor takes the source file's name: `filtro.cmm` makes the processor
 `filtro`, its Verilog `filtro.v` and its module `filtro`. The name has to be

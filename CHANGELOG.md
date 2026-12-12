@@ -146,6 +146,14 @@ tags consumed by Aurora.
   (95 in `dirac_shapes`).
 
 ### Changed
+- **A routine nobody calls in a hand-written `.asm` is not in the
+  processor (#175).** cmmcomp and cppcomp already dropped the code no path
+  reaches; asmcomp now does it too for an `.asm` with no compiler tables
+  beside it, so an uncalled routine with `DIV` no longer brings the divider.
+  It works on a copy: the routine stays in the user's file, and each
+  dropped line is an empty one in the copy, so the line numbers stay the
+  user's.
+  The `.asm` a compiler wrote is assembled as before.
 - **`log` no longer brings `F_SU1` (#178).** `float_log.asm` computes
   `m - 1` as `F_ADD -1.0`, the same sum `F_SU1 1.0` gave, on the adder the
   routine uses anyway: a program with `log` and no subtraction of its own

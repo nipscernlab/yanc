@@ -161,10 +161,14 @@ int asm_divslot(const char *asm_path, const char *pc_path);
 // label that a kept jump needs moves to the next kept instruction. On anything
 // the pass does not understand the code stays whole (only the markers leave).
 //
+// keep_lines (asmcomp, on a hand-written .asm, #175): a line that leaves
+// becomes an empty line, so the lines that stay keep their numbers and an
+// error message points at the line the user wrote. The compilers pass 0.
+//
 // Run it BEFORE asm_share, so dead code does not take part in the liveness.
 // Returns how many dropped instructions the pc map covered (the caller's
 // instruction count drops by that much), -1 on an I/O error.
-int asm_reach(const char *asm_path, const char *pc_path);
+int asm_reach(const char *asm_path, const char *pc_path, int keep_lines);
 
 // ****************************************************************************
 // asm_unread -- a variable written and never read is not in the program ------
