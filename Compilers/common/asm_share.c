@@ -2387,6 +2387,7 @@ int asm_passes(const char *asm_path, const char *pc_path, int which,
     if ((n = asm_divseq(asm_path, pc_path)) > 0) less -= n;                  // words added
     if ((n = asm_unread(asm_path, pc_path, gone, keep)) > 0) less += n;
     if ((n = asm_callarg(asm_path, pc_path)) > 0) less += n;
+    if ((n = asm_reach(asm_path, pc_path, 0)) > 0) less += n;                 // a block the two above emptied: its jumps
     if ((which & ASM_P_TAIL) && (n = asm_tail(asm_path, pc_path)) > 0) less += n;
     if ((n = asm_jnz(asm_path, pc_path)) > 0) less += n;                       // (#78)
     if ((n = asm_inc(asm_path, pc_path)) > 0) less += n;                       // after the jumps settle (#203)

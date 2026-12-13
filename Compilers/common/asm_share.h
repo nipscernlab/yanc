@@ -331,9 +331,12 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
 // ****************************************************************************
 //
 // cmmcomp and cppcomp both run, after their code generation: asm_fuse,
-// asm_reach, asm_divk, asm_divseq, asm_unread, asm_callarg, asm_tail, asm_jnz,
-// asm_inc, asm_divslot and asm_share, each with the order its own comment
-// above asks for. `which`
+// asm_reach, asm_divk, asm_divseq, asm_unread, asm_callarg, asm_reach again,
+// asm_tail, asm_jnz, asm_inc, asm_divslot and asm_share, each with the order
+// its own comment above asks for. asm_reach runs again after asm_callarg: a
+// block whose store asm_unread took out and whose value asm_callarg then
+// dropped is empty, and the jump over it goes to the instruction right after
+// it (the default of a switch, in cmm_names). `which`
 // picks the optional ones, ASM_P_FUSE, ASM_P_DIVK and ASM_P_TAIL (cppcomp
 // does its own fusion in its peephole, and keeps every division as written
 // and every call a call); the others always run. gone and keep go to
