@@ -2153,7 +2153,8 @@ fi
 # be cppcomp's own; a bad input and a failing compile must stop it non-zero;
 # a program in a folder with accents and spaces, compiled from the folder
 # above, is written beside its source (#199) and simulates there; an .asm
-# with no compiler tables beside it assembles and simulates.
+# with no compiler tables beside it assembles and simulates, and loses the
+# routines nobody calls (#175).
 echo ""
 echo "==> yanc (the driver)"
 drv="$SCRATCH/work_yanc"
@@ -2211,7 +2212,21 @@ if [ "$r6" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
         && same "$hand/output_0.txt" "$CMM_ROOT/Tests/cmm_bigin/golden_sim/output_0.txt"
     r6=$?
 fi
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own"; do
+# a routine nobody calls, in an .asm written by hand, is not in the
+# processor (#175): no divider for its DIV, four instructions left; the
+# user's file keeps the routine, and asmcomp's copy of it is gone, after an
+# error too
+dead="$drv/dead"
+mkdir -p "$dead"
+printf 'NOP\n#NUBITS 32\n#NUIOIN 1\n#NUIOOU 1\n@main INN 0\nOUT 0\n@fim JMP fim\n@half DIV 2\nNOP\nNOP\nNOP\nQUO\nRET\n' > "$dead/dead.asm"
+cp "$dead/dead.asm" "$dead/orig.txt"
+printf 'NOP\n#NUBITS 32\n#NUIOIN 1\n#NUIOOU 1\n@main INN 0\nDIV 2\nNOP\nOUT 0\n@fim JMP fim\n@half LOD 1\nRET\n' > "$dead/bad.asm"
+( cd "$dead" && "$YANC" dead.asm >/dev/null 2>&1 && ! "$YANC" bad.asm >/dev/null 2>&1 ) \
+    && grep -q '\.MINSTS(4)' "$dead/dead.v" && ! grep -q '\.DIV(1)' "$dead/dead.v" \
+    && cmp -s "$dead/dead.asm" "$dead/orig.txt" \
+    && [ ! -e "$dead/dead_reach.asm" ] && [ ! -e "$dead/bad_reach.asm" ]
+r7=$?
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

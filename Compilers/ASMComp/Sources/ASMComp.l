@@ -253,6 +253,31 @@ static void add_num_ins(const char *dir, int more)
   free(text);
 }
 
+// the copy of the .asm the passes read (#175), removed on every way out; an
+// error stops a pass with the copy still open, and Windows removes no open
+// file, so the two scanners' files are closed first
+extern FILE *appin;                          // the first pass's scanner (pass1.l)
+static char work_path[2048];
+static void remove_work(void)
+{
+  if (appin && appin != stdin) { fclose(appin); appin = NULL; }
+  if (yyin  && yyin  != stdin) { fclose(yyin);  yyin  = NULL; }
+  if (work_path[0]) remove(work_path);
+}
+
+static int copy_file(const char *from, const char *to)
+{
+  FILE *in = fopen(from, "rb");
+  if (!in) return 0;
+  FILE *out = fopen(to, "wb");
+  if (!out) { fclose(in); return 0; }
+  char buf[8192]; size_t k; int ok = 1;
+  while ((k = fread(buf, 1, sizeof(buf), in)) > 0) if (fwrite(buf, 1, k, out) != k) ok = 0;
+  fclose(in);
+  if (fclose(out) != 0) ok = 0;
+  return ok;
+}
+
 int main(int argc, char *argv[])
 {
   console_utf8();                            // the PT messages are UTF-8 (Windows console)
@@ -274,13 +299,32 @@ int main(int argc, char *argv[])
   if (jn < 0) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
   if (jn > 0) add_num_ins(a.temp_dir, jn);
 
-  pass1_run(a.input, a.temp_dir, a.name);    // first pass: app_log.txt (name, labels, sizes)
+  // code no path reaches is not in the processor (#175): the compilers drop it
+  // themselves (asm_passes), a hand-written .asm, which has no prog_log.txt
+  // beside it, has it dropped here. The pass works on a copy, so the user's
+  // file keeps its routines, and a dropped line becomes an empty one, so a
+  // message about a line still points at the user's line
+  const char *src = a.input;                 // what the passes below read
+  char log_path[2048]; snprintf(log_path, sizeof(log_path), "%s/prog_log.txt", a.temp_dir);
+  FILE *lf = fopen(log_path, "r");
+  if (lf) fclose(lf);
+  else
+  {
+    snprintf(work_path, sizeof(work_path), "%s/%s_reach.asm", a.temp_dir, a.name);
+    if (!copy_file(a.input, work_path)) fatal(MSG_ERR_CANT_OPEN_FILE, work_path);
+    atexit(remove_work);
+    if (asm_reach(work_path, NULL, 1) < 0) fatal(MSG_ERR_CANT_OPEN_FILE, work_path);
+    src = work_path;
+  }
 
-  yyin = fopen(a.input, "r");                // second pass: the .asm again
-  if (yyin == NULL) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
+  pass1_run(src, a.temp_dir, a.name);        // first pass: app_log.txt (name, labels, sizes)
+
+  yyin = fopen(src, "r");                    // second pass: the .asm again
+  if (yyin == NULL) fatal(MSG_ERR_CANT_OPEN_FILE, src);
   eval_init(a.freq, a.clocks);               // initialize the state variables
   yylex();                                   // run the lexer
   fclose(yyin);                              // close the .asm file
+  yyin = NULL;
 
   // a stack the .asm leaves undeclared is as deep as the program goes
   // (asm_depth, Compilers/common/asm_share.h); when that cannot be worked out
@@ -296,7 +340,7 @@ int main(int argc, char *argv[])
   {
     int s, d, held = 0;
     const char *why = NULL;
-    if (asm_depth(a.input, &s, &d, &held, &why) > 0)
+    if (asm_depth(src, &s, &d, &held, &why) > 0)
     {
       if (held < 0) fatal(MSG_ERR_ITRAD_CALL);
       if (held > 0) fatal(MSG_ERR_ITRAD_DATA, held);

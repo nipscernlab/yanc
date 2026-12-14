@@ -600,7 +600,7 @@ static void read_lines(FILE *f, strtab *t)
     }
 }
 
-int asm_reach(const char *asm_path, const char *pc_path)
+int asm_reach(const char *asm_path, const char *pc_path, int keep_lines)
 {
     FILE *f = fopen(asm_path, "r");
     if (!f) return -1;
@@ -859,12 +859,13 @@ int asm_reach(const char *asm_path, const char *pc_path)
                 int li = lab_of[l->lab0 + k];
                 if (needed[li] || (l->ins < n && live[l->ins])) carry[nc++] = li;
             }
-        if (drop) continue;
+        if (drop) { if (keep_lines) fputs("\n", f); continue; }
         if (move)
         {
             const char *r = text + l->rest;
             while (*r == ' ' || *r == '\t') r++;
             if (*r != '\n' && *r != '\r' && *r != 0) fputs(r, f);   // else the line only held labels
+            else if (keep_lines) fputs("\n", f);
             continue;
         }
         if (l->kind == RL_INS && nc > 0)
@@ -2381,11 +2382,12 @@ int asm_passes(const char *asm_path, const char *pc_path, int which,
 {
     int n, less = 0;                     // each pass: -1 on an I/O error, which counts nothing
     if ((which & ASM_P_FUSE) && (n = asm_fuse(asm_path, pc_path)) > 0) less += n;
-    if ((n = asm_reach(asm_path, pc_path)) > 0) less += n;
+    if ((n = asm_reach(asm_path, pc_path, 0)) > 0) less += n;
     if ((which & ASM_P_DIVK) && (n = asm_divk(asm_path, pc_path)) > 0) less += n;
     if ((n = asm_divseq(asm_path, pc_path)) > 0) less -= n;                  // words added
     if ((n = asm_unread(asm_path, pc_path, gone, keep)) > 0) less += n;
     if ((n = asm_callarg(asm_path, pc_path)) > 0) less += n;
+    if ((n = asm_reach(asm_path, pc_path, 0)) > 0) less += n;                 // a block the two above emptied: its jumps
     if ((which & ASM_P_TAIL) && (n = asm_tail(asm_path, pc_path)) > 0) less += n;
     if ((n = asm_jnz(asm_path, pc_path)) > 0) less += n;                       // (#78)
     if ((n = asm_inc(asm_path, pc_path)) > 0) less += n;                       // after the jumps settle (#203)

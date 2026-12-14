@@ -146,6 +146,22 @@ tags consumed by Aurora.
   (95 in `dirac_shapes`).
 
 ### Changed
+- **A routine nobody calls in a hand-written `.asm` is not in the
+  processor (#175).** cmmcomp and cppcomp already dropped the code no path
+  reaches; asmcomp now does it too for an `.asm` with no compiler tables
+  beside it, so an uncalled routine with `DIV` no longer brings the divider.
+  It works on a copy: the routine stays in the user's file, and each
+  dropped line is an empty one in the copy, so the line numbers stay the
+  user's.
+  The `.asm` a compiler wrote is assembled as before.
+- **A jump over a block the compilers emptied leaves (#38).** `asm_reach`
+  runs a second time, after `asm_callarg`: a block whose store `asm_unread`
+  took out and whose value `asm_callarg` then dropped is empty, and the jump
+  over it went to the next instruction (the default of a `switch` in
+  `cmm_names`, one word less). In C++ the second pass drops arrays only the
+  removed code used: `test98` loses 259 (its `__str` strings), `test99`,
+  `test112` and `test113` one each; no instruction changes there.
+  Goldens changed on purpose: `cmm_names` (`golden.asm`, `golden_map.txt`).
 - **`log` no longer brings `F_SU1` (#178).** `float_log.asm` computes
   `m - 1` as `F_ADD -1.0`, the same sum `F_SU1 1.0` gave, on the adder the
   routine uses anyway: a program with `log` and no subtraction of its own

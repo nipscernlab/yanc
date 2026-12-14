@@ -230,5 +230,6 @@ void pass1_run(const char *asm_path, const char *dir, const char *name)
     p1_init(dir, name);         // app_log.txt goes to the folder of the .asm
     yylex();
     fclose(yyin);
+    yyin = NULL;                // asmcomp's exit closes it only while a message stops this pass (#175)
     p1_finish();
 }
