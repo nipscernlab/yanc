@@ -30,6 +30,10 @@ MUTANTS=(
 "P_INN does not push|instr_dec.v|/d13 /s/{6'd0 , 1'b1, 1'b0, 1'b0, 1'b1,/{6'd0 , 1'b0, 1'b0, 1'b0, 1'b1,/"
 "QUO reads the remainder|instr_dec.v|/d111/s/{6'd6 ,/{6'd8 ,/"
 "OUT does not raise out_en|instr_dec.v|/d15 /s/{6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b1,/{6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0,/"
+"TOM goes on before the partner takes the word|core.v|s/assign tgo \[k\] = rW \& (c_in == rT);/assign tgo [k] = rW;/"
+"TOM sees the partner through one flip-flop|core.v|s/s1 <= valeu\[k\]; s2 <= s1;/s1 <= valeu[k]; s2 <= valeu[k];/"
+"CAD sees the partner through one flip-flop|core.v|s/s1 <= taqui\[k\]; s2 <= s1;/s1 <= taqui[k]; s2 <= taqui[k];/"
+"CAD goes on without a word offered|core.v|s/assign cgo \[k\] = (t_in != rC);/assign cgo [k] = 1'b1;/"
 )
 
 survived=0; stale=0

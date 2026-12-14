@@ -9,6 +9,23 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The random differential test runs `TOM` and `CAD` (#222).** The ISS and
+  `Scripts/iss/tb_iss.v` model the same partner on every link: on a `TOM`
+  link it takes each word offered, on a `CAD` link it offers word after word,
+  each after a number of cycles that the transfer's count, the link and the
+  seed fix. The ISS follows the link logic of `core.v`: the jump to itself
+  while waiting, and the two flip-flops on the partner's bit unless the link
+  is `#LKSYNC`. `rand_asm.py --link` writes `TOM k` and `CAD k` on links 0
+  to 2, and `iss_diff.sh` gives it to one seed in four (3, 7, 11, ...); a seed
+  without `--link` writes the program it wrote before. The trace has a new
+  line, the word the partner of a `TOM` link takes. `iss_mutants.sh` has four
+  mutants of the link logic. For a program that talks to a circuit (F43),
+  `sapho_iss -p <file>` reads the partner from a file: a latency per `TOM`
+  link, records of `CAD` words that a trigger link loads, and answers that a
+  word taken on an ask link selects; a `TOM` or `CAD` on a link the file does
+  not serve stops the ISS with a message. `tb_iss.v +P` reads the same file,
+  and `iss_diff.sh` uses one, written by `rand_asm.py --partner`, on the
+  seeds 7, 15, 23 and on. docs/design/iss.md.
 - **The random differential test runs under Verilator too (#223).**
   `Scripts/iss/iss_diff.sh -V` builds each program's testbench with
   Verilator as well and compares its trace with the ISS's, as it does for
@@ -39,7 +56,8 @@ tags consumed by Aurora.
   interrupts. The regression
   runs seeds 1 to 40; `Scripts/iss/iss_mutants.sh` breaks `core.v` or
   `instr_dec.v` in one place at a time and expects the comparison to fail.
-  Not yet: Verilator, `TOM` and `CAD`. docs/design/iss.md.
+  Verilator (#223) and `TOM` and `CAD` (#222) came after, in the entries
+  above. docs/design/iss.md.
 - **A division keeps the accumulator, and its first slot takes the SET or
   PSH before it (#113).** `DIV`, `MOD`, `F_DIV` and their stack forms only
   start the divider; `QUO`, `REM` and `F_QUO` get their own opcodes (111 to
