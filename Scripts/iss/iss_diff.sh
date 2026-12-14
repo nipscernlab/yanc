@@ -7,7 +7,10 @@
 # and with -V under Verilator as well; each RTL trace, cycle by cycle (the
 # fetch address, every data-memory write, input read and output, the depth of
 # both stacks), must be the ISS's. Half the seeds are #ITRAD programs, with the
-# interrupt pin raised in one or two cycles the seed picks.
+# interrupt pin raised in one or two cycles the seed picks; one in four, the
+# seeds 3, 7, 11 and on, talk on links with TOM and CAD (rand_asm.py --link,
+# #222), to the partner both sides model, salted with the seed, or, on the
+# seeds 7, 15, 23 and on, to a partner file rand_asm.py writes (--partner).
 #
 # Usage: bash Scripts/iss/iss_diff.sh [-s first_seed] [-n seeds] [-z size]
 #                                     [-H sapho_dir] [-V] [-k] [-q]
@@ -78,7 +81,12 @@ pass=0; fail=0; failed=()
 for ((seed = S0; seed < S0 + N; seed++)); do
     d="$TMP/s$seed"; mkdir -p "$d"
     itr=""; [ $((seed % 2)) -eq 0 ] && itr="--itr"
-    if ! $PY -I Scripts/iss/rand_asm.py $seed --size $SIZE $itr > "$d/rnd.asm" 2>"$d/gen.log"; then
+    [ $((seed % 4)) -eq 3 ] && itr="--link"
+    pfa=(); pfi=(); pfp=""
+    if [ $((seed % 8)) -eq 7 ]; then
+        pfa=(--partner "$d/partner.txt"); pfi=(-p "$d/partner.txt"); pfp=" +P=partner.txt"
+    fi
+    if ! $PY -I Scripts/iss/rand_asm.py $seed --size $SIZE $itr "${pfa[@]}" > "$d/rnd.asm" 2>"$d/gen.log"; then
         echo "FAIL (seed $seed): rand_asm.py"; cat "$d/gen.log"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
     fi
@@ -88,13 +96,13 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     fi
 
     # the run's length, and the interrupt cycles inside its first half
-    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" >/dev/null 2>"$d/iss0.err"; then
+    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" >/dev/null 2>"$d/iss0.err"; then
         echo "FAIL (seed $seed): sapho_iss"; cat "$d/iss0.err"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
     fi
     ncyc=$(awk '/^cycles/ {print $2}' "$d/iss0.err")
     icyc=""; plus=""; idef=""
-    if [ -n "$itr" ]; then
+    if [ "$itr" = "--itr" ]; then
         idef="-DITR"
         a=$(( (seed * 7919) % (ncyc / 2 + 1) + 3 ))
         b=$(( (seed * 104729) % (ncyc / 2 + 1) + 3 ))
@@ -117,7 +125,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -i "$icyc" >/dev/null 2>"$d/iss0.err"
         ncyc=$(awk '/^cycles/ {print $2}' "$d/iss0.err")
     fi
-    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -n "$ncyc" ${icyc:+-i "$icyc"} \
+    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" -n "$ncyc" ${icyc:+-i "$icyc"} \
             > "$d/iss.trace" 2>"$d/iss.err"; then
         echo "FAIL (seed $seed): sapho_iss"; cat "$d/iss.err"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
@@ -127,7 +135,17 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     ni=$(grep -o 'output \[[0-9]*:0\] req_in' "$d/rnd.v" | grep -o '[0-9]*' | head -1)
     no=$(grep -o 'output \[[0-9]*:0\] out_en' "$d/rnd.v" | grep -o '[0-9]*' | head -1)
     cdef=""; grep -q '\.CAL(1)' "$d/rnd.v" && cdef="-DCAL"
-    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU=$nu -DNI=$((ni+1)) -DNO=$((no+1)) $idef $cdef \
+    # the links the top has, 0 to 2 (tb_iss.v connects those)
+    ldef=(); lt=0; lc=0
+    for k in 0 1 2; do
+        grep -q "output toma_$k,"  "$d/rnd.v" && { ldef+=(T$k); lt=$((lt | 1 << k)); }
+        grep -q "output cade_$k,"  "$d/rnd.v" && { ldef+=(C$k); lc=$((lc | 1 << k)); }
+    done
+    grep -q "output signed \[[0-9]*:0\] toma_dado" "$d/rnd.v" && ldef+=(TOMD)
+    ldef+=("LT=3'd$lt" "LC=3'd$lc")
+    ivl=(); for x in "${ldef[@]}"; do ivl+=("-D$x"); done
+    plus="$plus +LS=$seed$pfp"
+    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU=$nu -DNI=$((ni+1)) -DNO=$((no+1)) $idef $cdef "${ivl[@]}" \
             -o "$d/tb.vvp" Scripts/iss/tb_iss.v "$d/rnd.v" \
             "$H/processor.v" "$H/core.v" "$H/ula.v" "$H/addr_dec.v" "$H/instr_dec.v" 2>"$d/iv.log"; then
         echo "FAIL (seed $seed): elaboration"; head -5 "$d/iv.log"; fail=$((fail+1)); failed+=($seed)
@@ -144,6 +162,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
               +define+NI=$((ni+1)) +define+NO=$((no+1)))
         [ -n "$idef" ] && vdef+=(+define+ITR)
         [ -n "$cdef" ] && vdef+=(+define+CAL)
+        for x in "${ldef[@]}"; do vdef+=("+define+$x"); done
         if ! (cd "$d" && "$VERILATOR" --binary --timing -j 4 -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN                 -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY                 ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv                 "$ROOT/Scripts/iss/tb_iss.v" rnd.v "$H/processor.v" "$H/core.v" "$H/ula.v"                 "$H/addr_dec.v" "$H/instr_dec.v" >vl.log 2>&1); then
             echo "FAIL (seed $seed): Verilator does not build it"; grep -m3 -i error "$d/vl.log"; ok=0
         else

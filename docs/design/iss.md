@@ -114,6 +114,95 @@ Verilator's code needs; `-D_GLIBCXX_ASSERTIONS` as `-CFLAGS`, which
 compiler instantiate it. Seeds 1 to 12 give the same trace on the ISS, Icarus
 and Verilator, about 10 seconds a seed under Verilator (its build).
 
+## `TOM` and `CAD` (#222, 2026-12-14)
+
+**A partner modelled on both sides, not a second program.** `TOM k` waits
+until the processor on the other end of link k takes the word, and `CAD k`
+until it offers one, so the test needs that other end. A second random
+program would need its own ISS run in lockstep and its own RTL beside the
+first; a model is enough, because what is under test is my side of the link.
+The ISS (`sapho_iss.c`, its links section) and `tb_iss.v` model the same
+partner on my clock: on a `TOM` link, once it sees my T differ from its C,
+it waits some cycles, reads `toma_dado` and flips its C; on a `CAD` link,
+once it sees my C equal to its T, it waits some cycles, puts the next word on
+`cade_dado` and flips its T. The cycles (none a quarter of the time, 1 to 6
+otherwise) and the words are a hash of the transfer's count, the link and a
+salt, which `iss_diff.sh` sets to the seed (`-l` on the ISS, `+LS` on the
+testbench). The partner never waits on anything but my side, so a program
+cannot deadlock.
+
+**My side as `core.v` builds it.** The ISS keeps, per link, T and the
+"offered" bit of a `TOM`, C of a `CAD`, and the two flip-flops that bring the
+partner's bit onto my clock, which an `#LKSYNC` link does without. `TOM k`
+offers the accumulator and jumps to itself until the partner's C, as I see
+it, equals T; `CAD k` jumps to itself until the partner's T, as I see it,
+differs from C, and every cycle it runs loads the word on the link into the
+accumulator. The trace gets one line more, `<cycle> T <link> <word>`, the word
+the partner of a `TOM` link takes, so a wrong `toma_dado` shows; the fetch
+addresses show every cycle of a wait.
+
+**A partner from a file, for a program that talks to a circuit.** F43 (the
+online Wiener filter on SAPHO) has the processor talk over links to a circuit,
+not to another SAPHO, and wants the ISS to stand in for that circuit from a
+file its Python model writes (Luciano, 2026-12-14, the issue widened then).
+`sapho_iss -p <file>` and `tb_iss.v +P=<file>` read the same file, tokens
+separated by blanks or new lines:
+
+| Token | Meaning |
+|---|---|
+| `tom K LAT` | the partner takes each word offered on TOM link K, LAT cycles after it sees it (0: in that cycle) |
+| `cad K` | it offers on CAD link K always (its T is the inverse of my C): the word of the last record or answer, 0 before the first |
+| `trig K` | each word taken on TOM link K loads the next record |
+| `ask K` | each word taken on TOM link K looks up the answers |
+| `rec` | starts a record; the first is record 0 |
+| `set J W` | in the record, CAD link J offers W (hexadecimal) |
+| `ans K I J W` | a word I taken on link K makes CAD link J offer W (I and W hexadecimal) |
+
+A record or an answer changes the words at the end of the cycle in which the
+word is taken. A trigger with no record left keeps the words, with a warning.
+A `TOM` or `CAD` on a link the file does not serve would wait for ever: the
+ISS stops there and names the instruction, the link and the cycle. The trace
+is the log F43 asked for: every word a partner takes (`T`, with its cycle and
+link), every output (`O`) and every data-memory write (`W`). The ISS takes up
+to 64 links; `tb_iss.v` connects links 0 to 2, enough for the generator.
+
+Measured on the ISS, with a two-line program (`TOM 0`, then `CAD 1` three
+times with a `SET` between) and a partner that takes with no latency: on a
+plain link `TOM` waits 4 cycles after it offers (the two flip-flops and the
+partner's cycle) and goes on in the fifth; a `CAD` read again on a plain link
+gives the same word but waits 1 cycle, until my flipped C has come back
+through the synchronizer as the partner's T; on an `#LKSYNC` link it does not
+wait.
+
+**The generator.** `rand_asm.py --link` draws, from a random stream of its
+own, which of links 0 to 2 have `TOM` and which `CAD` (at least one of each)
+and which are `#LKSYNC`, uses each once after the variables are set (so the
+top has it), and writes blocks of one to three `TOM k` / `CAD k` among the
+others. A `CAD`'s word is an int: the partner offers any word, which is not a
+float the processor defines. A division's slots never take one, as they take
+no jump. Without `--link` a seed writes the same program as before (checked:
+seeds 1 to 40, with and without `--itr`, byte for byte). `iss_diff.sh` gives
+`--link` to the seeds 3, 7, 11 and on, one in four, and `#ITRAD` to the even
+ones as before; the two never go together, because an interrupt while a `TOM`
+waits loses a word (#188). Half of those seeds, 7, 15, 23 and on, talk to a
+partner file that `rand_asm.py --partner` writes: every `TOM` link takes after
+0 to 5 cycles, the first is the trigger of 40 records for the `CAD` links, and
+the second, when there is one, asks: a `TOM` on it offers 0 to 4, and 0 to 3
+have answers.
+
+**What was measured.** The ten link seeds of 1 to 40, five of them with a
+partner file, give the same trace on the ISS and under Icarus; seeds 3, 7 and
+39 under Verilator too. In seed 39, words of the records and of the answers
+reach the data memory. Among them are `TOM` and `CAD` on one
+link and on several, synchronized and `#LKSYNC` links of both kinds, both
+kinds on the same link, and a program whose only `TOM` link is `#LKSYNC`
+(seed 23), where `toma_dado` is the ALU's output and not a register. Seed 3
+hands over 6 words and seed 11 17. Four mutants of the link logic of
+`core.v`, now in `iss_mutants.sh`, were each caught by seed 3: `TOM` going on
+before the partner takes the word (from cycle 60), `TOM` or `CAD` seeing the
+partner through one flip-flop (from cycles 67 and 352), and `CAD` going on
+with no word offered (from cycle 348).
+
 ## Found on the way
 
 asmcomp drops a line whose mnemonic it does not know, without an error or a
@@ -125,8 +214,9 @@ changed here.
 
 ## Not done
 
-- **`TOM` and `CAD` (#222).** They need a partner processor; neither the ISS nor
-  the generator has one.
+- **An interrupt during a `TOM` or `CAD` wait.** The ISS leaves the links as
+  they are, as `core.v` does, but the generator never writes `#ITRAD` and
+  links together (#188), so that path is not compared.
 - **What the processor leaves undefined:** a stack past its depth, an
   address past the memory, a float that is not normalized at `#FROUND` 1 or
   2, an `F_DIV` at level 0 by a divisor that is not normalized. These are

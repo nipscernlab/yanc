@@ -1808,11 +1808,11 @@ fi
 
 # ---- 4a0i. the whole processor against the instruction-set simulator --------
 # Scripts/iss/iss_diff.sh (#32): random programs (Scripts/iss/rand_asm.py, seeds
-# 1 to 40, half with an interrupt) run on the instruction-set simulator
+# 1 to 40, half with an interrupt, a quarter with TOM and CAD, #222) run on the instruction-set simulator
 # (Scripts/iss/sapho_iss.c) and on the RTL under Icarus, and the two traces,
 # cycle by cycle (fetch address, data-memory writes, input reads, outputs,
 # the stacks' depths), must be the same: the decoder, the jumps, calls,
-# stacks, memory, I/O and interrupt, where the unit testbenches above check
+# stacks, memory, I/O, interrupt and links, where the unit testbenches above check
 # the ALU. About 2.5 seconds a seed; seeds 1 to 8 then under Verilator too
 # (#223), about 10 seconds a seed. Scripts/iss/iss_mutants.sh, not run here,
 # checks that this catches a broken core.v or instr_dec.v.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A random SAPHO program for the instruction-set simulator's comparison (#32).
 
-    python Scripts/iss/rand_asm.py <seed> [--size N] [--itr] [--fmt NU/MAN/EXP]
-                                          [--fround L] > rnd.asm
+    python Scripts/iss/rand_asm.py <seed> [--size N] [--itr | --link [--partner F]]
+                                          [--fmt NU/MAN/EXP] [--fround L] > rnd.asm
 
 Writes a .asm that asmcomp accepts and that runs to a halt loop (a JMP to
 itself) on any input. The seed fixes everything: the format, #FROUND, the
@@ -29,7 +29,20 @@ processor is defined (Scripts/iss/sapho_iss.c says what it does not model):
   - with --itr the main program starts at the interrupt address (#ITRAD) with
     a load, so a restart finds no stale accumulator.
 
-TOM and CAD are never written: they need a partner processor.
+With --link (#222) the program also talks on links 0 to 2: the seed picks
+which links have TOM and which CAD (at least one of each), and which are
+#LKSYNC; each of those is used once after the variables are set, and blocks
+of one to three TOM k / CAD k come among the others. The partner is
+sapho_iss.c's and tb_iss.v's. A CAD's word is taken as an int: the partner
+offers any word, which is not a float the processor defines. --link and
+--itr do not go together: an interrupt while a TOM waits loses a word
+(#188). Without --link a seed writes the program it wrote before.
+
+With --partner F the links talk to a partner file instead (sapho_iss.c -p,
+tb_iss.v +P), written to F: every TOM link takes after a fixed number of
+cycles, the first is the trigger of 40 records of words for the CAD links,
+the second, if there is one, asks: a TOM on it offers 0 to 4, and 0 to 3
+have answers on some of the CAD links.
 """
 
 import argparse
@@ -44,7 +57,7 @@ NSUBS = 4
 
 
 class Gen:
-    def __init__(self, seed, size, itr, fmt, fround):
+    def __init__(self, seed, size, itr, fmt, fround, link=False, partner=False):
         self.r = random.Random(seed)
         r = self.r
         self.nu, self.man, self.exp = fmt if fmt else r.choice(FORMATS)
@@ -63,6 +76,32 @@ class Gen:
         self.used = set()
         self.loopdepth = 0
         self.base = 0                         # stack words the current block may not pop
+        # the links (--link): drawn from a stream of their own, so that the
+        # rest of the program is the one the seed writes without them
+        self.toms, self.cads, self.lsync = [], [], []
+        if link:
+            lr = random.Random(seed * 7919 + 1)
+            while not self.toms or not self.cads:
+                self.toms = [k for k in range(3) if lr.random() < 0.5]
+                self.cads = [k for k in range(3) if lr.random() < 0.5]
+            self.lsync = [k for k in sorted(set(self.toms + self.cads)) if lr.random() < 0.4]
+        self.ask = self.toms[1] if partner and len(self.toms) > 1 else None
+        self.pfile = None
+        if partner:
+            m = (1 << self.nu) - 1
+            w = lambda: '%x' % (lr.getrandbits(32) & m)
+            p = ['tom %d %d' % (k, lr.choice([0, 0, 1, 2, 5])) for k in self.toms]
+            p += ['cad %d' % k for k in self.cads]
+            p.append('trig %d' % self.toms[0])
+            if self.ask is not None:
+                p.append('ask %d' % self.ask)
+                for i in range(4):
+                    for j in self.cads:
+                        if lr.random() < 0.7:
+                            p.append('ans %d %x %d %s' % (self.ask, i, j, w()))
+            for _ in range(40):
+                p.append('rec ' + ' '.join('set %d %s' % (j, w()) for j in self.cads))
+            self.pfile = '\n'.join(p) + '\n'
 
     # ----------------------------------------------------------- output ---
 
@@ -410,6 +449,9 @@ class Gen:
             self.emit('SET %s' % lc)
             self.emit('JNZ %s' % top)
             self.acc = 'i'
+        elif k >= 10 and (self.toms or self.cads):
+            for _ in range(r.randrange(1, 4)):
+                self.linkop()
         elif k == 9 and len(self.stk) == 0 and in_sub < NSUBS - 1:
             self.emit('CAL sub%d' % r.randrange(in_sub + 1, NSUBS))
             self.acc = None
@@ -421,6 +463,22 @@ class Gen:
         # one would hide a wrong result
         if self.acc is not None and r.random() < 0.85:
             self.emit('SET %s' % self.var(self.acc))
+
+    # one TOM k (it offers the accumulator, of either type) or CAD k (the
+    # word it takes is an int)
+    def linkop(self, op=None, k=None):
+        r = self.r
+        if op is None:
+            op = r.choice(['TOM'] * len(self.toms) + ['CAD'] * len(self.cads))
+        if k is None:
+            k = r.choice(self.toms if op == 'TOM' else self.cads)
+        if op == 'TOM' and k == self.ask:
+            self.emit('LOD %d' % r.randrange(5)); self.acc = 'i'
+        elif op == 'TOM':
+            self.ensure_any()
+        self.emit('%s %d' % (op, k))
+        if op == 'CAD':
+            self.acc = 'i'
 
     def body(self, depth, in_sub):
         for _ in range(self.r.randrange(1, 4)):
@@ -436,6 +494,7 @@ class Gen:
                '#NUIOIN 2', '#NUIOOU 2', '#NUGAIN %d' % self.gain, '#FFTSIZ 3',
                '#FROUND %d' % self.fround,
                '#array ia 1 %d' % ASIZE, '#array fa 2 %d' % ASIZE]
+        hdr += ['#LKSYNC %d' % k for k in self.lsync]
         if self.itr:
             self.lines.append('@main #ITRAD')
         else:
@@ -448,6 +507,13 @@ class Gen:
             self.emit('LOD %s' % self.iconst()); self.emit('SET_V ia %d' % k)
             self.emit('LOD %s' % self.fconst()); self.emit('SET_V fa %d' % k)
         self.acc = 'f'
+        # every link the seed picked is used once, so that the top has it
+        ops = [('TOM', k) for k in self.toms] + [('CAD', k) for k in self.cads]
+        r.shuffle(ops)
+        for op, k in ops:
+            self.linkop(op, k)
+            if op == 'CAD':
+                self.emit('SET %s' % self.ivar())
         if self.idiv:
             self.base = 0
             self.division()
@@ -476,17 +542,28 @@ def main():
     ap.add_argument('seed', type=int)
     ap.add_argument('--size', type=int, default=24)
     ap.add_argument('--itr', action='store_true')
+    ap.add_argument('--link', action='store_true')
+    ap.add_argument('--partner')
     ap.add_argument('--fmt')
     ap.add_argument('--fround', type=int)
     a = ap.parse_args()
     fmt = tuple(int(x) for x in a.fmt.split('/')) if a.fmt else None
-    g = Gen(a.seed, a.size, a.itr, fmt, a.fround)
+    if a.itr and a.link:
+        raise SystemExit('rand_asm.py: --itr and --link do not go together (#188)')
+    if a.partner and not a.link:
+        raise SystemExit('rand_asm.py: --partner needs --link')
+    g = Gen(a.seed, a.size, a.itr, fmt, a.fround, a.link, bool(a.partner))
     text = g.program()
     first, rest = text.split(chr(10), 1)
     print(first)
-    print('// rand_asm.py %d --size %d%s: %d/%d/%d, #FROUND %d%s'
-          % (a.seed, a.size, ' --itr' if a.itr else '', g.nu, g.man, g.exp, g.fround,
-             ', with DIV/MOD' if g.idiv else ''))
+    lk = ''
+    if a.link:
+        lk = ', TOM on %s, CAD on %s%s%s' % (','.join(map(str, g.toms)), ','.join(map(str, g.cads)),
+                                            ', #LKSYNC ' + ','.join(map(str, g.lsync)) if g.lsync else '',
+                                            ', partner file' if a.partner else '')
+    print('// rand_asm.py %d --size %d%s%s: %d/%d/%d, #FROUND %d%s%s'
+          % (a.seed, a.size, ' --itr' if a.itr else '', ' --link' if a.link else '', g.nu, g.man,
+             g.exp, g.fround, ', with DIV/MOD' if g.idiv else '', lk))
     # every mnemonic written must be in the instruction set: asmcomp drops a
     # line it does not know without a word
     isa = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Compilers', 'common', 'isa.tsv')
@@ -496,6 +573,9 @@ def main():
         raise SystemExit('rand_asm.py: not in isa.tsv: ' + ' '.join(bad))
     print('// mnemonics: ' + ' '.join(sorted(g.used)))
     print(rest, end='')
+    if g.pfile is not None:
+        with open(a.partner, 'w', encoding='utf8', newline='\n') as f:
+            f.write(g.pfile)
 
 
 if __name__ == '__main__':
