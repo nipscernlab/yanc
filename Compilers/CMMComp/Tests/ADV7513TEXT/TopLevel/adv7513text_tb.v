@@ -4,7 +4,7 @@
 // a C++ SAPHO of 8 bits) on one 25 MHz clock, as its top wires it, with the
 // I2C left at its own wait (262 ms, longer than this run, which checks that
 // the bus stays quiet meanwhile). The bench reads the screen memory through
-// its top register and checks the test card the program writes, up to the
+// its top-line address (taddr) and checks the test card the program writes, up to the
 // counter's first value, 000, and the cursor left after it. The counter's
 // next value comes after the program's wait, 60 ms of simulation (about 3
 // minutes): checked by hand, not here (docs/design/adv7513-text.md). The block
@@ -29,7 +29,7 @@ integer nstop = 0;                          // STOPs on the bus
 always @ (posedge sda) if (scl === 1'b1) nstop = nstop + 1;
 
 function [6:0] at; input integer r, c; integer m; begin
-	m = r + H.tela.top; if (m >= 30) m = m - 30; at = H.tela.smem[m*80 + c];
+	m = H.tela.taddr + r*80; if (m >= 2400) m = m - 2400; at = H.tela.smem[m + c];
 end endfunction
 
 integer e = 0;
@@ -58,7 +58,7 @@ initial begin
 	end
 	want(7, 0, "contador: 000", 13);
 	want(29, 0, "linha 30 de 30", 14);
-	if (H.tela.top !== 0) begin e = e + 1; $display("  the screen scrolled (top %0d)", H.tela.top); end
+	if (H.tela.taddr !== 0) begin e = e + 1; $display("  the screen scrolled (top line at address %0d)", H.tela.taddr); end
 	if (nstop !== 0) begin e = e + 1; $display("  %0d I2C writes before the wait ended", nstop); end
 	if (e == 0) $display("ADV7513TEXT hdmi_demo (C++, 8 bits): ok");
 	else        $display("ADV7513TEXT hdmi_demo (C++, 8 bits): FAIL, %0d", e);

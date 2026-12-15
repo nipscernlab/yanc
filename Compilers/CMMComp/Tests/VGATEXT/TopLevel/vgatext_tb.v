@@ -7,7 +7,7 @@
 // (keys that are the same on both layouts). A third system, the 32-bit C++
 // SAPHO vga_io, uses <iostream> on a keyboard and a screen of its own: its
 // keyboard types "Anx", Backspace, "a", Enter, "12 30", Enter. The bench
-// reads each screen memory through its top register and prints one line
+// reads each screen memory through its top-line address (taddr) and prints one line
 // per system.
 module vgatext_tb;
 
@@ -68,15 +68,15 @@ end endtask
 task tap_c;  input [7:0] sc; begin frame_c(sc); frame_c(8'hF0); frame_c(sc); end endtask
 task stap_c; input [7:0] sc; begin frame_c(8'h12); tap_c(sc); frame_c(8'hF0); frame_c(8'h12); end endtask
 
-// a screen, through its top register
+// a screen, through its top-line address (taddr)
 function [6:0] at_a; input integer r, c; integer m; begin
-	m = r + VA.top; if (m >= 30) m = m - 30; at_a = VA.smem[m*80 + c];
+	m = VA.taddr + r*80; if (m >= 2400) m = m - 2400; at_a = VA.smem[m + c];
 end endfunction
 function [6:0] at_b; input integer r, c; integer m; begin
-	m = r + VB.top; if (m >= 30) m = m - 30; at_b = VB.smem[m*80 + c];
+	m = VB.taddr + r*80; if (m >= 2400) m = m - 2400; at_b = VB.smem[m + c];
 end endfunction
 function [6:0] at_c; input integer r, c; integer m; begin
-	m = r + VC.top; if (m >= 30) m = m - 30; at_c = VC.smem[m*80 + c];
+	m = VC.taddr + r*80; if (m >= 2400) m = m - 2400; at_c = VC.smem[m + c];
 end endfunction
 
 integer ea = 0, eb = 0, ec = 0;
