@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // Text screen through an ADV7513, written by the SAPHO with toma() ----------
 // ----------------------------------------------------------------------------
-// The text screen of myVGAText (80 x 30 characters, 640x480 at 60 Hz, the
+// The text screen of myVGAText (the same modes, RESOLUCAO and HIST_LINES, the
 // same words, the same toma link, the same pins) plus the I2C writes that set
 // up an ADV7513 HDMI transmitter, as on the DE10-Nano. A program that writes
 // to myVGAText writes to this block unchanged: the top swaps the module and
@@ -29,18 +29,26 @@
 // nothing with HDCP off).
 //
 // The I2C is timed by the scan's lines, not by a divider: one quarter of an
-// I2C bit per line (31.8 us at 25.175 MHz), so SCL runs at 7.9 kHz (I2C has no
-// lower limit) and every setup and hold time is about 32 us. The writes start
-// 2^WAIT_BITS lines after reset (2^13 lines = 260 ms; the chip needs 200 ms
-// after its supply comes up) and take 11 x 32 x 4 lines = 45 ms. The ACK is not
-// read: nothing could be done about a missing one but write again, and the
-// picture shows whether the chip took the writes. SCL and SDA are open drain;
-// the board pulls them up.
+// I2C bit per line (a line once hs falls, whatever the mode's polarity), so
+// SCL runs at 7.9 kHz at 640x480 (31.8 us a line) to 16 kHz at 1280x1024
+// (15.6 us; I2C has no lower limit), and every setup and hold time is a line
+// or more. The writes start 2^WAIT_BITS lines after reset and take
+// 11 x 32 x 4 lines (45 ms at 640x480). The chip needs 200 ms after its
+// supply comes up; WAIT_BITS by mode (Dênis Magno, 2026-12-08, #232):
+//   480: 2^13 x 31.78 us = 260 ms      600: 2^13 x 26.40 us = 216 ms
+//   768: 2^14 x 20.68 us = 339 ms      960: 2^14 x 16.67 us = 273 ms
+//   1024: 2^14 x 15.63 us = 256 ms
+// A testbench may set WAIT_BITS lower (at least 11) to see the writes sooner.
+// The ACK is not read: nothing could be done about a missing one but write
+// again, and the picture shows whether the chip took the writes. SCL and SDA
+// are open drain; the board pulls them up.
 //
-// One clock, the 25 MHz pixel clock, as myVGAText. A board's top maps the
+// One clock, the pixel clock of the mode, as myVGAText. A board's top maps the
 // outputs to the ADV7513 (DE10-Nano, Boards/DE10-Nano/hdmi_text/):
 //   assign HDMI_TX_D  = {24{pixel}};  (pixel is 0 outside the visible window)
 //   assign HDMI_TX_DE = ativo;   assign HDMI_TX_HS = hs;   assign HDMI_TX_VS = vs;
+//                               (hs and vs with the mode's polarity, which the
+//                               chip passes through: 0x17 left at its default)
 //   assign HDMI_TX_CLK = ~clk;   (the chip latches on the rising edge: mid-pixel)
 //
 // Wiring, link k:
@@ -48,36 +56,42 @@
 //       .valeu(valeu_k), .hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel),
 //       .scl(I2C_SCL), .sda(I2C_SDA));
 //   with the SAPHO on clk25 too: myADV7513Text #(.LINK_SYNC(1)) hdmi (...);
+//   800x600 on a 40 MHz clock: myADV7513Text #(.RESOLUCAO(600)) hdmi (.clk(clk40), ...);
 // Checked by Scripts/hw/tb_adv7513text.v.
 
 module myADV7513Text
 #(
-	parameter NUBITS    = 32,               // width of the word toma() sends (at least 8)
-	parameter LINK_SYNC = 0,                // 1: the SAPHO on this block's clock (toma_sync)
-	parameter WAIT_BITS = 13                // the writes start 2^WAIT_BITS lines after reset
-	                                        // (at least 11); lowered only by testbenches
+	parameter NUBITS     = 32,              // width of the word toma() sends (at least 8)
+	parameter LINK_SYNC  = 0,               // 1: the SAPHO on this block's clock (toma_sync)
+	parameter RESOLUCAO  = 480,             // 480, 600, 768, 960 or 1024 (myVGAText)
+	parameter HIST_LINES = 0,               // lines kept above the screen (myVGAText)
+	parameter WAIT_BITS  = 0                // the writes start 2^WAIT_BITS lines after reset;
+	                                        // 0: the mode's own (above), over 200 ms; at least 11
 )
 (
-	input               clk,                // the 25 MHz pixel clock
+	input               clk,                // the pixel clock of the mode
 	input               rst,
 	input               toma,               // from the SAPHO's toma_k: its T bit
 	input  [NUBITS-1:0] dado,               // from the SAPHO's toma_dado
 	output              valeu,              // to the SAPHO's valeu_k: the block's C bit
-	output              hs,                 // horizontal sync, active low
-	output              vs,                 // vertical sync, active low
-	output              ativo,              // 1 in the visible 640x480 window (the DE)
+	output              hs,                 // horizontal sync, the mode's polarity
+	output              vs,                 // vertical sync, the mode's polarity
+	output              ativo,              // 1 in the visible window (the DE)
 	output              pixel,              // 1 = lit, 0 outside the window
 	inout               scl,                // I2C to the ADV7513, open drain
 	inout               sda
 );
 
+// the wait: the mode's own unless a testbench sets one (the table above)
+localparam WB = (WAIT_BITS != 0) ? WAIT_BITS : (RESOLUCAO >= 768) ? 14 : 13;
+
 // WAIT_BITS below 11 overlaps the write counter (c[10:7] below); the
 // elaboration stops on a module named after the rule (#182)
-generate if (WAIT_BITS < 11) begin : wait_check
+generate if (WB < 11) begin : wait_check
 	myADV7513Text_WAIT_BITS_must_be_at_least_11 wait_rule ();
 end endgenerate
 
-myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC)) tela (
+myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO), .HIST_LINES(HIST_LINES)) tela (
 	.clk(clk), .rst(rst), .toma(toma), .dado(dado), .valeu(valeu),
 	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel));
 
@@ -117,29 +131,30 @@ end endgenerate
 // ----------------------------------------------------------------------------
 // one counter, one step a line: the wait, then {write, slot, quarter} --------
 // ----------------------------------------------------------------------------
-// After the wait (c[WAIT_BITS] = 1), write n = c[10:7] takes 32 slots of four
+// After the wait (c[WB] = 1), write n = c[10:7] takes 32 slots of four
 // quarters: slot 0 the START, 1-27 the bits of {0x72, ACK, register, ACK,
 // value, ACK}, 28 the STOP, 29-31 the bus free. The counter stops at write 11.
 
 reg              hs_d = 1'b1;
-reg [WAIT_BITS:0] c   = 0;
+reg       [WB:0] c    = 0;
 wire       [3:0] n    = c[10:7];
 wire       [4:0] s    = c[6:2];
 wire       [1:0] q    = c[1:0];
-wire             fim  = c[WAIT_BITS] & (n == NREGS);
+wire             fim  = c[WB] & (n == NREGS);
 wire      [15:0] rv   = cfg(n);
 wire      [26:0] bits = {8'h72, 1'b1, rv[15:8], 1'b1, rv[7:0], 1'b1};   // 1 = released
 
 always @ (posedge clk) begin
 	hs_d <= hs;
 	if (rst)                c <= 0;
-	else if (hs_d & ~hs & ~fim) c <= c + 1'b1;   // the start of each sync pulse: once a line
+	else if (hs_d & ~hs & ~fim) c <= c + 1'b1;   // hs falls: once a line, at the start of a
+	                                             // negative pulse or the end of a positive one
 end
 
 reg scl_r = 1'b1, sda_r = 1'b1;             // 1 = released, 0 = pulled low
 
 always @ (posedge clk)
-	if (~c[WAIT_BITS] | fim) {scl_r, sda_r} <= 2'b11;
+	if (~c[WB] | fim)        {scl_r, sda_r} <= 2'b11;
 	else if (s == 5'd0)      {scl_r, sda_r} <= {~q[1], q == 2'd0};           // START: SDA falls, SCL high
 	else if (s <= 5'd27)     {scl_r, sda_r} <= {q[1] ^ q[0], bits[5'd27 - s]};   // SDA set, SCL high in q1-q2
 	else if (s == 5'd28)     {scl_r, sda_r} <= {q != 2'd0, q[1]};            // STOP: SDA rises, SCL high
