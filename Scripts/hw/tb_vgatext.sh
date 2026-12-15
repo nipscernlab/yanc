@@ -5,8 +5,8 @@
 # (SKEW 1), at 640x480 on the SAPHO's clock (LINK_SYNC 1), and at 800x600 on
 # the SAPHO's clock with three lines of history (#232: the dark lines below
 # the text, -126 and -125). Needs iverilog only. Exit status 1 on any
-# mismatch. About 3 minutes a run at 640x480 (measured before #232); the
-# 800x600 run is longer.
+# mismatch. One width, the three runs: 2.5 minutes under Icarus
+# (2026-12-15, the lab PC).
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 TMP=$(mktemp -d)
