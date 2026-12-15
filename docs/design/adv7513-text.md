@@ -222,3 +222,19 @@ longer passed, rightly: it is legal I2C.
 - An unplug and replug of the monitor after the set-up (0xD6 should keep
   the registers).
 - The reset key: the screen clears and the writes are made again.
+
+## 6. Modes (GitHub issue #232, 2026-12-15)
+
+The block passes `RESOLUCAO` and `HIST_LINES` to its `myVGAText`
+([vga-text.md](vga-text.md), section 6). The wait before the writes is the
+mode's, from Dênis's version of 2026-12-08: 2^13 lines at 480 and 600,
+2^14 at 768, 960 and 1024, that is 260, 216, 339, 273 and 256 ms at each
+mode's pixel clock (the line lengths of the VESA table over 25.175, 40, 65,
+108 and 108 MHz; the chip needs 200 ms). `WAIT_BITS` stays a parameter, 0
+for the mode's own, because the testbench lowers it. The I2C still takes
+one step a line, on the falling edge of `hs`: the start of a negative pulse
+or the end of a positive one, once a line in either polarity. The chip
+passes the syncs through with their polarity (0x17 left at its default).
+Simulated at 640 x 480, 800 x 600, 1024 x 768 (with the mode's own wait)
+and 1280 x 1024 under Verilator; his version ran on the DE10-Nano from
+640 x 480 to 1280 x 960 by his account; this block has not run on a board.

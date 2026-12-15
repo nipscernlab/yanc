@@ -2,7 +2,8 @@
 
 Status: implemented 2026-10-20 (`SAPHO/myVGAText.v`, `Scripts/hw/tb_vgatext.v`,
 `Scripts/gen_vga_font.py`, regress pass `VGATEXT`); for v9.1; checked on the
-board by Dênis in his keyboard + VGA example (Luciano, 2026-10-27). Marks: **fact** (read in code or measured), **deduced** (to be
+board by Dênis in his keyboard + VGA example (Luciano, 2026-10-27); the
+modes and the history added 2026-12-15 (GitHub issue #232, section 6). Marks: **fact** (read in code or measured), **deduced** (to be
 checked), **decided** (Luciano).
 
 ## 1. Where it comes from
@@ -164,7 +165,7 @@ everything you suggested"; what was left for later is in GitHub issue #4):
     and accepting decimals up to 255 at 8 bits (a change to C± for one
     peripheral).
 
-## 3. Specification (approved 2026-10-20, as implemented)
+## 3. Specification (approved 2026-10-20, as implemented; section 6 adds the modes and -126, -125)
 
 **Parameter.** `NUBITS` (32): width of the word `toma` sends (at least 8).
 The timing is fixed: 640x480 at 60 Hz, the clock is the 25 MHz pixel clock.
@@ -264,3 +265,88 @@ bits writing text. Board check on the DE2-115 with Dênis.
 Written: docs/peripherals.md, section "Screen: `myVGAText`"; v9.1: the code
 table shared with the keyboard (section "Character codes"), reset, the
 inverted `VGA_CLK`.
+
+## 6. Modes and history (GitHub issue #232, 2026-12-15)
+
+**Where it comes from (fact).** Dênis's version of 2026-12-08 (Gestao vault,
+`Alunos/Denis/2026-12-08_myvga-saidas-historico/`, not copied here): the
+resolution as a parameter with the VESA DMT table of five modes, COLS and
+ROWS and every width taken from the mode, the dark lines of 800 x 600, and
+a variant with `HIST_LINES` lines of history in the same ring and a
+register `back`, scrolled by -96 and -95. By his account it ran on the
+DE2-115 (VGA) and the DE10-Nano (HDMI) from 640 x 480 to 1280 x 960. His
+three files elaborate in Icarus at the five modes with no warning (checked
+2026-12-15); they were not simulated or fitted here.
+
+**Decided** (Luciano: 2026-11-28 for the first; the rest with the plan of
+#232, 2026-12-15):
+
+- One clock, the pixel clock of the mode from the board's PLL; no change of
+  mode at run time; the block builds only its mode's circuit.
+- The outputs stay logic (`hs`, `vs`, `ativo`, `pixel`). His version drove
+  the DE2-115's converter pins from inside the block, and `myADV7513Text`
+  then had to take the 24 bits apart again.
+- `RESOLUCAO` defaults to 480, so every current user is unchanged (his had
+  no default).
+- Scrolling takes -126 (back) and -125 (forward), in the range kept for
+  screen commands; -96 and -95 are the keyboard's special keys.
+- Any word other than -126 and -125 brings the picture back to the end of
+  the text. In his version a new line moved a scrolled-back picture along,
+  and at the deepest scroll the picture's top line was the one a scroll
+  clears (both deduced from his code, not run).
+
+**What changed against his version, and why (fact, in the code).**
+
+- The memory address of the scan is no longer `((cy + top) mod ROWS) * COLS
+  + cx`, one adder, compare, subtracter, multiplier by a constant and adder
+  before the RAM in every pixel; a register holds the address of the line
+  the scan shows, loaded with the picture's top at the end of the frame and
+  stepped by COLS every 16 pixel lines, and the address is that register
+  plus the column. The history costs nothing in that path: the scrolled
+  top is only the value loaded at the end of the frame. A scroll or a clear
+  shows from the next frame instead of from the next pixel line. That this
+  was the critical path at 65 and 108 MHz is deduced; it has not been
+  measured.
+- The cursor keeps the address of its line, so a character is written at
+  that address plus its column, with no multiply; only -127 multiplies, in
+  the cycle of its line word. The underline compares the scan's line
+  address with the cursor's and the column with the column.
+- The read address is no longer held at 0 in the blanking (v9.1, section 4):
+  there the column passes COLS and the address may pass the end of the
+  memory, and what is read is never shown, because the pixel is 0 outside
+  the window. The testbench checks the address in the visible window.
+- The dark lines of 800 x 600: one more compare at the head of the pixel
+  pipeline, delayed with the other scan signals, instead of a register and
+  a generate on the outputs.
+- His `MAX_MEM` limit (written as a value to be rethought) is gone; the
+  memory per mode and per line of history is in docs/peripherals.md.
+- Not done: decoding the word before the input register, item 4 of the
+  plan. With `LINK_SYNC` = 1 the word comes straight from the SAPHO's ALU
+  (`toma_dado` is `ula_out` when the links are LKSYNC only), so the decode
+  would join the SAPHO's longest path again, which section 4 and GitHub
+  issue #6 took it out of.
+
+**What was checked (fact, 2026-12-15).**
+
+- At 640 x 480 the block against the one before #232 (main at e497f133),
+  under Verilator: the same random words to both, `valeu` compared every
+  cycle, `hs`, `vs`, `ativo` and `pixel` every cycle of the two frames after
+  each burst of 400 words, the screen memory and the cursor after each:
+  eight runs (8 and 32 bits, `LINK_SYNC` 0 and 1, four seeds), about 5,400
+  words and 15 million cycles each, with scrolls in 10 or 11 of the 12
+  bursts: no difference. A copy with the scan's line step left out was
+  caught at once.
+- `Scripts/hw/tb_vgatext.v`, made general (the mode's timing from its own
+  table, apart from the block's), under Verilator at 480, 600, 768, 960 and
+  1024, with and without history: all pass but the cases with `SKEW` = 1,
+  where the word right after a reset waits one cycle less than the bench
+  asks; the bench as it was, on the block before #232, does the same under
+  Verilator, so that is Verilator's scheduling of the bench's delays, not
+  the block. Under Icarus, as `Scripts/hw/tb_vgatext.sh` runs it: see the
+  pull request.
+- Three copies broken on purpose were caught: the dark lines not dark, the
+  history scrolling past `HIST_LINES`, -126 and -125 bringing the picture
+  back to the end.
+
+**Not done.** A fit in every mode (size, Fmax, against his version) and the
+board test, with Dênis, on the DE10-Nano.

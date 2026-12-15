@@ -9,6 +9,22 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The text screens take five VESA modes and a history (#232).**
+  `myVGAText` and `myADV7513Text` have `RESOLUCAO` (480, 600, 768, 960 or
+  1024: 640 x 480 to 1280 x 1024, 80 x 30 to 160 x 64 characters; 480 when
+  not given, so current users are unchanged) and `HIST_LINES` (0): the lines
+  that left the top of the screen are kept, -126 shows one line further
+  back and -125 one line forward, and any other word brings the picture
+  back to the end of the text. The modes, the dark lines of 800 x 600, the
+  history and the HDMI wait per mode are Dênis Magno's (2026-12-08), taken
+  in with the outputs left as logic and the scroll codes moved into the
+  range kept for screen commands. The scan no longer multiplies a line by
+  the columns for every pixel: it steps the memory address of its line, and
+  the cursor keeps the address of its own, so a character is written with
+  no multiply; at 640 x 480 the picture is the same as before, cycle by
+  cycle. A scroll shows from the next frame. Simulated in every mode, not
+  yet fitted or run on a board. docs/peripherals.md,
+  docs/design/vga-text.md section 6.
 - **The random differential test runs `TOM` and `CAD` (#222).** The ISS and
   `Scripts/iss/tb_iss.v` model the same partner on every link: on a `TOM`
   link it takes each word offered, on a `CAD` link it offers word after word,
