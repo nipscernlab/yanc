@@ -87,6 +87,11 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: array '<name>' has <n> positions and the list between braces reaches position <n>.
 - Error on line <n>: array '<name>' has one dimension; braces inside the list only mark the rows of a 2D array.
 - Error on line <n>: in array '<name>', inner braces mark the rows of a 2D array: every row between braces, or none, each with up to <n> values.
+- Error on line <n>: static and const go only in front of an array in C±, and '<name>' is a plain variable.
+- Error on line <n>: const array '<name>' is never written, so it needs its values between braces or from a file.
+- Error on line <n>: const array '<name>' can't take a Dirac expression, which writes into it.
+- Error on line <n>: array '<name>' is const and can't be written.
+- Error on line <n>: local array '<name>' gets its values only once, when the memory is loaded, but with neither static nor const it lives only during the call and shares the memory with other functions' arrays. Put static in front (keeps what the function writes, from one call to the next) or const (only read).
 - Error on line <n>: a return value in a void function? You tripping!
 - Error in function <name>: some path gets to the end without a return, and then it'd run straight into the next function. Put a return at the end.
 - Error on line <n>: where's the function return value?
@@ -153,6 +158,7 @@ value. What the common ones mean and how to get past them is in
 - Info on line <n>: '<name>' is read at one spot and written at another, so the result takes a detour through the temporary area (<n> words).
 - Info on line <n>: the product in the middle of the chain goes to the temporary area (<n> words), or it'd be computed all over again for every element.
 - Info: the Dirac temporary area (\_\_dirac\_tmp) takes <n> words of data memory. To save them: write the result to an array that isn't on the right-hand side, or compute the middle product into an array of your own, on a line before. Who used it:
+- Info: the local arrays with neither static nor const share <n> words of data memory (\_\_ovl); each on its own would take <n>.
 - Info on line <n>: #TOAQUI marker registered (drives the cheguei pin)
 - Info: interruption directive found at line <n>
 - Info: <n> assembly instructions generated
@@ -311,6 +317,9 @@ value. What the common ones mean and how to get past them is in
 - Error: where the heck is the file <name>?
 - Error: couldn't open the file '<name>' for the life of me!!
 - Error: couldn't create the file <name>/app\_log.txt.
+- Error in the #arrayo of '<name>': '<name>' is not an array declared before it.
+- Error in the #arrayo of '<name>': words <n> to <n> run past the end of '<name>', which has <n>.
+- Error in the #arrayo of '<name>': that name was already declared.
 - Error on line <n>: '<name>' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.
 - Error: the constant '<name>' is not a number.
 - Error: the constant <name> does not fit the processor's float (NBMANT <n>, NBEXPO <n>): its exponent is past the maximum.

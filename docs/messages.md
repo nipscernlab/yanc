@@ -58,6 +58,13 @@ operators, exceptions, variadic functions (see
   is the directive less one, and `#NUIOIN 0` leaves no port for an `INN`.
 - **`you're N lines short in file '...'`** (asmcomp): an array initialised
   from a file has more elements than the file has lines.
+- **`local array 'buf' gets its values only once, ... Put static in front
+  ... or const`**: a local array of a function other than `main` lives only
+  during the call, in words other functions reuse (GitHub issue #234), so
+  its values need `static` (kept between calls) or `const` (only read); see
+  [Variables and arrays](language-cmm.md#variables-and-arrays).
+- **`array 'tab' is const and can't be written`**: a `const` array is only
+  read.
 - **`floating-point setup doesn't add up`** (asmcomp): a program with float
   needs `#NUBITS` equal to `#NBMANT + #NBEXPO + 1`. A program without float
   never sees it; with float on a narrow word, give the format too
@@ -78,9 +85,10 @@ operators, exceptions, variadic functions (see
   waveform`**: its writes left the program, and it takes no data word. To see
   it in the waveform anyway, `#WAVE b` keeps it (see
   [Directives](directives.md#waveform)).
-- **`local array 'table' is initialized from file ... only once`**: a local
-  array loaded from a file keeps, between calls, what the function wrote in
-  it.
+- **`local array 'table' is initialized from file ... only once`** (or
+  `gets the values between braces only once`): a local array of `main` gets
+  its values once, when the memory is loaded, and a reset does not bring
+  them back.
 - **`out() sends an integer word; this float is output as its raw bit
   pattern`** (C++): write `out(p, (int)x)`.
 - **`'x' asks for 64 bits, but a YANC word has 32`** (C++): `long long` and
@@ -88,6 +96,10 @@ operators, exceptions, variadic functions (see
 
 ## Information worth reading
 
+- **`the local arrays with neither static nor const share N words of data
+  memory (__ovl); each on its own would take M`**: the local arrays of
+  functions that never run at the same time take the same words (GitHub
+  issue #234).
 - **`constant 0.1 on line N approximated to 0.099999994039535522 (error =
   -5.96e-09)`**: the nearest value the float format holds, and how far it is.
 - **`ULA resource -> ...`** (asmcomp): each piece of the arithmetic unit the
