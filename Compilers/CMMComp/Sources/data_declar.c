@@ -156,8 +156,9 @@ static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname, int init)
 // `#arrayd <name> <type> <size> <n> <values>` line (asmcomp), as a file does
 // through `#arrays`: no instruction stores them, and the words not given are
 // zero, as in C. Like a file, they are loaded with the memory, once: a local
-// array keeps what the function wrote into it from one call to the next, and
-// a reset does not bring the values back.
+// array with values is main's, static or const (arr_qual), keeps what the
+// function wrote into it from one call to the next, and a reset does not
+// bring the values back.
 
 typedef struct ini_val { char *txt; int kind, row, col; } ini_val;
 

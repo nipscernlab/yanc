@@ -112,7 +112,9 @@ line; they read lines of any length now.
 Luciano asked (2026-10-20) for the same directive in C±: `int v[4] = {1,
 2, 3};`, which C± did not have, now goes to the `.mif` too, with C±'s file
 semantics (loaded once; a local keeps its values between calls, with a
-warning). Fixture cmm_braces.
+warning). Fixture cmm_braces. Since #234 (2026-12-16) such a local of a
+function other than `main` needs `static` or `const`, and cmm_braces says
+`static` ([local-arrays.md](local-arrays.md)).
 
 ## 4. Tests
 
