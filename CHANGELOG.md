@@ -21,9 +21,13 @@ tags consumed by Aurora.
   range kept for screen commands. The scan no longer multiplies a line by
   the columns for every pixel: it steps the memory address of its line, and
   the cursor keeps the address of its own, so a character is written with
-  no multiply; at 640 x 480 the picture is the same as before, cycle by
-  cycle. A scroll shows from the next frame. Simulated in every mode, not
-  yet fitted or run on a board. docs/peripherals.md,
+  no multiply, and -127 walks to its line one a cycle; at 640 x 480 the
+  picture is the same as before, cycle by cycle. A scroll shows from the
+  next frame. The block alone on the DE10-Nano's Cyclone V: 207 ALMs and
+  174.8 MHz at 640 x 480 (Dênis's 208 and 135.2), 273 ALMs and 152.1 MHz at
+  1280 x 960 with 30 lines of history (his 257 and 90.9, under the 108 MHz
+  the mode needs). Simulated in every mode, not yet run on a board.
+  docs/peripherals.md,
   docs/design/vga-text.md section 6.
 - **The random differential test runs `TOM` and `CAD` (#222).** The ISS and
   `Scripts/iss/tb_iss.v` model the same partner on every link: on a `TOM`

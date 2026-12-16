@@ -38,8 +38,9 @@
 // -125 show them; any other word brings the picture back to the end of the
 // text, as a terminal does. The block takes a word only when it is idle and
 // flips its C bit (`valeu`) only when the word is carried out (1 cycle for a
-// character, COLS for a scroll, (ROWS + HIST_LINES) x COLS for a clear, and
-// one more for the register the word comes in through), so the SAPHO waits
+// character, COLS for a scroll, (ROWS + HIST_LINES) x COLS for a clear, l
+// for the line word of -127, and one more for the register the word comes
+// in through), so the SAPHO waits
 // in `toma` meanwhile and nothing is lost.
 // Reset clears the screen too, and the block's C takes the program's T, so a
 // reset of this block alone does not take a stale word for a new one.
@@ -131,13 +132,16 @@ localparam RW = $clog2(ROWS);               // a screen line
 localparam AW = $clog2(CELLS);              // a memory address
 localparam BW = (HIST_LINES > 0) ? $clog2(HIST_LINES + 1) : 1;   // the scroll back
 
-// one line on in the ring: the address a + COLS, back to the start past the end
-function [AW-1:0] down; input [AW-1:0] a; reg [AW:0] s;
-	begin s = a + COLS; down = (s >= CELLS) ? s - CELLS : s[AW-1:0]; end
+// one line on in the ring, from the address of a line's start: a + COLS, or
+// the first line after the last one (a compare with a constant, not with a
+// sum, #232)
+localparam [AW-1:0] LAST = CELLS - COLS;    // the address of the ring's last line
+function [AW-1:0] down; input [AW-1:0] a;
+	begin down = (a == LAST) ? {AW{1'b0}} : a + COLS; end
 endfunction
 // one line back in the ring
 function [AW-1:0] up; input [AW-1:0] a;
-	begin up = (a >= COLS) ? a - COLS : a + (CELLS - COLS); end
+	begin up = (a == {AW{1'b0}}) ? LAST : a - COLS; end
 endfunction
 
 // ----------------------------------------------------------------------------
@@ -168,9 +172,9 @@ wire [CW-1:0] cx   = hc[CW+2:3];            // the cell's column, 0 to COLS-1 wh
 // ----------------------------------------------------------------------------
 // the cursor, the ring, and the screen memory ----------------------------------
 // ----------------------------------------------------------------------------
-// Addresses only step by one line, so no line number is multiplied by COLS
-// in the scan or for a character (#232): the scan keeps the address of the
-// line it shows, the cursor the address of its line.
+// Addresses only step by one line, so no line number is ever multiplied by
+// COLS (#232): the scan keeps the address of the line it shows, the cursor
+// the address of its line, and -127 walks down to its line one a cycle.
 
 reg [RW-1:0] crow;                          // cursor, screen line 0 to ROWS-1
 reg [CW-1:0] ccol;                          // cursor, column 0 to COLS-1
@@ -610,13 +614,17 @@ end
 // the link and the words --------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-localparam IDLE = 1'b0, FILL = 1'b1;        // FILL: writing spaces (clear or scroll); two states, one bit (#182)
+localparam [1:0] IDLE = 2'd0,
+                 FILL = 2'd1,               // writing spaces: a clear or the line a scroll frees
+                 WALK = 2'd2;               // -127: the cursor's line address, one line a cycle
 
-reg          state;
+reg [1:0]    state;
 reg          c;                             // the block's C bit
 reg [1:0]    pend;                          // -127's arguments: 1 = the line next, 2 = the column next
-reg [RW-1:0] arg_l;
-reg [AW-1:0] fpos, fend;                    // FILL: the next address, the last one
+reg [RW-1:0] walk;                          // WALK: the lines still to go
+reg [AW-1:0] fpos;                          // FILL: the next address
+reg [CW-1:0] fcol;                          // FILL of a line: its column
+reg          fclr;                          // FILL: the whole memory (reset, clear), not one line
 reg          fword;                         // FILL: a word asked for it (not the reset)
 
 assign valeu = c;
@@ -663,7 +671,8 @@ task next_line;
 			taddr <= down(taddr);               // the line after the last one enters, cleared
 			vaddr <= down(taddr);
 			fpos  <= nline;
-			fend  <= nline + (COLS - 1);
+			fcol  <= {CW{1'b0}};
+			fclr  <= 1'b0;
 			fword <= 1'b1;
 			state <= FILL;
 		end else begin
@@ -673,42 +682,51 @@ task next_line;
 	end
 endtask
 
+// a character and a backspace write through one adder: the line's address
+// plus the column, the cursor's or the one before it
+wire [CW-1:0] wcol = (w == 8) ? ccol - 1'b1 : ccol;
+wire [AW-1:0] wpos = lbase + wcol;
+
 always @ (posedge clk) begin
 	we <= 1'b0;
 	if (rst) begin
 		crow <= {RW{1'b0}}; ccol <= {CW{1'b0}}; pend <= 2'd0; c <= t_in;
 		lbase <= {AW{1'b0}}; taddr <= {AW{1'b0}}; vaddr <= {AW{1'b0}}; back <= {BW{1'b0}};
-		fpos <= {AW{1'b0}}; fend <= CELLS - 1; fword <= 1'b0; state <= FILL;   // reset clears the memory
+		fpos <= {AW{1'b0}}; fclr <= 1'b1; fword <= 1'b0; state <= FILL;   // reset clears the memory
 	end else if (state == FILL) begin
 		we    <= 1'b1;
 		waddr <= fpos;
 		wdata <= 7'd32;
-		if (fpos == fend) begin
+		if (fclr ? (fpos == CELLS - 1) : (fcol == COLS - 1)) begin
 			state <= IDLE;
 			if (fword) c <= ~c;                 // the word that asked for it is done; after reset
 			                                    // a word offered meanwhile waits for IDLE
 		end
 		fpos <= fpos + 1'b1;
+		fcol <= fcol + 1'b1;
+	end else if (state == WALK) begin           // -127's line: one line down a cycle from the top
+		lbase <= nline;
+		walk  <= walk - 1'b1;
+		if (walk == 1) begin state <= IDLE; c <= ~c; end
 	end else if (new_word) begin                // IDLE, a word offered
 		if (HIST_LINES == 0 || (w != BACK && w != FORTH)) begin
 			back  <= {BW{1'b0}};                // any other word: the picture back at the end of the text
 			vaddr <= taddr;                     // (next_line below may move both on)
 		end
-		if (pend == 2'd1) begin                 // -127's line: its address, (taddr + l*COLS) mod CELLS
-			arg_l <= (w < ROWS) ? w[RW-1:0] : {RW{1'b0}};
-			lbase <= (w < ROWS) ? ((taddr + w[RW-1:0] * COLS >= CELLS) ? taddr + w[RW-1:0] * COLS - CELLS
-			                                                            : taddr + w[RW-1:0] * COLS)
-			                    : taddr;
+		if (pend == 2'd1) begin                 // -127's line: from the text's top, l lines down,
+			crow  <= (w < ROWS) ? w[RW-1:0] : {RW{1'b0}};       // with no multiply (#232)
+			walk  <= (w < ROWS) ? w[RW-1:0] : {RW{1'b0}};
+			lbase <= taddr;
 			pend  <= 2'd2;
-			c     <= ~c;
+			if (w == 0 || w >= ROWS) c <= ~c;   // line 0: done now
+			else state <= WALK;
 		end else if (pend == 2'd2) begin        // -127's column
-			crow  <= arg_l;
 			ccol  <= (w < COLS) ? w[CW-1:0] : {CW{1'b0}};
 			pend  <= 2'd0;
 			c     <= ~c;
 		end else if (w >= 32 && w <= 126) begin // a character
 			we    <= 1'b1;
-			waddr <= lbase + ccol;
+			waddr <= wpos;
 			wdata <= w[6:0];
 			if (ccol == COLS - 1) next_line;
 			else begin ccol <= ccol + 1'b1; c <= ~c; end
@@ -718,7 +736,7 @@ always @ (posedge clk) begin
 			if (ccol != {CW{1'b0}}) begin
 				ccol  <= ccol - 1'b1;
 				we    <= 1'b1;
-				waddr <= lbase + ccol - 1'b1;
+				waddr <= wpos;
 				wdata <= 7'd32;
 			end
 			c <= ~c;
@@ -728,7 +746,7 @@ always @ (posedge clk) begin
 		end else if (w == CLEAR) begin          // clear
 			crow <= {RW{1'b0}}; ccol <= {CW{1'b0}};
 			lbase <= {AW{1'b0}}; taddr <= {AW{1'b0}}; vaddr <= {AW{1'b0}};
-			fpos <= {AW{1'b0}}; fend <= CELLS - 1; fword <= 1'b1; state <= FILL;
+			fpos <= {AW{1'b0}}; fclr <= 1'b1; fword <= 1'b1; state <= FILL;
 		end else if (w == CURSOR) begin         // cursor: the line and the column come next
 			pend <= 2'd1;
 			c    <= ~c;

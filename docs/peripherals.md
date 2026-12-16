@@ -211,8 +211,9 @@ A new line from the last line **scrolls** the screen up: the text moves one
 line up and the last line comes out blank. The block takes a word only when
 it can carry it out, and answers the `toma` only when it is done: one cycle
 for a character, one line of columns for a scroll (80 at 640 x 480), the
-whole memory for a clear (2,400 cycles at 640 x 480 without history), and
-one more for the register the word comes in through. The program never
+whole memory for a clear (2,400 cycles at 640 x 480 without history), one
+a line for the line of -127, and one more for the register the word comes
+in through. The program never
 waits on a port of its own, and no character is lost while the screen
 clears.
 
@@ -328,7 +329,10 @@ before `LINK_SYNC` and #182; at its default `LINK_SYNC` adds two registers
 to each block, #182 changed the keyboard's filter and put `myVGAText`'s
 two states in one bit, and #232 gave the screen its modes and history and
 made the scan step its memory address a line at a time instead of
-multiplying the line by 80 (none of this measured yet).
+multiplying the line by 80. The block alone after #232, on the DE10-Nano's
+Cyclone V (Quartus 23.1, `NUBITS` 32): 207 ALMs and 174.8 MHz at 640 x 480,
+273 ALMs and 152.1 MHz at 1280 x 960 with 30 lines of history
+([design/vga-text.md](design/vga-text.md), section 6).
 
 **Why the word goes through a register.** The SAPHO puts the `toma` word
 straight out of its ALU. Decoded in the same cycle, the SAPHO's longest path

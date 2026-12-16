@@ -308,9 +308,16 @@ three files elaborate in Icarus at the five modes with no warning (checked
   was the critical path at 65 and 108 MHz is deduced; it has not been
   measured.
 - The cursor keeps the address of its line, so a character is written at
-  that address plus its column, with no multiply; only -127 multiplies, in
-  the cycle of its line word. The underline compares the scan's line
+  that address plus its column, with no multiply, through one adder shared
+  with the backspace. -127 walks from the text's top down to its line, one
+  line a cycle (up to ROWS - 1 cycles more for that word), instead of
+  multiplying the line by COLS. The underline compares the scan's line
   address with the cursor's and the column with the column.
+- Every step of a line address is from a line's start, so the wrap at the
+  end of the ring is a compare of the address with the last line's, a
+  constant, not of the sum with the memory's size followed by a subtract.
+- The end of a scroll's fill is a column counter, not a compare with a
+  register holding the last address.
 - The read address is no longer held at 0 in the blanking (v9.1, section 4):
   there the column passes COLS and the address may pass the end of the
   memory, and what is read is never shown, because the pixel is 0 outside
@@ -335,7 +342,9 @@ three files elaborate in Icarus at the five modes with no warning (checked
   eight runs (8 and 32 bits, `LINK_SYNC` 0 and 1, four seeds), about 5,400
   words and 15 million cycles each, with scrolls in 10 or 11 of the 12
   bursts: no difference. A copy with the scan's line step left out was
-  caught at once.
+  caught at once. The same eight runs again on the final form, where -127
+  takes more cycles and `valeu` was therefore not compared: no difference
+  in the picture or the memory.
 - `Scripts/hw/tb_vgatext.v`, made general (the mode's timing from its own
   table, apart from the block's), under Verilator at 480, 600, 768, 960 and
   1024, with and without history: all pass but the cases with `SKEW` = 1,
@@ -348,5 +357,27 @@ three files elaborate in Icarus at the five modes with no warning (checked
   history scrolling past `HIST_LINES`, -126 and -125 bringing the picture
   back to the end.
 
-**Not done.** A fit in every mode (size, Fmax, against his version) and the
-board test, with Dênis, on the DE10-Nano.
+**Fitted (fact, 2026-12-15).** Quartus Prime Lite 23.1std.1, 5CSEBA6U23I7,
+`myVGAText` alone as in adv7513-text.md section 4 (virtual pins, `NUBITS`
+32, the clock asked at 500 MHz, high-performance effort); Fmax the worst
+of the slow models; one seed unless said.
+
+| block | mode | ALMs | registers | M10K | Fmax |
+|---|---|---|---|---|---|
+| before #232 (e497f133) | 480 | 195 | 153 | 6 | 151.4 MHz |
+| Dênis | 480 | 208 | 155 | 6 | 135.2 MHz |
+| this one | 480 | 207 | 179 | 6 | 174.8 MHz |
+| Dênis | 960 | 233 | 167 | 11 | 132.3 / 123.9 / 128.2 MHz (seeds 1-3) |
+| Dênis, `HIST_LINES` 30 | 960 | 257 | 175 | 16 | 90.9 MHz |
+| this one, `HIST_LINES` 30 | 960 | 273 | 205 | 16 | 152.1 MHz |
+
+At 960 (and 1024) the pixel clock is 108 MHz: Dênis's history version is
+below it in that seed, this one has 44 MHz of margin. The first form of
+this block, with the multiply in -127, the wrap by a sum and the `fend`
+register, took 246 ALMs at 480 (161.7 MHz) and 316 at 960 with history
+(148.0 MHz); at 960 without history 256 to 259 ALMs and 138.6 / 146.4 /
+149.0 MHz in three seeds, which this form was not fitted again for. The
+registers are 24 to 30 more than his: the four line addresses (scan,
+cursor, text top, picture top) against his one line number.
+
+**Not done.** The board test, with Dênis, on the DE10-Nano.
