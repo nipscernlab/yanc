@@ -68,7 +68,12 @@ from tables the compilers write beside it, and asmcomp completes them.
                 variable (in C++ also an STI or ISI, a store through a
                 pointer or a reference): a signal tied to the wrong word, a
                 #SHARE group followed wrongly or a name mixed up with
-                another's shows;
+                another's shows; with --wave-arrays, an element of an int
+                or float array changes only in a cycle whose instruction
+                stores into that array (isa.tsv's memory column w or
+                base_w: STI, SET_V, STI_V, ...), so an array whose words
+                other functions' arrays share (__ovl, #234) shows only its
+                own writes;
      outputs    where out(p, x) or fout(p, x) writes a variable x (and
                 the instruction before the OUT, or before its F2I, uses x:
                 the source is read before its macros), the waveform's x is
@@ -329,6 +334,25 @@ def isa_io():
     return _io
 
 
+_stores = None
+
+
+def isa_stores():
+    """the mnemonics isa.tsv marks as writing a data word through their
+    operand: SET, STI, SET_V, STI_V, ... (memory column w or base_w)"""
+    global _stores
+    if _stores is None:
+        _stores = set()
+        path = os.path.join(HERE, "..", "Compilers", "common", "isa.tsv")
+        for ln in lines(path):
+            p = ln.split("\t")
+            if ln.startswith("#") or len(p) < 8:
+                continue
+            if p[5] in ("w", "base_w"):
+                _stores.add(p[0])
+    return _stores
+
+
 def check_rules(prog):
     bad = prog.violations()
     if bad:
@@ -411,12 +435,23 @@ def check_vcd(prog, path):
             sig = f"me{t}_f_global_v_{v}_e_" if f == "global" else f"me{t}_f_{f}_v_{v}_e_"
             mirror_of[sig] = (v if f == "global" else f"{f}_{v}", t == "2")
 
+    # with --wave-arrays, the signal of each element of an int or float
+    # array: <prefix><element, 4 digits> (asmcomp's simulacao.c and hdl.c)
+    elem_of = {}
+    for ln in prog.variables:
+        p = ln.split()
+        if len(p) == 4 and p[2] in ("1", "2") and p[3].isdigit():
+            f, v, t, size = p
+            pre = f"arr_me{t}_f_global_v_{v}_e_" if f == "global" else f"arr_me{t}_f_{f}_v_{v}_e_"
+            for j in range(int(size)):
+                elem_of[f"{pre}{j:04d}"] = (v if f == "global" else f"{f}_{v}", j)
+
     # C++ writes a variable through a pointer or a reference too (cin >> x
     # passes &x), with a store whose address is on the stack: it is not
     # tied to a name, so there it counts as a write of any variable
     indirect = ("STI", "ISI") if prog.lang == "C++" else ()
 
-    ids, mirror, outsig, clk = {}, {}, {}, None
+    ids, mirror, elem, outsig, clk = {}, {}, {}, {}, None
     with open(path, encoding="utf-8", errors="replace") as fh:
         for ln in fh:
             if ln.startswith("$var"):
@@ -428,6 +463,8 @@ def check_vcd(prog, path):
                     clk = p[3]
                 elif name in mirror_of:
                     mirror[p[3]] = mirror_of[name]
+                elif name in elem_of:
+                    elem[p[3]] = elem_of[name]
                 elif re.fullmatch(r"out_sig_\d+", name):
                     outsig[int(name[8:])] = p[3]
             elif ln.startswith("$enddefinitions"):
@@ -465,13 +502,13 @@ def check_vcd(prog, path):
                     outs[a] = (int(ins[1]), sig, m.group(1) == "fout" or prog.trad[a - 1].split()[0] in ("F2I", "F2I_M"))
                     break
 
-        val, seen, changed = {}, set(), set()
+        val, seen, changed, echanged = {}, set(), set(), set()
         pending, period, rises = [], None, []
-        tracks = writes = outputs = 0
+        tracks = writes = outputs = stores = 0
         t = None
 
         def settle(now):                           # the state after time t, before time now
-            nonlocal tracks, writes, outputs
+            nonlocal tracks, writes, outputs, stores
             a, s = val.get("valr2"), val.get("linetabs")
             if a is not None and s is not None and a < prog.num_ins:
                 tracks += 1
@@ -493,6 +530,16 @@ def check_vcd(prog, path):
                     fail(f"at time {t}: the waveform's '{mirror[i][0]}' changes while the "
                          f"instruction is '{' '.join(ins)}' (address {a}), not a SET of it")
             changed.clear()
+            for i in echanged:
+                stores += 1
+                ins = prog.trad[a].split() if a is not None and a < len(prog.trad) else ["?"]
+                if ins[0] in indirect:
+                    continue
+                arr, j = elem[i]
+                if not (ins[0] in isa_stores() and len(ins) > 1 and ins[1] == arr):
+                    fail(f"at time {t}: the waveform's '{arr}[{j}]' changes while the "
+                         f"instruction is '{' '.join(ins)}' (address {a}), not a store into it")
+            echanged.clear()
             if a is not None and a in outs and period is not None:
                 port, sig, trunc = outs[a]
                 if port in outsig and sig in val:
@@ -535,16 +582,16 @@ def check_vcd(prog, path):
                     val[ids[i]] = v
                 else:
                     val[i] = v
-                    if i in mirror:
+                    if i in mirror or i in elem:
                         if i in seen:
-                            changed.add(i)
+                            (changed if i in mirror else echanged).add(i)
                         seen.add(i)
             elif c == "r":
                 x, i = ln[1:].split()
-                if i in mirror:
+                if i in mirror or i in elem:
                     val[i] = float(x)
                     if i in seen:
-                        changed.add(i)
+                        (changed if i in mirror else echanged).add(i)
                     seen.add(i)
             elif c in "01" and ln[1:].strip() == clk:
                 if c == "1" and t is not None:
@@ -556,7 +603,8 @@ def check_vcd(prog, path):
     if tracks == 0:
         fail(f"{path}: no cycle to check")
     print(f"wave_map: the waveform agrees with the program: tracks at {tracks} changes, "
-          f"{writes} writes of a variable, {outputs} outputs of a variable")
+          f"{writes} writes of a variable, {stores} writes of an array element, "
+          f"{outputs} outputs of a variable")
 
 
 def main():

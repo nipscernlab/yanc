@@ -24,7 +24,11 @@ tags consumed by Aurora.
   <size> <base> <offset>`, an array in the words of another, and checks the
   base, the end and the name; `asm_reach` keeps `__ovl` while one of its
   arrays stays. The insertion after `#PRNAME`, which `__dirac_tmp` already
-  did, is one function, `asm_after_prname`. In the tests: `cmm_arr_ovl` (7
+  did, is one function, `asm_after_prname`. In the waveform (`--wave-arrays`) an array
+  in `__ovl` shows only its own writes: its mirror follows the stores into
+  it, and `wave_map.py --vcd` checks that an element of any array changes
+  only when an instruction stores into that array (`cmm_arr_ovl` is
+  compiled with `--wave-arrays` by the regression). In the tests: `cmm_arr_ovl` (7
   words for arrays of 16), `proc_rls`'s `Px` and `K` move into `__ovl`
   (golden.asm, no word saved: they are in one function), and five negative
   fixtures for cmmcomp and three for asmcomp. docs/language-cmm.md.

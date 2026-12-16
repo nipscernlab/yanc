@@ -201,6 +201,8 @@ void instr_ula(char *va, int is_const)
     // INC and P_INC write their word a cycle later, while the next instruction runs (#203)
     if (var_shared(va) && (strcmp(opc_name, "SET") == 0 || strcmp(opc_name, "SET_P") == 0)) sim_store(va, 0);
     if (var_shared(va) && (strcmp(opc_name, "INC") == 0 || strcmp(opc_name, "P_INC") == 0)) sim_store(va, 1);
+    // STI <array>: an #arrayo's mirror follows the stores into it (hdl.c)
+    if (asm_writes_data(opc_name)) sim_store_arr(va);
 
     // write the new instruction
     fprintf(f_instr, "%s%s\n" , itob(opc_idx,NBITS_OPC), itob(var_find(home),nbopr));
@@ -298,7 +300,7 @@ void instr_out(char *va)
 void instr_arr(char *va)
 {
          var_add(va ,0);               // adds the array to the table
-    sim_regi_arr(va, var_find(va)); // registers the array in the simulator (looks up info in prog_log.txt)
+    sim_regi_arr(va, var_find(va), 0); // registers the array in the simulator (looks up info in prog_log.txt)
 }
 
 // #arrayo <name> <type> <size> <base> <offset>: an array with no words of its
@@ -308,7 +310,7 @@ static void instr_arro(char *va, char *base, int off)
 {
     int addr = var_find(base) + off;
     var_alias   (va, addr);
-    sim_regi_arr(va, addr);
+    sim_regi_arr(va, addr, 1);
 }
 
 // LEA <name>: load-effective-address pseudo-instruction
@@ -368,6 +370,8 @@ void instr_oft(char *va)
 {
     // write the new instruction
     fprintf(f_instr, "%s%s\n" , itob(opc_idx,NBITS_OPC), itob(var_find(off_base)+atoi(va),nbopr));
+    // SET_V / STI_V <array> k: an #arrayo's mirror follows the stores into it (hdl.c)
+    if (asm_writes_data(opc_name)) sim_store_arr(off_base);
 
     // also register it in the simulation translator
     char *both = xasprintf("%s %s", off_base, va);

@@ -31,13 +31,20 @@ Processor cmm_arr_ovl
 Sweet: the processor is good to go.
 ## variables
 leaf k 1
+leaf t   1 3
 mid k 1
 mid s 1
 other x 2
+other f   2 5
 other j 1
 twist z 3
 twist z_i 3
+twist w   3 2
+twist w_i 3 2
+count c   1 1
 lut k 1
+lut tab   2 4
+main keep   1 2
 main z 3
 main z_i 3
 lang C+-

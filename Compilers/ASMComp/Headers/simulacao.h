@@ -31,7 +31,11 @@ char *sim_mem    (int addr);                       // the data word at addr (the
 
 // user array operations ------------------------------------------------------
 
-void  sim_regi_arr(char *va, int addr);             // registers an array (addr: its first word)
+void  sim_regi_arr(char *va, int addr, int ovl);    // registers an array (addr: its first word; ovl: an #arrayo)
+void  sim_store_arr(char *va);                      // the next instruction writes an element of the array va
+int   sim_ovl_arr (int i);                          // the array is an #arrayo, followed by its writes
+int   sim_nstore_arr  (int i);                      // how many stores write it
+int   sim_store_at_arr(int i, int k);               // instruction index of the k-th
 char* sim_name_arr(int    i);                       // gets the array name
 int   sim_addr_arr(int    i);                       // gets the array address
 int   sim_type_arr(int    i);                       // gets the array type

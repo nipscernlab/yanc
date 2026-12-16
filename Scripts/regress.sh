@@ -450,7 +450,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
 
         # cmmcomp step ------------------------------------------------------
         msgs="$work_proc/messages.txt"      # what cmmcomp and asmcomp print
-        if ! "$CMMCOMP" -o "$out" "$work_proc/$filename" >"$msgs" 2>&1; then
+        # a test with a wave_arrays.txt has every array element in the
+        # waveform too, so wave_map.py --vcd checks the arrays' writes (#234)
+        wave_flag=(); [ -f "$proc_dir_rel/wave_arrays.txt" ] && wave_flag=(--wave-arrays)
+        if ! "$CMMCOMP" "${wave_flag[@]}" -o "$out" "$work_proc/$filename" >"$msgs" 2>&1; then
             echo "FAIL ($prname): cmmcomp exited non-zero"
             fail=$((fail + 1)); failed_names+=("$prname"); continue
         fi

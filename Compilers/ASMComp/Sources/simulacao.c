@@ -45,9 +45,13 @@ static int      s_count = 0, s_cap = 0;
 typedef struct
 {
     char *name;        // its signals' prefix in the testbench
+    char *raw;         // its name as the .asm spells it
     int   addr;        // address of its first word
     int   type;        // type
     int   size;        // words
+    int   ovl;         // an #arrayo: its words are other arrays' too, so it is followed by its writes
+    int  *st;          // instruction indices of the stores that write it (if ovl)
+    int   nst;         // how many
 } sim_arr;
 static sim_arr *sa;
 static int      s_count_arr = 0, sa_cap = 0;
@@ -186,7 +190,7 @@ void sim_store(char *va, int late)
 
 // checks prog_log.txt to see whether it's an array declared in the .cmm code
 // if so, registers it for display in the simulator
-void sim_regi_arr(char *va, int addr)
+void sim_regi_arr(char *va, int addr, int ovl)
 {
     int   tipo, size;
     int   is_global;
@@ -198,9 +202,13 @@ void sim_regi_arr(char *va, int addr)
         sim_arr *r = &sa[s_count_arr++];
         r->name = is_global ? xasprintf("arr_me%d_f_global_v_%s_e_", tipo, va)
                             : xasprintf("arr_me%d_f_%s_e_", tipo, var_name);
+        r->raw  = xstrdup(va);
         r->addr = addr;
         r->type = tipo;
         r->size = size;
+        r->ovl  = ovl;
+        r->st   = NULL;
+        r->nst  = 0;
         free(var_name);
     }
 }
@@ -235,3 +243,19 @@ int   sim_addr_arr(int i){return sa[i].addr   ;} // returns the array address
 int   sim_type_arr(int i){return sa[i].type   ;} // returns the array type
 int   sim_cont_arr(     ){return s_count_arr  ;} // returns the number of registered arrays
 int   sim_size_arr(int i){return sa[i].size   ;} // returns the array size
+int   sim_ovl_arr (int i){return sa[i].ovl    ;} // returns whether it is an #arrayo (followed by its writes)
+int   sim_nstore_arr  (int i){return sa[i].nst   ;} // returns how many stores write it
+int   sim_store_at_arr(int i, int k){return sa[i].st[k];} // returns the instruction index of the k-th
+
+// the instruction about to be added (sim_n_opc) writes an element of the
+// array va: an #arrayo's mirror follows these, not its addresses, which
+// other functions' arrays share (#234)
+void sim_store_arr(char *va)
+{
+    for (int i = 0; i < s_count_arr; i++) if (sa[i].ovl && strcmp(sa[i].raw, va) == 0)
+    {
+        sa[i].st = xrealloc(sa[i].st, (size_t)(sa[i].nst + 1) * sizeof(int));
+        sa[i].st[sa[i].nst++] = sim_n_opc;
+        return;
+    }
+}

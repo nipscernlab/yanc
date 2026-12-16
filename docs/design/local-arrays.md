@@ -88,11 +88,16 @@ name, so the listing reads as written.
 - **asm_reach** keeps `__ovl` while one of its `#arrayo` lines stays; an
   array that no kept instruction uses leaves, as an `#array` does.
 - **asm_share** pins an `#arrayo` name like any array's.
-- **The waveform.** An array's mirror follows the writes to its addresses,
-  so an array in `__ovl` also shows what another function wrote to the same
-  words. The scalars `asm_share` puts together are followed by the
-  instructions that write them instead; doing the same for arrays is open
-  (section 6).
+- **The waveform** (`--wave-arrays`). An array's mirror followed the writes
+  to its addresses, so an array in `__ovl` would also show what another
+  function wrote to the same words. An `#arrayo`'s mirror also asks for one
+  of the stores into it (`hdl.c`), as the scalars `asm_share` puts together
+  are followed by the SETs that write them: it shows only its own values.
+  `wave_map.py --vcd` checks it: an element of an array changes only in a
+  cycle whose instruction stores into that array. `cmm_arr_ovl` is compiled
+  with `--wave-arrays` by the regression (its `wave_arrays.txt`); with the
+  old mirror, the rule stops at `other_f[0]` changing while `mid` stores
+  `m[0]` into the same word (checked by hand, 2026-12-16).
 
 ## 5. What was measured
 
@@ -115,9 +120,6 @@ name, so the listing reads as written.
 
 ## 6. Open
 
-- **The waveform of an array in `__ovl`** shows the words, whoever wrote
-  them. Following it by the instructions of its own function, as the shared
-  scalars are followed, would show only its values.
 - **C++.** cppcomp keeps its own layout; the same overlay there is a second
   step.
 - **AURORA** colours `static` and `const` only if its C± highlighting lists
