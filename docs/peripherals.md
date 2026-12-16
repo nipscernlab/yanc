@@ -10,7 +10,7 @@ them and wire them to the processor's pins. Each one has a testbench under
 | `myFIFO` | a buffer of words, one clock | `out()` on one side, `in()` on the other |
 | `myDCFIFO` | a buffer of words between two clocks | `out()` on one side, `in()` on the other |
 | `myKeyPS2` | a PS/2 keyboard, characters ready | `cade_sync(k)` |
-| `myVGAText` | a VGA text screen, 80 x 30 characters | `toma_sync(k, w)` |
+| `myVGAText` | a VGA text screen, 80 x 30 to 160 x 64 characters, with an optional history | `toma_sync(k, w)` |
 | `myADV7513Text` | the same text screen through an ADV7513 HDMI transmitter (DVI) | `toma_sync(k, w)` |
 
 ## FIFOs: `myFIFO` and `myDCFIFO`
@@ -67,7 +67,7 @@ any `#NUBITS`:
 | codes | what they are | keyboard | screen |
 |---|---|---|---|
 | 0 to 127 | ASCII | gives them | draws 32 to 126, obeys 8, 9, 10, ignores the rest |
-| -128 to -97 | screen commands | never gives them | -128 clear, -127 cursor; -126 to -97 kept for later commands, ignored now |
+| -128 to -97 | screen commands | never gives them | -128 clear, -127 cursor, -126 and -125 the history; -124 to -97 kept for later commands, ignored now |
 | -96 to -1 | the keyboard's special keys | none yet (arrows, F-keys... later) | always ignored |
 
 A code the screen ignores costs the program one `toma` and nothing else,
@@ -183,9 +183,10 @@ queue, frames whose `ps2_clk` rings at every edge, Ctrl with both Ctrl keys,
 
 ## Screen: `myVGAText`
 
-A VGA text screen written with `toma()`: 640 x 480 at 60 Hz, 80 columns by
-30 lines of 8 x 16 characters, white on black, with a blinking underline
-cursor. The program sends one word at a time, and the block shows it.
+A VGA text screen written with `toma()`: characters of 8 x 16 pixels, white
+on black, with a blinking underline cursor, at the resolution chosen by the
+parameter `RESOLUCAO` (640 x 480, 80 columns by 30 lines, unless it says
+otherwise). The program sends one word at a time, and the block shows it.
 
 ```c
 toma_sync(1, 'A');        // writes A at the cursor
@@ -196,20 +197,39 @@ toma_sync(1, -128);       // clears the screen (the program waits until it is do
 
 | words | effect |
 |---|---|
-| 32 to 126 | the character, at the cursor; the cursor advances (past column 79, the next line) |
+| 32 to 126 | the character, at the cursor; the cursor advances (past the last column, the next line) |
 | 10 | column 0 of the next line |
 | 8 | the cursor back one column, a space written there; nothing at column 0 |
 | 9 | the next column that is a multiple of 8 |
 | -128 | clear: the whole screen blank, the cursor at line 0, column 0 |
 | -127, line, column | three words: the cursor at that line and column (out of range gives 0) |
-| anything else | ignored: -126 to -97 are kept for later commands, -96 to -1 are the keyboard's special keys ([codes](#character-codes-keyboard-and-screen)) |
+| -126 | the picture one line back into the history (with `HIST_LINES` above 0; ignored otherwise) |
+| -125 | the picture one line forward, up to the end of the text |
+| anything else | ignored: -124 to -97 are kept for later commands, -96 to -1 are the keyboard's special keys ([codes](#character-codes-keyboard-and-screen)) |
 
 A new line from the last line **scrolls** the screen up: the text moves one
 line up and the last line comes out blank. The block takes a word only when
 it can carry it out, and answers the `toma` only when it is done: one cycle
-for a character, 80 for a scroll, 2,400 for a clear, and one more for the
-register the word comes in through. The program never waits
-on a port of its own, and no character is lost while the screen clears.
+for a character, one line of columns for a scroll (80 at 640 x 480), the
+whole memory for a clear (2,400 cycles at 640 x 480 without history), one
+a line for the line of -127, and one more for the register the word comes
+in through. The program never
+waits on a port of its own, and no character is lost while the screen
+clears.
+
+**The history.** With `HIST_LINES` = H, the block keeps the H lines that
+left the top of the screen. -126 shows the picture one line further back,
+up to H lines; -125 one line forward, up to the end of the text. Any other
+word, a character above all, brings the picture back to the end of the
+text, as a terminal does, and is carried out there. The cursor shows where
+its line is in the picture, and is out of sight when the picture is far
+enough back. The keyboard will send -126 and -125 for Page Up and Page
+Down; it does not yet.
+
+```c
+toma_sync(1, -126);       // one line back
+toma_sync(1, -125);       // one line forward
+```
 
 A helper in C++, as the regress program `Tests/VGATEXT/vga_cpp.cpp` does:
 
@@ -222,19 +242,39 @@ void cursor(int linha, int coluna) { toma_sync(1, -127); toma_sync(1, linha); to
 program's `#NUBITS`; at least 8 (the commands fit in 8 bits). `LINK_SYNC`
 (0): 0 puts the program's `toma_k` through two flip-flops of the pixel
 clock, so the processor may be on any clock; 1, the processor on the pixel
-clock, saves two cycles a word.
+clock, saves two cycles a word. `RESOLUCAO` (480): the mode, from the
+table below; the block builds only the circuit of that mode, and it cannot
+change while the system runs. `HIST_LINES` (0): the lines of history; each
+costs one line of the screen memory (7 bits a column) and makes a clear
+that much longer.
+
+| `RESOLUCAO` | picture (VESA, 60 Hz) | pixel clock | text | syncs | screen memory |
+|---|---|---|---|---|---|
+| 480 | 640 x 480 | 25.175 MHz | 80 x 30 | negative | 2,400 x 7 bits |
+| 600 | 800 x 600 | 40 MHz | 100 x 37 | positive | 3,700 x 7 bits |
+| 768 | 1024 x 768 | 65 MHz | 128 x 48 | negative | 6,144 x 7 bits |
+| 960 | 1280 x 960 | 108 MHz | 160 x 60 | positive | 9,600 x 7 bits |
+| 1024 | 1280 x 1024 | 108 MHz | 160 x 64 | positive | 10,240 x 7 bits |
+
+At 800 x 600 the 600 lines hold 37 lines of text and 8 pixel lines more,
+which stay dark. The memory column is without history; with it, add
+`HIST_LINES` x the columns. Dênis Magno wrote the modes and the history
+(2026-12-08, GitHub issue #232) and, by his account, ran them on the
+DE2-115 (VGA) and the DE10-Nano (HDMI) from 640 x 480 to 1280 x 960; this block, which takes his
+modes into the yanc, has been simulated in every mode but not yet run on a
+board.
 
 **Pins.**
 
 | pin | direction | connect to |
 |---|---|---|
-| `clk`, `rst` | in | the 25 MHz pixel clock, reset (active high; reset also clears the screen; the syncs stay at 1 and the screen dark while it is held) |
+| `clk`, `rst` | in | the pixel clock of the mode, reset (active high; reset also clears the screen; the syncs stay inactive and the screen dark while it is held) |
 | `toma` | in | the processor's `toma_k` |
 | `dado` | in | the processor's `toma_dado` |
 | `valeu` | out | the processor's `valeu_k` |
-| `hs`, `vs` | out | the sync pulses, active low |
-| `ativo` | out | 1 in the visible 640 x 480 window |
-| `pixel` | out | 1 = lit |
+| `hs`, `vs` | out | the sync pulses, with the mode's polarity (the table above) |
+| `ativo` | out | 1 in the visible window |
+| `pixel` | out | 1 = lit, 0 outside the window |
 
 **The board.** The outputs are logic, the same on every board; the top of
 each board maps them to its converter. The DE2-115 (8 bits a colour, an
@@ -246,7 +286,7 @@ assign VGA_G = {8{pixel & ativo}};
 assign VGA_B = {8{pixel & ativo}};
 assign VGA_BLANK_N = ativo;
 assign VGA_SYNC_N  = 1'b0;
-assign VGA_CLK     = ~clk;           // the 25 MHz pixel clock, inverted
+assign VGA_CLK     = ~clk;           // the pixel clock, inverted
 assign VGA_HS = hs;
 assign VGA_VS = vs;
 ```
@@ -254,8 +294,8 @@ assign VGA_VS = vs;
 The converter latches the colour on the rising edge of `VGA_CLK`. The
 block's outputs change on the rising edge of `clk`, so with `VGA_CLK = clk`
 the converter samples them as they change, with only the routing delays as
-margin; inverted, it samples them half a period (20 ns) later, in the middle
-of the pixel. **Checked on the board** (DE2-115, Dênis, 2026-10): the
+margin; inverted, it samples them half a period (20 ns at 25 MHz) later, in
+the middle of the pixel. **Checked on the board** (DE2-115, Dênis, 2026-10): the
 project sent to him on 2026-10-20, with `VGA_CLK = ~clk` as above, shows
 the picture. His earlier project, with the clock not inverted, did too, so
 on this board both work; the inverted clock is the one with the margin.
@@ -263,8 +303,8 @@ on this board both work; the inverted clock is the one with the margin.
 A board with a resistor converter (4 bits a colour, say) takes `{4{pixel &
 ativo}}` on each colour and only the sync pins.
 
-**Clock.** The block's clock is the 25 MHz pixel clock, from a PLL on the
-board. A processor on that same clock writes with `toma_sync(k, w)`, and
+**Clock.** The block's clock is the pixel clock of its mode, from a PLL on
+the board. A processor on that same clock writes with `toma_sync(k, w)`, and
 the block may take `.LINK_SYNC(1)`; a processor on another clock writes with
 the plain `toma(k, w)`, whose link synchronizes the block's bit on the
 processor's side, and the block is left at `LINK_SYNC` 0, which
@@ -277,8 +317,8 @@ characters only, inside `myVGAText.v` itself: the block is one file, with no
 data file to point at. `Scripts/gen_vga_font.py` writes it from the original
 font file and says where that comes from.
 
-**Size**, measured with Quartus 24.1 on a Cyclone IV E (DE2-115), with
-`NUBITS` 8: 337 logic elements, 127 registers and 33,184 memory bits (the screen, 2,400 x 7 bits,
+**Size** at 640 x 480, measured with Quartus 24.1 on a Cyclone IV E
+(DE2-115) before #232, with `NUBITS` 8: 337 logic elements, 127 registers and 33,184 memory bits (the screen, 2,400 x 7 bits,
 and the font, 2,048 x 8, both in memory blocks). A whole system with an
 8-bit C± SAPHO, `myKeyPS2` and `myVGAText` takes 689 logic elements, with
 the clock at up to 88 to 100 MHz (three fitter seeds; the keyboard's table
@@ -286,8 +326,13 @@ is the limit) for the 25 MHz asked. A 32-bit C++ SAPHO with `<iostream>`,
 the two blocks and a PLL takes 3,174 logic elements and runs at up to 27.7
 to 28.0 MHz, the limit being the SAPHO's own float ALU. These were measured
 before `LINK_SYNC` and #182; at its default `LINK_SYNC` adds two registers
-to each block, and #182 changed the keyboard's filter and put `myVGAText`'s
-two states in one bit (none of this measured).
+to each block, #182 changed the keyboard's filter and put `myVGAText`'s
+two states in one bit, and #232 gave the screen its modes and history and
+made the scan step its memory address a line at a time instead of
+multiplying the line by 80. The block alone after #232, on the DE10-Nano's
+Cyclone V (Quartus 23.1, `NUBITS` 32): 207 ALMs and 174.8 MHz at 640 x 480,
+273 ALMs and 152.1 MHz at 1280 x 960 with 30 lines of history
+([design/vga-text.md](design/vga-text.md), section 6).
 
 **Why the word goes through a register.** The SAPHO puts the `toma` word
 straight out of its ALU. Decoded in the same cycle, the SAPHO's longest path
@@ -298,7 +343,7 @@ MHz. The register cuts it there, at one cycle more per word. The word on
 `toma` or an `out` word, rather than only storing it, should register it
 first (GitHub issue #7 weighs a register inside the SAPHO).
 
-**Reset** clears the screen (2,400 cycles). A word the program offers
+**Reset** clears the screen (the whole memory: 2,400 cycles at 640 x 480). A word the program offers
 meanwhile waits and is carried out after it. On reset the block's C bit
 takes the program's T bit, so the block can be reset alone without taking
 an old word for a new one.
@@ -308,7 +353,10 @@ pins as a monitor would (the timing, a glyph against the font, the cursor
 blinking), every word and control code, the codes -126 to -1 ignored, the
 cursor command, a scroll, a clear and how long each holds the program, the
 outputs during and after reset, a word offered during the reset's clear, a
-reset of the block alone, the screen memory never read past its end. The regress pass `VGATEXT` runs
+reset of the block alone, the screen memory never read past its end in the
+visible window; at 640 x 480 and at 800 x 600 with three lines of history
+(the dark lines below the text, -126 as far as the history goes, -125, a
+character bringing the picture back). The regress pass `VGATEXT` runs
 a C± and a C++ SAPHO of 8 bits, each with a keyboard and a screen, echoing
 what a simulated keyboard types, and a 32-bit C++ SAPHO that uses
 `<iostream>`. Design and decisions: [design/vga-text.md](design/vga-text.md).
@@ -325,8 +373,8 @@ made inside the FPGA, needs another block. A program written for `myVGAText` run
 swaps the module and adds `scl` and `sda`. The block holds a `myVGAText`,
 so the font, the words and the scan are the same file.
 
-**Parameters.** `NUBITS` and `LINK_SYNC`, as `myVGAText`. `WAIT_BITS` (13)
-is for testbenches only.
+**Parameters.** `NUBITS`, `LINK_SYNC`, `RESOLUCAO` and `HIST_LINES`, as
+`myVGAText`. `WAIT_BITS` (0, the mode's own wait) is for testbenches only.
 
 **Pins.** Those of `myVGAText`, and:
 
@@ -334,12 +382,14 @@ is for testbenches only.
 |---|---|---|
 | `scl`, `sda` | inout | the ADV7513's I2C, open drain (the block pulls low or lets go; the board pulls up) |
 
-**The chip's set-up.** 260 ms after reset the block writes eleven registers
+**The chip's set-up.** 216 to 339 ms after reset, by mode (260 ms at
+640 x 480; the chip needs 200), the block writes eleven registers
 of the ADV7513 (I2C address 0x72): HPD taken as always high, power up, the
 fixed registers the chip's programming guide requires, 8 bits a colour.
 Everything else is the chip's default: 24-bit RGB with separate syncs in,
-DVI out. The writes take 45 ms; SCL runs at 7.9 kHz, one quarter of a bit
-per video line, so the block needs no clock of its own. The ACK is not
+DVI out, the syncs passed through with the mode's polarity. The writes take
+45 ms at 640 x 480; SCL runs at 7.9 kHz there (16 kHz at 1280 x 1024), one
+quarter of a bit per video line, so the block needs no clock of its own. The ACK is not
 read: if the monitor shows nothing, the set-up did not take.
 
 **The board.** The DE10-Nano's top, as in
@@ -353,7 +403,9 @@ assign HDMI_TX_VS  = vs;
 assign HDMI_TX_CLK = ~clk;           // the chip samples in the middle of the pixel
 ```
 
-The pixel clock comes from a PLL at 25.175 MHz (the board gives 50 MHz).
+The pixel clock comes from a PLL at 25.175 MHz (the board gives 50 MHz);
+another mode needs the PLL at that mode's clock and `.RESOLUCAO` on the
+block.
 `Boards/DE10-Nano/hdmi_text/` is a whole Quartus project: the top, the
 PLL, the `.qsf` with the pins, an `.sdc` that times the outputs against the
 chip's setup and hold, and a C++ program that writes a test card;
@@ -368,8 +420,10 @@ the ADV7513 with 14 ns of setup slack and 17.8 ns of hold slack.
 
 **Not yet checked on the board.** Simulated (`Scripts/hw/tb_adv7513text.v`:
 the screen against a `myVGAText`, the eleven writes decoded from the bus
-and timed; the regress pass `ADV7513TEXT`: the test card on a whole system)
-and synthesized. Design and what is open:
+and timed, at 640 x 480 and 800 x 600; the regress pass `ADV7513TEXT`: the
+test card on a whole system) and synthesized at 640 x 480. Dênis's own
+version of 2026-12-08 ran on the DE10-Nano from 640 x 480 to 1280 x 960,
+by his account. Design and what is open:
 [design/adv7513-text.md](design/adv7513-text.md).
 
 ## Text from C++: `<iostream>` and `<cstdio>`

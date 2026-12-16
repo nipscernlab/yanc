@@ -13,14 +13,25 @@
 //     other and from its own last edge; an SDA change while SCL is high
 //     outside START and STOP shows as a START or STOP out of place, which the
 //     chip above reports), SDA released in each ACK slot, and the first
-//     START no sooner than 2^WAIT_BITS lines after reset (200 ms or more at the
-//     real WAIT_BITS of 13). Then a second reset, and the eleven writes again.
+//     START no sooner than 2^WAIT_BITS lines after reset (with WAIT_BITS = 0,
+//     the block's own wait for the mode, 200 ms or more at the mode's real
+//     pixel clock). Then a second reset, and the eleven writes again.
+// Added for GitHub issue #232: RESOLUCAO is the block's parameter; at 600 the
+// syncs are positive and the I2C still takes one step a line.
 // Run: bash Scripts/hw/tb_adv7513text.sh
 module tb;
 
 parameter NUBITS    = 8;
 parameter LINK_SYNC = 1;
-parameter WAIT_BITS = 13;
+parameter WAIT_BITS = 0;                     // 0: the block's own for the mode
+parameter RESOLUCAO = 480;
+
+// the mode, written here apart from the blocks: the line in pixels, the pixel
+// clock in MHz, the text
+localparam H_TOTAL = RESOLUCAO == 600 ? 1056 : RESOLUCAO == 768 ? 1344 : RESOLUCAO == 960 ? 1800 : RESOLUCAO == 1024 ? 1688 : 800;
+localparam real F_PIX = RESOLUCAO == 600 ? 40.0 : RESOLUCAO == 768 ? 65.0 : RESOLUCAO >= 960 ? 108.0 : 25.175;
+localparam COLS  = (RESOLUCAO == 600 ? 800 : RESOLUCAO == 768 ? 1024 : RESOLUCAO >= 960 ? 1280 : 640) / 8;
+localparam CELLS = COLS * ((RESOLUCAO == 480 ? 480 : RESOLUCAO) / 16);
 
 reg clk = 0, rst = 1;
 always #20 clk = ~clk;                       // 25 MHz
@@ -33,10 +44,10 @@ wire scl, sda;
 pullup (scl);
 pullup (sda);
 
-myADV7513Text #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .WAIT_BITS(WAIT_BITS)) dut (
+myADV7513Text #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO), .WAIT_BITS(WAIT_BITS)) dut (
 	.clk(clk), .rst(rst), .toma(t), .dado(w), .valeu(valeu),
 	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel), .scl(scl), .sda(sda));
-myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC)) vga (
+myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO)) vga (
 	.clk(clk), .rst(rst), .toma(t), .dado(w), .valeu(valeu_r),
 	.hs(hs_r), .vs(vs_r), .ativo(ativo_r), .pixel(pixel_r));
 
@@ -62,8 +73,8 @@ task say; input [8*16-1:0] s; integer k; reg [7:0] ch; begin
 	for (k = 15; k >= 0; k = k - 1) begin ch = s[8*k +: 8]; if (ch != 0) toma(ch); end
 end endtask
 function [6:0] at; input integer r, c; integer m; begin
-	m = r + dut.tela.top; if (m >= 30) m = m - 30;
-	at = dut.tela.smem[m*80 + c];
+	m = dut.tela.taddr + r*COLS; if (m >= CELLS) m = m - CELLS;
+	at = dut.tela.smem[m + c];
 end endfunction
 task want_text; input integer r, c; input [8*16-1:0] s; input integer n; integer k; reg [7:0] e; begin
 	for (k = 0; k < n; k = k + 1) begin
@@ -137,31 +148,32 @@ end
 integer k;
 realtime wait_ns;
 initial begin
-	wait_ns = (2.0 ** WAIT_BITS) * 800 * 40;
+	wait_ns = (2.0 ** dut.WB) * H_TOTAL * 40;  // the testbench's clock is 25 MHz in every mode
 	#200 rst = 0; t_rel = $realtime;
-	#100000;                                 // the screen clears (2,400 cycles)
+	#(CELLS * 40 + 4000);                    // the screen clears (CELLS cycles)
 	toma(-128); say("SAPHO"); toma(10); say("HDMI 640x480"); toma(-127); toma(5); toma(70); say("ok");
 	wait (dut.fim);
-	repeat (100 * 800) @(posedge clk);       // a hundred lines more: the bus stays quiet
+	repeat (100 * H_TOTAL) @(posedge clk);   // a hundred lines more: the bus stays quiet
 	want_text(0, 0, "SAPHO", 5); want_text(1, 0, "HDMI 640x480", 12); want_text(5, 70, "ok", 2);
-	for (k = 0; k < 2400; k = k + 1) if (dut.tela.smem[k] !== vga.smem[k]) begin
+	for (k = 0; k < CELLS; k = k + 1) if (dut.tela.smem[k] !== vga.smem[k]) begin
 		errs = errs + 1; if (errs < 20) $display("  screen memory %0d: %0d, myVGAText %0d", k, dut.tela.smem[k], vga.smem[k]); end
 	if (ntx != 11) begin errs = errs + 1; $display("  %0d writes, want 11", ntx); end
 	if (t_first - t_rel < wait_ns) begin
 		errs = errs + 1; $display("  first START %0.1f ms after reset, want %0.1f ms or more", (t_first - t_rel) / 1e6, wait_ns / 1e6); end
-	if (WAIT_BITS == 13 && t_first - t_rel < 200e6) begin
-		errs = errs + 1; $display("  first START %0.1f ms after reset, the ADV7513 needs 200", (t_first - t_rel) / 1e6); end
-	$display("  writes done %0.1f ms after reset (first START at %0.1f ms)", ($realtime - t_rel) / 1e6 - 100 * 800 * 40 / 1e6,
+	if (WAIT_BITS == 0 && (2.0 ** dut.WB) * H_TOTAL / F_PIX < 200e3) begin   // us, at the mode's own clock
+		errs = errs + 1; $display("  the block's wait is %0.1f ms at %0.3f MHz, the ADV7513 needs 200",
+		                          (2.0 ** dut.WB) * H_TOTAL / F_PIX / 1e3, F_PIX); end
+	$display("  writes done %0.1f ms after reset (first START at %0.1f ms)", ($realtime - t_rel) / 1e6 - 100 * H_TOTAL * 40 / 1e6,
 	         (t_first - t_rel) / 1e6);
 	// a second reset: the eleven writes again, after the wait
 	rst = 1; repeat (10) @(posedge clk); rst = 0; t_rel = $realtime; t_first = -1;
 	wait (dut.fim);
-	repeat (100 * 800) @(posedge clk);
+	repeat (100 * H_TOTAL) @(posedge clk);
 	if (ntx != 22) begin errs = errs + 1; $display("  %0d writes after the second reset, want 22", ntx); end
 	if (t_first - t_rel < wait_ns) begin
 		errs = errs + 1; $display("  second reset: first START %0.1f ms after it", (t_first - t_rel) / 1e6); end
-	if (errs == 0) $display("myADV7513Text NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: ok", NUBITS, LINK_SYNC, WAIT_BITS);
-	else           $display("myADV7513Text NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: FAIL, %0d errors", NUBITS, LINK_SYNC, WAIT_BITS, errs);
+	if (errs == 0) $display("myADV7513Text RESOLUCAO=%0d NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: ok", RESOLUCAO, NUBITS, LINK_SYNC, dut.WB);
+	else           $display("myADV7513Text RESOLUCAO=%0d NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: FAIL, %0d errors", RESOLUCAO, NUBITS, LINK_SYNC, dut.WB, errs);
 	$finish;
 end
 
