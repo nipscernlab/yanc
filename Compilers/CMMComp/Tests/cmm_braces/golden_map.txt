@@ -1,5 +1,4 @@
 ## messages
-Heads up on line 26: local array 'l' gets the values between braces only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: 65 assembly instructions generated
 Info: 3 increments made one INC each
 Info: 2 variables share 1 data words (1 saved)

@@ -31,4 +31,15 @@ enum {
     AR_2D   = 2
 };
 
+// how an array keeps its words (symbol.qual, #234): with neither word, a
+// local array of a function other than main lives only during the call, and
+// shares the data memory with the arrays of functions that never run at the
+// same time; static keeps what the function wrote from one call to the next;
+// const is never written
+enum {
+    SQ_NONE   = 0,
+    SQ_STATIC = 1,
+    SQ_CONST  = 2
+};
+
 #endif // CMM_TYPES_H

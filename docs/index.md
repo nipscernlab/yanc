@@ -127,6 +127,7 @@ design/dirac-expressions
 design/ip-protection
 design/asm-names
 design/unread-variables
+design/local-arrays
 design/inc-in-place
 design/pipeln-and-division
 design/iss

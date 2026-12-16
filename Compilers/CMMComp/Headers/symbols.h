@@ -24,6 +24,7 @@ typedef struct symbol {
     int  size;          // array size (when it is an array)
     int  cols;          // size of the j dimension (when it is a matrix)
     int  wave;          // #WAVE: kept for the waveform even if never read
+    int  qual;          // SQ_NONE, SQ_STATIC or SQ_CONST (types.h): static or const in front of an array
 } symbol;
 
 // the longest name a program may write (issue #66, Luciano 2026-11-03). It

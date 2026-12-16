@@ -1,6 +1,5 @@
 ## messages
 Info: array initialization with file "Seno_LUT.txt" for variable 'Seno_LUT' at line 10
-Heads up on line 10: local array 'Seno_LUT' is initialized from file "Seno_LUT.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: constant 3.141592653589793 on line 12 approximated to 3.1415925025939941 (error = -1.51e-07)
 Info: constant 6.283185307 on line 12 approximated to 6.2831850051879883 (error = -3.02e-07)
 Info: constant 47.746482927568 on line 14 approximated to 47.746482849121094 (error = -7.84e-08)

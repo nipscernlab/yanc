@@ -781,12 +781,12 @@ def misc():
              "mc.txt": "1.0+1.0i\n2.0+2.0i\n3.0+3.0i\n4.0+4.0i\n"}
     funcs.append("""void locals()
 {
-    int   li[3] "li.txt";
-    float lf[3] "lf.txt";
-    comp  lc[2] "lc.txt";
-    int   lmi[2][3] "mi.txt";
-    float lmf[2][3] "mf.txt";
-    comp  lmc[2][2] "mc.txt";
+    const int   li[3] "li.txt";
+    const float lf[3] "lf.txt";
+    const comp  lc[2] "lc.txt";
+    const int   lmi[2][3] "mi.txt";
+    const float lmf[2][3] "mf.txt";
+    const comp  lmc[2][2] "mc.txt";
     comp  w;
     out(0, li[2]); fout(0, 4.0*lf[2]);
     w = lc[1]; fout(0, 4.0*real(w)); fout(0, 4.0*imag(w));

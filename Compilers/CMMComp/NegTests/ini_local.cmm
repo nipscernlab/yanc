@@ -3,8 +3,10 @@
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-// Warning fixture: a LOCAL array initialized between braces keeps its values
-// from one call to the next; the compiler says so.
+// Negative fixture (#234): a local array of a function other than main,
+// initialized between braces, with neither static nor const. It lives only
+// during the call and shares its words with other functions' arrays, so the
+// values loaded once with the memory would not be there: cmmcomp refuses it.
 int f()
 {
     int l[3] = {4, 5};

@@ -1,0 +1,12 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#234): a const array with no values. It is never
+// written, so it would hold zeros forever.
+void main()
+{
+    const int z[4];
+    out(0, z[1]);
+}

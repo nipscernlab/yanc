@@ -17,12 +17,12 @@ float fa1[1] = {2.5}; int ia1[1] = {3}; float f1[1]; int i1[1]; comp vc[4];
 
 void locals()
 {
-    int   li[3] "li.txt";
-    float lf[3] "lf.txt";
-    comp  lc[2] "lc.txt";
-    int   lmi[2][3] "mi.txt";
-    float lmf[2][3] "mf.txt";
-    comp  lmc[2][2] "mc.txt";
+    const int   li[3] "li.txt";
+    const float lf[3] "lf.txt";
+    const comp  lc[2] "lc.txt";
+    const int   lmi[2][3] "mi.txt";
+    const float lmf[2][3] "mf.txt";
+    const comp  lmc[2][2] "mc.txt";
     comp  w;
     out(0, li[2]); fout(0, 4.0*lf[2]);
     w = lc[1]; fout(0, 4.0*real(w)); fout(0, 4.0*imag(w));

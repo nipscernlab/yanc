@@ -1,0 +1,14 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Warning fixture: a local array of main initialized between braces gets its
+// values once, when the memory is loaded (main's locals keep their own words,
+// #234, so they need no static); the compiler says so.
+void main()
+{
+    int l[3] = {4, 5};
+    l[2] = 9;
+    out(0, l[1] + l[2]);
+}

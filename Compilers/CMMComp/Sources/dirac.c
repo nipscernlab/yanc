@@ -1083,37 +1083,19 @@ expr dirac_number(expr_node *n)
     return e;
 }
 
+// the directive of __dirac_tmp
+static void dirac_put(FILE *f)
+{
+    fprintf(f, "#array __dirac_tmp %d %d\n", tmp_type, tmp_max);
+}
+
 // after the walker: the directive of __dirac_tmp, right after #PRNAME, and
 // the summary
 void dirac_finish(const char *asm_file)
 {
     if (tmp_max == 0) return;
 
-    FILE *f = fopen(asm_file, "r");
-    if (!f) fatal(MSG_ERR_CANT_OPEN_FILE, asm_file);
-    char *text = NULL; size_t len = 0, cap = 0, n; char chunk[4096];
-    while ((n = fread(chunk, 1, sizeof chunk, f)) > 0) {      // the whole file, lines of any length
-        if (len + n + 1 > cap) {cap = 2 * (len + n + 1); text = xrealloc(text, cap);}
-        memcpy(text + len, chunk, n); len += n;
-    }
-    fclose(f);
-    if (text) text[len] = '\0';
-
-    // the directive goes on the line after the first #PRNAME
-    size_t at = len; int found = 0;
-    for (size_t p = 0; p < len; ) {
-        char *nl = memchr(text + p, '\n', len - p);
-        size_t next = nl ? (size_t)(nl - text) + 1 : len;
-        if (strncmp(text + p, "#PRNAME", 7) == 0) {at = next; found = 1; break;}
-        p = next;
-    }
-    f = fopen(asm_file, "w");
-    if (!f) fatal(MSG_ERR_CANT_OPEN_FILE, asm_file);
-    fwrite(text ? text : "", 1, at, f);
-    if (found) fprintf(f, "#array __dirac_tmp %d %d\n", tmp_type, tmp_max);
-    fwrite(text ? text + at : "", 1, len - at, f);
-    fclose(f);
-    free(text);
+    asm_after_prname(asm_file, dirac_put);
 
     warn(MSG_INFO_DIRAC_TEMP_TOTAL, tmp_max);
     for (int i = 0; i < n_tmp_lines; i++) warn(MSG_INFO_DIRAC_TEMP_LINE, tmp_lines[i], tmp_words[i]);

@@ -1,0 +1,85 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Local arrays that share memory (#234). A local array of a function other
+// than main, with neither static nor const, lives only during the call:
+// cmmcomp puts it in __ovl, where a function's arrays start past those of
+// every function that can be running when it is called. Here main calls mid,
+// other, twist, count and lut, and mid calls leaf, so (in words of __ovl):
+//   mid   m[2][2]  0..3    leaf runs inside mid: its t starts past m
+//   leaf  t[3]     4..6
+//   other f[5]     0..4    never runs with mid or leaf: the same words
+//   twist w[2]     0..3    a comp: real halves 0..1, imaginary 2..3
+// __ovl has 7 words for the 16 of the four arrays. count's static c keeps
+// its value between calls, lut's const tab is only read, and main's keep has
+// words of its own. Expected (hand-computed):
+//   mid(2)        leaf(2) = 2+3+4 = 9, m = 2+4+6+8 = 20      -> 29
+//   leaf(5)       5+6+7                                      -> 18
+//   other(1.5)    1.5 * (0+1+2+3+4)                          -> 15
+//   twist(3+4i)   (3+4i)(3-4i) = 25, its real part           -> 25
+//   mid(1)        after other and twist wrote the same words: 6 + 10 -> 16
+//   count() twice                                            -> 1 2
+//   2 * lut(2)    2 * 2.5                                    -> 5
+//   keep[0]       written before the calls                   -> 7
+
+int leaf(int k)
+{
+    int t[3];
+    t[0] = k; t[1] = k + 1; t[2] = k + 2;
+    return t[0] + t[1] + t[2];
+}
+
+int mid(int k)
+{
+    int m[2][2];
+    m[0][0] = k; m[0][1] = 2*k; m[1][0] = 3*k; m[1][1] = 4*k;
+    int s = leaf(k);
+    return s + m[0][0] + m[0][1] + m[1][0] + m[1][1];
+}
+
+float other(float x)
+{
+    float f[5];
+    int j;
+    for (j = 0; j < 5; j++) f[j] = x * j;
+    return f[0] + f[1] + f[2] + f[3] + f[4];
+}
+
+comp twist(comp z)
+{
+    comp w[2];
+    w[0] = z; w[1] = conj(z);
+    return w[0] * w[1];
+}
+
+int count()
+{
+    static int c[1];
+    c[0] = c[0] + 1;
+    return c[0];
+}
+
+float lut(int k)
+{
+    const float tab[4] = {0.5, 1.5, 2.5, 3.5};
+    return tab[k];
+}
+
+void main()
+{
+    int keep[2];
+    comp z;
+    keep[0] = 7;
+    out(0, mid(2));
+    out(0, leaf(5));
+    fout(0, other(1.5));
+    z = twist(3.0+4.0i);
+    fout(0, real(z));
+    out(0, mid(1));
+    out(0, count());
+    out(0, count());
+    fout(0, 2.0 * lut(2));
+    out(0, keep[0]);
+}

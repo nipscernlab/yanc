@@ -1,16 +1,10 @@
 ## messages
 Info: array initialization with file "li.txt" for variable 'li' at line 20
-Heads up on line 20: local array 'li' is initialized from file "li.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: array initialization with file "lf.txt" for variable 'lf' at line 21
-Heads up on line 21: local array 'lf' is initialized from file "lf.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: array initialization with file "lc.txt" for variable 'lc' at line 22
-Heads up on line 22: local array 'lc' is initialized from file "lc.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: array initialization with file "mi.txt" for variable 'lmi' at line 23
-Heads up on line 23: local array 'lmi' is initialized from file "mi.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: array initialization with file "mf.txt" for variable 'lmf' at line 24
-Heads up on line 24: local array 'lmf' is initialized from file "mf.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: array initialization with file "mc.txt" for variable 'lmc' at line 25
-Heads up on line 25: local array 'lmc' is initialized from file "mc.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Heads up on line 61: variable 'iv3' is int, but getting a float.
 Heads up on line 64: variable 'i1' is int, but getting a float.
 Heads up on line 66: variable 'i1' is int, but getting a float.

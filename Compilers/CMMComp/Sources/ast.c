@@ -167,8 +167,17 @@ expr_node *expr_array_index(int type, int id, int reversed,
     return n;
 }
 
+// a const array is never written (#234): every statement and expression that
+// writes an element, or a whole array, passes its name through here
+static void const_write_check(int id)
+{
+    if (id >= 0 && v_table[id].qual == SQ_CONST)
+        fatal(MSG_ERR_CONST_WRITE, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+}
+
 expr_node *expr_pplus(int type, int id, expr_node *idx, expr_node *idx2, int step)
 {
+    const_write_check(id);
     expr_node *n = enode_new(EXPR_PPLUS);
     n->type  = type;
     n->op    = step;      // STEP_DEC for --, STEP_PRE for the prefix form
@@ -1380,6 +1389,7 @@ stmt_node *stmt_assign(int id, expr_node *rhs)
 
 stmt_node *stmt_pplus(int id, expr_node *idx, expr_node *idx2, int step)
 {
+    const_write_check(id);
     stmt_node *n = snode_new(STMT_PPLUS);
     n->id   = id;
     n->idx  = idx;
@@ -1391,6 +1401,7 @@ stmt_node *stmt_pplus(int id, expr_node *idx, expr_node *idx2, int step)
 stmt_node *stmt_array_assign(int id, expr_node *idx, expr_node *idx2,
                              expr_node *rhs, int fft)
 {
+    const_write_check(id);
     stmt_node *n = snode_new(STMT_ARRAY_ASSIGN);
     n->id   = id;
     n->idx  = idx;
@@ -1498,6 +1509,7 @@ stmt_node *stmt_dire_toaqui(void)
 
 stmt_node *stmt_dirac(int dst, expr_node *rhs)
 {
+    const_write_check(dst);
     stmt_node *n = snode_new(STMT_DIRAC);
     n->id  = dst;
     n->rhs = rhs;
@@ -1506,6 +1518,8 @@ stmt_node *stmt_dirac(int dst, expr_node *rhs)
 
 stmt_node *stmt_dirac_shift(int dst, expr_node *c, int a)
 {
+    const_write_check(dst);
+    const_write_check(a);
     stmt_node *n = snode_new(STMT_DIRAC_SHIFT);
     n->id  = dst;
     n->id2 = a;

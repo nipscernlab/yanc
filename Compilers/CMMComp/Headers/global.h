@@ -36,5 +36,8 @@ void parse_end (char *d_proc);
 // registers the assembly instructions
 void add_instr(const char *inst, ...);           // standard
 void add_sinst(int type, const char *inst, ...); // special
+// after the walker: put writes its lines into the .asm right after #PRNAME
+// (the data areas whose size the whole program decides: __dirac_tmp, __ovl)
+void asm_after_prname(const char *asm_file, void (*put)(FILE *f));
 
 #endif // CMM_GLOBAL_H

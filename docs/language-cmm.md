@@ -53,7 +53,8 @@ defaults; see [Directives](directives.md).
   `x` of the function `f` becomes `f_x` in the assembly): the compiler says
   so, and which two names collide.
 - **`i` is reserved** for the imaginary unit: `int i;` is an error. Use `k`,
-  `n`, `idx`.
+  `n`, `idx`. `static` and `const` are words of the language (in front of
+  an array) and not names.
 - Integer literals, in every form C writes them: `42`, `0x2A`, `052`
   (octal: a leading 0 makes it octal, as in C, so `010` is 8), `0b101010`,
   and the `u`, `U`, `l`, `L` suffixes (they change nothing: there is one
@@ -135,9 +136,38 @@ float table[64] "table.txt";      // initialised from a file
   ignored with a warning.
 - Either way the values go straight into the data memory: no instruction
   stores them, so they cost nothing at run time. They are loaded once, with
-  the memory, when the FPGA is configured: a local array keeps, from one call
-  of its function to the next, what the function wrote into it (like a C
-  `static`; the compiler warns), and a reset does not bring the values back.
+  the memory, when the FPGA is configured, and a reset does not bring them
+  back.
+- **`static` and `const`** go in front of an array, as in C (GitHub issue
+  #234):
+
+  ```c
+  int f(int x)
+  {
+      static int calls[1];                     // keeps its value between calls
+      const float gain[3] = {0.5, 1.0, 2.0};   // only read
+      float buf[64];                           // lives only during the call
+      ...
+  }
+  ```
+
+  A local array of a function other than `main`, with neither word, lives
+  only during the call: it holds no value from one call to the next, and
+  its words at the start of a call are whatever was there. Such arrays share
+  one area of the data memory, `__ovl`: the arrays of two functions that are
+  never running at the same time get the same words, while a function's
+  arrays never overlap those of the functions that call it, directly or
+  not. The compiler says how many words the area takes and how many the
+  arrays would take on their own. `static` keeps what the function wrote
+  from one call to the next; `const` is never written, so it needs its
+  values (between braces or from a file) and cannot take a Dirac
+  expression. A local array of another function with values and neither
+  word is an error: its values would be loaded only once, into words other
+  functions reuse. The locals of `main` keep their own words, with or
+  without the words (main is never called again; the compiler warns that
+  initial values are loaded only once). A global array has its own words
+  too. `static` and `const` go only in front of an array: a plain variable
+  already keeps its word while it is read before it is written.
 - `v[k]` reads or writes an element; `M[r][c]` an element of a matrix. A
   constant index past the end is an error (each index of a matrix on its
   own); a computed one is not checked, as in C.
