@@ -275,6 +275,14 @@ static char *read_line(FILE *f)
     return s;
 }
 
+// a directive that declares an array: #array (zeros), #arrays (from a file),
+// #arrayd (its values on the line), #arrayo (in another array's words, #234)
+static int array_dir(const char *tok)
+{
+    return strcmp(tok, "#array") == 0 || strcmp(tok, "#arrays") == 0
+        || strcmp(tok, "#arrayd") == 0 || strcmp(tok, "#arrayo") == 0;
+}
+
 int asm_share(const char *asm_path)
 {
     // read the whole file, line by line ---------------------------------------
@@ -329,7 +337,7 @@ int asm_share(const char *asm_path)
         {
             TOK(t);
             if (strcmp(tok, "#ITRAD") == 0) itr = n;
-            if ((strcmp(tok, "#array") == 0 || strcmp(tok, "#arrays") == 0 || strcmp(tok, "#arrayd") == 0) && t + 1 < nt)
+            if (array_dir(tok) && t + 1 < nt)
             {
                 int ni = st_add(&names, TOK(t + 1));
                 if (ni >= pin_cap)
@@ -555,6 +563,7 @@ typedef struct {
     int lab0, nlab; // its labels: lab_of[lab0 .. lab0+nlab-1]
     int rest;       // offset where the text after the labels starts
     int name;       // RL_ARRAY: the array it declares; RL_LKSYNC: the link
+    int base;       // RL_ARRAY of an #arrayo: the array whose words it takes (-1: none)
 } rl_line;
 
 typedef struct {
@@ -643,7 +652,7 @@ int asm_reach(const char *asm_path, const char *pc_path, int keep_lines)
         #define TOK(k) (tok = tok_of(text + ts[k], tl[k]))
 
         rl_line *l = &L[ln];
-        l->kind = RL_OTHER; l->lab0 = lof_n; l->name = -1;
+        l->kind = RL_OTHER; l->lab0 = lof_n; l->name = -1; l->base = -1;
         int t = 0;
         for (; t < nt && text[ts[t]] == '@'; t++)          // labels point at the next instruction
         {
@@ -692,9 +701,10 @@ int asm_reach(const char *asm_path, const char *pc_path, int keep_lines)
                 l->kind = RL_LKSYNC;                       // goes when no TOM/CAD on the link is kept
                 l->name = atoi(TOK(t + 1));
             }
-            else if ((strcmp(tok, "#array") == 0 || strcmp(tok, "#arrays") == 0 || strcmp(tok, "#arrayd") == 0) && t + 1 < nt)
+            else if (array_dir(tok) && t + 1 < nt)
             {
                 l->kind = RL_ARRAY;
+                if (strcmp(tok, "#arrayo") == 0 && t + 4 < nt) l->base = st_add(&names, TOK(t + 4));
                 l->name = st_add(&names, TOK(t + 1));
             }
             continue;
@@ -823,6 +833,8 @@ int asm_reach(const char *asm_path, const char *pc_path, int keep_lines)
     for (int i = 0; i < n; i++) threads += live[i] && thr[i];
 
     for (int i = 0; i < n; i++) if (live[i] && ins[i].name >= 0) used[ins[i].name] = 1;
+    // an #arrayo that stays keeps the array whose words it takes (__ovl, #234)
+    for (int ln = 0; ln < lines.n; ln++) if (L[ln].kind == RL_ARRAY && L[ln].base >= 0 && used[L[ln].name]) used[L[ln].base] = 1;
     int dead = 0, arrays_gone = 0;
     for (int i = 0; i < n; i++) dead += !live[i];
     for (int ln = 0; ln < lines.n && ok; ln++) if (L[ln].kind == RL_ARRAY && !used[L[ln].name]) arrays_gone++;

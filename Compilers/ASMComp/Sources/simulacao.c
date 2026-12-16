@@ -186,7 +186,7 @@ void sim_store(char *va, int late)
 
 // checks prog_log.txt to see whether it's an array declared in the .cmm code
 // if so, registers it for display in the simulator
-void sim_regi_arr(char *va)
+void sim_regi_arr(char *va, int addr)
 {
     int   tipo, size;
     int   is_global;
@@ -198,7 +198,7 @@ void sim_regi_arr(char *va)
         sim_arr *r = &sa[s_count_arr++];
         r->name = is_global ? xasprintf("arr_me%d_f_global_v_%s_e_", tipo, va)
                             : xasprintf("arr_me%d_f_%s_e_", tipo, var_name);
-        r->addr = var_cnt()-1;
+        r->addr = addr;
         r->type = tipo;
         r->size = size;
         free(var_name);

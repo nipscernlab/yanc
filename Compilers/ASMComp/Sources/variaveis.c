@@ -67,9 +67,27 @@ void var_add(char *var, int is_const)
 // checks whether a variable has already been used
 // if so, returns its index in the table
 // if not, returns -1
+// #arrayo (eval.c): a name that starts inside another array's words; the
+// first pass checked the base, the size and the name (pass1.c)
+static int    al_count = 0;
+static char **al_name = NULL;
+static int   *al_addr = NULL;
+
+void var_alias(char *var, int addr)
+{
+    al_name = xrealloc(al_name, (size_t)(al_count + 1) * sizeof(*al_name));
+    al_addr = xrealloc(al_addr, (size_t)(al_count + 1) * sizeof(*al_addr));
+    al_name[al_count] = xstrdup(var);
+    al_addr[al_count] = addr;
+    al_count++;
+}
+
 int var_find(char *val)
 {
 	int i, ind = -1;
+
+	for (i = 0; i < al_count; i++)
+		if (strcmp(val, al_name[i]) == 0) return al_addr[i];
 
 	for (i = 0; i < v_count; i++)
 		if (v_name[i] && strcmp(val, v_name[i]) == 0)

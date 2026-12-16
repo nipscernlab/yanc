@@ -35,9 +35,18 @@ static void var_grow(int needed)
     v_cap = new_cap;
 }
 
+// #arrayo <name> <type> <size> <base> <offset>: <name> has no words of its
+// own, it starts at word <offset> of the array <base> (cmmcomp's __ovl: the
+// local arrays of functions that never run at the same time, #234)
+static int    al_count = 0;
+static char **al_name = NULL;
+static int   *al_addr = NULL;
+
 // the index of a variable already in the table, or -1
 static int var_find(char *val)
 {
+    for (int i = 0; i < al_count; i++)
+        if (strcmp(val, al_name[i]) == 0) return al_addr[i];
     for (int i = 0; i < v_count; i++)
         if (v_name[i] && strcmp(val, v_name[i]) == 0) return i;
     return -1;
@@ -79,11 +88,33 @@ static void var_add(char *va, int size)
     }
 }
 
+// #arrayo: va takes the words of base from off on; base is an array declared
+// before, and va ends inside it
+static void var_alias(char *va, char *base, int size, int off)
+{
+    int b = var_find(base);
+    if (b < 0 || var_find(va) >= 0)
+    {
+        if (b < 0) fatal(MSG_ERR_ARRAYO_BASE, va, base);
+        fatal(MSG_ERR_ARRAYO_TWICE, va);
+    }
+    int end = b + 1;                                // an array's later words have no name
+    while (end < v_count && v_name[end] == NULL) end++;
+    if (off < 0 || size < 1 || off + size > end - b) fatal(MSG_ERR_ARRAYO_PAST, va, off, off + size - 1, base, end - b);
+
+    al_name = xrealloc(al_name, (size_t)(al_count + 1) * sizeof(*al_name));
+    al_addr = xrealloc(al_addr, (size_t)(al_count + 1) * sizeof(*al_addr));
+    al_name[al_count] = xstrdup(va);
+    al_addr[al_count] = b + off;
+    al_count++;
+}
+
 // ----------------------------------------------------------------------------
 // the scanner's actions ------------------------------------------------------
 // ----------------------------------------------------------------------------
 
 static int   tam_arr;       // array size
+static char *name_base;     // #arrayo: the array it lives in
 static int   arrd_left;     // #arrayd: values still to come
 static char *name_arr;      // name of the array currently being read
 static char *name_sh;       // name of the #SHARE variable currently being read
@@ -199,6 +230,11 @@ void p1_opernd(char *va, int line)
         case 21: io_num(atoi(va));          n_ins++; state =  0; break; // output operations
         case 29: io_num(atoi(va) - 1);               state =  0; break; // #NUIOIN / #NUIOOU: the highest port
         case 36:                                     state =  0; break; // a directive the second pass reads (#NDSTAC, #LKSYNC, ...)
+        case 37: keep_name(&name_arr,           va ); state = 38; break; // #arrayo: the name
+        case 38:                                     state = 39; break; // its data type (not needed here)
+        case 39:          tam_arr =       atoi(va ); state = 40; break; // its words
+        case 40: keep_name(&name_base,          va ); state = 41; break; // the array it lives in
+        case 41: var_alias(name_arr, name_base, tam_arr, atoi(va)); state = 0; break; // from which of its words
         case 22:                                     state = 23; break; // prepare constant offset
         case 23:                            n_ins++; state =  0; break; // instr with constant offset
         case 24: {                                                       // LEA <name>: target + synthetic addr-of constant

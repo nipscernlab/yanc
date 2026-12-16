@@ -54,6 +54,20 @@ void fatal(const char *fmt, ...);
     M("Erro: não deu pra criar o arquivo %s/app_log.txt.\n", \
       "Error: couldn't create the file %s/app_log.txt.\n")
 
+// #arrayo <name> <type> <size> <base> <offset> (pass1.c): an array in the words
+// of another (cmmcomp's __ovl, #234)
+#define MSG_ERR_ARRAYO_BASE \
+    M("Erro no #arrayo de '%s': '%s' não é um array declarado antes dele.\n", \
+      "Error in the #arrayo of '%s': '%s' is not an array declared before it.\n")
+
+#define MSG_ERR_ARRAYO_PAST \
+    M("Erro no #arrayo de '%s': as palavras %d a %d passam do fim de '%s', que tem %d.\n", \
+      "Error in the #arrayo of '%s': words %d to %d run past the end of '%s', which has %d.\n")
+
+#define MSG_ERR_ARRAYO_TWICE \
+    M("Erro no #arrayo de '%s': esse nome já foi declarado.\n", \
+      "Error in the #arrayo of '%s': that name was already declared.\n")
+
 #define MSG_ERR_UNKNOWN_WORD \
     M("Erro na linha %d: '%s' não é uma instrução do SAPHO, e a instrução antes dela não leva operando (ou já tem o dela). Confira o mnemônico na tabela de instruções.\n", \
       "Error on line %d: '%s' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.\n")

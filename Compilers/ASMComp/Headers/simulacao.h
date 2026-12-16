@@ -31,7 +31,7 @@ char *sim_mem    (int addr);                       // the data word at addr (the
 
 // user array operations ------------------------------------------------------
 
-void  sim_regi_arr(char *va);                       // registers an array
+void  sim_regi_arr(char *va, int addr);             // registers an array (addr: its first word)
 char* sim_name_arr(int    i);                       // gets the array name
 int   sim_addr_arr(int    i);                       // gets the array address
 int   sim_type_arr(int    i);                       // gets the array type
