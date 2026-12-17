@@ -1065,14 +1065,15 @@ done:
 
 // ---- asm_normnop: a NOP between a normalised operation and a JIZ/JNZ/LDI/ILI --------
 // See asm_share.h. The mnemonics whose ALU operation goes through the
-// normaliser: the instr_dec.v rows with ALU operation 3, 5, 7, 25, 26, 46, 47
-// or 48, and their aliases (Scripts/check_isa.py holds the list to the decoder).
+// normaliser: the instr_dec.v rows with ALU operation 3, 5, 7, 25, 26, 47 or
+// 48, and their aliases (Scripts/check_isa.py holds the list to the decoder).
+// F_ROT (46) is not one: its result skips the normaliser (#159, ula.v is_norm).
 // A float division goes through it at F_QUO, which reads the quotient: F_DIV
 // and SF_DIV only start it (#113).
 
 static const char *norm_mn[] = {
     "F_INN", "PF_INN", "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2", "SF_SU1", "SF_SU2",
-    "F_MLT", "F_MLT_V", "SF_MLT", "F_QUO", "F_ROT", "I2F", "I2F_M", "P_I2F_M",
+    "F_MLT", "F_MLT_V", "SF_MLT", "F_QUO", "I2F", "I2F_M", "P_I2F_M",
     NULL
 };
 

@@ -24,13 +24,14 @@ cycles. A program with both an integer and a float division has one
 divider for the two, and its float division takes five words too, one
 `NOP` more. The division only starts the divider and leaves `a` as it is;
 `QUO`, `REM` or `F_QUO` writes the result. So a word between the two may
-hold any instruction that does not jump, wait on a link or divide, and
+hold any instruction that does not jump, wait in place (`TOM`, `CAD`,
+`BOT`) or divide, and
 the compilers move the `SET` or `PSH` that comes before a division into
 the first one: `SET y; F_DIV k; NOP; NOP; F_QUO` is written
 `F_DIV k; SET y; NOP; F_QUO`. asmcomp refuses any other instruction
 there. A `JIZ`, `JNZ`, `LDI` or `ILI` right after an operation whose result goes through the
 float normaliser (`F_ADD`, `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`,
-`F_ROT`, `I2F`, `I2F_M`, `F_INN` and their stack, `P_` and `_V` forms) gets
+`I2F`, `I2F_M`, `F_INN` and their stack, `P_` and `_V` forms) gets
 a `NOP` before it: the jump and the read index take the arithmetic unit
 before the normaliser, and asmcomp inserts the `NOP` by itself, in a
 hand-written `.asm` too. The compilers never write that pattern: they
