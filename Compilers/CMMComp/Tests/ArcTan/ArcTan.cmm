@@ -7,7 +7,7 @@
 
 float arctan_LUT(float x)
 {
-    float atan_lut[49] "Arctan_LUT.txt";
+    const float atan_lut[49] "Arctan_LUT.txt";
     
     float signo = x;
     x = abs(x);

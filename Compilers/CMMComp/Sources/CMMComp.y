@@ -113,6 +113,7 @@ void  yyerror(char const *s);
 %token WHILE DO FOR IF THEN ELSE SWITCH CASE DEFAULT RET BREAK CONTINUE   // jumps
 %token SHIFTL SHIFTR SSHIFTR                                           // bit shift
 %token GREQU LESEQ EQU DIF LAN LOR                                     // two-symbol logical operators
+%token STATIC CONST                                                    // in front of an array's type (#234)
 %token PPLUS MMINUS                                                    // ++ and --, postfix or prefix: in an expression and as a statement
 %token <ival> OPASSIGN                                                 // +=, -=, ... (#208): the operation, an OP_ code
 %token BRA KET EYE VZERO DBAR                                          // Dirac notation (BRA is the closing angle, KET the opening one; DBAR a bar before an array name)
@@ -205,8 +206,13 @@ wave_list : ID                 {directive_wave($1);}                   // #WAVE 
           | wave_list ',' ID   {directive_wave($3);}
 
 // Variable declaration -------------------------------------------------------
+declar : decl_body
+         // static or const in front (#234): the lexer set pctx.qual_tmp, which
+         // the declarations in decl_body read; it goes back to SQ_NONE here
+       | STATIC decl_body                            {pctx.qual_tmp = SQ_NONE;}
+       | CONST  decl_body                            {pctx.qual_tmp = SQ_NONE;}
          // list declaration (one or more variables, each may have an initializer)
-declar : TYPE id_list                               ';'
+decl_body : TYPE id_list                            ';'
          // array declaration with file initialization
        | TYPE ID '[' asize ']'               STRING   ';' {declare_arr_1d($2,$4,$6    );}
        | TYPE ID '[' asize ']' '[' asize ']' STRING   ';' {declare_arr_2d($2,$4,$7,$9 );}

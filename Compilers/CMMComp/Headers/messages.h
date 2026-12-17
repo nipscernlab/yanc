@@ -417,6 +417,32 @@ void parse_lang_flag(int *argc, char **argv);
     M("Atenção na linha %d: o array local '%s' é inicializado pelo arquivo %s uma vez só, quando a memória é carregada; de uma chamada para outra ele guarda o que a função escreveu nele (como um static em C).\n", \
       "Heads up on line %d: local array '%s' is initialized from file %s only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).\n")
 
+// static and const in front of an array (#234, data_declar.c / ast.c) ---------
+
+#define MSG_ERR_QUAL_SCALAR \
+    M("Erro na linha %d: static e const vão só na frente de um array em C±, e '%s' é uma variável simples.\n", \
+      "Error on line %d: static and const go only in front of an array in C±, and '%s' is a plain variable.\n")
+
+#define MSG_ERR_CONST_NO_VALUES \
+    M("Erro na linha %d: o array const '%s' nunca é escrito, então precisa dos seus valores entre chaves ou de um arquivo.\n", \
+      "Error on line %d: const array '%s' is never written, so it needs its values between braces or from a file.\n")
+
+#define MSG_ERR_CONST_DIRAC \
+    M("Erro na linha %d: o array const '%s' não pode receber uma expressão Dirac, que escreve nele.\n", \
+      "Error on line %d: const array '%s' can't take a Dirac expression, which writes into it.\n")
+
+#define MSG_ERR_CONST_WRITE \
+    M("Erro na linha %d: o array '%s' é const e não pode ser escrito.\n", \
+      "Error on line %d: array '%s' is const and can't be written.\n")
+
+#define MSG_ERR_ARRAY_LOCAL_INIT \
+    M("Erro na linha %d: o array local '%s' recebe os valores uma vez só, quando a memória é carregada, mas sem static nem const ele só vale durante a chamada e divide a memória com os arrays de outras funções. Escreva static na frente (guarda o que a função escreve, de uma chamada para outra) ou const (só é lido).\n", \
+      "Error on line %d: local array '%s' gets its values only once, when the memory is loaded, but with neither static nor const it lives only during the call and shares the memory with other functions' arrays. Put static in front (keeps what the function writes, from one call to the next) or const (only read).\n")
+
+#define MSG_INFO_OVL_TOTAL \
+    M("Info: os arrays locais sem static nem const dividem %d palavras da memória de dados (__ovl); cada um na sua ocuparia %d.\n", \
+      "Info: the local arrays with neither static nor const share %d words of data memory (__ovl); each on its own would take %d.\n")
+
 #define MSG_WARN_FLOAT_RECV_INT \
     M("Atenção na linha %d: variável '%s' é float, mas recebe int.\n", \
       "Heads up on line %d: variable '%s' is float, but getting an int.\n")

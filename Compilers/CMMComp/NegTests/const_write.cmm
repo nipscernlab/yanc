@@ -1,0 +1,16 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#234): an element of a const array written.
+int f(int k)
+{
+    const int tab[3] = {1, 2, 3};
+    tab[k] = 0;
+    return tab[0];
+}
+void main()
+{
+    out(0, f(1));
+}

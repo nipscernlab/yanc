@@ -16,6 +16,7 @@
 #include "../Headers/symbols.h"
 #include "../Headers/messages.h"
 #include "../Headers/dirac.h"
+#include "../Headers/data_declar.h"
 #include "../Headers/functions.h"
 #include "../Headers/diag.h"
 #include "../../common/asm_share.h"
@@ -225,6 +226,36 @@ static int unread_keep(const char *name)
     return id >= 0 && v_table[id].wave;
 }
 
+// after the walker: the lines put writes go right after the first #PRNAME
+// (the whole file is read first: a #arrayd line can be of any length)
+void asm_after_prname(const char *asm_file, void (*put)(FILE *f))
+{
+    FILE *f = fopen(asm_file, "r");
+    if (!f) fatal(MSG_ERR_CANT_OPEN_FILE, asm_file);
+    char *text = NULL; size_t len = 0, cap = 0, n; char chunk[4096];
+    while ((n = fread(chunk, 1, sizeof chunk, f)) > 0) {
+        if (len + n + 1 > cap) {cap = 2 * (len + n + 1); text = xrealloc(text, cap);}
+        memcpy(text + len, chunk, n); len += n;
+    }
+    fclose(f);
+    if (text) text[len] = '\0';
+
+    size_t at = len; int found = 0;
+    for (size_t p = 0; p < len; ) {
+        char *nl = memchr(text + p, '\n', len - p);
+        size_t next = nl ? (size_t)(nl - text) + 1 : len;
+        if (strncmp(text + p, "#PRNAME", 7) == 0) {at = next; found = 1; break;}
+        p = next;
+    }
+    f = fopen(asm_file, "w");
+    if (!f) fatal(MSG_ERR_CANT_OPEN_FILE, asm_file);
+    fwrite(text ? text : "", 1, at, f);
+    if (found) put(f);
+    fwrite(text ? text + at : "", 1, len - at, f);
+    fclose(f);
+    free(text);
+}
+
 void parse_end(char *d_proc)
 {
     warn(MSG_INFO_INS_GENERATED, ectx.num_ins);
@@ -245,6 +276,10 @@ void parse_end(char *d_proc)
 	// a function that calls itself back would run over its own locals ------
 
 	check_rec(); // (functions.c)
+
+	// the local arrays that live only during a call, in one area (#234) ----
+
+	ovl_finish(asm_file); // (data_declar.c)
 
 	mac_copy(asm_file);
 

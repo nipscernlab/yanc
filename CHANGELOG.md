@@ -9,6 +9,29 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **C± has `static` and `const` for arrays, and the local arrays of
+  different functions share memory (#234).** A local array of a function
+  other than `main`, with neither word, lives only during the call: cmmcomp
+  puts all of them in one area, `__ovl`, where a function's arrays start past
+  those of every function that can be running when it is called (from the
+  calls it records for the recursion check), so the arrays of functions that
+  never run at the same time take the same words. The `#PRACA` restart point
+  empties both stacks, so an interrupted function never resumes and adds no
+  overlap. `static` keeps what the function wrote from one call to the next,
+  as every local array did before; `const` is never written (an error
+  otherwise) and needs its values. The locals of `main` and the globals keep
+  their own words. asmcomp reads the new directive `#arrayo <name> <type>
+  <size> <base> <offset>`, an array in the words of another, and checks the
+  base, the end and the name; `asm_reach` keeps `__ovl` while one of its
+  arrays stays. The insertion after `#PRNAME`, which `__dirac_tmp` already
+  did, is one function, `asm_after_prname`. In the waveform (`--wave-arrays`) an array
+  in `__ovl` shows only its own writes: its mirror follows the stores into
+  it, and `wave_map.py --vcd` checks that an element of any array changes
+  only when an instruction stores into that array (`cmm_arr_ovl` is
+  compiled with `--wave-arrays` by the regression). In the tests: `cmm_arr_ovl` (7
+  words for arrays of 16), `proc_rls`'s `Px` and `K` move into `__ovl`
+  (golden.asm, no word saved: they are in one function), and five negative
+  fixtures for cmmcomp and three for asmcomp. docs/language-cmm.md.
 - **The text screens take five VESA modes and a history (#232).**
   `myVGAText` and `myADV7513Text` have `RESOLUCAO` (480, 600, 768, 960 or
   1024: 640 x 480 to 1280 x 1024, 80 x 30 to 160 x 64 characters; 480 when
@@ -184,6 +207,16 @@ tags consumed by Aurora.
   (95 in `dirac_shapes`).
 
 ### Changed
+- **A local array with values, of a function other than `main`, needs
+  `static` or `const` (#234).** Its values are loaded once, with the memory;
+  without either word the array now lives only during the call, in words
+  other functions reuse, so cmmcomp refuses it and says which word to write.
+  The tests that had one: `ArcTan` and `Seno` (`const`, a table only read),
+  `cmm_cov_misc` (`const`, also in `Scripts/cov_tests.py`) and `cmm_braces`
+  (`static`, it checks the value kept from the first call); their assembly is
+  unchanged, and their golden_map.txt lose the warning the local had.
+  NegTests `ini_local` and `file_init_local` check the error now, and
+  `ini_main` the warning, which stays for the locals of `main`.
 - **A routine nobody calls in a hand-written `.asm` is not in the
   processor (#175).** cmmcomp and cppcomp already dropped the code no path
   reaches; asmcomp now does it too for an `.asm` with no compiler tables

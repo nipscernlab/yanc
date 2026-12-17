@@ -35,6 +35,7 @@ void declare_var(int id)
     // consistency check ------------------------------------------------------
 
     check_name(id, 0);   // free in the .asm, not an instruction, not declared twice
+    if (pctx.qual_tmp != SQ_NONE) fatal(MSG_ERR_QUAL_SCALAR, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
 
     // update the variable status ---------------------------------------------
 
@@ -72,9 +73,47 @@ static void array_size_check(int id_var, long long n)
         fatal(MSG_ERR_ARRAY_SIZE, pctx.line_num+1, strip_fn_prefix(v_table[id_var].name), n, max);
 }
 
+// ----------------------------------------------------------------------------
+// static, const and the local arrays that share memory (#234) ----------------
+// ----------------------------------------------------------------------------
+
+// what a declaration gives an array: nothing, its values (between braces or
+// from a file, loaded once with the memory) or a Dirac expression (computed
+// by instructions, each time the declaration runs)
+enum { ARR_INIT_NONE, ARR_INIT_VALUES, ARR_INIT_DIRAC };
+
+// 1 when the array lives only during its function's call: a local of a
+// function other than main, with neither static nor const. main's locals live
+// the whole run (main is never called again), so they keep their own words
+int arr_temp(int id)
+{
+    int f = v_table[id].owner;
+    return v_table[id].dims > AR_NONE && v_table[id].qual == SQ_NONE
+        && f >= 0 && strcmp(v_table[f].name, "main") != 0;
+}
+
+// records static / const on the array (both halves of a comp) and checks it
+// against what the declaration gives it
+static void arr_qual(int id_var, int init)
+{
+    int q = pctx.qual_tmp;
+    const char *nm = strip_fn_prefix(v_table[id_var].name);
+    v_table[id_var].qual = q;
+    if (v_table[id_var].type == TY_COMP)
+    {
+        int idi = get_img_id(id_var);
+        v_table[idi].qual  = q;
+        v_table[idi].owner = v_table[id_var].owner;
+    }
+    if (q == SQ_CONST && init == ARR_INIT_NONE ) fatal(MSG_ERR_CONST_NO_VALUES, pctx.line_num+1, nm);
+    if (q == SQ_CONST && init == ARR_INIT_DIRAC) fatal(MSG_ERR_CONST_DIRAC,     pctx.line_num+1, nm);
+    // values loaded once, in an array whose words other functions reuse
+    if (init == ARR_INIT_VALUES && arr_temp(id_var)) fatal(MSG_ERR_ARRAY_LOCAL_INIT, pctx.line_num+1, nm);
+}
+
 // Parse-time half of declare_arr_1d: v_table update + log / info messages.
 // Called immediately so subsequent declarations can resolve this var.
-static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname)
+static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname, int init)
 {
     check_name(id_var, 0);
     array_size_check(id_var, atoll(v_table[id_arg].name));
@@ -84,6 +123,7 @@ static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname)
     v_table[id_var].owner = find_var(pctx.fname);
     v_table[id_var].dims       = AR_1D;
     v_table[id_var].size       = atoi(v_table[id_arg].name);
+    arr_qual(id_var, init);
 
     int type = pctx.type_tmp;
 
@@ -104,7 +144,8 @@ static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname)
     if (id_fname != -1)
         warn(MSG_INFO_ARRAY_FILE_INIT, v_table[id_fname].name, strip_fn_prefix(v_table[id_var].name), pctx.line_num+1);
     // the file is .mif content, loaded once: a local keeps state across calls
-    if (id_fname != -1 && strcmp(pctx.fname, "") != 0)
+    // (said by static or const, which a local of a function other than main needs)
+    if (id_fname != -1 && strcmp(pctx.fname, "") != 0 && v_table[id_var].qual == SQ_NONE)
         warn(MSG_WARN_ARRAY_FILE_LOCAL, pctx.line_num+1, strip_fn_prefix(v_table[id_var].name), v_table[id_fname].name);
 }
 
@@ -115,8 +156,9 @@ static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname)
 // `#arrayd <name> <type> <size> <n> <values>` line (asmcomp), as a file does
 // through `#arrays`: no instruction stores them, and the words not given are
 // zero, as in C. Like a file, they are loaded with the memory, once: a local
-// array keeps what the function wrote into it from one call to the next, and
-// a reset does not bring the values back.
+// array with values is main's, static or const (arr_qual), keeps what the
+// function wrote into it from one call to the next, and a reset does not
+// bring the values back.
 
 typedef struct ini_val { char *txt; int kind, row, col; } ini_val;
 
@@ -205,7 +247,7 @@ static void ini_take(int id_var, int size, int cols)
     for (int k = 0; k < ini_n; k++) free(ini_v[k].txt);
     ini_n = 0; ini_rows = 0; ini_row = -1;
 
-    if (strcmp(pctx.fname, "") != 0) warn(MSG_WARN_ARRAY_INI_LOCAL, pctx.line_num+1, strip_fn_prefix(v_table[id_var].name));
+    if (strcmp(pctx.fname, "") != 0 && v_table[id_var].qual == SQ_NONE) warn(MSG_WARN_ARRAY_INI_LOCAL, pctx.line_num+1, strip_fn_prefix(v_table[id_var].name));
 }
 
 // the #arrayd line(s) of an array initialized between braces; 0 if it is not one
@@ -230,6 +272,7 @@ void declare_arr_1d_emit(int id_var, int id_arg, int id_fname)
     int type = v_table[id_var].type;
 
     if (ini_emit(id_var, atoi(v_table[id_arg].name))) return;
+    if (arr_temp(id_var)) {ovl_add(id_var, atoi(v_table[id_arg].name)); return;}   // a word of __ovl (ovl_finish)
 
     if (type == TY_INT)
     {
@@ -260,12 +303,12 @@ void declare_arr_1d_emit(int id_var, int id_arg, int id_fname)
 // Public entry: parse-time work + defer the directive emit via STMT_DECLAR_ARR_1D.
 void declare_arr_1d(int id_var, int id_arg, int id_fname)
 {
-    declare_arr_1d_parse(id_var, id_arg, id_fname);
+    declare_arr_1d_parse(id_var, id_arg, id_fname, id_fname == -1 ? ARR_INIT_NONE : ARR_INIT_VALUES);
     stmt_append(stmt_declar_arr_1d(id_var, id_arg, id_fname));
 }
 
 // Parse-time half of declare_arr_2d.
-static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname)
+static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname, int init)
 {
     check_name(id_var, 0);
     long long rows = atoll(v_table[id_x].name), cols = atoll(v_table[id_y].name);
@@ -277,6 +320,7 @@ static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname)
     v_table[id_var].dims       = AR_2D;
     v_table[id_var].size       = atoi(v_table[id_x].name);
     v_table[id_var].cols = atoi(v_table[id_y].name);
+    arr_qual(id_var, init);
 
     int type = pctx.type_tmp;
 
@@ -290,7 +334,8 @@ static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname)
     if (id_fname != -1)
         warn(MSG_INFO_ARRAY_FILE_INIT, v_table[id_fname].name, strip_fn_prefix(v_table[id_var].name), pctx.line_num+1);
     // the file is .mif content, loaded once: a local keeps state across calls
-    if (id_fname != -1 && strcmp(pctx.fname, "") != 0)
+    // (said by static or const, which a local of a function other than main needs)
+    if (id_fname != -1 && strcmp(pctx.fname, "") != 0 && v_table[id_var].qual == SQ_NONE)
         warn(MSG_WARN_ARRAY_FILE_LOCAL, pctx.line_num+1, strip_fn_prefix(v_table[id_var].name), v_table[id_fname].name);
 }
 
@@ -301,6 +346,7 @@ void declare_arr_2d_emit(int id_var, int id_x, int id_y, int id_fname)
     int size = atoi(v_table[id_x].name) * atoi(v_table[id_y].name);
 
     if (ini_emit(id_var, size)) return;
+    if (arr_temp(id_var)) {ovl_add(id_var, size); return;}                          // a word of __ovl (ovl_finish)
 
     if (type == TY_INT)
     {
@@ -333,14 +379,14 @@ void declare_arr_2d_emit(int id_var, int id_x, int id_y, int id_fname)
 // Public entry.
 void declare_arr_2d(int id_var, int id_x, int id_y, int id_fname)
 {
-    declare_arr_2d_parse(id_var, id_x, id_y, id_fname);
+    declare_arr_2d_parse(id_var, id_x, id_y, id_fname, id_fname == -1 ? ARR_INIT_NONE : ARR_INIT_VALUES);
     stmt_append(stmt_declar_arr_2d(id_var, id_x, id_y, id_fname));
 }
 
 // int v[4] = {1, 2, 3};
 void declare_arr_1d_ini(int id_var, int id_arg)
 {
-    declare_arr_1d_parse(id_var, id_arg, -1);
+    declare_arr_1d_parse(id_var, id_arg, -1, ARR_INIT_VALUES);
     ini_take(id_var, atoi(v_table[id_arg].name), 0);
     stmt_append(stmt_declar_arr_1d(id_var, id_arg, -1));
 }
@@ -348,7 +394,7 @@ void declare_arr_1d_ini(int id_var, int id_arg)
 // int m[2][3] = {{1, 2, 3}, {4, 5, 6}};  or  = {1, 2, 3, 4, 5, 6};
 void declare_arr_2d_ini(int id_var, int id_x, int id_y)
 {
-    declare_arr_2d_parse(id_var, id_x, id_y, -1);
+    declare_arr_2d_parse(id_var, id_x, id_y, -1, ARR_INIT_VALUES);
     ini_take(id_var, atoi(v_table[id_x].name) * atoi(v_table[id_y].name), atoi(v_table[id_y].name));
     stmt_append(stmt_declar_arr_2d(id_var, id_x, id_y, -1));
 }
@@ -363,6 +409,96 @@ void declare_arr_2d_ini(int id_var, int id_x, int id_y)
 // then the expression, as an assignment v # ...; would.
 void declare_dirac(int id_name, int id_N, expr_node *rhs)
 {
-    declare_arr_1d_parse(id_name, id_N, -1);
+    declare_arr_1d_parse(id_name, id_N, -1, ARR_INIT_DIRAC);
     stmt_append(stmt_declar_dirac(id_name, id_N, rhs));
+}
+
+// ----------------------------------------------------------------------------
+// the local arrays that share memory (#234) ----------------------------------
+// ----------------------------------------------------------------------------
+// The walker hands over each array that lives only during its function's
+// call (arr_temp) instead of writing its #array. A function's arrays are its
+// frame; a function's frame starts past the frames of every function that can
+// be running when it is called: base(f) = the largest base(c) + frame(c) over
+// its callers c, 0 for a function nobody calls (main, whose locals keep their
+// own words, and a function asm_reach will take out). There is no recursion
+// (check_rec ran first), so the calls form no cycle and the bases settle.
+// Functions that never run at the same time get the same words.
+//
+// The #PRACA restart point is in main, and the itr pulse empties both stacks
+// (interrupt.c): a function it interrupts never resumes, so the interrupt adds
+// no function that runs alongside another.
+
+typedef struct { int id, size; } ovl_arr;
+static ovl_arr *ovl;          // the arrays, in the order the walker met them
+static int      ovl_n, ovl_cap;
+static int     *ovl_off;      // per array: its first word in __ovl
+static int      ovl_top;      // words of __ovl
+
+void ovl_add(int id_var, int size)
+{
+    for (int k = 0; k < ovl_n; k++) if (ovl[k].id == id_var) return;
+    if (ovl_n == ovl_cap) { ovl_cap = ovl_cap ? 2 * ovl_cap : 16; ovl = xrealloc(ovl, ovl_cap * sizeof(ovl_arr)); }
+    ovl[ovl_n].id   = id_var;
+    ovl[ovl_n].size = size;
+    ovl_n++;
+}
+
+// words of an array: a comp has two halves, name and name_i, one after the other
+static int ovl_words(int k) { return ovl[k].size * (v_table[ovl[k].id].type == TY_COMP ? 2 : 1); }
+
+// __ovl, then where each array starts in it (the halves of a comp: types 3 and 4, as #array)
+static void ovl_put(FILE *f)
+{
+    fprintf(f, "#array __ovl 1 %d\n", ovl_top);
+    for (int k = 0; k < ovl_n; k++)
+    {
+        int id = ovl[k].id, type = v_table[id].type;
+        if (type == TY_COMP)
+        {
+            fprintf(f, "#arrayo %s 3 %d __ovl %d\n", v_table[id].name,              ovl[k].size, ovl_off[k]);
+            fprintf(f, "#arrayo %s 4 %d __ovl %d\n", sym(get_img_id(id))->name,  ovl[k].size, ovl_off[k] + ovl[k].size);
+        }
+        else fprintf(f, "#arrayo %s %d %d __ovl %d\n", v_table[id].name, type, ovl[k].size, ovl_off[k]);
+    }
+}
+
+void ovl_finish(const char *asm_file)
+{
+    if (ovl_n == 0) return;
+
+    int *frame = xcalloc(v_count, sizeof(int));   // per function: the words of its arrays
+    int *base  = xcalloc(v_count, sizeof(int));   // per function: where its arrays start
+    int *used  = xcalloc(v_count, sizeof(int));   // per function: words of its frame given out
+    for (int k = 0; k < ovl_n; k++) frame[v_table[ovl[k].id].owner] += ovl_words(k);
+
+    const int *from, *to;
+    int ne = fun_call_edges(&from, &to);
+    for (int changed = 1; changed; )
+    {
+        changed = 0;
+        for (int e = 0; e < ne; e++)
+        {
+            int b = base[from[e]] + frame[from[e]];
+            if (b > base[to[e]]) { base[to[e]] = b; changed = 1; }
+        }
+    }
+
+    ovl_off = xmalloc(ovl_n * sizeof(int));
+    int sum = 0;
+    ovl_top = 0;
+    for (int k = 0; k < ovl_n; k++)
+    {
+        int f = v_table[ovl[k].id].owner;
+        ovl_off[k] = base[f] + used[f];
+        used[f] += ovl_words(k);
+        sum     += ovl_words(k);
+        if (ovl_off[k] + ovl_words(k) > ovl_top) ovl_top = ovl_off[k] + ovl_words(k);
+    }
+
+    asm_after_prname(asm_file, ovl_put);
+    warn(MSG_INFO_OVL_TOTAL, ovl_top, sum);
+
+    free(frame); free(base); free(used); free(ovl_off); free(ovl);
+    ovl = NULL; ovl_off = NULL; ovl_n = ovl_cap = 0;
 }

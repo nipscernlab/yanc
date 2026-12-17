@@ -238,6 +238,9 @@ COMEN  "//"[^\n]*
 "float"      {pctx.type_tmp = TY_FLOAT; yylval.ival = TY_FLOAT; return TYPE;}
 "int"        {pctx.type_tmp = TY_INT; yylval.ival = TY_INT; return TYPE;}
 "void"       {              yylval.ival = 0; return TYPE;}
+ /* in front of an array's type (#234); the declar rule puts it back to SQ_NONE */
+"static"     {pctx.qual_tmp = SQ_STATIC; return STATIC;}
+"const"      {pctx.qual_tmp = SQ_CONST;  return CONST;}
 			 
 {VARIA}      {
                 int di = def_find(yytext);

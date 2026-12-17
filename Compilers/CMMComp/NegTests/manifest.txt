@@ -88,3 +88,10 @@ char_nul.cmm|Error on line 5: the character '\0' is not part of C±.
 praca_not_main.cmm|Error on line 10: #PRACA inside f.
 opassign_index.cmm|is computed twice, for the read and for the write
 decr_complex.cmm|increment or decrement a complex number
+# static and const in front of an array (#234)
+ini_local.cmm|lives only during the call
+file_init_local.cmm|lives only during the call
+const_write.cmm|array 'tab' is const and can't be written
+const_no_values.cmm|const array 'z' is never written
+const_dirac.cmm|const array 'v' can't take a Dirac expression
+static_scalar.cmm|static and const go only in front of an array

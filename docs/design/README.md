@@ -27,7 +27,7 @@ code), what was measured and what was deduced, and most end with a section
 | [myfifo.md](myfifo.md) | `myFIFO` fixed, the two-clock `myDCFIFO` |
 | [cpp-iostream.md](cpp-iostream.md) | `<iostream>`, `<cstdio>`, `<cstring>` for CPPComp on the keyboard and the screen, and the overload rules they needed (v9.1) |
 | [fround1-subtraction.md](fround1-subtraction.md) | `#FROUND 1`: its subtraction is not the exact truncation the manual promised; the fix tried, its cost and accuracy measured, and why the hardware stays (2026-10-22) |
-| [vga-text.md](vga-text.md) | `myVGAText`: a VGA text screen written with `toma`, the decisions and what was measured (v9.1) |
+| [vga-text.md](vga-text.md) | `myVGAText`: a VGA text screen written with `toma`, the decisions and what was measured (v9.1; the five modes and the history, #232) |
 | [adv7513-text.md](adv7513-text.md) | `myADV7513Text`: the text screen through an ADV7513 HDMI transmitter, the eleven I2C writes, the DE10-Nano example (2026-11-05, not yet on the board) |
 | [ps2-keyboard.md](ps2-keyboard.md) | `myKeyPS2`: a PS/2 keyboard read with `cade_sync`, the decisions and what was measured (v9.0) |
 | [ip-protection.md](ip-protection.md) | handing SAPHO to Quartus or Vivado without showing its source: IEEE 1735, vendor schemes, a service (notes, parked until a partnership) |
@@ -36,6 +36,7 @@ code), what was measured and what was deduced, and most end with a section
 | [dirac-expressions.md](dirac-expressions.md) | the Dirac notation as expressions with shapes, computed in loops, and loops with pointers and `RPT`: decisions, the parser, the loops in software measured (step b, 2026-10-30) and a prototype with pointers |
 | [asm-names.md](asm-names.md) | user names that collide in the assembly |
 | [unread-variables.md](unread-variables.md) | a variable written and never read leaves the program; `#WAVE` keeps it for the waveform (2026-11-01) |
+| [local-arrays.md](local-arrays.md) | `static` and `const` for arrays, and the local arrays of functions that never run at the same time in one area, `__ovl` (#234, 2026-12-16) |
 | [inc-in-place.md](inc-in-place.md) | `INC k`, k = k + 1 in one word on the ADD's adder, its write a cycle late: the rule after it, the cycles and the fits measured (2026-11-12) |
 | [pipeln-and-division.md](pipeln-and-division.md) | the slow dividers: the pipeline tried and dropped, the register cuts kept (5 and 4 stages since 2026-10-16, section 4.4) |
 | [iss.md](iss.md) | an instruction-set simulator written from the instruction table, and random programs run on it and on the RTL, compared cycle by cycle (#32, 2026-11-23) |

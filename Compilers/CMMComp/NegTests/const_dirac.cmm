@@ -1,0 +1,13 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#234): a const array declared with a Dirac expression,
+// which the instructions write each time the declaration runs.
+float u[3] = {1.0, 2.0, 3.0};
+void main()
+{
+    const float v[3] # 2.0|u⟩;
+    fout(0, v[0]);
+}

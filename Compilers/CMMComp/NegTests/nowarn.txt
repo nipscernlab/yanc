@@ -5,9 +5,9 @@
 #
 # format:  <fixture.cmm>|<forbidden substring>
 const_idx_read_used.cmm|isn't being used
-file_init_local.cmm|+keeps what the function wrote
 file_init_global.cmm|keeps what the function wrote
-ini_local.cmm|+gets the values between braces only once
+ini_main.cmm|+gets the values between braces only once
+ini_static.cmm|gets the values between braces only once
 ini_global.cmm|gets the values between braces only once
 dirac_or_index.cmm|Syntax error
 define_300.cmm|declared the variable

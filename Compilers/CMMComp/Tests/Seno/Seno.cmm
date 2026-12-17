@@ -7,7 +7,7 @@
 
 float seno_LUT(float x)
 {
-    float Seno_LUT[152] "Seno_LUT.txt";
+    const float Seno_LUT[152] "Seno_LUT.txt";
     
     while (abs(x) > 3.141592653589793) x = x - sign(x, 6.283185307);
 

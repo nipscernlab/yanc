@@ -7,8 +7,9 @@
 #NBEXPO 5
 #NUGAIN 128
 
-// Warning fixture: a local array initialized from a file is .mif content,
-// loaded once, so it keeps its values across calls -- cmmcomp must say so.
+// Negative fixture (#234): a local array of a function other than main,
+// initialized from a file, with neither static nor const: refused, like the
+// one between braces (ini_local.cmm).
 int f(int v)
 {
     int t[4] "t.txt";

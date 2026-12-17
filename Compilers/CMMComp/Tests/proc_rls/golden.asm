@@ -1,5 +1,8 @@
 NOP
 #PRNAME proc_rls
+#array __ovl 1 8
+#arrayo rls_update_Px 2 4 __ovl 0
+#arrayo rls_update_K 2 4 __ovl 4
 #NUBITS 32
 #NBMANT 23
 #NBEXPO 8
@@ -103,7 +106,6 @@ JNZ __Ld4
 @__Ld4e POP
 F_SU2 rls_update_d
 SET rls_update_e
-#array rls_update_Px 2 4
 LOD -4
 SET __dd2_rls_update
 LOD -16
@@ -147,7 +149,6 @@ NOP
 NOP
 F_QUO
 SET rls_update_g
-#array rls_update_K 2 4
 LOD -4
 SET __dk0_rls_update
 @__Ld8 PSH

@@ -14,6 +14,7 @@
 #include "../Headers/opcodes.h"
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
+#include "../../common/xstr.h"
 
 // ----------------------------------------------------------------------------
 // helper functions -----------------------------------------------------------
@@ -469,16 +470,32 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
 
     // begin the always block that registers the array variables
     if (sim_cont_arr()>0) fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
-    // register each variable based on its address
+    // register each element based on its address. An #arrayo's words are
+    // other arrays' too (cmmcomp's __ovl, #234), so the address would also
+    // catch their writes: it also asks for one of the stores into IT, as a
+    // #SHARE variable does above (pc_sim_val one past the store)
     for (int i = 0; i < sim_cont_arr(); i++)
     {
+        char *own = xstrdup("");
+        if (sim_ovl_arr(i))
+        {
+            free(own);
+            own = xstrdup(sim_nstore_arr(i) ? " && (" : " && 1'b0");
+            for (int k = 0; k < sim_nstore_arr(i); k++)
+            {
+                char *o = xasprintf("%s%spc_sim_val == %d", own, k ? " || " : "", sim_store_at_arr(i, k) + 1);
+                free(own); own = o;
+            }
+            if (sim_nstore_arr(i)) { char *o = xasprintf("%s)", own); free(own); own = o; }
+        }
         for (int j = 0; j < sim_size_arr(i); j++)
         {
             if (sim_type_arr(i) == 2)
-                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr) %s%04d <= sm_me2*$pow(2.0,e_me2);\n", sim_addr_arr(i)+j, sim_name_arr(i), j);
+                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr%s) %s%04d <= sm_me2*$pow(2.0,e_me2);\n", sim_addr_arr(i)+j, own, sim_name_arr(i), j);
             else
-                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr) %s%04d <= out;\n"                   , sim_addr_arr(i)+j, sim_name_arr(i), j);
+                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr%s) %s%04d <= out;\n"                   , sim_addr_arr(i)+j, own, sim_name_arr(i), j);
         }
+        free(own);
     }
     if (sim_cont_arr()>0) fprintf(f_veri, "end\n\n");
 

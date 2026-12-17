@@ -1,6 +1,5 @@
 ## messages
 Info: array initialization with file "Arctan_LUT.txt" for variable 'atan_lut' at line 10
-Heads up on line 10: local array 'atan_lut' is initialized from file "Arctan_LUT.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
 Info: constant 1.57079632679 on line 21 approximated to 1.5707962512969971 (error = -7.55e-08)
 Info: array initialization with file "atan_x.txt" for variable 'x' at line 32
 Heads up on line 32: local array 'x' is initialized from file "atan_x.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).

@@ -1,0 +1,203 @@
+## messages
+Info: 126 assembly instructions generated
+Info: the local arrays with neither static nor const share 7 words of data memory (__ovl); each on its own would take 16.
+Info: 1 variables written and never read removed (1 instructions)
+Info: 1 increments made one INC each
+Info: 9 variables share 2 data words (7 saved)
+Heads up: variable 'k' in function 'lut' is never read, so it's out of the program and the waveform (#WAVE k, in the function, keeps it).
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 123 instructions and 27 variables were found
+Info: adding stack memory for function calls
+Info: adding data output handling
+Info: ULA resource -> float to int converter
+Info: ULA resource -> float-point multiplier
+Info: ULA resource -> integer adder
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> int to float converter
+Info: adding array handling
+Info: ULA resource -> < operator for int
+Info: ULA resource -> float-point adder
+Info: ULA resource -> float-point negative operation
+Info: stack depths from the program: SDEPTH 2, NDSTAC 3
+Info: using 20% of the Assembly Instruction Set
+Info: using 22% of the ULA operations
+Processor cmm_arr_ovl
+  word          32 bits
+  float         23 mantissa and 8 exponent bits
+  multiplier    int and float; divider no
+  data stack    3 words (worked out from the program)
+  call stack    2 words (worked out from the program)
+  memories      123 instructions, 27 data words
+Sweet: the processor is good to go.
+## variables
+leaf k 1
+leaf t   1 3
+mid k 1
+mid s 1
+other x 2
+other f   2 5
+other j 1
+twist z 3
+twist z_i 3
+twist w   3 2
+twist w_i 3 2
+count c   1 1
+lut k 1
+lut tab   2 4
+main keep   1 2
+main z 3
+main z_i 3
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 74: keep[0] = 7;
+1 LOD 7
+2 SET_V main_keep 0
+// 75: out(0, mid(2));
+3 LOD 2
+4 CAL mid
+5 OUT 0
+// 76: out(0, leaf(5));
+6 LOD 5
+7 CAL leaf
+8 OUT 0
+// 77: fout(0, other(1.5));
+9 LOD 1.5
+10 CAL other
+11 F2I
+12 OUT 0
+// 78: z = twist(3.0+4.0i);
+13 LOD 3.0
+14 P_LOD 4.0
+15 CAL twist
+16 SET_P main_z_i
+17 SET main_z
+// 79: fout(0, real(z));
+18 F2I_M main_z
+19 OUT 0
+// 80: out(0, mid(1));
+20 LOD 1
+21 CAL mid
+22 OUT 0
+// 81: out(0, count());
+23 CAL count
+24 OUT 0
+// 82: out(0, count());
+25 CAL count
+26 OUT 0
+// 83: fout(0, 2.0 * lut(2));
+27 LOD 2
+28 CAL lut
+29 F_MLT 2.0
+30 F2I
+31 OUT 0
+// 84: out(0, keep[0]);
+32 LOD_V main_keep 0
+33 OUT 0
+// -3: END
+34 JMP fim
+// 27: int leaf(int k)
+35 SET leaf_k
+// 30: t[0] = k; t[1] = k + 1; t[2] = k + 2;
+36 SET_V leaf_t 0
+37 ADD 1
+38 SET_V leaf_t 1
+39 LOD leaf_k
+40 ADD 2
+41 SET_V leaf_t 2
+// 31: return t[0] + t[1] + t[2];
+42 LOD_V leaf_t 0
+43 P_LOD_V leaf_t 1
+44 S_ADD
+45 P_LOD_V leaf_t 2
+46 S_ADD
+47 RET
+// 34: int mid(int k)
+48 SET mid_k
+// 37: m[0][0] = k; m[0][1] = 2*k; m[1][0] = 3*k; m[1][1] = 4*k;
+49 SET_V mid_m 0
+50 LOD 2
+51 MLT mid_k
+52 SET_V mid_m 1
+53 LOD 3
+54 MLT mid_k
+55 SET_V mid_m 2
+56 LOD 4
+57 MLT mid_k
+58 SET_V mid_m 3
+// 38: int s = leaf(k);
+59 LOD mid_k
+60 CAL leaf
+61 SET mid_s
+// 39: return s + m[0][0] + m[0][1] + m[1][0] + m[1][1];
+62 LOD_V mid_m 0
+63 ADD mid_s
+64 P_LOD_V mid_m 1
+65 S_ADD
+66 P_LOD_V mid_m 2
+67 S_ADD
+68 P_LOD_V mid_m 3
+69 S_ADD
+70 RET
+// 42: float other(float x)
+71 SET other_x
+// 46: for (j = 0; j < 5; j++) f[j] = x * j;
+72 LOD 0
+73 SET other_j
+74 LOD other_j
+75 P_I2F_M other_j
+76 F_MLT other_x
+77 STI other_f
+78 INC other_j
+79 LES 4
+80 JIZ __Lwh1
+// 47: return f[0] + f[1] + f[2] + f[3] + f[4];
+81 LOD_V other_f 0
+82 P_LOD_V other_f 1
+83 SF_ADD
+84 P_LOD_V other_f 2
+85 SF_ADD
+86 P_LOD_V other_f 3
+87 SF_ADD
+88 P_LOD_V other_f 4
+89 SF_ADD
+90 RET
+// 50: comp twist(comp z)
+91 SET_P twist_z_i
+92 SET twist_z
+// 53: w[0] = z; w[1] = conj(z);
+93 SET_V twist_w 0
+94 LOD twist_z_i
+95 SET_V twist_w_i 0
+96 LOD twist_z
+97 PF_NEG_M twist_z_i
+98 SET_V twist_w_i 1
+99 POP
+100 SET_V twist_w 1
+// 54: return w[0] * w[1];
+101 LOD_V twist_w 0
+102 P_LOD_V twist_w 1
+103 SF_MLT
+104 P_LOD_V twist_w_i 0
+105 P_LOD_V twist_w_i 1
+106 SF_MLT
+107 SF_SU2
+108 P_LOD_V twist_w 0
+109 P_LOD_V twist_w_i 1
+110 SF_MLT
+111 P_LOD_V twist_w_i 0
+112 P_LOD_V twist_w 1
+113 SF_MLT
+114 SF_ADD
+115 RET
+// 60: c[0] = c[0] + 1;
+116 LOD_V count_c 0
+117 ADD 1
+118 SET_V count_c 0
+// 61: return c[0];
+119 LOD_V count_c 0
+120 RET
+// 67: return tab[k];
+121 LDI lut_tab
+122 RET

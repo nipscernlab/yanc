@@ -12,6 +12,7 @@ Info: Dirac notation for shift register in vector x detected at line 50
 Info: Dirac notation for shift register in vector x detected at line 51
 Heads up on line 59: if you don't want this warning, use 'fout'.
 Info: 221 assembly instructions generated
+Info: the local arrays with neither static nor const share 8 words of data memory (__ovl); each on its own would take 8.
 Info: 1 divisions, 5 words each for DIV/MOD and 4 for F_DIV (3 added)
 Info: 13 JIZ + JMP pairs made one JNZ each
 Info: 13 increments made one INC each

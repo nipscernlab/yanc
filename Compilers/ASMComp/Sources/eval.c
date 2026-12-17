@@ -70,6 +70,8 @@ int  opc_idx;           // stores the current opcode index
 int  arr_typ;           // stores the array type
 int  arr_tam;           // stores the array size
 static char *arrd_nm;   // #arrayd: the array's name
+static char *arro_nm;   // #arrayo: the array's name
+static char *arro_base; // #arrayo: the array whose words it takes
 static char *sh_var;    // stores the name of the #SHARE being read
 
 // the copy of s in *keep, replacing the one it had
@@ -199,6 +201,8 @@ void instr_ula(char *va, int is_const)
     // INC and P_INC write their word a cycle later, while the next instruction runs (#203)
     if (var_shared(va) && (strcmp(opc_name, "SET") == 0 || strcmp(opc_name, "SET_P") == 0)) sim_store(va, 0);
     if (var_shared(va) && (strcmp(opc_name, "INC") == 0 || strcmp(opc_name, "P_INC") == 0)) sim_store(va, 1);
+    // STI <array>: an #arrayo's mirror follows the stores into it (hdl.c)
+    if (asm_writes_data(opc_name)) sim_store_arr(va);
 
     // write the new instruction
     fprintf(f_instr, "%s%s\n" , itob(opc_idx,NBITS_OPC), itob(var_find(home),nbopr));
@@ -295,8 +299,18 @@ void instr_out(char *va)
 // registers array declarations
 void instr_arr(char *va)
 {
-         var_add(va ,0); // adds the array to the table
-    sim_regi_arr(va   ); // registers the array in the simulator (looks up info in prog_log.txt)
+         var_add(va ,0);               // adds the array to the table
+    sim_regi_arr(va, var_find(va), 0); // registers the array in the simulator (looks up info in prog_log.txt)
+}
+
+// #arrayo <name> <type> <size> <base> <offset>: an array with no words of its
+// own, from word <offset> of <base> on (cmmcomp's __ovl, #234); the first
+// pass checked it. The data memory gets nothing: the words are base's
+static void instr_arro(char *va, char *base, int off)
+{
+    int addr = var_find(base) + off;
+    var_alias   (va, addr);
+    sim_regi_arr(va, addr, 1);
 }
 
 // LEA <name>: load-effective-address pseudo-instruction
@@ -356,6 +370,8 @@ void instr_oft(char *va)
 {
     // write the new instruction
     fprintf(f_instr, "%s%s\n" , itob(opc_idx,NBITS_OPC), itob(var_find(off_base)+atoi(va),nbopr));
+    // SET_V / STI_V <array> k: an #arrayo's mirror follows the stores into it (hdl.c)
+    if (asm_writes_data(opc_name)) sim_store_arr(off_base);
 
     // also register it in the simulation translator
     char *both = xasprintf("%s %s", off_base, va);
@@ -592,6 +608,11 @@ void eval_opernd(char *va, int is_const)
         case 33: arr_tam = atoi(va);                    state = 34; break; // #arrayd: the size
         case 34: state = arrd_start(arrd_nm, arr_tam, arr_typ, atoi(va), f_data) ? 35 : 0; break; // #arrayd: how many values
         case 35: state = arrd_value(va, f_data)         ? 35 : 0; break; // #arrayd: one value
+        case 37: keep_name(&arro_nm, va);               state = 38; break; // #arrayo: the name
+        case 38:                                        state = 39; break; // #arrayo: the type (prog_log.txt has it)
+        case 39:                                        state = 40; break; // #arrayo: the size (idem)
+        case 40: keep_name(&arro_base, va);             state = 41; break; // #arrayo: the array it lives in
+        case 41: instr_arro(arro_nm, arro_base, atoi(va)); state = 0; break; // #arrayo: from which word
     }
 }
 
