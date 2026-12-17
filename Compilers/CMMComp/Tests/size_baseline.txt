@@ -8,6 +8,7 @@ ArcTan     65
 cmm_arr_glob 148
 cmm_arr_live 124
 cmm_arr_ovl 123
+cmm_arr_stat 91
 cmm_arridx 30
 cmm_bigin  9
 cmm_braces 59

@@ -22,11 +22,17 @@ tags consumed by Aurora.
   follows each global word by word across functions and main's loop, and
   knows two loops: `for (k = 0; k < N; k++) g[k] = e;` with no read of g
   rewrites it whole, and `l[k] = e` after the last read of `g[k]` writes l
-  over g index by index. The work is a new module, `arrlife.c`. The Wiener
-  online program of F43 goes from 2 049 to 1 919 words of data memory (one
-  array of 26 words in `__ovl`, five inside `PHH` and `PLL`). New tests
-  `cmm_arr_live` (8 words for 21) and `cmm_arr_glob` (no word of its own
-  for 18), which eight wrong layouts, tried by hand, all break;
+  over g index by index (and `g[k] = e` after the last read of `l[k]`).
+  A status function counts too: a RET right after `LOD c` returns c, and a
+  call whose value a JIZ or JNZ tests right away needs, on each branch, only
+  what that branch reads, less what the callee always rewrites before that
+  kind of return (`ok = calcula(); if (ok) ...`). The work is a new module,
+  `arrlife.c`. The Wiener online program of F43 goes from 2 049 to 1 893
+  words of data memory, the same as the hand-written variant of session
+  F43: its six work arrays live inside `PHH`, `PLL` and `WQA`. New tests
+  `cmm_arr_live` (8 words for 21), `cmm_arr_glob` (no word of its own for
+  18) and `cmm_arr_stat` (the status function), which ten wrong layouts,
+  tried by hand, all break;
   `cmm_arr_ovl` and `proc_rls` keep their layout. Found on the way and
   fixed: a temporary array written and never read could take the words of
   one in use; word 0 of an array reached by a plain `LOD`, `SET` or

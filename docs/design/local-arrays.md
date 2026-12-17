@@ -77,13 +77,31 @@ does not change k (a local, so no callee changes it either), k runs over
   l may live inside g while the loop runs, if no function the body calls
   touches g and g's words 0 .. N-1 are not needed after the loop.
 
+- `g[k] = e;` at the top of the body after the body's last read of
+  `l[k]`, with g global and only written there and l temporary and only
+  read at k: the mirror case (#236, step C needed it for `WA` and `WQA`);
+  l's words 0 .. N-1 must not be needed after the loop.
+
 Everything else is taken as touching any word of the array. The Dirac
 notation, whose loops the walker writes itself, is taken as touching any
 word.
 
 **The flow.** The lines, the next line, the jumps, the RETs, and the calls,
-each a summary of its callee: what the callee reads first and what it may
-write. The `#PRACA` restart point is reached from any line.
+each a summary of its callee: what the callee reads first, what it may
+write, and what it always rewrites before it returns (for all paths, worked
+out forward). The `#PRACA` restart point is reached from any line.
+
+**A status function** (#236, step C, Luciano 2026-12-16). A RET right after
+`LOD c`, with no jump landing on it, returns the constant c. A call followed
+only by `SET v` (and `LOD v`) and then a JIZ or JNZ, with no label in
+between, tests exactly that value, since the acc holds it. So what is
+needed after a function's returns of 0 is what its callers need on the
+branch they take for 0, and likewise for the other returns; and what a call
+needs before it is, on each branch, what follows less what the callee
+always rewrites before that kind of return. In the F43 program `calcula`
+returns 0 on several paths after `WA` is written and before `WQA` is, and
+returns 1 only after rewriting `WQA` whole; main reads `WQA` only under
+`if (ok)`. So `WQA` is not in use while `WA` is, and `WA` lives in it.
 
 **In use**, word by word. A word is in use just before a line when a write
 of it can reach the line and a read can follow, with no full rewrite in
@@ -195,22 +213,23 @@ name, so the listing reads as written.
   | #234, whole calls | 156 for 156 | 2 049 |
   | #236, life inside the call | 104 for 156 | 1 997 |
   | #236, with globals and the two loops | 26 for 26 (`WA`) | 1 919 |
+  | #236, with the status function | none | 1 893 |
   | the hand-written variant of session F43 | none | 1 893 |
 
   With globals, `cl` lives in `PLL` (index by index), `br`, `ys` and `W1`
-  in `PHH`, `W0` in `PLL`: `PHH` and `PLL` are last read when `cl` is
+  in `PHH`, `W0` in `PLL`, and with the status function `WA` in `WQA`: `PHH` and `PLL` are last read when `cl` is
   computed and main rewrites them whole at the top of the next block. The
   84 cases of F43 in the ISS were equal with the life inside the call
-  (session F43, 2026-12-16); with globals, not yet run.
+  (session F43, 2026-12-16); with globals and the status function, not yet
+  run.
+- **`cmm_arr_stat`** (#236, step C): `calc` returns 0 after its `w` is
+  written, and main reads `R` only under `if (ok)`: `w` lives in `R`;
+  main reads `S` whatever `calc2` returns: `v` stays out of `S` (and lives
+  in `R`, which no one reads while `calc2` runs). `w` or `v` moved into `S`
+  by hand changes an output (2026-12-16).
 
 ## 6. Open
 
-- **`WA` inside `WQA`, `W0` inside `WQB`** (the last 26 words of the F43
-  variant). `calcula` returns 0 on several paths after `WA` is written and
-  before `WQA` is; main reads `WQA` only under `if (ok)`, and `ok` is 0
-  exactly on those paths. Proving it needs the value a function returns tied
-  to the `if` of its caller, a narrower and riskier rule than the others;
-  to be decided after these results (#236, step C).
 - **C++.** cppcomp keeps its own layout; the same overlay there is a second
   step.
 - **AURORA** colours `static` and `const` only if its C± highlighting lists

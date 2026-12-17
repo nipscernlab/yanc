@@ -164,8 +164,11 @@ float table[64] "table.txt";      // initialised from a file
   after the first is last read. Such an array may also live inside a global
   array while the global is not in use: after its last read and before a
   loop `for (k = 0; k < N; k++) g[k] = ...;` that rewrites it whole, or
-  index by index, when `l[k] = ...` follows the last read of `g[k]`. The
-  compiler says how many words the area takes and how many the arrays
+  index by index, when `l[k] = ...` follows the last read of `g[k]` (or
+  `g[k] = ...` the last read of `l[k]`). A function that returns a constant
+  and whose caller tests the value right away (`ok = f(); if (ok) ...`)
+  counts too: what the caller reads only when f returned 1 is not in use
+  on the paths where f returns 0. The compiler says how many words the area takes and how many the arrays
   would take on their own, and which arrays live inside globals. `static` keeps what the function wrote
   from one call to the next; `const` is never written, so it needs its
   values (between braces or from a file) and cannot take a Dirac

@@ -22,6 +22,14 @@
 //      else needs while it is in use: inside a global array that is not in
 //      use then (its #arrayo names the global), or in __ovl, a new area.
 //
+// A function's return value tied to its caller's test (#236, step C): a RET
+// right after `LOD c`, with no jump landing on it, returns the constant c;
+// a call followed only by `SET v` (and `LOD v`) and then a JIZ or JNZ, with
+// no label in between, tests exactly that value, since the acc holds it. So
+// what is needed after a RET of 0 is what the caller's zero branch needs,
+// and after a RET of anything else what its other branch needs (the `ok =
+// calcula(); if (ok) ...` of a status function).
+//
 // Two arrays clash when one is in use where the other is, or where the other
 // is written. A temporary array in use across a call clashes with every
 // temporary array of the callee and of the functions it calls (live_at), and
@@ -35,8 +43,10 @@
 // (the values a held before are dead on entry); and `l[k] = e;` after the
 // body read g only as g[k] writes each word of l over the word of g the loop
 // has just read for the last time, so l may live inside g while the loop runs
-// if g's words 0 .. N-1 are not needed after it. A function the body calls
-// must not touch g. Everything else is taken as touching any word.
+// if g's words 0 .. N-1 are not needed after it; the mirror case, `g[k] = e;`
+// after the body's last read of l[k], lets l live inside g if l's words
+// 0 .. N-1 are not needed after the loop. A function the body calls must
+// not touch g. Everything else is taken as touching any word.
 
 // global includes
 #include <stdio.h>
@@ -133,10 +143,11 @@ void ovl_add(int id_var, int size)
 // ----------------------------------------------------------------------------
 
 enum { K_NEXT, K_JMP, K_CJMP, K_CAL, K_RET };
-typedef struct { int fid, kind, tgt; } ains;            // tgt: a label (jumps), a function (CAL; -1: the library's)
+typedef struct { int fid, kind, tgt, op, arg, jnz; } ains;   // tgt: a label (jumps), a function (CAL; -1: the library's)
+enum { O_OTHER, O_SET, O_LODV, O_LODC };                // op: SET v, LOD v, LOD of an int literal (arg: v or the literal)
 typedef struct { int pos, obj, write, lo, hi; } aacc;   // words lo .. hi of the object
 typedef struct { int pos, obj, lo, hi, h, e; } akill;   // a full rewrite of words lo .. hi on entry to pos
-typedef struct { int L, G, lo, hi, h, e, ok; } areg;    // l lives inside g while the loop runs
+typedef struct { int L, G, lo, hi, h, e, ok, rev; } areg;   // l lives inside g while the loop runs (rev: g written over l)
 
 static ains  *I;   static int nI, cI;
 static aacc  *A;   static int nA, cA;
@@ -202,14 +213,20 @@ void ovl_note(const char *text)
     // walker left its body: it belongs to the function just written; the
     // globals' initialisers, before any function, belong to none
     in->fid = ectx.emit_fid >= 0 ? ectx.emit_fid : nI > 0 ? I[nI - 1].fid : -1;
-    in->kind = K_NEXT; in->tgt = -1;
+    in->kind = K_NEXT; in->tgt = -1; in->op = O_OTHER; in->arg = -1; in->jnz = 0;
     char *opd = word(&rest), *off = opd ? word(&rest) : NULL;
 
     if      (strcmp(tok, "RET") == 0) in->kind = K_RET;
     else if (opd && strcmp(tok, "JMP") == 0) { in->kind = K_JMP;  in->tgt = label(opd); }
-    else if (opd && (strcmp(tok, "JIZ") == 0 || strcmp(tok, "JNZ") == 0)) { in->kind = K_CJMP; in->tgt = label(opd); }
+    else if (opd && (strcmp(tok, "JIZ") == 0 || strcmp(tok, "JNZ") == 0)) { in->kind = K_CJMP; in->tgt = label(opd); in->jnz = tok[1] == 'N'; }
     else if (opd && strcmp(tok, "CAL") == 0) { in->kind = K_CAL; in->tgt = find_var(opd); }
-    else if (opd && (isalpha((unsigned char)opd[0]) || opd[0] == '_'))
+    if (opd && !off && (strcmp(tok, "SET") == 0 || strcmp(tok, "LOD") == 0))
+    {
+        int lit = isdigit((unsigned char)opd[0]) || (opd[0] == '-' && isdigit((unsigned char)opd[1]));
+        if (lit && strchr(opd, '.') == NULL) { if (tok[0] == 'L') { in->op = O_LODC; in->arg = atoi(opd); } }
+        else if (!lit) { in->op = tok[0] == 'S' ? O_SET : O_LODV; in->arg = find_var(opd); }
+    }
+    if (in->kind == K_NEXT && opd && (isalpha((unsigned char)opd[0]) || opd[0] == '_'))
     {
         // any line naming an array touches it: LOD x, SET x, F_MLT x reach
         // its word 0, the _V forms the word of their offset, LDI and STI
@@ -412,7 +429,25 @@ void arrlife_loop_begin(stmt_node *n)
             if (g->last_read_kid > l->store_kid) continue;
             int go = obj_get(g->sym);
             if (go < 0 || ob[go].temp) continue;
-            GROW(RG, nR, cR); RG[nR++] = (areg){lo, go, 0, N - 1, nI, -1, 0};
+            GROW(RG, nR, cR); RG[nR++] = (areg){lo, go, 0, N - 1, nI, -1, 0, 0};
+        }
+    }
+    // g written over l, element by element: the temporary array's last reads,
+    // at k, come before the global's store at k
+    for (int i = 0; i < nAU; i++)
+    {
+        ause *g = &AU[i];
+        if (!g->top_store || g->reads || g->writes || !g->konly || v_table[g->sym].type == TY_COMP) continue;
+        int go = obj_get(g->sym);
+        if (go < 0 || ob[go].temp) continue;
+        for (int j = 0; j < nAU; j++)
+        {
+            ause *l = &AU[j];
+            if (j == i || !l->reads || l->writes || l->top_store || !l->konly || v_table[l->sym].type == TY_COMP) continue;
+            if (l->last_read_kid > g->store_kid) continue;
+            int lo = obj_get(l->sym);
+            if (lo < 0 || !ob[lo].temp) continue;
+            GROW(RG, nR, cR); RG[nR++] = (areg){lo, go, 0, N - 1, nI, -1, 0, 1};
         }
     }
 }
@@ -440,6 +475,18 @@ static void bs_range(u64 *s, int lo, int hi) { for (int b = lo; b <= hi; b++) s[
 static int  *acc0, *accn;      // per line: its accesses, A[acc0[p] .. acc0[p] + accn[p] - 1] (sorted copy)
 static aacc *AS;
 static int  *ent;              // per function: the line of its label (-1: never written)
+static int  *retv;             // per RET: the constant it returns, 0 or 1 (anything else), -1 unknown
+static int  *zsucc, *nsucc;    // per CAL whose value a JIZ/JNZ tests: the line after a 0, after anything else (-1: none)
+static int  *jmpl;             // per such CAL: the line of the test
+
+// what is needed after the RET of line p, from exitn: per function, after a
+// return of 0 and after a return of anything else
+static void exit_need(const u64 *exitn, int p, int nw, u64 *out)
+{
+    const u64 *e = &exitn[(size_t)I[p].fid * 2 * nw];
+    for (int i = 0; i < nw; i++)
+        out[i] |= retv[p] == 0 ? e[i] : retv[p] == 1 ? e[nw + i] : e[i] | e[nw + i];
+}
 static int   nfun;
 
 static int line_ok(int p) { return p >= 0 && p < nI; }
@@ -452,9 +499,9 @@ static void ekill(int o, int p, u64 *s)
 
 // backward: need[p] = the words of o a read can follow, just before line p.
 // lo .. hi: the lines it runs over; exitn: per function, what is needed after
-// its RET (NULL: nothing); up: per function, what a call of it reads first
+// its RETs of 0 and of anything else (NULL: nothing); up: per function, what a call of it reads first
 // (globals only); itr: the restart point adds its needs everywhere
-static void solve_need(int o, u64 *need, int lo, int hi, u64 *exitn, u64 *up, int itr)
+static void solve_need(int o, u64 *need, int lo, int hi, u64 *exitn, u64 *up, int itr, const u64 *ck)
 {
     int nw = ob[o].nw;
     u64 *out = xmalloc((size_t)nw * sizeof(u64)), *kk = xmalloc((size_t)nw * sizeof(u64));
@@ -466,7 +513,27 @@ static void solve_need(int o, u64 *need, int lo, int hi, u64 *exitn, u64 *up, in
             memset(out, 0, (size_t)nw * sizeof(u64));
             ains *in = &I[p];
             int fall = in->kind == K_NEXT || in->kind == K_CAL || in->kind == K_CJMP;
-            if (fall && p + 1 <= hi)
+            if (in->kind == K_CAL && ck && in->tgt >= 0 && in->tgt < nfun)
+            {
+                // a call: what follows it, less what the callee always
+                // rewrites before it returns (on each branch of a test of
+                // its value, before a return of 0 or of anything else)
+                const u64 *k0 = &ck[(size_t)in->tgt * 2 * nw], *kn = k0 + nw;
+                if (zsucc[p] >= 0)
+                    for (int b = 0; b < 2; b++)
+                    {
+                        int q = b ? nsucc[p] : zsucc[p];
+                        memset(kk, 0, (size_t)nw * sizeof(u64));
+                        if (q == jmpl[p] + 1) ekill(o, q, kk);
+                        for (int i = 0; i < nw; i++) out[i] |= need[(size_t)q * nw + i] & ~kk[i] & ~(b ? kn[i] : k0[i]);
+                    }
+                else if (p + 1 <= hi)
+                {
+                    memset(kk, 0, (size_t)nw * sizeof(u64)); ekill(o, p + 1, kk);
+                    for (int i = 0; i < nw; i++) out[i] |= need[(size_t)(p + 1) * nw + i] & ~kk[i] & ~(k0[i] & kn[i]);
+                }
+            }
+            else if (fall && p + 1 <= hi)
             {
                 memset(kk, 0, (size_t)nw * sizeof(u64)); ekill(o, p + 1, kk);
                 for (int i = 0; i < nw; i++) out[i] |= need[(size_t)(p + 1) * nw + i] & ~kk[i];
@@ -476,8 +543,7 @@ static void solve_need(int o, u64 *need, int lo, int hi, u64 *exitn, u64 *up, in
                 int t = labpos[in->tgt];
                 if (t >= lo && t <= hi) for (int i = 0; i < nw; i++) out[i] |= need[(size_t)t * nw + i];
             }
-            if (in->kind == K_RET && exitn && in->fid >= 0)
-                for (int i = 0; i < nw; i++) out[i] |= exitn[(size_t)in->fid * nw + i];
+            if (in->kind == K_RET && exitn && in->fid >= 0) exit_need(exitn, p, nw, out);
             if (itr && line_ok(itr_pos))
                 for (int i = 0; i < nw; i++) out[i] |= need[(size_t)itr_pos * nw + i];
             if (in->kind == K_CAL && up && in->tgt >= 0 && in->tgt < nfun)
@@ -516,8 +582,7 @@ static void need_after(int o, const u64 *need, int lo, int hi, const u64 *exitn,
         int t = labpos[in->tgt];
         if (t >= lo && t <= hi) for (int i = 0; i < nw; i++) out[i] |= need[(size_t)t * nw + i];
     }
-    if (in->kind == K_RET && exitn && in->fid >= 0)
-        for (int i = 0; i < nw; i++) out[i] |= exitn[(size_t)in->fid * nw + i];
+    if (in->kind == K_RET && exitn && in->fid >= 0) exit_need(exitn, p, nw, out);
     free(kk);
 }
 
@@ -549,6 +614,67 @@ static void solve_born(int o, u64 *born, int lo, int hi)
         }
     }
     free(outp);
+}
+
+// forward, for all paths, a global: the words of o each function always
+// rewrites before a return of 0 (ck[f][0]) and of anything else (ck[f][1]):
+// a full rewrite on the edge into a loop, a store at a known word, a call's
+// own (both kinds); where paths meet, only what every one rewrote. A function
+// with no return of a kind rewrites everything before it (it never happens)
+static int  *pr0, *prn;        // per line: its predecessors, PR[pr0[p] .. pr0[p] + prn[p] - 1]
+static int  *PR;
+
+static void solve_ck(int o, u64 *ck)
+{
+    int nw = ob[o].nw;
+    for (size_t i = 0; i < (size_t)nfun * 2 * nw; i++) ck[i] = 0;
+    u64 *kin = xmalloc((size_t)nI * nw * sizeof(u64) + 8), *t = xmalloc((size_t)nw * sizeof(u64)), *kk = xmalloc((size_t)nw * sizeof(u64));
+    u64 *nk = xmalloc((size_t)nfun * 2 * nw * sizeof(u64) + 8);
+    for (int outer = 1; outer; )
+    {
+        for (size_t i = 0; i < (size_t)nI * nw; i++) kin[i] = ~0ULL;
+        for (int f = 0; f < nfun; f++) if (ent[f] >= 0) memset(&kin[(size_t)ent[f] * nw], 0, (size_t)nw * sizeof(u64));
+        // the words written by line p, added to what came in
+        #define KOUT(p, dst) do { memcpy(dst, &kin[(size_t)(p) * nw], (size_t)nw * sizeof(u64)); \
+            for (int a_ = acc0[p]; a_ < acc0[p] + accn[p]; a_++) \
+                if (AS[a_].obj == o && AS[a_].write && AS[a_].lo == AS[a_].hi) dst[AS[a_].lo >> 6] |= 1ULL << (AS[a_].lo & 63); \
+            if (I[p].kind == K_CAL && I[p].tgt >= 0 && I[p].tgt < nfun) \
+                for (int i_ = 0; i_ < nw; i_++) dst[i_] |= ck[(size_t)I[p].tgt * 2 * nw + i_] & ck[(size_t)I[p].tgt * 2 * nw + nw + i_]; } while (0)
+        for (int changed = 1; changed; )
+        {
+            changed = 0;
+            for (int q = 0; q < nI; q++)
+            {
+                int f = I[q].fid;
+                if (f >= 0 && ent[f] == q) continue;          // a call's entry: nothing rewritten yet
+                if (prn[q] == 0) continue;
+                u64 *ki = &kin[(size_t)q * nw];
+                memset(kk, 0, (size_t)nw * sizeof(u64)); ekill(o, q, kk);
+                for (int j = pr0[q]; j < pr0[q] + prn[q]; j++)
+                {
+                    int p = PR[j];
+                    KOUT(p, t);
+                    if (p == q - 1 && (I[p].kind == K_NEXT || I[p].kind == K_CAL || I[p].kind == K_CJMP))
+                        for (int i = 0; i < nw; i++) t[i] |= kk[i];
+                    for (int i = 0; i < nw; i++) if ((ki[i] & t[i]) != ki[i]) { ki[i] &= t[i]; changed = 1; }
+                }
+            }
+        }
+        // at each RET
+        for (size_t i = 0; i < (size_t)nfun * 2 * nw; i++) nk[i] = ~0ULL;
+        for (int p = 0; p < nI; p++)
+        {
+            if (I[p].kind != K_RET || I[p].fid < 0) continue;
+            KOUT(p, t);
+            u64 *d = &nk[(size_t)I[p].fid * 2 * nw];
+            for (int i = 0; i < nw; i++) { if (retv[p] != 1) d[i] &= t[i]; if (retv[p] != 0) d[nw + i] &= t[i]; }
+        }
+        #undef KOUT
+        outer = 0;
+        for (size_t i = 0; i < (size_t)nfun * 2 * nw; i++) if (nk[i] != ck[i]) { outer = 1; break; }
+        memcpy(ck, nk, (size_t)nfun * 2 * nw * sizeof(u64));
+    }
+    free(kin); free(t); free(kk); free(nk);
 }
 
 // ----------------------------------------------------------------------------
@@ -609,6 +735,43 @@ void ovl_finish(const char *asm_file)
     for (int p = 0; p < nI; p++) { int f = I[p].fid; if (f >= 0) { if (flo[f] < 0) flo[f] = p; fhi[f] = p; } }
     for (int f = 0; f < nfun; f++) if (flo[f] >= 0) ent[f] = flo[f];
 
+    // the constant each RET returns, and the calls whose value a JIZ or JNZ tests
+    char *labd = xcalloc((size_t)nI + 1, 1);            // a label lands on the line
+    for (int l = 0; l < nlab; l++) if (labpos[l] >= 0 && labpos[l] < nI) labd[labpos[l]] = 1;
+    retv = xmalloc((size_t)nI * sizeof(int));
+    zsucc = xmalloc((size_t)nI * sizeof(int)); nsucc = xmalloc((size_t)nI * sizeof(int)); jmpl = xmalloc((size_t)nI * sizeof(int));
+    for (int p = 0; p < nI; p++)
+    {
+        retv[p] = -1; zsucc[p] = nsucc[p] = jmpl[p] = -1;
+        if (I[p].kind == K_RET && p > 0 && !labd[p] && I[p - 1].op == O_LODC && I[p - 1].fid == I[p].fid)
+            retv[p] = I[p - 1].arg != 0;
+        if (I[p].kind != K_CAL || I[p].tgt < 0) continue;
+        int q = p + 1, v = -1;
+        if (q < nI && !labd[q] && I[q].op == O_SET) { v = I[q].arg; q++; }
+        if (v >= 0 && q < nI && !labd[q] && I[q].op == O_LODV && I[q].arg == v) q++;
+        if (q < nI && !labd[q] && I[q].kind == K_CJMP && I[q].tgt >= 0 && labpos[I[q].tgt] >= 0)
+        {
+            int taken = labpos[I[q].tgt], fall = q + 1;
+            jmpl[p] = q;
+            zsucc[p] = I[q].jnz ? fall : taken;      // JIZ jumps on zero, JNZ on anything else
+            nsucc[p] = I[q].jnz ? taken : fall;
+        }
+    }
+    free(labd);
+
+    // each line's predecessors
+    pr0 = xcalloc((size_t)nI + 1, sizeof(int)); prn = xcalloc((size_t)nI + 1, sizeof(int));
+    for (int pass = 0; pass < 2; pass++)
+    {
+        if (pass) { for (int p = 1; p <= nI; p++) pr0[p] = pr0[p - 1] + prn[p - 1]; PR = xmalloc((size_t)(pr0[nI] + 1) * sizeof(int)); memset(prn, 0, (size_t)nI * sizeof(int)); }
+        for (int p = 0; p < nI; p++)
+        {
+            int succ[2], ns = 0;
+            if ((I[p].kind == K_NEXT || I[p].kind == K_CAL || I[p].kind == K_CJMP) && p + 1 < nI) succ[ns++] = p + 1;
+            if ((I[p].kind == K_JMP || I[p].kind == K_CJMP) && I[p].tgt >= 0 && labpos[I[p].tgt] >= 0) succ[ns++] = labpos[I[p].tgt];
+            for (int j = 0; j < ns; j++) { if (pass) PR[pr0[succ[j]] + prn[succ[j]]] = p; prn[succ[j]]++; }
+        }
+    }
     // globals: what each function reads first, may write, needs after its RET,
     // and need everywhere; a full rewrite a callee can see before it is over
     // does not count (and everything is worked out again without it)
@@ -616,6 +779,7 @@ void ovl_finish(const char *asm_file)
     for (int o = 0; o < nob; o++) if (!ob[o].temp) ng++;
     u64 **gneed = xcalloc((size_t)nob, sizeof(u64 *)), **gup = xcalloc((size_t)nob, sizeof(u64 *));
     u64 **gwr = xcalloc((size_t)nob, sizeof(u64 *)), **gexit = xcalloc((size_t)nob, sizeof(u64 *));
+    u64 **gck = xcalloc((size_t)nob, sizeof(u64 *));
     for (int redo = 1; redo; )
     {
         redo = 0;
@@ -623,11 +787,12 @@ void ovl_finish(const char *asm_file)
         {
             if (ob[o].temp) continue;
             int nw = ob[o].nw;
-            free(gneed[o]); free(gup[o]); free(gwr[o]); free(gexit[o]);
+            free(gneed[o]); free(gup[o]); free(gwr[o]); free(gexit[o]); free(gck[o]);
+            gck[o]   = xcalloc((size_t)nfun * 2 * nw + 1, sizeof(u64));
             gneed[o] = xcalloc((size_t)nI * nw + 1, sizeof(u64));
             gup[o]   = xcalloc((size_t)nfun * nw + 1, sizeof(u64));
             gwr[o]   = xcalloc((size_t)nfun * nw + 1, sizeof(u64));
-            gexit[o] = xcalloc((size_t)nfun * nw + 1, sizeof(u64));
+            gexit[o] = xcalloc((size_t)nfun * 2 * nw + 1, sizeof(u64));
             // may write: a function's own stores and its callees'
             for (int a = 0; a < nA; a++)
                 if (A[a].obj == o && A[a].write && I[A[a].pos].fid >= 0) bs_range(&gwr[o][(size_t)I[A[a].pos].fid * nw], A[a].lo, A[a].hi);
@@ -642,33 +807,43 @@ void ovl_finish(const char *asm_file)
                             if ((*d | v) != *d) { *d |= v; changed = 1; }
                         }
             }
+            solve_ck(o, gck[o]);
             // reads first: needs at each entry with nothing needed after the RETs
             for (int changed = 1; changed; )
             {
-                solve_need(o, gneed[o], 0, nI - 1, NULL, gup[o], 0);
+                solve_need(o, gneed[o], 0, nI - 1, NULL, gup[o], 0, gck[o]);
                 changed = 0;
                 for (int f = 0; f < nfun; f++)
                     if (ent[f] >= 0 && memcmp(&gup[o][(size_t)f * nw], &gneed[o][(size_t)ent[f] * nw], (size_t)nw * sizeof(u64)))
                     { memcpy(&gup[o][(size_t)f * nw], &gneed[o][(size_t)ent[f] * nw], (size_t)nw * sizeof(u64)); changed = 1; }
             }
-            // needs after each RET: what any caller needs after the call
-            u64 *t = xmalloc((size_t)nw * sizeof(u64));
+            // needs after each RET: what any caller needs after the call, on
+            // the branch its test takes for that return value
+            u64 *t = xmalloc((size_t)2 * nw * sizeof(u64)), *kk = xmalloc((size_t)nw * sizeof(u64));
             for (int changed = 1; changed; )
             {
-                solve_need(o, gneed[o], 0, nI - 1, gexit[o], gup[o], 1);
+                solve_need(o, gneed[o], 0, nI - 1, gexit[o], gup[o], 1, gck[o]);
                 changed = 0;
                 for (int p = 0; p < nI; p++)
                 {
                     if (I[p].kind != K_CAL || I[p].tgt < 0) continue;
-                    need_after(o, gneed[o], 0, nI - 1, gexit[o], p, t);
-                    for (int i = 0; i < nw; i++)
+                    if (zsucc[p] < 0) { need_after(o, gneed[o], 0, nI - 1, gexit[o], p, t); memcpy(t + nw, t, (size_t)nw * sizeof(u64)); }
+                    else for (int b = 0; b < 2; b++)
                     {
-                        u64 *d = &gexit[o][(size_t)I[p].tgt * nw + i];
+                        int q = b ? nsucc[p] : zsucc[p];
+                        memset(kk, 0, (size_t)nw * sizeof(u64));
+                        if (q == jmpl[p] + 1) ekill(o, q, kk);              // the fall-through edge
+                        for (int i = 0; i < nw; i++) t[b * nw + i] = gneed[o][(size_t)q * nw + i] & ~kk[i];
+                        if (line_ok(itr_pos)) for (int i = 0; i < nw; i++) t[b * nw + i] |= gneed[o][(size_t)itr_pos * nw + i];
+                    }
+                    for (int i = 0; i < 2 * nw; i++)
+                    {
+                        u64 *d = &gexit[o][(size_t)I[p].tgt * 2 * nw + i];
                         if ((*d | t[i]) != *d) { *d |= t[i]; changed = 1; }
                     }
                 }
             }
-            free(t);
+            free(t); free(kk);
         }
         // a rewrite of a global inside a loop that calls a function reading
         // those words first is not one
@@ -697,7 +872,7 @@ void ovl_finish(const char *asm_file)
         if (f < 0 || flo[f] < 0) continue;
         int nw = ob[o].nw, lo = flo[f], hi = fhi[f];
         tneed[o] = xcalloc((size_t)nI * nw + 1, sizeof(u64));
-        solve_need(o, tneed[o], lo, hi, NULL, NULL, 0);
+        solve_need(o, tneed[o], lo, hi, NULL, NULL, 0, NULL);
         tborn[o] = xcalloc((size_t)(hi - lo + 1) * nw + 1, sizeof(u64));
         solve_born(o, tborn[o], lo, hi);
     }
@@ -770,10 +945,12 @@ void ovl_finish(const char *asm_file)
             u64 *u = &gup[g][(size_t)I[p].tgt * nw], *w = &gwr[g][(size_t)I[p].tgt * nw];
             for (int b = R->lo; b <= R->hi; b++) if (((u[b >> 6] | w[b >> 6]) >> (b & 63)) & 1) { R->ok = 0; break; }
         }
-        if (R->ok)
+        if (R->ok)                                    // what the loop wrote over is not needed after it
         {
-            u64 *t = xcalloc((size_t)nw, sizeof(u64));
-            if (R->e < nI) memcpy(t, &gneed[g][(size_t)R->e * nw], (size_t)nw * sizeof(u64));
+            int x = R->rev ? R->L : g, xw = ob[x].nw;
+            u64 *t = xcalloc((size_t)xw, sizeof(u64));
+            u64 *src = R->rev ? tneed[x] : gneed[x];
+            if (R->e < nI && src) memcpy(t, &src[(size_t)R->e * xw], (size_t)xw * sizeof(u64));
             for (int b = R->lo; b <= R->hi; b++) if ((t[b >> 6] >> (b & 63)) & 1) { R->ok = 0; break; }
             free(t);
         }
@@ -866,7 +1043,9 @@ void ovl_finish(const char *asm_file)
     free(hostlist); free(placed); free(ordi); free(ord_t); ord_t = NULL;
     for (int i = 0; i < nt; i++) { free(inuse[i]); free(across[i]); free(wrote[i]); }
     free(inuse); free(across); free(wrote); free(tix); free(clash); free(live_at);
-    for (int o = 0; o < nob; o++) { free(gneed[o]); free(gup[o]); free(gwr[o]); free(gexit[o]); free(tneed[o]); free(tborn[o]); }
-    free(gneed); free(gup); free(gwr); free(gexit); free(tneed); free(tborn);
+    for (int o = 0; o < nob; o++) { free(gneed[o]); free(gup[o]); free(gwr[o]); free(gexit[o]); free(gck[o]); free(tneed[o]); free(tborn[o]); }
+    free(gneed); free(gup); free(gwr); free(gexit); free(gck); free(tneed); free(tborn);
+    free(pr0); free(prn); free(PR);
     free(flo); free(fhi); free(ent); free(acc0); free(accn); free(AS);
+    free(retv); free(zsucc); free(nsucc); free(jmpl);
 }
