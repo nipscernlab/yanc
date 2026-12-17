@@ -55,7 +55,7 @@ int  nuioou    =  1;    // number of output ports
 int  nugain    = 128;   // division constant (norm(); a power of two, checked in eval_finish)
 int  fftsiz    =  3;    // FFT size (bits)
 int  fround    =  0;    // float rounding level (0 legacy, 1 truncation + saturation, 2 nearest even)
-int  pipe_opts =  0;    // pipeline options (#PIPE, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser
+int  pipe_opts =  0;    // pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser
 
 // ----------------------------------------------------------------------------
 // local variables ------------------------------------------------------------
@@ -696,7 +696,7 @@ void eval_finish()
     // here (the final assembly), a float word in data memory (f2mf checked it)
     if (opc_float()) eval_fp_check();
     if (fround < 0 || fround > 2)  fatal(MSG_ERR_FROUND_RANGE  );
-    if (pipe_opts < 0 || pipe_opts > 7) fatal(MSG_ERR_PIPE_RANGE, pipe_opts);
+    if (pipe_opts < 0 || pipe_opts > 7) fatal(MSG_ERR_PIPELN_RANGE, pipe_opts);
 
     // the narrowest mantissas the float multiplier and divider are built for
     // (#191): ula_fmlt at #FROUND 2 selects mult[NBMANT-4:0] for its sticky

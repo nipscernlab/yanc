@@ -3,7 +3,7 @@
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-#PIPE 2
+#PIPELN 2
 // The same program as cmm_pipe1 and cmm_pipe2, here with the pipeline option 2 alone
 // (#237). Option 1: a JIZ/JNZ tests a short signal of the instruction
 // before it when that is a load or a compare, and an LDI index comes

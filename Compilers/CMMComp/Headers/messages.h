@@ -58,9 +58,9 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: #FFTSIZ %d está fora da faixa. v[k) inverte de 1 a 30 bits baixos do índice.\n", \
       "Error on line %d: #FFTSIZ %d is out of range. v[k) reverses 1 to 30 low bits of the index.\n")
 
-#define MSG_ERR_PIPE_RANGE \
-    M("Erro na linha %d: #PIPE %d está fora da faixa: o #PIPE soma as opções 1, 2 e 4, de 0 a 7.\n", \
-      "Error on line %d: #PIPE %d is out of range: #PIPE adds up the options 1, 2 and 4, from 0 to 7.\n")
+#define MSG_ERR_PIPELN_RANGE \
+    M("Erro na linha %d: #PIPELN %d está fora da faixa: o #PIPELN soma as opções 1, 2 e 4, de 0 a 7.\n", \
+      "Error on line %d: #PIPELN %d is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.\n")
 
 #define MSG_ERR_FROUND_RANGE \
     M("Erro na linha %d: #FROUND só aceita 0 (legado), 1 (truncamento + saturação) ou 2 (arredondamento ao par).\n", \

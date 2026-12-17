@@ -5,7 +5,7 @@ NOP
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-#PIPE 2
+#PIPELN 2
 #arrayd v 1 8 8 5 6 7 8 9 10 11 12
 #SHARE main_u main_s
 #SHARE main_g main_a

@@ -6,7 +6,7 @@ Info: 7 variables share 5 data words (2 saved)
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Heads up: variable 't' in function 'main' is never read, so it's out of the program and the waveform (#WAVE t, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
-Info: 5 NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPE 1)
+Info: 5 NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN 1)
 Info: 98 instructions and 27 variables were found
 Info: adding array handling
 Info: ULA resource -> integer adder

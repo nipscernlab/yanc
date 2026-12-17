@@ -36,7 +36,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
 "#FFTSIZ"  p1_direct(36); // FFT size (bits): idem
 "#LKSYNC"  p1_direct(36); // #LKSYNC k: idem (link k on the processor clock)
 "#FROUND"  p1_direct(25); // float rounding level (asmcomp needs it before encoding constants)
-"#PIPE"    p1_direct(36); // pipeline level: the second pass reads it (#237)
+"#PIPELN"  p1_direct(36); // pipeline options: the second pass reads them (#237)
 
 "#array"   p1_direct(11); // regular array
 "#arrays"  p1_direct(14); // array with initialization file

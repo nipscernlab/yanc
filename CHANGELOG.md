@@ -31,10 +31,10 @@ tags consumed by Aurora.
   them exactly. Two new instructions, `MLH x` and `S_MLH` (opcodes 114 and
   115, ALU operation 53), take the high word of the multiplier `MLT` uses,
   which then computes the full product; without them the multiplier is as
-  before. With `#PIPE` option 2 they have the `MLT`'s slot. In the ISS,
+  before. With `#PIPELN` option 2 they have the `MLT`'s slot. In the ISS,
   `tb_ula.v`, the random programs of `iss_diff.sh`, `sapho_all` and its
   model. New test `cmm_mulh`, its outputs worked out in Python.
-- **`#PIPE n`, a deeper pipeline as options added up (#237, #240).**
+- **`#PIPELN n`, a deeper pipeline as options added up (#237, #240).**
   Option 1: a `JIZ`/`JNZ` tests a short signal of the instruction before it
   when that is a load (the OR of its operand) or a compare (its bit), and an
   `LDI`/`ILI` takes its index from a load or the adder; after any other
@@ -44,15 +44,15 @@ tags consumed by Aurora.
   same way after each instruction whose result goes through it (`F_ADD`,
   `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`, `I2F`, `F_INN` and their stack and
   array forms). Each part is built only when the program has the instruction
-  it serves (`generate` on `PIPE` in `processor`, `core`, `ula`); without the
+  it serves (`generate` on `PIPELN` in `processor`, `core`, `ula`); without the
   directive every file is as before, proved equivalent to the circuit
-  before. C++: `#pragma yanc pipe n`. The ISS models options 2 and 4;
+  before. C++: `#pragma yanc pipeln n`. The ISS models options 2 and 4;
   `wave_map.py` takes an instruction moved into a slot as part of the
   statement before. Measured on F43's EMB_2 (Cyclone V): 66.8 MHz without
   the directive, and a prototype of option 1 at 86 to 88 MHz; on
   `sapho_all`, held by the float normaliser, options 1 and 2 change nothing
-  (about 39 MHz); on F43's float program with no float divider, `#PIPE 4`
-  took the clock from about 54 to 68 MHz and `#PIPE 5` to 79 MHz, for 15 %
+  (about 39 MHz); on F43's float program with no float divider, `#PIPELN 4`
+  took the clock from about 54 to 68 MHz and `#PIPELN 5` to 79 MHz, for 15 %
   more cycles in its float computation (docs/design/pipeline.md). New tests `cmm_pipe1`,
   `cmm_pipe2`, `cmm_pipe4` (one option each, outputs worked out in the
   header, equal on the RTL and the ISS) and `pipe_range` in NegTests
@@ -645,9 +645,9 @@ tags consumed by Aurora.
   puts out the acc after its own cycle, which in the slot is already the
   product, so a program with an `OUT` right before an `MLT` put out the
   product instead of the value before it; found by the regression at
-  `#PIPE 4`, where the same slot follows the normalised operations.
+  `#PIPELN 4`, where the same slot follows the normalised operations.
 - **The waveform's rounding monitor (`delta_int`, `delta_float`) follows the
-  slots** (#237, #240). With `#PIPE` option 2 it compared an `MLT`'s own
+  slots** (#237, #240). With `#PIPELN` option 2 it compared an `MLT`'s own
   cycle, where the ALU gives back the acc, with the product, and showed an
   error that was not there; it now checks the result in the slot, against the
   inputs of the cycle before, and shows 0 in the operation's own cycle, for
@@ -659,7 +659,7 @@ tags consumed by Aurora.
 - **`wave_map.py --vcd` no longer checks an output due after the last time
   recorded.** When a simulation stopped one cycle after an `OUT`, the port
   still showed the word before and the check failed; found running the
-  regression at `#PIPE 1` (#237).
+  regression at `#PIPELN 1` (#237).
 - **asmcomp refuses a float too narrow for the multiplier or the divider
   (#191).** At `#FROUND 2` the float multiplier needs 4 mantissa bits and
   the float divider needs 2 at any level; narrower, their Verilog did not

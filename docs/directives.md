@@ -24,7 +24,7 @@ writes only what it changes. A C++ program says the same with
 | `#FROUND n` | 0 (C++: 2) | how float operations round: 0, 1 or 2 (see [Floating point](floating-point.md)) | always 2 |
 | `#NUGAIN n` | 128 | the divisor of `norm(x)`; a power of two | (no effect) |
 | `#FFTSIZ n` | 3 | how many low bits of the index `v[k)` reverses: 1 to 30, and no more than the data memory's address bits (an FFT array of 2^n words has to fit) | (C± only) |
-| `#PIPE n` | 0 | the pipeline options, added up: 1, 2, 4 (below) | `pipe` |
+| `#PIPELN n` | 0 | the pipeline options, added up: 1, 2, 4 (below) | `pipe` |
 | `#NDSTAC n` | worked out | the data stack depth | `ndstac` |
 | `#SDEPTH n` | worked out | the call stack depth | `sdepth` |
 
@@ -55,7 +55,7 @@ writes only what it changes. A C++ program says the same with
   is at its deepest point) and `fl_overflow` from the first push past full or
   pop of an empty stack, an overflow; the regression fails any run that
   raises `fl_overflow`.
-- **`#PIPE` trades a few cycles for a faster clock** (GitHub issues #237, #240).
+- **`#PIPELN` trades a few cycles for a faster clock** (GitHub issues #237, #240).
   `n` adds up the options the program wants; 0, the default, is the
   processor as it has always been.
   - **1**: a `JIZ`/`JNZ` tests a short signal of the instruction before it
@@ -84,11 +84,11 @@ writes only what it changes. A C++ program says the same with
   67 MHz to 86 to 88 MHz, and the real option 1 adds 5 `NOP`s there. On
   `sapho_all`, whose slowest path goes through the float adder and its
   normaliser, options 1 and 2 do not change the clock (about 39 MHz). On
-  the float version of that program, with no float divider, `#PIPE 4` took
-  the clock from about 54 MHz to about 68 MHz and `#PIPE 5` to about
+  the float version of that program, with no float divider, `#PIPELN 4` took
+  the clock from about 54 MHz to about 68 MHz and `#PIPELN 5` to about
   79 MHz, for 15 % more cycles in its float computation and none in its
   integer part (docs/design/pipeline.md).
-  At 0 the circuit is the one before `#PIPE`: a formal equivalence check
+  At 0 the circuit is the one before `#PIPELN`: a formal equivalence check
   proves it. The waveform shows the inserted `NOP`s on the source line of
   the instruction they wait for, and an instruction moved into a slot on
   its own line.

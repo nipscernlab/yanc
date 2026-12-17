@@ -34,7 +34,7 @@ lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'self_addr'*"
 // the link number's bits, read only with two or more links of a kind (#172)
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'lnum'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'xpo'*"
-// #PIPE (#237, #240), linted at 0 and 7 (Scripts/hw/lint.sh): the short
+// #PIPELN (#237, #240), linted at 0 and 7 (Scripts/hw/lint.sh): the short
 // jump test and read index are used only with option 1 and the
 // multiplier's clock only with option 2; with option 1 the jump and the
 // read index no longer take ula_fast, and the product (option 2: both its

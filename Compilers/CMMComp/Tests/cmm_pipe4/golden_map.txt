@@ -22,7 +22,7 @@ Info: 13 variables share 7 data words (6 saved)
 Heads up: variable 'h' in function 'f64' is never read, so it's out of the program and the waveform (#WAVE h, in the function, keeps it).
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
-Info: 4 slots after an MLT or a normalised float operation take the instruction before them, 20 NOP added (#PIPE 4)
+Info: 4 slots after an MLT or a normalised float operation take the instruction before them, 20 NOP added (#PIPELN 4)
 Info: 156 instructions and 31 variables were found
 Info: ULA resource -> float-point adder
 Info: ULA resource -> float to int converter

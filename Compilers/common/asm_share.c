@@ -1088,8 +1088,8 @@ static int reads_fast(const char *mn)
     return strcmp(mn, "JIZ") == 0 || strcmp(mn, "JNZ") == 0 || strcmp(mn, "LDI") == 0 || strcmp(mn, "LDI_V") == 0 || strcmp(mn, "ILI") == 0;
 }
 
-// ---- the pipeline options (#PIPE, #237, #240) --------------------------------
-// #PIPE n asks for a deeper pipeline (docs/directives.md,
+// ---- the pipeline options (#PIPELN, #237, #240) --------------------------------
+// #PIPELN n asks for a deeper pipeline (docs/directives.md,
 // docs/design/pipeline.md); n adds up the options the program wants:
 //   1  a JIZ/JNZ tests a short signal of the instruction before it when that
 //      is a load (the OR of its operand) or a compare (its bit), and an
@@ -1103,14 +1103,14 @@ static int reads_fast(const char *mn)
 //      instruction whose result goes through the normaliser (nslot below)
 //      gives that result, a slot as the MLT's.
 
-// the options the program asks for with #PIPE n (0 without it)
+// the options the program asks for with #PIPELN n (0 without it)
 static int read_pipe_opts(const strtab *lines)
 {
     for (int i = 0; i < lines->n; i++)
     {
         const char *p = lines->s[i];
         while (*p == ' ' || *p == '\t') p++;
-        if (strncmp(p, "#PIPE", 5) == 0 && (p[5] == ' ' || p[5] == '\t')) return atoi(p + 6);
+        if (strncmp(p, "#PIPELN", 7) == 0 && (p[7] == ' ' || p[7] == '\t')) return atoi(p + 8);
     }
     return 0;
 }
@@ -1124,7 +1124,7 @@ static int writes_acc(const char *mn)
 
 static int in_list(const char *mn, const char *const *l) { for (; *l; l++) if (strcmp(mn, *l) == 0) return 1; return 0; }
 
-// at #PIPE 1 and up, the producers a reader can follow with no slot: a load
+// at #PIPELN 1 and up, the producers a reader can follow with no slot: a load
 // or a compare before a JIZ/JNZ, a load or an add before an LDI/ILI
 static int short_test(const char *reader, const char *prev)
 {
@@ -1139,7 +1139,7 @@ static int short_test(const char *reader, const char *prev)
 static int is_imlt(const char *mn) { return strcmp(mn, "MLT") == 0 || strcmp(mn, "S_MLT") == 0 || strcmp(mn, "MLT_V") == 0 || strcmp(mn, "MLH") == 0 || strcmp(mn, "S_MLH") == 0; }
 
 // the instructions whose ALU operation goes through the normaliser (ula.v's
-// is_norm: ops 3, 5, 7, 25, 26, 47, 48): with #PIPE option 4 their result comes a
+// is_norm: ops 3, 5, 7, 25, 26, 47, 48): with #PIPELN option 4 their result comes a
 // cycle late. F_ROT is not one (its result skips the normaliser, #159)
 static const char *nslot_mn[] = {
     "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2", "SF_SU1", "SF_SU2",
@@ -1174,7 +1174,7 @@ static int has_label(const char *text)
     return *p == '@';
 }
 
-// ---- asm_mltslot: the slot after an MLT (#PIPE option 2) ----------------------
+// ---- asm_mltslot: the slot after an MLT (#PIPELN option 2) ----------------------
 // (and, with option 4, after an instruction whose result goes through the
 // normaliser, #240: nslot_mn). The slot takes the SET, SET_V or PSH right
 // before the MLT when it can: they write the ALU output of the cycle before
@@ -1279,8 +1279,8 @@ int asm_mltslot(const char *asm_path, const char *pc_path)
         fclose(f);
     }
     else mapped = added;
-    printf(yanc_lang_en ? "Info: %d slots after an MLT or a normalised float operation take the instruction before them, %d NOP added (#PIPE %d)\n"
-                            : "Info: %d esperas depois de um MLT ou de uma operação float normalizada recebem a instrução de antes, %d NOP acrescentado(s) (#PIPE %d)\n", filled, added, opts);
+    printf(yanc_lang_en ? "Info: %d slots after an MLT or a normalised float operation take the instruction before them, %d NOP added (#PIPELN %d)\n"
+                            : "Info: %d esperas depois de um MLT ou de uma operação float normalizada recebem a instrução de antes, %d NOP acrescentado(s) (#PIPELN %d)\n", filled, added, opts);
 done:
     free(seq); free(row); free(moved); free(slot);
     st_free(&lines); st_free(&pc);
@@ -1338,8 +1338,8 @@ int asm_normnop(const char *asm_path, const char *pc_path)
         printf(yanc_lang_en ? "Info: %d NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it\n"
                             : "Info: %d NOP inserido(s) entre uma operação float e o JIZ/JNZ/LDI/ILI logo depois dela\n", added);
     else
-        printf(yanc_lang_en ? "Info: %d NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPE %d)\n"
-                            : "Info: %d NOP inserido(s) antes de um JIZ/JNZ/LDI/ILI cujo operando ainda não está pronto (#PIPE %d)\n", added, opts);
+        printf(yanc_lang_en ? "Info: %d NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN %d)\n"
+                            : "Info: %d NOP inserido(s) antes de um JIZ/JNZ/LDI/ILI cujo operando ainda não está pronto (#PIPELN %d)\n", added, opts);
 
 done:
     free(pad); free(mn); free(ins_of);

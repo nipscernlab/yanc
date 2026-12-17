@@ -25,8 +25,8 @@ module ula_mux
 	 // the operations the program has (the ula's parameters): an input is built
 	 // into the mux only when its operation is there
 	 parameter   ADD   = 0, F_ADD   = 0,   MLT   = 0, F_MLT   = 0,   DIV   = 0, F_DIV   = 0,   MOD   = 0,
-	 parameter   MLT2  = 0,                // #PIPE option 2: MLT and MLH keep the acc, their product comes a cycle later (ula)
-	 parameter   NORM2 = 0,                // #PIPE option 4: a normalised operation keeps the acc, its result comes a cycle later (ula)
+	 parameter   MLT2  = 0,                // #PIPELN option 2: MLT and MLH keep the acc, their product comes a cycle later (ula)
+	 parameter   NORM2 = 0,                // #PIPELN option 4: a normalised operation keeps the acc, its result comes a cycle later (ula)
 	 parameter   SGN   = 0, F_SGN   = 0,   NEG   = 0,   NEG_M = 0, F_NEG   = 0, F_NEG_M = 0,
 	 parameter   ABS   = 0,   ABS_M = 0, F_ABS   = 0, F_ABS_M = 0,   PST   = 0,   PST_M = 0, F_PST   = 0, F_PST_M = 0,
 	 parameter   NRM   = 0,   NRM_M = 0,   I2F   = 0,   I2F_M = 0,   F2I   = 0,   F2I_M = 0,
@@ -99,9 +99,9 @@ assign is_norm = (((F_ADD) != 0) & (op == 6'd3 )) |   // F_ADD
 // op 52 starts an F_DIV and keeps the accumulator too: it only tells a
 // divider shared with DIV/MOD that the division is a float one (#113)
 wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52))   // NOP, F_DIV's start
-                       | (((MLT2) != 0) & (op == 6'd4))                       // MLT with #PIPE option 2: its product goes out a cycle later
+                       | (((MLT2) != 0) & (op == 6'd4))                       // MLT with #PIPELN option 2: its product goes out a cycle later
                        | (((MLT2) != 0) & (op == 6'd53))                      // MLH, likewise
-                       | (((NORM2) != 0) & is_norm);                           // a normalised operation with #PIPE option 4, likewise
+                       | (((NORM2) != 0) & is_norm);                           // a normalised operation with #PIPELN option 4, likewise
 wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};   //   NOP (and every instruction that keeps the accumulator)
 wire [NUBITS-1:0] t1 = (op == 6'd1) ? in1 : {NUBITS{1'b0}};   //   LOD
 
@@ -156,7 +156,7 @@ assign out_fast = t0 | t1 | t2 | t4 | t6 | t8 | t9 | t10 | t11 | t12 | t13 | t14
                   t44 | t45 | t46 | t49 | t50 | t51 | t53;
 
 // the 2-input mux, only when the program has a normalised operation and not
-// #PIPE option 4, where the normaliser's output joins a cycle later, in ula
+// #PIPELN option 4, where the normaliser's output joins a cycle later, in ula
 generate if ((F_ADD | F_MLT | F_DIV | I2F | I2F_M | F_SU1 | F_SU2) != 0 && NORM2 == 0) begin : norm_out
 	assign out = (is_norm) ? smx : out_fast;
 end else begin : norm_out
@@ -434,7 +434,7 @@ module norm_mux
 	parameter F_ADD  =  0, F_SU1 = 0, F_SU2 = 0, F_MLT = 0, F_DIV = 0,
 	parameter I2F    =  0, I2F_M = 0,
 	parameter I2F_D  =  0,                // 1: I2F arrives aligned and takes the direct path (#155)
-	parameter REG    =  0                 // #PIPE option 4: the normaliser's inputs registered, its output a cycle later
+	parameter REG    =  0                 // #PIPELN option 4: the normaliser's inputs registered, its output a cycle later
 )(
 	 input                clk ,
 	 input [         5:0] op  ,
@@ -477,7 +477,7 @@ wire [W2-1:0] d26; generate if ((I2F_M) != 0 && I2F_D != 0) begin : gd26 assign 
 
 wire [W2-1:0] imux_d = d5 | d7 | d25 | d26;
 
-// perform the normalization; with #PIPE option 4 on the inputs of the cycle before
+// perform the normalization; with #PIPELN option 4 on the inputs of the cycle before
 // (#240): the register cuts memory -> operator -> normaliser -> acc in two
 wire [W2-1:0] n_l, n_d;
 wire          n_use;
@@ -569,7 +569,7 @@ endmodule
 module ula_mlt
 #(
 	parameter NUBITS = 32,
-	parameter REG    =  0,                // #PIPE option 2: the operands registered, the product a cycle later
+	parameter REG    =  0,                // #PIPELN option 2: the operands registered, the product a cycle later
 	parameter HI     =  0                 // MLH (#241): the full 2*NUBITS-bit product, its high word out too
 )(
 	 input signed [NUBITS-1:0] in1, in2,
@@ -1789,9 +1789,9 @@ module ula
 	// to the original datapath), 1 keep the LSB before normalization + saturate/flush
 	// + canonical zero, 2 as 1 + round to nearest even (guard/round/sticky bits)
 	parameter                     FROUND =  0,
-	// pipeline options (#PIPE, #237, #240), added up: 1 the short jump test
+	// pipeline options (#PIPELN, #237, #240), added up: 1 the short jump test
 	// and read index below, 2 the two-cycle MLT, 4 the two-cycle normaliser
-	parameter                     PIPE   =  0,
+	parameter                     PIPELN =  0,
 
 	// two-parameter arithmetic operations
 	parameter   ADD   = 0,
@@ -1869,8 +1869,8 @@ module ula
 	input  signed [NUBITS-1:0] in1, in2,
 	output signed [NUBITS-1:0] out,
 	output        [NUBITS-1:0] out_fast,               // out without the normalised operations and the slots' results (JIZ, LDI)
-	output                     fj_ok, fj_nz,           // #PIPE option 1: a load or a compare, and its zero test
-	output                     fi_ok,                  // #PIPE option 1: a load or an add, and the read index it gives
+	output                     fj_ok, fj_nz,           // #PIPELN option 1: a load or a compare, and its zero test
+	output                     fi_ok,                  // #PIPELN option 1: a load or an add, and the read index it gives
 	output        [NUBITS-1:0] fi_idx,
 	input                      clk,                    // the dividers' register cuts
 	input                      inc                     // INC in execution: the adder takes 1 for in2 (only with INC)
@@ -1918,11 +1918,11 @@ generate if ((F_ADD | F_SU1 | F_SU2) != 0) begin : op_fadd ula_fadd #(NBMANT,NBE
 // MLT ------------------------------------------------------------------------
 
 wire signed [NUBITS-1:0] mlt;
-wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the results a slot gives (#PIPE options 2 and 4)
+wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the results a slot gives (#PIPELN options 2 and 4)
 wire                     mux_norm;           // op goes through the normaliser
 wire signed [NUBITS-1:0] mlh;                // MLH (#241): the product's high word
-localparam               MLT2 = ((PIPE & 2) != 0) && ((MLT | MLH) != 0);
-localparam               NORM2 = ((PIPE & 4) != 0) && ((F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | I2F | I2F_M) != 0);
+localparam               MLT2 = ((PIPELN & 2) != 0) && ((MLT | MLH) != 0);
+localparam               NORM2 = ((PIPELN & 4) != 0) && ((F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | I2F | I2F_M) != 0);
 
 generate if ((MLT | MLH) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2, (MLH != 0)) my_mlt(in1, in2, mlt, clk, mlh); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; assign mlh = {NUBITS{1'b0}}; end endgenerate
 
@@ -2336,7 +2336,7 @@ ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2), .NORM2(NORM2), .MLH(MLH),
                            .fscl(fscl),.xpo(xpo),.xpom(xpom),.frot(frot),
                            .out(mux_out),.out_fast(mux_fast),.is_norm(mux_norm));
 
-// The slots. With #PIPE option 2 (#237) the cycle after an MLT gives its
+// The slots. With #PIPELN option 2 (#237) the cycle after an MLT gives its
 // product, with option 4 (#240) the cycle after a normalised operation gives
 // its result, whatever instruction is in that cycle; asmcomp fills the slot
 // or puts a NOP there (asm_mltslot). out_fast leaves these results out:
@@ -2368,11 +2368,11 @@ end endgenerate
 assign out      = (mlt_d) ? mlt : (mlh_d) ? mlh : (norm_d) ? smx : mux_out;
 assign out_fast = mux_fast;
 
-// #PIPE option 1 (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
+// #PIPELN option 1 (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
 // with no slot. A load (op 1: LOD, P_LOD, LDI, ILI, SET_P, POP) gives in1, a
 // compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
 // producer, the registered acc (core.v), after a NOP asmcomp puts there
-generate if ((PIPE & 1) != 0) begin : short_test
+generate if ((PIPELN & 1) != 0) begin : short_test
 	assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))   // LOD
 	              | (((GRE) != 0) & (op == 6'd40)) | (((F_GRE) != 0) & (op == 6'd41)) | (((EQU)   != 0) & (op == 6'd42));
 	assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]   // LOD, LES, F_LES
@@ -2398,7 +2398,7 @@ end endgenerate
 // accumulator of that cycle, not the division's. The monitor compares out
 // with the inputs of STG-1 cycles before (#183): asmcomp puts every read
 // that far from its start, and the start runs no division operation (#113).
-localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);   // one more for F_QUO's slot (#PIPE option 4)
+localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);   // one more for F_QUO's slot (#PIPELN option 4)
 reg [NUBITS-1:0] h_in1 [1:HIST];
 reg [NUBITS-1:0] h_in2 [1:HIST];
 integer hj;
@@ -2412,7 +2412,7 @@ end
 wire [NUBITS-1:0] idv1 = h_in1[IDIV_STG-1], idv2 = h_in2[IDIV_STG-1];   // DIV / MOD that started it
 wire [NUBITS-1:0] fdv1, fdv2;                                          // F_DIV that started it (below)
 
-// the slots (#PIPE options 2 and 4): an MLT or a normalised operation gives
+// the slots (#PIPELN options 2 and 4): an MLT or a normalised operation gives
 // its result in the cycle after its own, so the monitor checks it there,
 // against the inputs and the operation of the cycle before; in the
 // operation's own cycle out is the acc it keeps, and the monitor shows 0

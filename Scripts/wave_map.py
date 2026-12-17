@@ -45,8 +45,8 @@ from tables the compilers write beside it, and asmcomp completes them.
                 split by another statement's, with the same exceptions;
                 a SET or PSH in a division's first slot (asm_divslot, #113),
                 or a SET, SET_V or PSH in the slot after an MLT at
-                #PIPE 2 (asm_mltslot, #237) or after a normalised float
-                operation at #PIPE 3 (#240),
+                option 2 of #PIPELN (asm_mltslot, #237) or after a normalised float
+                operation with option 4 (#240),
                 belongs to the statement before the division, and is held
                 to these two rules against that one, and the division's
                 statement goes on after it;
@@ -99,8 +99,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONT = tuple(",(+-*/&|=<>")                      # a line ending so continues
 DIV_START = ("DIV", "S_DIV", "MOD", "S_MOD", "F_DIV", "SF_DIV")   # read STG-1 words later
-MLT_START = ("MLT", "S_MLT", "MLT_V", "MLH", "S_MLH",              # at #PIPE 2, the product a word later
-             "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2",        # at #PIPE 3, a normalised result too
+MLT_START = ("MLT", "S_MLT", "MLT_V", "MLH", "S_MLH",              # option 2 of #PIPELN, the product a word later
+             "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2",        # option 4, a normalised result too
              "SF_SU1", "SF_SU2", "F_MLT", "F_MLT_V", "SF_MLT",      # (asm_share.c's nslot_mn, #240)
              "F_QUO", "I2F", "I2F_M", "P_I2F_M", "F_INN", "PF_INN")
 HEAD = re.compile(r"\b(while|for|do|if|else|switch)\b")

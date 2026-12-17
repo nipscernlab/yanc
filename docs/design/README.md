@@ -39,7 +39,7 @@ code), what was measured and what was deduced, and most end with a section
 | [local-arrays.md](local-arrays.md) | `static` and `const` for arrays, and the local arrays of functions that never run at the same time in one area, `__ovl` (#234, 2026-12-16) |
 | [inc-in-place.md](inc-in-place.md) | `INC k`, k = k + 1 in one word on the ADD's adder, its write a cycle late: the rule after it, the cycles and the fits measured (2026-11-12) |
 | [pipeln-and-division.md](pipeln-and-division.md) | the slow dividers: the pipeline tried and dropped, the register cuts kept (5 and 4 stages since 2026-10-16, section 4.4) |
-| [pipeline.md](pipeline.md) | `#PIPE`: a deeper pipeline where the program's time goes down, the cuts measured on F43's EMB_2 and why level 1 is a short test per producer (#237, 2026-12-17) |
+| [pipeline.md](pipeline.md) | `#PIPELN`: a deeper pipeline where the program's time goes down, the cuts measured on F43's EMB_2 and why option 1 is a short test per producer (#237, 2026-12-17) |
 | [iss.md](iss.md) | an instruction-set simulator written from the instruction table, and random programs run on it and on the RTL, compared cycle by cycle (#32, 2026-11-23) |
 | [normalisation-survey.md](normalisation-survey.md) | the known ways to normalise a float on an FPGA: eight built, two fitted, none faster; finished, `pnorm` kept |
 | [fadd-survey.md](fadd-survey.md) | the known ways to align the exponents and add; the add as a separate circuit built, not fitted; finished, `pnorm` kept |

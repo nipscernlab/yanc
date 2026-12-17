@@ -1,6 +1,6 @@
 #!/bin/bash
 # Lints SAPHO with Verilator (-Wall) on sapho_all, the program that builds
-# every block it can (as written and with #PIPE 7, every option), with the waivers of
+# every block it can (as written and with #PIPELN 7, every option), with the waivers of
 # Scripts/hw/lint.vlt, each of which
 # says why the warning is meant (GitHub issue #35). Exit status 1 on any
 # warning left, 2 when Verilator or the tools are missing.
@@ -19,12 +19,12 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# twice: as written (#PIPE 0) and with #PIPE 7, whose generate branches (the
+# twice: as written (#PIPELN 0) and with #PIPELN 7, whose generate branches (the
 # short jump test, the two-cycle multiplier and normaliser, #237, #240)
-# #PIPE 0 does not build
+# #PIPELN 0 does not build
 mkdir -p "$TMP/p2"
 cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p2/" 2>/dev/null
-{ echo "#PIPE 7"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
+{ echo "#PIPELN 7"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
 # and a third time with a burst out (#242), which sapho_all cannot run (its
 # blocks_except.txt): the same program with out(0, ia) after its own output,
 # linted only, never simulated
@@ -47,5 +47,5 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPE 0 and 7 and with a burst, Verilator -Wall, Scripts/hw/lint.vlt)"
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7 and with a burst, Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc
