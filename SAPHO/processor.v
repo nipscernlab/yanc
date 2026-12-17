@@ -310,6 +310,9 @@ module processor
 	parameter    MLH   = 0,
 	parameter  S_MLH   = 0,
 
+	// the burst out: an array to a port, a word a clock (#242)
+	parameter    BOT   = 0,
+
 	// special operations
 	parameter  F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
 	parameter  F_SU1   = 0,    // floating-point subtraction at input 1
@@ -486,6 +489,7 @@ core #(.NBOPCO ( NBOPCO ),
 	   .F_QUO  ( F_QUO  ),
 	     .MLH  (   MLH  ),
 	   .S_MLH  ( S_MLH  ),
+	     .BOT  (   BOT  ),
 	   .F_ROT  ( F_ROT  ),
 	   .F_SU1  ( F_SU1  ),
 	   .F_SU2  ( F_SU2  ),

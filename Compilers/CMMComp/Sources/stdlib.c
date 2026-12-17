@@ -114,6 +114,27 @@ static void out_port(int id, expr e, int is_fout)
 // output ex: out(0,x);
 void builtin_out(int id, expr e) {out_port(id, e, 0);}
 
+// out(p, a) with a whole int array: the burst out (BOT, #242,
+// docs/design/burst.md section 8), a word a clock. N on the stack, a's
+// address in the acc, the port as BOT's operand; BOT pops N, and the acc
+// ends with the last word
+void builtin_out_array(int id, int arr, int is_fout)
+{
+    if (v_table[arr].type != TY_INT || is_fout)
+        fatal(MSG_ERR_OUT_ARRAY_TYPE, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
+    if (atoi(v_table[id].name) >= cfg.nuioou) fatal(MSG_ERR_NO_OUT_PORT, pctx.line_num+1, v_table[id].name);
+
+    v_table[arr].used = 1;
+    int n = (v_table[arr].dims == AR_2D) ? v_table[arr].size * v_table[arr].cols : v_table[arr].size;
+
+    // a statement starts with acc free
+    add_instr("LOD %d\n", n);
+    add_instr("P_LEA %s\n", v_table[arr].name);
+    add_instr("BOT %s\n", v_table[id].name);
+
+    acc_live = 0;   // acc released
+}
+
 // ----------------------------------------------------------------------------
 // the link to a partner processor (docs/design/toma-and-cade.md) --------------------
 // ----------------------------------------------------------------------------

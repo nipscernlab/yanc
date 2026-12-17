@@ -25,19 +25,27 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/p2"
 cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p2/" 2>/dev/null
 { echo "#PIPE 7"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
+# and a third time with a burst out (#242), which sapho_all cannot run (its
+# blocks_except.txt): the same program with out(0, ia) after its own output,
+# linted only, never simulated
+mkdir -p "$TMP/p3"
+cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p3/" 2>/dev/null
+sed 's/^\( *\)out(0, t \& 15);/&\n\1out(0, ia);/' Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm > "$TMP/p3/sapho_all.cmm"
+grep -q "out(0, ia);" "$TMP/p3/sapho_all.cmm" || { echo "lint: the burst line did not go into sapho_all"; exit 2; }
 H=SAPHO
 rc=0
-for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm"; do
+for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm"; do
     out="$TMP/out_$(basename "$(dirname "$src")")"
+    top=$(basename "$src" .cmm)
     if ! bin/yanc -o "$out" "$src" >"$TMP/yanc.log" 2>&1; then
-        echo "lint: sapho_all does not build ($src)"; cat "$TMP/yanc.log"; exit 2
+        echo "lint: $top does not build ($src)"; cat "$TMP/yanc.log"; exit 2
     fi
-    if ! "$VL" --lint-only -Wall --top-module sapho_all Scripts/hw/lint.vlt \
-            "$out/sapho_all.v" $H/processor.v $H/core.v $H/ula.v \
+    if ! "$VL" --lint-only -Wall --top-module "$top" Scripts/hw/lint.vlt \
+            "$out/$top.v" $H/processor.v $H/core.v $H/ula.v \
             $H/addr_dec.v $H/instr_dec.v >"$TMP/lint.log" 2>&1; then
         grep -E "^%(Warning|Error)" "$TMP/lint.log"
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPE 0 and 7, Verilator -Wall, Scripts/hw/lint.vlt)"
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPE 0 and 7 and with a burst, Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc

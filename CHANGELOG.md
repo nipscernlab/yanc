@@ -9,6 +9,17 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`out(p, a)`: an int array to a port, a word a clock (#242).** The first
+  step of the array unit (docs/design/array-unit.md): its controller, alone,
+  doing the burst out of docs/design/burst.md from the data memory. `BOT p`
+  (opcode 116) takes N from the stack top and the array's address from the
+  acc (`LOD N; P_LEA a; BOT p`, `P_LEA` a new pseudo-instruction), waits in
+  place as `TOM` does, and sends one word a clock with the timing of an
+  `OUT`; the acc ends with the last word. No flow control yet: the port
+  takes a word every clock. Built only with `BOT` in the program. In the
+  ISS, the random programs of `iss_diff.sh`, `check_isa` and the lint (on
+  `sapho_all` with a burst added, which `sapho_all` itself cannot take).
+  New test `cmm_burst` and `burst_float` in NegTests.
 - **`mulh(x, y)`, the high word of a product (#241).** The product of two
   `int`s is twice as wide as an `int`; `x * y` gives its low word and
   `mulh(x, y)` its high word, so a program keeps a wide product or a sum of

@@ -7,9 +7,10 @@ mnemonic in Compilers/common/isa.tsv (its stack and flow columns), as
 asm_depth in Compilers/common/asm_share.c does to size the stacks; a call
 adds the net effect of the routine it calls. Then:
 
-- in the routine that starts at address 0 (main), the stack is empty at every
-  output instruction (the io column says out: the end of an out() or a toma()
-  statement) and at @fim, the end of the program;
+- in the routine that starts at address 0 (main), the stack is empty after
+  every output instruction (the io column says out: the end of an out() or a
+  toma() statement; BOT pops the size it was given, #242) and at @fim, the
+  end of the program;
 - in a function, the depth at every output instruction is the depth after its
   prologue (the SET / SET_P that take its parameters off the stack);
 - two paths reach one instruction with one depth, and a routine's RETs leave
@@ -98,9 +99,13 @@ def check(path):
         routines[entry] = (dep, net or 0)
         return routines[entry]
 
+    def after(m, d):                                  # the depth once the instruction ran
+        return d + {"push": 1, "pop": -1}.get(isa[m]["stack"], 0)
+
     main_dep, _ = walk(0)
     for i, d in main_dep.items():
         m, opnd, n = ins[i]
+        d = after(m, d)
         if isa[m]["io"] == "out" and d != 0:
             errors.append("line %d: %s %s with %d word(s) left on the stack" % (n, m, opnd, d))
     if "fim" in lab and lab["fim"] in main_dep and main_dep[lab["fim"]] != 0:
@@ -114,6 +119,7 @@ def check(path):
         base = dep.get(k)
         for i, d in dep.items():
             m, opnd, n = ins[i]
+            d = after(m, d)
             if isa[m]["io"] == "out" and base is not None and d != base:
                 errors.append("line %d: %s %s, in a function, %d word(s) off its stack"
                               % (n, m, opnd, d - base))

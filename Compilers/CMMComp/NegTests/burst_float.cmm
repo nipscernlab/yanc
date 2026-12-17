@@ -1,0 +1,10 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#242): out(p, a) sends a whole int array; a float array
+// does not go out whole yet.
+float fa[3] = {1.0, 2.0, 3.0};
+void main()
+{
+    out(0, fa);
+}

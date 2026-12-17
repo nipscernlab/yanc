@@ -6,3 +6,4 @@ XPO      XPO is reached only inside the log macro, always with a memory operand 
 TOM      toma needs a partner processor: alone it waits forever (docs/design/toma-and-cade.md)
 CAD      cade needs a partner processor: alone it waits forever (docs/design/toma-and-cade.md)
 P_INC    reached only in a Dirac loop (the acc keeps the sum while the counter steps), which sapho_all has none of; proc_rls, dirac_assign, dirac_shapes and cmm_cov_misc run it, on the INC block sapho_all instantiates (#203)
+BOT      a burst (#242) puts a whole array on port 0 at once, and sapho_all's model checks one line a turn, fed back in LINKALL; cmm_burst runs it, and Scripts/hw/lint.sh lints sapho_all with a burst added

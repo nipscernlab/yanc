@@ -247,6 +247,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: primeiro seleciona qual informação desse número complexo você quer!\n", \
       "Error on line %d: first pick which info you want from this complex number!\n")
 
+#define MSG_ERR_OUT_ARRAY_TYPE \
+    M("Erro na linha %d: out(p, %s) manda um array de int inteiro, uma palavra por ciclo; um array float ou comp ainda não sai inteiro.\n", \
+      "Error on line %d: out(p, %s) sends a whole int array, a word a clock; a float or comp array does not go out whole yet.\n")
+
 #define MSG_ERR_MULH_TYPE \
     M("Erro na linha %d: mulh(.,.) multiplica dois int; converta antes um float.\n", \
       "Error on line %d: mulh(.,.) multiplies two ints; convert a float first.\n")

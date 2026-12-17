@@ -81,6 +81,7 @@ cmm_pipe1 86
 cmm_pipe2 86
 cmm_pipe4 129
 cmm_mulh 54
+cmm_burst 71
 cmm_pow    116
 cmm_pplus  243
 cmm_reach  21

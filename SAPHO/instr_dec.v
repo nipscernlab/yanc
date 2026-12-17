@@ -149,7 +149,8 @@ module instr_dec
     parameter REM      = 0,
     parameter F_QUO    = 0,
     parameter MLH      = 0,
-    parameter S_MLH    = 0
+    parameter S_MLH    = 0,
+    parameter BOT      = 0
 )(
     input                   clk, rst,
     input      [NBOPCO-1:0] opcode,
@@ -161,7 +162,8 @@ module instr_dec
     output                  mem_wr,
     output                  req_in, out_en,
     output                  ldi, sti, fft,
-    output                  inc            // an INC or P_INC in decode (#203)
+    output                  inc,           // an INC or P_INC in decode (#203)
+    input                   lod            // the burst sends a word: the ALU passes it as LOD does (#242)
 );
 
 // {ula_op, push, pop, mem_wr, req_in, out_en, ldi, sti, fft}: one term per
@@ -301,6 +303,9 @@ wire [13:0] d112; generate if ((REM     ) != 0) begin : g112 assign d112 = (opco
 wire [13:0] d113; generate if ((F_QUO   ) != 0) begin : g113 assign d113 = (opcode == 7'd113) ? {6'd7 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g113 assign d113 = 14'd0; end endgenerate
 // the high word of a product (#241)
 wire [13:0] d114; generate if ((MLH     ) != 0) begin : g114 assign d114 = (opcode == 7'd114) ? {6'd53, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g114 assign d114 = 14'd0; end endgenerate
+// the burst out (#242): its controller (core.v) drives the read, the output
+// enable, the pop and the ALU operation itself, so the row is all 0
+wire [13:0] d116; generate if ((BOT     ) != 0) begin : g116 assign d116 = (opcode == 7'd116) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g116 assign d116 = 14'd0; end endgenerate
 wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
 
 wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
@@ -312,7 +317,7 @@ wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d80 | d81 | d82 | d83 | d84 | d85 | d86 | d87 | d88 | d89 | d90 | d91 |
                   d92 | d93 | d94 | d95 | d96 | d97 | d98 | d99 | d100 | d101 | d102 | d103 |
                   d104 | d105 | d106 | d107 | d108 | d109 | d110 | d111 | d112 | d113 |
-                  d114 | d115;
+                  d114 | d115 | d116;
 
 
 // mem_wr and req_in leave the processor as they are (the data memory's write
@@ -335,6 +340,12 @@ end endgenerate
 
 // the ALU operation is registered; a synchronous reset to 0 = pass-acc is a
 // harmless NOP for the ALU while the rest of the pipeline is being reset
-always @ (posedge clk) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8];
+// with BOT, the burst's words go through the ALU as LOD (op 1); BOT's own
+// row is op 0, so an OR does it, before the register
+generate if ((BOT) != 0) begin : op_reg
+	always @ (posedge clk) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8] | {5'd0, lod};
+end else begin : op_reg
+	always @ (posedge clk) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8];
+end endgenerate
 
 endmodule

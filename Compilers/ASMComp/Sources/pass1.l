@@ -193,6 +193,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    /* avoids indirect addressing */
 
    "LEA"   p1_opcode(24); // load-effective-address; counts as 1 var (the target) + 1 synthetic constant (the materialised address)
+ "P_LEA"   p1_opcode(24); // PUSH + LEA, counted as LEA (#242)
 
    /* the read of a division's result: the last word of `<div> x; NOP...; <read>` */
 
@@ -201,6 +202,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
  "F_QUO"   p1_opcode( 0); // acc = the quotient of the F_DIV / SF_DIV three words before (#113)
    "MLH"   p1_opcode(18); // acc = the high word of the signed product of acc and memory (#241)
  "S_MLH"   p1_opcode( 0); // MLH with stack (#241)
+   "BOT"   p1_opcode(21); // burst out: mem[acc .. acc + N - 1] to the port, N popped (#242)
 
    "LOD_V" p1_opcode(22); //   LOD with constant offset
  "P_LOD_V" p1_opcode(22); // P_LOD with constant offset

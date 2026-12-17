@@ -264,7 +264,15 @@ class Gen:
             if r.random() < 0.7: self.emit('SET %s' % self.var(self.acc))
             else: self.emit('SET_V %s %d' % ('ia' if self.acc == 'i' else 'fa', r.randrange(ASIZE)))
         elif c == 'out':
-            self.emit('OUT %d' % r.randrange(2))
+            if r.random() < 0.3 and not getattr(self, 'in_slot', False):
+                # the burst out (#242): N words of an array, from its start, to a
+                # port; the acc ends with the last one (the address when N is 0)
+                t = r.choice('if'); n = r.randrange(ASIZE + 1)
+                self.emit('LOD %d' % n); self.emit('P_LEA %s' % ('ia' if t == 'i' else 'fa'))
+                self.emit('BOT %d' % r.randrange(2))
+                self.acc = t if n > 0 else 'i'
+            else:
+                self.emit('OUT %d' % r.randrange(2))
         elif c == 'psh':
             self.emit('PSH'); self.stk.append(self.acc)
         elif c == 'plod':
@@ -391,6 +399,7 @@ class Gen:
                 self.emit('F_DIV %s' % (self.fvar() if r.random() < 0.7 else self.fconst()))
             nslot, read, res = (3 if self.idiv else 2), 'F_QUO', 'f'
         depth = len(self.stk)
+        self.in_slot = True                   # one word a slot: no burst (#242) there
         for _ in range(nslot):
             if r.random() < 0.3:
                 self.emit('NOP')
@@ -400,6 +409,7 @@ class Gen:
                 # a slot may push or pop, but the block keeps its stack in bounds
                 if len(self.stk) > MAXSTK:
                     self.stk = save
+        self.in_slot = False
         self.emit(read)
         self.acc = res
         _ = depth

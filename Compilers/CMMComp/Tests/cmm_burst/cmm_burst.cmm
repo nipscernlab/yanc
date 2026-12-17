@@ -1,0 +1,52 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 2
+// out(p, a) with a whole int array: the burst out (BOT, #242,
+// docs/design/burst.md section 8), a word a clock, from the data memory.
+// Expected (hand-computed), port 0 then port 1:
+//   out(0, a), a = 11 22 33 44 55                       -> 11 22 33 44 55
+//   out(0, x), right after the burst                    -> 7
+//   out(0, one), one word                               -> 9
+//   out(0, m), a 2 x 3 matrix, row by row               -> 1 2 3 4 5 6
+//   two bursts in a row, b then a                       -> 100 200 11 22 33 44 55
+//   f(): two local arrays, each written then sent; the
+//   first is sent after the second is written, so the
+//   two must not share words (#236)                     -> 1 2 3 10 20 30
+//   for k in 0..2: c[k] = k + 1, out(0, c) each turn    -> 1 0 0  1 2 0  1 2 3
+//   port 1: out(1, b)                                   -> 100 200 (port 1)
+
+int a[5] = {11, 22, 33, 44, 55};
+int one[1] = {9};
+int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
+int b[2] = {100, 200};
+int c[3];
+
+void f()
+{
+    int p[3];
+    int q[3];
+    int k;
+    for (k = 0; k < 3; k++) p[k] = k + 1;
+    for (k = 0; k < 3; k++) q[k] = 10 * (k + 1);
+    out(0, p);
+    out(0, q);
+}
+
+void main()
+{
+    int x = 7;
+    int k;
+    out(0, a);
+    out(0, x);
+    out(0, one);
+    out(0, m);
+    out(0, b);
+    out(0, a);
+    f();
+    for (k = 0; k < 3; k++) c[k] = 0;
+    for (k = 0; k < 3; k++) {
+        c[k] = k + 1;
+        out(0, c);
+    }
+    out(1, b);
+}

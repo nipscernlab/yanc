@@ -238,7 +238,8 @@ void ovl_note(const char *text)
             int k = off ? atoi(off) : 0;
             int hint = -1;
             for (int j = nH - 1; j >= 0 && hint < 0; j--) if (HN[j].sym == id) hint = j;
-            if (!indirect_mn(tok))                       { lo = hi = arr_mn(tok) ? k : 0; }   // a word known here
+            if (strcmp(tok, "P_LEA") == 0)               { lo = 0; hi = n - 1; }             // out(p, a): BOT reads it whole (#242)
+            else if (!indirect_mn(tok))                  { lo = hi = arr_mn(tok) ? k : 0; }   // a word known here
             else if (hint >= 0 && k == 0)                { lo = HN[hint].lo; hi = HN[hint].hi; }
             if (lo < 0 || hi >= n) { lo = 0; hi = n - 1; }
             int w = asm_writes_data(tok);

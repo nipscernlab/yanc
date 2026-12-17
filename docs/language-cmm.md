@@ -288,6 +288,13 @@ A port always carries an integer word. `fin` converts the word it reads to
 float; `fout` converts a float to an integer (truncating) before writing.
 `out` with a float, or `fout` with an int, still works, with a warning.
 
+`out(p, a)` with the name of an int array, no index, sends the whole array
+to port `p`, one word a clock (the burst out, `BOT`, #242): a matrix row by
+row. The port takes a word every clock, with no wait, so it has to be one
+that can (a FIFO with room for the whole array). It costs three
+instructions whatever the size, against two a word for `out` of each
+element; the processor builds the burst only when a program has one.
+
 In simulation, input port N reads its values from `input_N.txt` beside the
 source, one per line, and output port N writes `output_N.txt` in the output
 folder.

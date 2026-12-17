@@ -1,7 +1,7 @@
 # Burst: a whole array through a port, one word per clock
 
-Status: design, 2026-10-14. Nothing implemented, and not to be yet (Luciano):
-the idea is recorded. The design is Luciano's
+Status: design, 2026-10-14; the first step, `BOT` alone from the data
+memory, implemented on 2026-12-17 (section 8, issue #242). The design is Luciano's
 (the `burst` block, a size register, a counter, an instruction that waits in
 place); this note adds the refinements discussed on 2026-10-14 and the
 timing measured before writing it. Since 2026-10-24 the burst is part of
@@ -220,7 +220,41 @@ the data-memory read address, and `out_ok` into the fetch. Area with
 4. `fmax.sh` and `area.sh` (section 6).
 5. C± (the diff to Luciano first), then C++; regress fixtures in both.
 
-## 8. For the documentation (issue #40)
+## 8. The first step: `BOT` from the data memory (2026-12-17, #242)
+
+Luciano, 2026-12-17: start the array unit slowly, with the controller doing
+one thing, a burst from the data memory to an output port; no inner
+product, no array memory yet. Decided with him the same day, the
+recommended options of sections 4, 5 and of array-unit.md decision 4:
+
+- **The operands in `DOT`'s form**, no register the program sees:
+  `LOD N; P_LEA a; BOT p`. N on the stack top, a's address in the acc, the
+  port as the operand, as in `OUT p`. The controller copies them in and
+  pops N when it ends.
+- **No `out_ok` yet**: one word a clock, the peripheral takes every one
+  (F43's queue does). The full-FIFO rule of section 4 is the next step.
+- **The acc after `BOT`** is the last word sent: each word goes through the
+  ALU as a `LOD` (section 5, decision 1, kept as it is).
+- **Size 0** sends nothing.
+- **Built only with `BOT`** in the program; without it the circuit is
+  today's (Yosys).
+
+How it runs, in the two stages of the core (section 3):
+
+| cycle (`BOT` in decode) | the controller | the ALU, a cycle later |
+|---|---|---|
+| first | waits in place; pointer <- the ALU output (the `P_LEA`'s, the value the acc takes on that edge); count <- the stack top; registers "the next is the last" and "size 0" | keeps the acc |
+| each word | waits, but on the last; the data memory's read address <- pointer; `out_en`; the ALU operation `LOD`; pointer + 1, count - 1 | passes the word, which goes out with `out_en`, as an `OUT` of it would |
+| the last word | lets the fetch go on and pops N | |
+
+The decision to go on comes from a register set the cycle before, so no
+comparator is on the fetch path, as section 2 planned; the pointer adds a
+multiplexer on the data memory's read address. The `LOD` is forced into
+the decoder's ALU-operation register, before it, so nothing is added after
+it. The pop goes to the stack alone, not to the choice of the ALU's input
+in1, which would take the last word from the stack.
+
+## 9. For the documentation (issue #40)
 
 - The new forms in the language chapters, and the pins `out_ok`/`in_ok` in
   "Several processors" (what to tie them to, the two-free-places rule if

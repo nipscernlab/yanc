@@ -70,6 +70,7 @@ an unknown word of the array named, `addr` its address only).
 | `LEA` | 1 | lea | w | - | addr | a = the address of x (a constant) |
 | `LOD` | 1 | data | w | - | r | a = x |
 | `LOD_V` | 1 | offset | w | - | r | as LOD, x at a constant offset from the name |
+| `P_LEA` | 2 | lea | rw | push | addr | PUSH + LEA (pseudo, expands to P_LOD <const>, #242) |
 | `P_LOD` | 2 | data | rw | push | r | push a; a = x |
 | `P_LOD_V` | 2 | offset | rw | push | r | as P_LOD, x at a constant offset from the name |
 | `LDI` | 3 | data | rw | - | base_r | a = mem[x + a] (x a base: an array, or a number) |
@@ -257,3 +258,9 @@ an unknown word of the array named, `addr` its address only).
 |---|---|---|---|---|---|---|
 | `MLH` | 114 | data | rw | - | r | acc = the high word of the signed product of acc and memory, as wide as the two together (#241) |
 | `S_MLH` | 115 | none | rw | pop | - | MLH with stack |
+
+## Burst
+
+| mnemonic | opcode | operand | a | stack | x | computes |
+|---|---|---|---|---|---|---|
+| `BOT` | 116 | out | rw | pop | - | burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc ends with the last word (#242) |

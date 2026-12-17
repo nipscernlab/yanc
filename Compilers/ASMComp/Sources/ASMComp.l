@@ -189,6 +189,9 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "MLH"   eval_opcode(114,18, yytext,    "MLH"  ); // acc = the high word of the signed product of acc and memory
  "S_MLH"   eval_opcode(115, 0, yytext,  "S_MLH"  ); // MLH with stack
 
+   /* the burst out (#242) */
+   "BOT"   eval_opcode(116,21, yytext,    "BOT"  ); // mem[acc .. acc + N - 1] to the port, N popped
+
    /* special instructions */
 
    "NOP"   eval_opcode(  0, 0, yytext,    ""     ); // no operation
@@ -209,6 +212,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    /* avoid indirect addressing */
 
    "LEA"   eval_opcode(  1,24, yytext,    "LOD"  ); // load-effective-address: acc = &var (pseudo, expands to LOD <const>)
+ "P_LEA"   eval_opcode(  2,24, yytext,  "P_LOD"  ); // PUSH + LEA (pseudo, expands to P_LOD <const>, #242)
 
 
 

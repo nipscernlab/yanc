@@ -691,6 +691,12 @@ per clock (four ports, or the banks left out in section 5).
 
 ## 9. Where it stopped, and how to resume (2026-10-26)
 
+**Taken up on 2026-12-17** (Luciano), slowly: the controller alone, doing
+the burst out from the data memory to a port (`BOT`, issue #242,
+[burst.md](burst.md) section 8), in `DOT`'s form (decision 4, form A: N on
+the stack, the address in the acc), with no array memory and no MAC yet.
+The rest of this note stands as it was.
+
 Parked by Luciano on 2026-10-26, with `main` back to its own line of
 releases. The code is in tags:
 

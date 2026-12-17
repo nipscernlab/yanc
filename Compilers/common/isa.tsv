@@ -174,7 +174,9 @@ REM	112	none	w	-	-	-	-	acc = the remainder of the MOD or S_MOD four words before
 F_QUO	113	none	w	-	-	-	-	acc = the quotient of the F_DIV or SF_DIV three words before, four in a program with DIV or MOD (#113)
 MLH	114	data	rw	-	r	-	-	acc = the high word of the signed product of acc and memory, as wide as the two together (#241)
 S_MLH	115	none	rw	pop	-	-	-	MLH with stack
+BOT	116	out	rw	pop	-	-	out	burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc ends with the last word (#242)
 LEA	1	lea	w	-	addr	-	-	load-effective-address: acc = &var (pseudo, expands to LOD <const>)
+P_LEA	2	lea	rw	push	addr	-	-	PUSH + LEA (pseudo, expands to P_LOD <const>, #242)
 LOD_V	1	offset	w	-	r	-	-	LOD with constant offset
 P_LOD_V	2	offset	rw	push	r	-	-	P_LOD with constant offset
 SET_V	5	offset	r	-	w	-	-	SET with constant offset
