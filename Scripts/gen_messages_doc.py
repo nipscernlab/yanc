@@ -5,7 +5,8 @@
     python3 Scripts/gen_messages_doc.py [repo root] --check   # fail if it is stale
 
 The source of truth is the code: the M("pt", "en") catalogs in
-Compilers/{CMMComp,CPPComp,ASMComp}/Headers/messages.h. A format's %d / %s / %f / %c become <n>, <name>, <x>,
+Compilers/{CMMComp,CPPComp,ASMComp}/Headers/messages.h and, for the passes
+the three share, Compilers/common/shared_messages.h. A format's %d / %s / %f / %c become <n>, <name>, <x>,
 <c>. The page lists them; the hand-written docs/messages.md explains the
 common ones.
 """
@@ -131,6 +132,8 @@ def render(root):
     section('cmmcomp (C±)', catalog(os.path.join(root, 'Compilers', 'CMMComp', 'Headers', 'messages.h')), out)
     section('cppcomp (C++)', cpp_messages(root), out)
     section('asmcomp', catalog(os.path.join(root, 'Compilers', 'ASMComp', 'Headers', 'messages.h')), out)
+    section('The passes the three share (asm_share.c)',
+            catalog(os.path.join(root, 'Compilers', 'common', 'shared_messages.h')), out)
     return '\n'.join(out).rstrip('\n') + '\n'
 
 def main():

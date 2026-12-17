@@ -9,8 +9,7 @@
 #include "asm_share.h"
 #include "yanc_lang.h"
 #include "xstr.h"
-
-#define L(pt, en) (yanc_lang_en ? (en) : (pt))   // a text in the language chosen
+#include "shared_messages.h"
 
 // ---- the words of a line -------------------------------------------------------
 // Where each blank-separated word of text[0..end) starts (ts) and how long it
@@ -541,8 +540,7 @@ int asm_share(const char *asm_path)
                 fputs(lines.s[ln], f);
             }
             fclose(f);
-            printf(yanc_lang_en ? "Info: %d variables share %d data words (%d saved)\n"
-                                : "Info: %d variáveis dividem %d palavras de dados (%d economizadas)\n", ncand, ncol, saved);
+            printf(MSG_INFO_SHARED_WORDS, ncand, ncol, saved);
         }
     }
 
@@ -909,10 +907,8 @@ int asm_reach(const char *asm_path, const char *pc_path, int keep_lines)
         for (int i = 0; i < pc.n; i++) { if (live[i]) fputs(pc.s[i], f); else removed++; }
         fclose(f);
     }
-    if (dead > jumps) printf(yanc_lang_en ? "Info: %d unreachable instructions removed\n"
-                                          : "Info: %d instruções inalcançáveis removidas\n", dead - jumps);
-    if (jumps > 0) printf(yanc_lang_en ? "Info: %d jumps to the next instruction removed\n"
-                                       : "Info: %d saltos para a instrução seguinte removidos\n", jumps);
+    if (dead > jumps) printf(MSG_INFO_UNREACHABLE, dead - jumps);
+    if (jumps > 0) printf(MSG_INFO_NEXT_JUMPS, jumps);
 
 done:
     free(thr); free(rootm); free(carry); free(needed); free(next_live); free(work); free(used); free(live);
@@ -1053,9 +1049,7 @@ int asm_divseq(const char *asm_path, const char *pc_path)
         }
         fclose(f);
     }
-    printf(yanc_lang_en ? "Info: %d divisions, %d words each for DIV/MOD and %d for F_DIV (%d added)\n"
-                        : "Info: %d divisões, %d palavras cada em DIV/MOD e %d em F_DIV (%d a mais)\n",
-           ndiv, ASM_DIV_WORDS_INT, asm_div_words("F_DIV"), added);
+    printf(MSG_INFO_DIV_WORDS, ndiv, ASM_DIV_WORDS_INT, asm_div_words("F_DIV"), added);
 
 done:
     free(expand); free(mn); free(ins_of);
@@ -1280,8 +1274,7 @@ int asm_mltslot(const char *asm_path, const char *pc_path)
         fclose(f);
     }
     else mapped = added;
-    printf(yanc_lang_en ? "Info: %d slots after an MLT or a normalised float operation take the instruction before them, %d NOP added (#PIPELN %d)\n"
-                            : "Info: %d esperas depois de um MLT ou de uma operação float normalizada recebem a instrução de antes, %d NOP acrescentado(s) (#PIPELN %d)\n", filled, added, opts);
+    printf(MSG_INFO_PIPELN_SLOTS, filled, added, opts);
 done:
     free(seq); free(row); free(moved); free(slot);
     st_free(&lines); st_free(&pc);
@@ -1336,11 +1329,9 @@ int asm_normnop(const char *asm_path, const char *pc_path)
     }
     else mapped = added;
     if ((opts & 1) == 0)
-        printf(yanc_lang_en ? "Info: %d NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it\n"
-                            : "Info: %d NOP inserido(s) entre uma operação float e o JIZ/JNZ/LDI/ILI logo depois dela\n", added);
+        printf(MSG_INFO_NORM_NOP, added);
     else
-        printf(yanc_lang_en ? "Info: %d NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN %d)\n"
-                            : "Info: %d NOP inserido(s) antes de um JIZ/JNZ/LDI/ILI cujo operando ainda não está pronto (#PIPELN %d)\n", added, opts);
+        printf(MSG_INFO_PIPELN_NOP, added, opts);
 
 done:
     free(pad); free(mn); free(ins_of);
@@ -1370,7 +1361,7 @@ typedef struct {
 static void dp_walk(dp_ctx *c, int r, int start)
 {
     if (c->why) return;
-    if (c->state[r] == 1) { c->why = L("uma rotina chama a si mesma (recursão)", "a routine calls itself back (recursion)"); return; }
+    if (c->state[r] == 1) { c->why = MSG_WHY_RECURSION; return; }
     if (c->state[r] == 2) return;
     c->state[r] = 1;
 
@@ -1381,9 +1372,9 @@ static void dp_walk(dp_ctx *c, int r, int start)
     int net = unset, maxd = 0, maxc = 0;
 
     #define GO(k, v) do { int k_ = (k), v_ = (v);                                     \
-        if (k_ < 0 || k_ >= n)   { c->why = L("o código passa do fim", "the code runs off the end"); break; }      \
+        if (k_ < 0 || k_ >= n)   { c->why = MSG_WHY_OFF_END; break; }      \
         if (dep[k_] == unset)    { dep[k_] = v_; work[nw++] = k_; }                    \
-        else if (dep[k_] != v_)  { c->why = L("dois caminhos chegam a uma instrução com profundidades diferentes", "two paths reach one instruction with different stack depths"); } \
+        else if (dep[k_] != v_)  { c->why = MSG_WHY_TWO_DEPTHS; } \
     } while (0)
 
     GO(start, 0);
@@ -1413,7 +1404,7 @@ static void dp_walk(dp_ctx *c, int r, int start)
         else if (strcmp(x->flow, "ret") == 0)
         {
             if (net == unset) net = d;
-            else if (net != d) c->why = L("dois RET de uma rotina deixam profundidades diferentes", "two RETs of one routine leave different stack depths");
+            else if (net != d) c->why = MSG_WHY_TWO_RETS;
         }
         else GO(i + 1, d);
     }
@@ -1463,7 +1454,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
         op  = grow(op,  &op_cap,  n, sizeof(int));
         tgl = grow(tgl, &tgl_cap, n, sizeof(int));
         op[n] = isa_find(tok); tgl[n] = -1;
-        if (op[n] < 0) { why = L("uma instrução que ele não conhece", "an instruction it does not know"); break; }
+        if (op[n] < 0) { why = MSG_WHY_UNKNOWN_INS; break; }
         if (strcmp(isa[op[n]].cls, "code") == 0 && t + 1 < nt)
         {
             tok = tok_of(text + ts[t + 1], tl[t + 1]);
@@ -1480,7 +1471,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
     for (int i = 0; i < n && !why; i++)
     {
         c.tgt[i] = tgl[i] >= 0 ? lab_at[tgl[i]] : -1;
-        if (tgl[i] >= 0 && (c.tgt[i] < 0 || c.tgt[i] >= n)) why = L("um salto para um rótulo que não existe", "a jump to a label that is not there");
+        if (tgl[i] >= 0 && (c.tgt[i] < 0 || c.tgt[i] >= n)) why = MSG_WHY_NO_LABEL;
         c.entry[i] = -1;
     }
     int nr = 0;
@@ -1615,10 +1606,7 @@ int asm_divk(const char *asm_path, const char *pc_path)
         fclose(f);
     }
     free(keep_pc);
-    printf(need ? (yanc_lang_en ? "Info: %d divisions by a constant kept: the float divider is needed anyway\n"
-                                : "Info: %d divisões por constante mantidas: o divisor float é necessário de qualquer forma\n")
-                : (yanc_lang_en ? "Info: %d divisions by a constant became products by the reciprocal: no float divider\n"
-                                : "Info: %d divisões por constante viraram produtos pelo inverso: sem divisor float\n"), blocks);
+    printf(need ? MSG_INFO_DIVK_KEPT : MSG_INFO_DIVK_RECIPROCAL, blocks);
 
 done:
     free(part);
@@ -1789,8 +1777,7 @@ int asm_unread(const char *asm_path, const char *pc_path, void (*gone)(const cha
         vars++;
         if (gone) gone(names.s[i]);
     }
-    printf(yanc_lang_en ? "Info: %d variables written and never read removed (%d instructions)\n"
-                        : "Info: %d variáveis escritas e nunca lidas removidas (%d instruções)\n", vars, drop);
+    printf(MSG_INFO_UNREAD_VARS, vars, drop);
 
 done:
     free(set_of); free(ins_of); free(mn_at); free(is_set); free(rd); free(wr); free(out);
@@ -1992,11 +1979,9 @@ int asm_callarg(const char *asm_path, const char *pc_path)
     }
     free(gone);
     if (drop)
-        printf(yanc_lang_en ? "Info: %d instructions computing an argument never read removed\n"
-                            : "Info: %d instruções que calculavam um argumento nunca lido removidas\n", drop);
+        printf(MSG_INFO_UNREAD_ARG, drop);
     if (nouse)
-        printf(yanc_lang_en ? "Info: %d instructions computing a value never read removed\n"
-                            : "Info: %d instruções que calculavam um valor nunca lido removidas\n", nouse);
+        printf(MSG_INFO_UNREAD_VALUE, nouse);
 
 done:
     free(op_of); free(mn_at); free(tgt_of); free(ins_of); free(dead); free(jumped); free(at);
@@ -2131,8 +2116,7 @@ int asm_fuse(const char *asm_path, const char *pc_path)
     }
     free(gone);
     if (fused)
-        printf(yanc_lang_en ? "Info: %d pairs of instructions fused into one\n"
-                            : "Info: %d pares de instruções fundidos em uma\n", fused);
+        printf(MSG_INFO_FUSED, fused);
 
 done:
     for (int ln = 0; ln < lines.n; ln++) { free(mn_new[ln]); free(ar_new[ln]); }
@@ -2223,8 +2207,7 @@ int asm_tail(const char *asm_path, const char *pc_path)
         }
     }
     free(gone);
-    printf(yanc_lang_en ? "Info: %d calls that end a function made jumps\n"
-                        : "Info: %d chamadas no fim de uma função viraram saltos\n", tail);
+    printf(MSG_INFO_TAIL_CALLS, tail);
 
 done:
     free(mn_at); free(mn_len); free(ins_of); free(dead); free(jump);
@@ -2353,8 +2336,7 @@ int asm_jnz(const char *asm_path, const char *pc_path)
         }
     }
     free(gone);
-    printf(yanc_lang_en ? "Info: %d JIZ + JMP pairs made one JNZ each\n"
-                        : "Info: %d pares JIZ + JMP viraram um JNZ cada\n", made);
+    printf(MSG_INFO_JNZ, made);
 
 done:
     free(mn_at); free(mn_len); free(ins_of); free(dead); free(jnz); free(to);
@@ -2473,8 +2455,7 @@ int asm_inc(const char *asm_path, const char *pc_path)
         }
     }
     free(gone);
-    printf(yanc_lang_en ? "Info: %d increments made one INC each\n"
-                        : "Info: %d incrementos viraram um INC cada\n", made);
+    printf(MSG_INFO_INC, made);
 
 done:
     free(mn_at); free(mn_len); free(ins_of); free(op_of); free(dead); free(inc); free(after); free(var);
@@ -2592,8 +2573,7 @@ int asm_divslot(const char *asm_path, const char *pc_path)
             fclose(f);
         }
     }
-    printf(yanc_lang_en ? "Info: %d divisions take one word less: the SET or PSH before each runs in its first slot\n"
-                        : "Info: %d divisões levam uma palavra a menos: o SET ou PSH antes de cada uma roda no primeiro espaço dela\n", made);
+    printf(MSG_INFO_DIV_SLOT, made);
 
 done:
     free(mn_at); free(mn_len); free(ins_of); free(moved);

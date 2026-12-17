@@ -8,6 +8,7 @@
 
 #include "xstr.h"
 #include "yanc_lang.h"
+#include "shared_messages.h"
 
 static void (*on_oom)(void) = NULL;
 
@@ -18,8 +19,7 @@ void xstr_oom_hook(void (*fn)(void))
 
 static void out_of_memory(void)
 {
-    fprintf(stderr, yanc_lang_en ? "Error: out of memory.\n"
-                                 : "Erro: memória insuficiente.\n");
+    fprintf(stderr, MSG_ERR_OUT_OF_MEMORY);
     void (*fn)(void) = on_oom;
     on_oom = NULL;                    // the hook may allocate: a second failure ends here
     if (fn) fn();

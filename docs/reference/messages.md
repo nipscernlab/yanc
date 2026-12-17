@@ -442,3 +442,29 @@ value. What the common ones mean and how to get past them is in
 - Processor <name>
 - Bad format!
 - Sweet: the processor is good to go.
+
+## The passes the three share (asm_share.c)
+
+### Errors
+
+- Error: out of memory.
+
+### Information
+
+- Info: <n> variables share <n> data words (<n> saved)
+- Info: <n> unreachable instructions removed
+- Info: <n> jumps to the next instruction removed
+- Info: <n> divisions, <n> words each for DIV/MOD and <n> for F\_DIV (<n> added)
+- Info: <n> slots after an MLT or a normalised float operation take the instruction before them, <n> NOP added (#PIPELN <n>)
+- Info: <n> NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it
+- Info: <n> NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN <n>)
+- Info: <n> divisions by a constant kept: the float divider is needed anyway
+- Info: <n> divisions by a constant became products by the reciprocal: no float divider
+- Info: <n> variables written and never read removed (<n> instructions)
+- Info: <n> instructions computing an argument never read removed
+- Info: <n> instructions computing a value never read removed
+- Info: <n> pairs of instructions fused into one
+- Info: <n> calls that end a function made jumps
+- Info: <n> JIZ + JMP pairs made one JNZ each
+- Info: <n> increments made one INC each
+- Info: <n> divisions take one word less: the SET or PSH before each runs in its first slot
