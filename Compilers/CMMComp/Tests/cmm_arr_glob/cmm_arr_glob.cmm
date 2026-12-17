@@ -1,0 +1,89 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Local arrays inside global arrays that are not in use (#236). A global is
+// followed across the calls, the returns and main's loop; a loop
+// `for (j = 0; j < N; j++) g[j] = e;` that does not read g rewrites it whole.
+//   G3 and G1: main rewrites them at the top of every round, and each is
+//          last read in this round by inplace and by sum1: dead after that.
+//   sum1:  t is born after sum1's last read of G1, and G3 is still needed
+//          by inplace: t lives in G1.
+//   inplace: u[j] is written right after G3[j] is read for the last time,
+//          index by index: u lives in G3 while the loop runs.
+//   keep:  main reads G2 after every call: v may not live in G2.
+//   dead:  b is written and never read while a is in use: apart.
+// Expected (hand-computed), per round r = 0, 1:
+//   sum1     G1 = 10r + j, s = 6 + 40r, t = s + j,
+//            t3 + 2 t2 + 3 t1 + 4 t0 = 10 s + 10        -> 70, 470
+//   inplace  u = 2 (r + j): 1 u0 + 2 u1 + 3 u2 + 4 u3 -> 40, 60
+//   keep     v = G2 + j = 1 7 13 19                     -> 40, 40
+//   dead     a = 1 2 3                                  -> 6, 6
+//   G2[0] + G2[3]                                       -> 17, 17
+
+int G3[4];
+int G1[4];
+int G2[4];
+
+int sum1()
+{
+    int t[4];
+    int j;
+    int s = 0;
+    for (j = 0; j < 4; j++) s = s + G1[j];
+    for (j = 0; j < 4; j++) t[j] = s + j;
+    s = 0;
+    for (j = 0; j < 4; j++) s = s + t[3 - j] * (j + 1);
+    return s;
+}
+
+int inplace()
+{
+    int u[4];
+    int j;
+    for (j = 0; j < 4; j++) u[j] = G3[j] * 2;
+    int s = 0;
+    for (j = 0; j < 4; j++) s = s + u[j] * (j + 1);
+    return s;
+}
+
+int keep()
+{
+    int v[4];
+    int j;
+    for (j = 0; j < 4; j++) v[j] = G2[j] + j;
+    int s = 0;
+    for (j = 0; j < 4; j++) s = s + v[j];
+    return s;
+}
+
+int dead()
+{
+    int a[3];
+    int b[3];
+    int j;
+    for (j = 0; j < 3; j++) a[j] = j + 1;
+    for (j = 0; j < 3; j++) b[j] = 7;
+    return a[0] + a[1] + a[2];
+}
+
+void main()
+{
+    int r;
+    int j;
+    for (j = 0; j < 4; j++) G2[j] = 5 * j + 1;
+    for (r = 0; r < 2; r++)
+    {
+        for (j = 0; j < 4; j++)
+        {
+            G3[j] = r + j;
+            G1[j] = r * 10 + j;
+        }
+        out(0, sum1());
+        out(0, inplace());
+        out(0, keep());
+        out(0, dead());
+        out(0, G2[0] + G2[3]);
+    }
+}

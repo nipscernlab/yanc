@@ -247,6 +247,14 @@ int   sim_ovl_arr (int i){return sa[i].ovl    ;} // returns whether it is an #ar
 int   sim_nstore_arr  (int i){return sa[i].nst   ;} // returns how many stores write it
 int   sim_store_at_arr(int i, int k){return sa[i].st[k];} // returns the instruction index of the k-th
 
+// the array va holds an #arrayo in its words (a global that cmmcomp gives a
+// temporary array while it is not in use, #236): its mirror follows the
+// stores into it too, not its addresses
+void sim_arr_follow(char *va)
+{
+    for (int i = 0; i < s_count_arr; i++) if (strcmp(sa[i].raw, va) == 0) sa[i].ovl = 1;
+}
+
 // the instruction about to be added (sim_n_opc) writes an element of the
 // array va: an #arrayo's mirror follows these, not its addresses, which
 // other functions' arrays share (#234)

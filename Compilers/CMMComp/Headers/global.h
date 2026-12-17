@@ -39,5 +39,6 @@ void add_sinst(int type, const char *inst, ...); // special
 // after the walker: put writes its lines into the .asm right after #PRNAME
 // (the data areas whose size the whole program decides: __dirac_tmp, __ovl)
 void asm_after_prname(const char *asm_file, void (*put)(FILE *f));
+void asm_before_main (const char *asm_file, void (*put)(FILE *f)); // right before the line of @main
 
 #endif // CMM_GLOBAL_H

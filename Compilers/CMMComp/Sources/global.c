@@ -16,7 +16,7 @@
 #include "../Headers/symbols.h"
 #include "../Headers/messages.h"
 #include "../Headers/dirac.h"
-#include "../Headers/data_declar.h"
+#include "../Headers/arrlife.h"
 #include "../Headers/functions.h"
 #include "../Headers/diag.h"
 #include "../../common/asm_share.h"
@@ -226,9 +226,10 @@ static int unread_keep(const char *name)
     return id >= 0 && v_table[id].wave;
 }
 
-// after the walker: the lines put writes go right after the first #PRNAME
-// (the whole file is read first: a #arrayd line can be of any length)
-void asm_after_prname(const char *asm_file, void (*put)(FILE *f))
+// after the walker: the lines put writes go right after the first line that
+// starts with key (after = 1) or right before it (after = 0); the whole file
+// is read first, since a #arrayd line can be of any length
+static void asm_insert(const char *asm_file, const char *key, int after, void (*put)(FILE *f))
 {
     FILE *f = fopen(asm_file, "r");
     if (!f) fatal(MSG_ERR_CANT_OPEN_FILE, asm_file);
@@ -244,7 +245,9 @@ void asm_after_prname(const char *asm_file, void (*put)(FILE *f))
     for (size_t p = 0; p < len; ) {
         char *nl = memchr(text + p, '\n', len - p);
         size_t next = nl ? (size_t)(nl - text) + 1 : len;
-        if (strncmp(text + p, "#PRNAME", 7) == 0) {at = next; found = 1; break;}
+        size_t kl = strlen(key);
+        if (strncmp(text + p, key, kl) == 0 && (next - p == kl || isspace((unsigned char)text[p + kl])))
+        {at = after ? next : p; found = 1; break;}
         p = next;
     }
     f = fopen(asm_file, "w");
@@ -255,6 +258,13 @@ void asm_after_prname(const char *asm_file, void (*put)(FILE *f))
     fclose(f);
     free(text);
 }
+
+// __dirac_tmp and __ovl, whose size the whole program decides
+void asm_after_prname(const char *asm_file, void (*put)(FILE *f)) { asm_insert(asm_file, "#PRNAME", 1, put); }
+
+// an array in a global's words: after the globals' #array lines, which come
+// before main's code (prog_emit)
+void asm_before_main(const char *asm_file, void (*put)(FILE *f)) { asm_insert(asm_file, "@main", 0, put); }
 
 void parse_end(char *d_proc)
 {

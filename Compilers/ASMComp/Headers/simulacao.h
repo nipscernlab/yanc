@@ -33,6 +33,7 @@ char *sim_mem    (int addr);                       // the data word at addr (the
 
 void  sim_regi_arr(char *va, int addr, int ovl);    // registers an array (addr: its first word; ovl: an #arrayo)
 void  sim_store_arr(char *va);                      // the next instruction writes an element of the array va
+void  sim_arr_follow(char *va);                     // va holds an #arrayo: its mirror follows its own stores
 int   sim_ovl_arr (int i);                          // the array is an #arrayo, followed by its writes
 int   sim_nstore_arr  (int i);                      // how many stores write it
 int   sim_store_at_arr(int i, int k);               // instruction index of the k-th

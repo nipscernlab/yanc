@@ -1,0 +1,4 @@
+Scripts/regress.sh compiles this test with --wave-arrays: every array element
+is a waveform signal, and wave_map.py --vcd checks that an element of an array
+in __ovl changes only when its own function stores into it, not when another
+function's array writes the same word (#234).

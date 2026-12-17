@@ -5,6 +5,7 @@
 # things, run: Scripts/regress.sh --update-size
 algsimp    10
 ArcTan     65
+cmm_arr_glob 148
 cmm_arr_live 124
 cmm_arr_ovl 123
 cmm_arridx 30

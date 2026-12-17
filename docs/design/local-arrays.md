@@ -50,28 +50,61 @@ running when it is called. In the Wiener online program of F43 `resolve`
 runs inside `calcula`, so its six arrays took 156 words for 156. #236
 packs the arrays by the time each one is in use instead.
 
+The analysis is `arrlife.c` (cmmcomp), run after the walker.
+
 **What is recorded.** Every line the walker writes passes through
-`ovl_note` (`data_declar.c`): each read and write of a temporary array (an
-`LDI`, `STI`, `ILI`, `ISI` or `_V` form naming it; a write is what
-`asm_writes_data` says), each backward jump (a loop: C± has no `goto`, so
-its only backward jumps are loops) and each call, by position and function.
+`ovl_note`: every line that names a temporary or a global array (any
+mnemonic: a plain `LOD x`, `SET x` or `F_MLT x` reaches word 0, a `_V`
+form the word of its offset, `LDI` and `STI` the word of the index in the
+acc), whether it writes (`asm_writes_data`; `INC` also reads), the jumps,
+the calls and the RETs, by position and function. A function's last RET is
+written after the walker leaves its body; it belongs to that function.
 
-**In use.** An array is in use just before instruction p when a write can
-reach p (a write before p, or in a loop around p) and a read can follow it
-(a read at p or after, or in a loop around p). Writes do not count as
-killing the old value: with a computed index a loop rarely writes every
-element, so an array is in use until its last read.
+**The loops.** The walker hands each `while` and `for` to
+`arrlife_loop_begin` and `arrlife_loop_end`. In `for (k = 0; k < N; k++)`
+whose body leaves only at its end (no `break`, `continue` or `return`) and
+does not change k (a local, so no callee changes it either), k runs over
+0 .. N-1, and three things follow:
 
-**Conflicts.** Two arrays of one function conflict when both are in use
-before one instruction. An array of f in use at a call of g conflicts with
-every array of g and of the functions g calls, down the chain (`live_at`,
-iterated over the calls until it settles; there is no recursion, since
-`check_rec` runs first).
+- an array the body indexes only by k is touched only at words 0 .. N-1;
+- a store `a[k] = e;` at the top of the body, with no read of a in it,
+  rewrites words 0 .. N-1 of a: the values a held are dead on entry to the
+  loop (a kill on the edge into the loop, not on its back edge). For a
+  global, a function the body calls must not read those words first;
+- `l[k] = e;` after the body's last read of `g[k]`, with l temporary and
+  only written there and g global and only read at k: each word of l is
+  written over the word of g the loop has just read for the last time, so
+  l may live inside g while the loop runs, if no function the body calls
+  touches g and g's words 0 .. N-1 are not needed after the loop.
 
-**Packing.** The largest array first (the walker's order among equals),
-each at the lowest offset clear of the arrays it conflicts with. `__ovl` is
-as large as the highest end. #234's rule is the case where every array is
-in use for the whole call.
+Everything else is taken as touching any word of the array. The Dirac
+notation, whose loops the walker writes itself, is taken as touching any
+word.
+
+**The flow.** The lines, the next line, the jumps, the RETs, and the calls,
+each a summary of its callee: what the callee reads first and what it may
+write. The `#PRACA` restart point is reached from any line.
+
+**In use**, word by word. A word is in use just before a line when a write
+of it can reach the line and a read can follow, with no full rewrite in
+between. A temporary array's words start unwritten at each call and are
+dead after its RET. A global's words hold a value from the start (zero or
+their initial values), and what is needed after a function's RET is what
+any of its callers needs after the call; this is solved over the whole
+program until it settles.
+
+**Conflicts.** Two arrays clash when one is in use where the other is in
+use or is written (the second case is an array written and never read: its
+stores would land on the other). A temporary array in use across a call
+clashes with every temporary array of the callee and of the functions it
+calls (`live_at`), and with the words of a global the callee may write.
+
+**Packing.** The largest temporary array first (the walker's order among
+equals): inside a global, at its word 0, if no word clashes, line by line in
+its function, after leaving out the words of a loop that writes it over that
+global index by index; else in `__ovl`, at the lowest offset clear of the
+arrays it clashes with. #234's rule is the case where every array is in use
+for the whole call and no global is free.
 
 It is safe as long as two functions that can be running at the same time
 are on one chain of calls, which holds in C± for two reasons (read in the
@@ -109,6 +142,9 @@ name, so the listing reads as written.
 - **asm_reach** keeps `__ovl` while one of its `#arrayo` lines stays; an
   array that no kept instruction uses leaves, as an `#array` does.
 - **asm_share** pins an `#arrayo` name like any array's.
+- **Globals as hosts.** An array inside a global is declared right before
+  `@main`, after the globals' `#array` lines, as `#arrayo t 1 4 G1 0`; the
+  global's mirror then follows its own stores too.
 - **The waveform** (`--wave-arrays`). An array's mirror followed the writes
   to its addresses, so an array in `__ovl` would also show what another
   function wrote to the same words. An `#arrayo`'s mirror also asks for one
@@ -145,25 +181,36 @@ name, so the listing reads as written.
   8 words for 21. Moving any of five arrays onto words it conflicts with
   (by hand, in the `.asm`) changes an output in the simulation, so the test
   sees each conflict (2026-12-16).
+- **`cmm_arr_glob`** (#236, globals): `t` inside `G1` after its last read,
+  `u` inside `G3` index by index, `v` kept out of `G2`, which main reads
+  after every call, and `b`, written and never read, kept off `a`; no word of
+  its own for 18. Three wrong layouts tried by hand in its `.asm` (`v` in
+  `G2`, `t` in `G3`, `b` on `a`) each change an output (2026-12-16).
 - **The Wiener online program of F43** (EMB_2, M = 26, the work arrays as
-  locals of `calcula` and `resolve`): `__ovl` 156 words for 156 with #234,
-  104 with #236 (`W0` in `cl`'s words, `W1` in `ys`'s, which is born after
-  the last call of `resolve`). Data memory 2 049 words with #234, 1 997 with
-  #236; 2 048 with the arrays global; 1 893 in the hand-written variant of
-  session F43, which also reuses globals and writes element by element
-  (section 6). Its 84 cases in the ISS are for session F43 to run.
+  locals of `calcula` and `resolve`), data memory in words:
+
+  | yanc | `__ovl` | data memory |
+  |---|---|---|
+  | arrays global | none | 2 048 |
+  | #234, whole calls | 156 for 156 | 2 049 |
+  | #236, life inside the call | 104 for 156 | 1 997 |
+  | #236, with globals and the two loops | 26 for 26 (`WA`) | 1 919 |
+  | the hand-written variant of session F43 | none | 1 893 |
+
+  With globals, `cl` lives in `PLL` (index by index), `br`, `ys` and `W1`
+  in `PHH`, `W0` in `PLL`: `PHH` and `PLL` are last read when `cl` is
+  computed and main rewrites them whole at the top of the next block. The
+  84 cases of F43 in the ISS were equal with the life inside the call
+  (session F43, 2026-12-16); with globals, not yet run.
 
 ## 6. Open
 
-- **Rewrites and globals (#236, phase 2).** The rest of the hand-written
-  variant needs to know that a loop writes every element of an array before
-  it is read again: a write that kills the old value. Then an array would
-  stop being in use at a full rewrite (`br` in the second system), a local
-  could take a global's words while the global is dead (`cl` in `PHH`,
-  `ys` in `PLL`), and an output written at the index of an input that dies
-  there could take its words (`WQA` over `WA`). With computed indices this
-  is provable only for a pattern (a `for` from 0 to the size, one
-  unconditional store at the index); not started.
+- **`WA` inside `WQA`, `W0` inside `WQB`** (the last 26 words of the F43
+  variant). `calcula` returns 0 on several paths after `WA` is written and
+  before `WQA` is; main reads `WQA` only under `if (ok)`, and `ok` is 0
+  exactly on those paths. Proving it needs the value a function returns tied
+  to the `if` of its caller, a narrower and riskier rule than the others;
+  to be decided after these results (#236, step C).
 - **C++.** cppcomp keeps its own layout; the same overlay there is a second
   step.
 - **AURORA** colours `static` and `const` only if its C± highlighting lists

@@ -161,8 +161,12 @@ float table[64] "table.txt";      // initialised from a file
   stays apart from the arrays of that function and of the functions it
   calls. So the arrays of two functions that never run at the same time
   share, and so do two arrays of one function where the second is born
-  after the first is last read. The compiler says how many words the area takes and how many the
-  arrays would take on their own. `static` keeps what the function wrote
+  after the first is last read. Such an array may also live inside a global
+  array while the global is not in use: after its last read and before a
+  loop `for (k = 0; k < N; k++) g[k] = ...;` that rewrites it whole, or
+  index by index, when `l[k] = ...` follows the last read of `g[k]`. The
+  compiler says how many words the area takes and how many the arrays
+  would take on their own, and which arrays live inside globals. `static` keeps what the function wrote
   from one call to the next; `const` is never written, so it needs its
   values (between braces or from a file) and cannot take a Dirac
   expression. A local array of another function with values and neither
