@@ -341,7 +341,7 @@ value. What the common ones mean and how to get past them is in
 - Error: #NUBITS <n> is past 32. A SAPHO word is at most 32 bits.
 - Error: <name> <name>: the operand of LDI/ILI/STI/ISI is an array name or an integer base address.
 - Error: <name> takes <n> words, and the last one reads its result (expected <name>, found <name>). The compilers write the sequence; in a hand-written .asm, write it out.
-- Error: <name> stands between <name> and the read of its result. Only an instruction that does not jump, wait on a link or start or read a division fits there: NOP, SET, PSH...
+- Error: <name> stands between <name> and the read of its result. Only an instruction that does not jump, wait in place (TOM, CAD, BOT) or start or read a division fits there: NOP, SET, PSH...
 - Error: the operand of <name> is the port number, an integer from 0 (found '<name>').
 - Error: <name> <n>, but #NUIOIN is <n>: the input ports are those numbered below it, from 0. Raise #NUIOIN or fix the port.
 - Error: <name> <n>, but #NUIOOU is <n>: the output ports are those numbered below it, from 0. Raise #NUIOOU or fix the port.

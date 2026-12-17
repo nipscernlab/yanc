@@ -148,10 +148,10 @@ IRREGULAR = {
     'REM':   ('w', '-', '-', '-', '-'),
     'F_QUO': ('w', '-', '-', '-', '-'),
     # the burst out (#242, docs/design/burst.md section 8): the pointer in the
-    # acc, the size popped from the stack, the words to the port; it waits in
-    # place as TOM and CAD do, so no flow effect, and the acc ends with the
-    # last word
-    'BOT':   ('rw', 'pop', '-', '-', 'out'),
+    # acc, which it keeps, the size popped from the stack, the words to the
+    # port straight from the memory; it waits in place as TOM and CAD do, so
+    # no flow effect
+    'BOT':   ('r', 'pop', '-', '-', 'out'),
 }
 # a division only starts its divider: it reads the accumulator (and its
 # operand), and the read at the end of the sequence writes the result (#113)

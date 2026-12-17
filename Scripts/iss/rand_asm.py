@@ -266,11 +266,11 @@ class Gen:
         elif c == 'out':
             if r.random() < 0.3 and not getattr(self, 'in_slot', False):
                 # the burst out (#242): N words of an array, from its start, to a
-                # port; the acc ends with the last one (the address when N is 0)
+                # port; the acc keeps the address
                 t = r.choice('if'); n = r.randrange(ASIZE + 1)
                 self.emit('LOD %d' % n); self.emit('P_LEA %s' % ('ia' if t == 'i' else 'fa'))
                 self.emit('BOT %d' % r.randrange(2))
-                self.acc = t if n > 0 else 'i'
+                self.acc = 'i'
             else:
                 self.emit('OUT %d' % r.randrange(2))
         elif c == 'psh':

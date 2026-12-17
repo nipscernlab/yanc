@@ -750,8 +750,9 @@ int main(int argc, char **argv)
         case BOT:
             /* the burst out (#242, core.v): the first cycle takes the pointer
                (the acc) and N (the stack top) and waits; each cycle after
-               sends a word, read and passed as LOD passes it, and out a cycle
-               later as an OUT of it; the last goes on and pops N */
+               reads a word, which goes out a cycle later as an OUT of it would,
+               straight from the memory: the acc is not touched; the last goes
+               on and pops N */
             if (!b_run) {
                 if (dsp <= 0) die("BOT with the data stack empty", cyc);
                 b_run = 1; b_ptr = acc; b_cnt = sx(dstk[dsp - 1]);
@@ -759,7 +760,7 @@ int main(int argc, char **argv)
                 fetch = pc_reg - 1; jump = 1;
             } else {
                 int last = b_last;
-                if (!b_zero) { acc = rd(b_ptr); out_c = cyc + 1; out_p = x; out_v = acc; }
+                if (!b_zero) { out_c = cyc + 1; out_p = x; out_v = rd(b_ptr); }
                 b_last = b_cnt <= 2; b_ptr++; b_cnt--;
                 if (last) { b_run = 0; (void)dpop(); }
                 else { fetch = pc_reg - 1; jump = 1; }

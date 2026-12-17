@@ -117,7 +117,7 @@ void builtin_out(int id, expr e) {out_port(id, e, 0);}
 // out(p, a) with a whole int array: the burst out (BOT, #242,
 // docs/design/burst.md section 8), a word a clock. N on the stack, a's
 // address in the acc, the port as BOT's operand; BOT pops N, and the acc
-// ends with the last word
+// keeps the address
 void builtin_out_array(int id, int arr, int is_fout)
 {
     if (v_table[arr].type != TY_INT || is_fout)

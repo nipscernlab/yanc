@@ -10,6 +10,7 @@ NOP
 #SHARE main_w main_u
 #SHARE main_k main_h
 #SHARE main_m main_g
+#SHARE main_gm main_a
 #SHARE f64_l main_n
 #SHARE inteiro_x main_n
 @main LOD 3
@@ -123,6 +124,13 @@ I2F_M main_a
 SET main_w
 F_ADD 0.5
 F2I
+OUT 0
+LOD 8
+P_LEA v
+BOT 0
+LOD 2000000000
+SET main_gm
+MLH main_gm
 OUT 0
 @fim JMP fim
 @f64 SET_P f64_l

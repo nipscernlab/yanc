@@ -132,6 +132,9 @@ other clock: it can say full longer than needed (safe), never less
    it so (document it; the compiler knows) or hold the accumulator during
    the burst (a multiplexer on the accumulator path, in every processor
    that uses the burst).
+   **Settled on 2026-12-17** (section 8): neither; the words do not go
+   through the ALU but from the memory to the pins by a multiplexer there,
+   so the accumulator keeps the address.
 2. **Which rule against the full FIFO** (section 4).
 3. **Interrupts.** **Fact** (measured with #188, `toma-and-cade.md`
    section 6): a `#PRACA` restart during a `TOM` wait loses that `TOM`'s
@@ -233,26 +236,34 @@ recommended options of sections 4, 5 and of array-unit.md decision 4:
   pops N when it ends.
 - **No `out_ok` yet**: one word a clock, the peripheral takes every one
   (F43's queue does). The full-FIFO rule of section 4 is the next step.
-- **The acc after `BOT`** is the last word sent: each word goes through the
-  ALU as a `LOD` (section 5, decision 1, kept as it is).
+- **The word goes straight from the data memory to the output pins**, by a
+  multiplexer on the ports' data, not through the ALU (Luciano, 2026-12-17:
+  the first version passed it through the ALU as a `LOD`; the mux at the pins
+  adds nothing inside the core). So the ALU and the acc are not used: the acc
+  keeps the address (section 5, decision 1, settled this way).
 - **Size 0** sends nothing.
 - **Built only with `BOT`** in the program; without it the circuit is
   today's (Yosys).
 
 How it runs, in the two stages of the core (section 3):
 
-| cycle (`BOT` in decode) | the controller | the ALU, a cycle later |
+| cycle (`BOT` in decode) | the controller | a cycle later |
 |---|---|---|
-| first | waits in place; pointer <- the ALU output (the `P_LEA`'s, the value the acc takes on that edge); count <- the stack top; registers "the next is the last" and "size 0" | keeps the acc |
-| each word | waits, but on the last; the data memory's read address <- pointer; `out_en`; the ALU operation `LOD`; pointer + 1, count - 1 | passes the word, which goes out with `out_en`, as an `OUT` of it would |
+| first | waits in place; pointer <- the ALU output (the `P_LEA`'s, the value the acc takes on that edge); count <- the stack top; registers "send a word" (N > 0) and "the next is the last" | |
+| each word | waits, but on the last; the data memory's read address <- pointer; `out_en`; pointer + 1, count - 1 | the word, as the memory gives it, on the ports' data in place of the ALU output, with `out_en`, as an `OUT` of it would be |
 | the last word | lets the fetch go on and pops N | |
 
-The decision to go on comes from a register set the cycle before, so no
-comparator is on the fetch path, as section 2 planned; the pointer adds a
-multiplexer on the data memory's read address. The `LOD` is forced into
-the decoder's ALU-operation register, before it, so nothing is added after
-it. The pop goes to the stack alone, not to the choice of the ALU's input
-in1, which would take the last word from the stack.
+Every decision comes from a register set the cycle before, while `BOT` is
+the instruction in decode (it waits in place, so it is in the next one
+too): "send a word" selects the read address and raises `out_en`, "the
+next is the last" lets the fetch go on. No comparator is on the read
+address or the fetch path, and the read address's select decodes no
+opcode: what the burst adds there is the pointer's multiplexer, with its
+select from a register. The wait in place compares the opcode, as `TOM`'s
+and `CAD`'s already do. A `#PRACA` pulse during a burst stops it; the word
+read in that cycle still goes out, with the `out_en` already registered
+for it. The pop goes to the stack alone, not to the choice of the ALU's
+input in1.
 
 ## 9. For the documentation (issue #40)
 

@@ -843,6 +843,7 @@ module core
 	output [NBIOOU-1:0] addr_out,
 	output              req_in,
 	output              out_en,
+	output [NUBITS-1:0] io_out,     // the output ports' data: the ALU output, or a burst's word (#242)
 
 	input               itr,
 	output              cheguei,
@@ -916,6 +917,7 @@ instr_fetch #(
 // compared and the links multiplexed only with TOM (or CAD) on two or more.
 
 localparam [NBOPCO-1:0] OP_TOM = 21, OP_CAD = 22;
+localparam [NBOPCO-1:0] OP_BOT = 116;                // the burst out (#242)
 
 function integer n_ones (input [NLINK-1:0] m); integer i; begin
 	n_ones = 0; for (i = 0; i < NLINK; i = i + 1) n_ones = n_ones + m[i];
@@ -1163,7 +1165,7 @@ instr_dec #(.NBOPCO  ( NBOPCO ),
                                     id_wr,
                                     id_req_in, id_out_en,
                                     id_ldi, id_sti, id_fft,
-                                    id_inc, b_send);
+                                    id_inc);
 
 // Data stack -----------------------------------------------------------------
 
@@ -1377,47 +1379,56 @@ endgenerate
 // on the stack top and a in the acc (LOD N; P_LEA a; BOT p). In BOT's first
 // cycle in decode the controller takes them: a from ula_out, the value the
 // acc takes on that edge, N from the stack top. In each cycle after, it reads
-// the word at its pointer, raises out_en and has the decoder register the
-// ALU operation LOD (instr_dec's input lod), so the word goes through the ALU
-// and out with out_en a cycle later, as an OUT of it would; the acc keeps the
-// last word. "The next is the last" and "size 0" are registers set the cycle
-// before, so no comparator is on the fetch path (bot_go). In the last cycle
-// the fetch goes on and N is popped, by the stack alone: the ALU's in1 keeps
-// the word read (sp_pop, uic1). A #PRACA pulse stops it, as it empties the
-// stacks.
+// the word at its pointer and raises out_en, and a cycle later the word, as
+// the data memory gives it, goes to the output ports' data (io_out) in place
+// of the ALU output: the ALU and the acc are not used, the acc keeps a. The
+// decisions are registers set the cycle before, while BOT is the instruction
+// in decode (it waits in place, so it is in the next one too): "send a word"
+// (b_snd: the read address's mux and out_en) and "the next is the last"
+// (bot_go); no comparator is on the read address or the fetch, and the read
+// address's select decodes no opcode. The wait in place itself compares the
+// opcode, as TOM's and CAD's do (prefetch). In the last cycle the fetch goes
+// on and N is popped, by the stack alone. A #PRACA pulse stops the burst, as
+// it empties the stacks; a word read in that cycle still goes out with the
+// out_en io_ctrl registered for it.
 generate if ((BOT) != 0) begin : burst
-	wire              b_dec = (if_opcode == 7'd116);   // BOT in decode
+	wire              b_dec = (if_opcode == OP_BOT);  // BOT in decode
 	reg               b_run  = 1'b0;                  // past its first cycle
 	reg               b_last = 1'b0;                  // this cycle sends the last word
-	reg               b_zero = 1'b0;                  // N was 0: nothing to send
+	reg               b_snd  = 1'b0;                  // this cycle sends a word
+	reg               b_out  = 1'b0;                  // this cycle a word is on mem_data_rd, for io_out
 	reg  [MDATAW-1:0] b_ptr  = {MDATAW{1'b0}};
 	reg  [NUBITS-1:0] b_cnt  = {NUBITS{1'b0}};
 	always @ (posedge clk) begin
-		if (sp_clr) b_run <= 1'b0;
+		b_out <= b_snd;                           // as out_en, which io_ctrl registers whatever comes
+		if (sp_clr) begin b_run <= 1'b0; b_snd <= 1'b0; end
 		else if (b_dec) begin
 			if (!b_run) begin                         // first cycle: take a and N
 				b_run  <= 1'b1;
 				b_ptr  <= ula_out[MDATAW-1:0];
 				b_cnt  <= sp_data;
 				b_last <= ($signed(sp_data) <= 1);
-				b_zero <= ($signed(sp_data) <= 0);
-			end else begin                            // a word
+				b_snd  <= ($signed(sp_data) >= 1);
+			end else begin                            // a word, or none if N was 0
 				if (b_last) b_run <= 1'b0;
 				b_ptr  <= b_ptr + 1'b1;
 				b_cnt  <= b_cnt - 1'b1;
 				b_last <= ($signed(b_cnt) <= 2);
+				b_snd  <= ~b_last;
 			end
 		end
 	end
-	assign b_send = b_dec & b_run & ~b_zero;
+	assign b_send = b_snd;
 	assign b_pop  = b_dec & b_run & b_last;
 	assign bot_go = b_run & b_last;
-	assign mem_addr_rd = (b_send) ? b_ptr : dec_addr_rd;
+	assign mem_addr_rd = (b_snd) ? b_ptr : dec_addr_rd;
+	assign io_out = (b_out) ? mem_data_rd : mem_data_wr;
 end else begin : burst
 	assign b_send = 1'b0;
 	assign b_pop  = 1'b0;
 	assign bot_go = 1'b0;
 	assign mem_addr_rd = dec_addr_rd;
+	assign io_out = mem_data_wr;
 end endgenerate
 
 // INC k writes k + 1 the cycle after its decode, when the ALU has it on

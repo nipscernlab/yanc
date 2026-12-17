@@ -26,11 +26,14 @@
 //   option 2 it moves into the first one's slot only); u + t    -> 39
 //   out(0, b); t = b * a: an OUT right before an MLT stays where
 //   it is (it puts out the acc after its own cycle)             -> 4, 12
+//   out(0, v): the burst out (#242) of v with these options     -> 5 .. 12
+//   mulh(g, g), g = 2000000000: MLH (#241)                     -> 931322574
 
 int v[8] = {5, 6, 7, 8, 9, 10, 11, 12};
 
 void main()
 {
+    int g;
     int k;
     int s = 0;
     int a = 3;
@@ -60,4 +63,7 @@ void main()
     out(0, b);
     t = b * a;
     out(0, t);
+    out(0, v);
+    g = 2000000000;
+    out(0, mulh(g, g));
 }

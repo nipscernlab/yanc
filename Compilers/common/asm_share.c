@@ -167,7 +167,7 @@ static const as_isa isa[] = {
     {"F_QUO", "none", "-", "-", "-", "w", "-"},
     {"MLH", "data", "r", "-", "-", "rw", "-"},
     {"S_MLH", "none", "-", "-", "pop", "rw", "-"},
-    {"BOT", "out", "-", "-", "pop", "rw", "out"},
+    {"BOT", "out", "-", "-", "pop", "r", "out"},
     {"P_LOD_V", "offset", "r", "-", "push", "rw", "-"},
     {"SET_V", "offset", "w", "-", "-", "r", "-"},
     {"ADD_V", "offset", "r", "-", "-", "rw", "-"},
@@ -955,15 +955,15 @@ int asm_div_words(const char *mn)
 // The divider carries its division to the end on its own, and the division
 // keeps the accumulator (#113): between it and its read any instruction may
 // run that lets the read come on time and read the right divider. Not a jump
-// or a call (the read would not follow), not TOM or CAD (they wait in place,
-// and the result would pass), and not a division or a read.
+// or a call (the read would not follow), not TOM, CAD or BOT (they wait in
+// place, and the result would pass, #242), and not a division or a read.
 int asm_div_slot(const char *mn)
 {
     int i = isa_find(mn);
     if (i < 0) return 0;
     return strcmp(isa[i].flow, "-") == 0 && strcmp(isa[i].cls, "link") != 0
         && !asm_div_kind(mn) && strcmp(isa[i].mn, "QUO") != 0 && strcmp(isa[i].mn, "REM") != 0
-        && strcmp(isa[i].mn, "F_QUO") != 0;
+        && strcmp(isa[i].mn, "F_QUO") != 0 && strcmp(isa[i].mn, "BOT") != 0;
 }
 
 // the mnemonic of a line, after its labels ("" if the line holds no instruction)
@@ -1185,8 +1185,9 @@ static int has_label(const char *text)
 // instruction pushes), follows an INC (the MLT would then be right after the
 // INC, #203), or a label sits on either line (a jump would skip or repeat
 // it); never after an input (F_INN, PF_INN): in its own cycle the ALU gives
-// back its second operand, which for them is the input port, not the acc.
-// Otherwise a NOP. A JIZ, JNZ, LDI or ILI right after the slot gets a
+// back its second operand, which for them is the input port, not the acc;
+// and never into F_QUO's, whose instruction before it is in the division's
+// window. Otherwise a NOP. A JIZ, JNZ, LDI or ILI right after the slot gets a
 // NOP too: the product reaches the registered acc a cycle later.
 int asm_mltslot(const char *asm_path, const char *pc_path)
 {
@@ -1233,9 +1234,13 @@ int asm_mltslot(const char *asm_path, const char *pc_path)
             // stack would change what it pops or the order of the pushes
             int stack = strncmp(mn, "S_", 2) == 0 || strncmp(mn, "SF_", 3) == 0 || strncmp(mn, "P", 1) == 0;
             int input = strcmp(mn, "F_INN") == 0 || strcmp(mn, "PF_INN") == 0;
+            // F_QUO ends a division: the instruction before it is in the
+            // division's window, and moving it past the read would shorten
+            // the window (asm_div_slot, #113)
+            int quo = strcmp(mn, "F_QUO") == 0;
             int reader = strcmp(pm, "SET") == 0 || strcmp(pm, "SET_V") == 0
                       || (strcmp(pm, "PSH") == 0 && !stack);
-            fill = reader && !input && (po[0] == 0 || strcmp(po, mo) != 0) && strcmp(qm, "INC") != 0 && strcmp(qm, "P_INC") != 0;
+            fill = reader && !input && !quo && (po[0] == 0 || strcmp(po, mo) != 0) && strcmp(qm, "INC") != 0 && strcmp(qm, "P_INC") != 0;
         }
         if (fill)
         {

@@ -15,7 +15,12 @@ tags consumed by Aurora.
   (opcode 116) takes N from the stack top and the array's address from the
   acc (`LOD N; P_LEA a; BOT p`, `P_LEA` a new pseudo-instruction), waits in
   place as `TOM` does, and sends one word a clock with the timing of an
-  `OUT`; the acc ends with the last word. No flow control yet: the port
+  `OUT`, straight from the data memory to the ports' data by a mux at the
+  pins, so the ALU and the acc are not used. The waveform's mirrors of the
+  variables and arrays now take the word written from a simulation port of
+  the processor (`mem_data_wr`), and `Scripts/iss/tb_iss.v` its writes from
+  the memory's input: both took it from the output pins, which were the same
+  signal until a burst drove them alone. No flow control yet: the port
   takes a word every clock. Built only with `BOT` in the program. In the
   ISS, the random programs of `iss_diff.sh`, `check_isa` and the lint (on
   `sapho_all` with a burst added, which `sapho_all` itself cannot take).

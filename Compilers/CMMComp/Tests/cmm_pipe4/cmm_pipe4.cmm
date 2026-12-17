@@ -30,6 +30,8 @@
 //   if (f - 4.0 < 0.0): a float compare right after a subtraction -> 1
 //   out(0, a); w = a: an OUT right before an I2F_M stays where it
 //   is (it puts out the acc after its own cycle); w + 0.5        -> 3, 3 (3.5)
+//   out(0, v): the burst out (#242) of v with these options     -> 5 .. 12
+//   mulh(gm, gm), gm = 2000000000: MLH (#241)                  -> 931322574
 
 int v[8] = {5, 6, 7, 8, 9, 10, 11, 12};
 
@@ -46,6 +48,7 @@ int inteiro(float x)
 
 void main()
 {
+    int gm;
     int a = 3;
     int u;
     int k;
@@ -85,4 +88,7 @@ void main()
     out(0, a);
     w = a;
     out(0, w + 0.5);
+    out(0, v);
+    gm = 2000000000;
+    out(0, mulh(gm, gm));
 }

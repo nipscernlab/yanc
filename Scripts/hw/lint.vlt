@@ -51,9 +51,8 @@ lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlt'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlh'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'smx'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'mux_norm'*"
-// the burst out (#242): the decoder's input that forces LOD and the prefetch's
-// "go on" are used only with BOT (linted with a burst added to sapho_all)
-lint_off -rule UNUSEDSIGNAL -file "*instr_dec.v" -match "*'lod'*"
+// the burst out (#242): the prefetch's "go on" is used only with BOT
+// (linted with a burst added to sapho_all)
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'bot_go'*"
 // the top asmcomp writes declares every link and the addresses of the I/O
 // ports, whether the program uses them or not

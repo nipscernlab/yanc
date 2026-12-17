@@ -170,6 +170,9 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // access to the variables in data memory
     fprintf(f_veri, "wire mem_wr;\n");
     fprintf(f_veri, "wire [%d:0] mem_addr_wr;\n" , (int)ceil(log2(n_dat)-1));
+    // the word written: the output pins carried it too until the burst out put
+    // its words on them alone (#242), so the mirrors take it from here
+    fprintf(f_veri, "wire [%d:0] mem_data_wr;\n", nubits-1);
     // access to the instruction index in the program counter
     fprintf(f_veri, "wire [%d:0] pc_sim_val;\n"  , (int)ceil(log2(n_ins)-1));
     fprintf(f_veri, "`endif\n\n");
@@ -228,7 +231,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, ".DFILE(\"%s_data.mif\"),\n"  , prname);
     fprintf(f_veri, ".IFILE(\"%s_inst.mif\"))\n\n", prname);
     fprintf(f_veri, "`ifdef YANC_SIM_VIS\n");
-    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, mem_wr, mem_addr_wr,pc_sim_val);\n", prname);
+    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, mem_wr, mem_addr_wr, mem_data_wr, pc_sim_val);\n", prname);
     fprintf(f_veri, "`else\n");
     fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado);\n", prname);
     fprintf(f_veri, "`endif\n\n");
@@ -357,8 +360,8 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     if (has_float)
     {
         fprintf(f_veri, "/* verilator tracing_off */  // float decode helpers (not traced)\n");
-        fprintf(f_veri, "reg signed [%d:0] sm_me2; always @ (*) sm_me2 = (out[%d]) ? -$signed({1'b0, out[%d:0]}) : $signed({1'b0, out[%d:0]});\n", nbmant, nbmant+nbexpo, nbmant-1, nbmant-1);
-        fprintf(f_veri, "reg signed [%d:0] e_me2; always @ (*)  e_me2 = $signed(out[%d:%d]);\n", nbexpo-1, nbmant+nbexpo-1, nbmant);
+        fprintf(f_veri, "reg signed [%d:0] sm_me2; always @ (*) sm_me2 = (mem_data_wr[%d]) ? -$signed({1'b0, mem_data_wr[%d:0]}) : $signed({1'b0, mem_data_wr[%d:0]});\n", nbmant, nbmant+nbexpo, nbmant-1, nbmant-1);
+        fprintf(f_veri, "reg signed [%d:0] e_me2; always @ (*)  e_me2 = $signed(mem_data_wr[%d:%d]);\n", nbexpo-1, nbmant+nbexpo-1, nbmant);
         fprintf(f_veri, "/* verilator tracing_on */\n\n");
     }
 
@@ -411,7 +414,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
             fprintf(f_veri, ")");
         }
         if (sim_type(i) == 2) fprintf(f_veri, ") %s <= sm_me2*$pow(2.0,e_me2);\n", sim_name(i));
-        else                  fprintf(f_veri, ") %s <= out;\n"                   , sim_name(i));
+        else                  fprintf(f_veri, ") %s <= $signed(mem_data_wr);\n"  , sim_name(i));
     }
     fprintf(f_veri, "end\n\n");
 
@@ -494,7 +497,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
             if (sim_type_arr(i) == 2)
                 fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr%s) %s%04d <= sm_me2*$pow(2.0,e_me2);\n", sim_addr_arr(i)+j, own, sim_name_arr(i), j);
             else
-                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr%s) %s%04d <= out;\n"                   , sim_addr_arr(i)+j, own, sim_name_arr(i), j);
+                fprintf(f_veri, "   if (mem_addr_wr == %d && mem_wr%s) %s%04d <= $signed(mem_data_wr);\n"  , sim_addr_arr(i)+j, own, sim_name_arr(i), j);
         }
         free(own);
     }

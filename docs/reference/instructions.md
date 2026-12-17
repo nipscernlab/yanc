@@ -263,4 +263,4 @@ an unknown word of the array named, `addr` its address only).
 
 | mnemonic | opcode | operand | a | stack | x | computes |
 |---|---|---|---|---|---|---|
-| `BOT` | 116 | out | rw | pop | - | burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc ends with the last word (#242) |
+| `BOT` | 116 | out | r | pop | - | burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc keeps the address (#242) |
