@@ -1,13 +1,13 @@
 ## messages
-Info: 81 assembly instructions generated
-Info: 2 variables written and never read removed (3 instructions)
+Info: 93 assembly instructions generated
+Info: 2 variables written and never read removed (5 instructions)
 Info: 1 increments made one INC each
 Info: 6 variables share 5 data words (1 saved)
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Heads up: variable 't' in function 'main' is never read, so it's out of the program and the waveform (#WAVE t, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
 Info: 5 NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPE 1)
-Info: 81 instructions and 25 variables were found
+Info: 91 instructions and 25 variables were found
 Info: adding array handling
 Info: ULA resource -> integer adder
 Info: ULA resource -> < operator for int
@@ -25,7 +25,7 @@ Processor cmm_pipe1
   multiplier    int; divider no
   data stack    1 words (worked out from the program)
   call stack    1 words (worked out from the program)
-  memories      81 instructions, 25 data words
+  memories      91 instructions, 25 data words
 Sweet: the processor is good to go.
 ## variables
 main k 1
@@ -40,19 +40,19 @@ lang C+-
 ## listing
 // -1: INTERNAL
 0 NOP
-// 30: int s = 0;
+// 35: int s = 0;
 1 LOD 0
 2 SET main_s
-// 31: int a = 3;
+// 36: int a = 3;
 3 LOD 3
 4 SET main_a
-// 32: int b = 4;
+// 37: int b = 4;
 5 LOD 4
 6 SET main_b
-// 36: float f = 1.5;
+// 41: float f = 1.5;
 7 LOD 1.5
 8 SET main_f
-// 37: for (k = 0; k < 8; k++) s = s + v[k];
+// 42: for (k = 0; k < 8; k++) s = s + v[k];
 9 LOD 0
 10 SET main_k
 11 LOD main_k
@@ -62,13 +62,13 @@ lang C+-
 15 INC main_k
 16 LES 7
 17 JIZ __Lwh1
-// 38: out(0, s);
+// 43: out(0, s);
 18 LOD main_s
 19 OUT 0
-// 39: x = a - 3;
+// 44: x = a - 3;
 20 LOD main_a
 21 ADD -3
-// 40: if (x) out(0, 1); else out(0, 2);
+// 45: if (x) out(0, 1); else out(0, 2);
 22 NOP
 23 JIZ __Lif1else
 24 LOD 1
@@ -76,7 +76,7 @@ lang C+-
 26 JMP __Lif1end
 27 LOD 2
 28 OUT 0
-// 41: if (a & b) out(0, 3); else out(0, 4);
+// 46: if (a & b) out(0, 3); else out(0, 4);
 29 LOD main_b
 30 AND main_a
 31 NOP
@@ -86,7 +86,7 @@ lang C+-
 35 JMP __Lif2end
 36 LOD 4
 37 OUT 0
-// 42: if (a * b) out(0, 5); else out(0, 6);
+// 47: if (a * b) out(0, 5); else out(0, 6);
 38 LOD main_a
 39 MLT main_b
 40 NOP
@@ -96,47 +96,63 @@ lang C+-
 44 JMP __Lif3end
 45 LOD 6
 46 OUT 0
-// 43: out(0, v[a + 1]);
+// 48: out(0, v[a + 1]);
 47 LOD main_a
 48 ADD 1
 49 LDI v
 50 OUT 0
-// 44: out(0, v[b >> 1]);
+// 49: out(0, v[b >> 1]);
 51 LOD 1
 52 SHR main_b
 53 NOP
 54 LDI v
 55 OUT 0
-// 45: out(0, v[a * 2]);
+// 50: out(0, v[a * 2]);
 56 LOD main_a
 57 MLT 2
 58 NOP
 59 LDI v
 60 OUT 0
-// 46: u = a;
+// 51: u = a;
 61 LOD main_a
 62 SET main_u
-// 47: t = a * b;
+// 52: t = a * b;
 63 MLT main_b
-// 48: out(0, u + t);
+// 53: out(0, u + t);
 64 ADD main_u
 65 OUT 0
-// 49: t = (a + 1) * (b + 2);
+// 54: t = (a + 1) * (b + 2);
 66 LOD main_a
 67 ADD 1
 68 P_LOD main_b
 69 ADD 2
 70 S_MLT
-// 50: out(0, t);
+// 55: out(0, t);
 71 OUT 0
-// 51: if (f < 2.5) out(0, 7); else out(0, 8);
+// 56: if (f < 2.5) out(0, 7); else out(0, 8);
 72 LOD main_f
 73 F_GRE 2.5
 74 JIZ __Lif4else
 75 LOD 7
 76 OUT 0
-77 JMP fim
+77 JMP __Lif4end
 78 LOD 8
 79 OUT 0
+// 57: u = a;
+80 LOD main_a
+81 SET main_u
+// 58: t = a * b * 3;
+82 MLT main_b
+83 MLT 3
+// 59: out(0, u + t);
+84 ADD main_u
+85 OUT 0
+// 60: out(0, b);
+86 LOD main_b
+87 OUT 0
+// 61: t = b * a;
+88 MLT main_a
+// 62: out(0, t);
+89 OUT 0
 // -3: END
-80 JMP fim
+90 JMP fim

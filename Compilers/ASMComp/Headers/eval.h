@@ -26,7 +26,7 @@ extern int  nuioou;            // number of output ports
 extern int  nugain;            // division constant
 extern int  fftsiz;            // FFT size (bits)
 extern int  fround;            // float rounding level (0 legacy, 1 truncation + saturation, 2 nearest even)
-extern int  pipe_lvl;          // pipeline level (#PIPE, #237)
+extern int  pipe_opts;         // pipeline options (#PIPE, #237, #240)
 
 // global functions -----------------------------------------------------------
 

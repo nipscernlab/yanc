@@ -9,24 +9,29 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
-- **`#PIPE n`, a deeper pipeline as an option (#237).** Level 1: a
-  `JIZ`/`JNZ` tests a short signal of the instruction before it when that is
-  a load (the OR of its operand) or a compare (its bit), and an `LDI`/`ILI`
-  takes its index from a load or the adder; after any other producer asmcomp
-  puts a `NOP` before the reader. Level 2: also the integer multiplier's
-  operands registered, the product a cycle later, and the slot after an
-  `MLT` filled by the `SET`, `SET_V`, `PSH` or `OUT` before it when safe.
-  Each part is built only when the program has the instruction it serves
-  (`generate` on `PIPE` in `processor`, `core`, `ula`); without the directive
-  every file is as before. C++: `#pragma yanc pipe n`. The ISS models level
-  2; `wave_map.py` takes an instruction moved into an `MLT`'s slot as part of
-  the statement before. Measured on F43's EMB_2 (Cyclone V): 66.8 MHz at
-  level 0; the prototypes behind levels 1 and 2 are in
-  docs/design/pipeline.md. On `sapho_all`, held by the float normaliser, no
-  level changes the clock (about 39 MHz); level 0 is proved equivalent to the
-  circuit before. New tests `cmm_pipe1`, `cmm_pipe2` (outputs worked
-  out in the header, equal on the RTL and the ISS) and `pipe_range` in
-  NegTests (cmmcomp and asmcomp).
+- **`#PIPE n`, a deeper pipeline as options added up (#237, #240).**
+  Option 1: a `JIZ`/`JNZ` tests a short signal of the instruction before it
+  when that is a load (the OR of its operand) or a compare (its bit), and an
+  `LDI`/`ILI` takes its index from a load or the adder; after any other
+  producer asmcomp puts a `NOP` before the reader. Option 2: the integer
+  multiplier's operands registered, the product a cycle later, and the slot
+  after an `MLT` filled by the `SET`, `SET_V` or `PSH` before it when safe. Option 4: the float normaliser's inputs registered, and a slot in the
+  same way after each instruction whose result goes through it (`F_ADD`,
+  `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`, `I2F`, `F_INN` and their stack and
+  array forms). Each part is built only when the program has the instruction
+  it serves (`generate` on `PIPE` in `processor`, `core`, `ula`); without the
+  directive every file is as before, proved equivalent to the circuit
+  before. C++: `#pragma yanc pipe n`. The ISS models options 2 and 4;
+  `wave_map.py` takes an instruction moved into a slot as part of the
+  statement before. Measured on F43's EMB_2 (Cyclone V): 66.8 MHz without
+  the directive, and a prototype of option 1 at 86 to 88 MHz; on
+  `sapho_all`, held by the float normaliser, options 1 and 2 change nothing
+  (about 39 MHz); on F43's float program with no float divider, `#PIPE 4`
+  took the clock from about 54 to 68 MHz and `#PIPE 5` to 79 MHz, for 15 %
+  more cycles in its float computation (docs/design/pipeline.md). New tests `cmm_pipe1`,
+  `cmm_pipe2`, `cmm_pipe4` (one option each, outputs worked out in the
+  header, equal on the RTL and the ISS) and `pipe_range` in NegTests
+  (cmmcomp and asmcomp).
 - **The local arrays share memory by their life inside the call (#236).**
   An array is in use from a write that can reach a point to a read that can
   follow it, a loop with an access counting whole; two arrays take the same
@@ -611,6 +616,21 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **An `OUT` no longer moves into an `MLT`'s slot** (#237, #240). The `OUT`
+  puts out the acc after its own cycle, which in the slot is already the
+  product, so a program with an `OUT` right before an `MLT` put out the
+  product instead of the value before it; found by the regression at
+  `#PIPE 4`, where the same slot follows the normalised operations.
+- **The waveform's rounding monitor (`delta_int`, `delta_float`) follows the
+  slots** (#237, #240). With `#PIPE` option 2 it compared an `MLT`'s own
+  cycle, where the ALU gives back the acc, with the product, and showed an
+  error that was not there; it now checks the result in the slot, against the
+  inputs of the cycle before, and shows 0 in the operation's own cycle, for
+  the `MLT` and, with option 4, for the normalised operations and `F_QUO`.
+- **A `SET` before two `MLT`s in a row moves into the first one's slot only**
+  (#237, #240). asmcomp moved it into the first slot and then again into the
+  second, which left the first `MLT` with no slot and its product lost; found
+  on the float program of F43 with option 4, which has the same slots.
 - **`wave_map.py --vcd` no longer checks an output due after the last time
   recorded.** When a simulation stopped one cycle after an `OUT`, the port
   still showed the word before and the check failed; found running the

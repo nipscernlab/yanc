@@ -1,0 +1,142 @@
+NOP
+#PRNAME cmm_pipe4
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+#PIPE 4
+#arrayd v 1 8 8 5 6 7 8 9 10 11 12
+#SHARE main_w main_u
+#SHARE main_k main_h
+#SHARE main_m main_g
+#SHARE f64_l main_n
+#SHARE inteiro_x main_n
+@main LOD 3
+SET main_a
+LOD 0
+SET main_n
+LOD 1.5
+SET main_f
+LOD 0.0
+SET main_s
+LOD main_f
+F_ADD 2.0
+SET main_g
+F2I_M main_g
+OUT 0
+LOD main_g
+F_MLT 2.0
+SET main_h
+F2I_M main_h
+OUT 0
+LOD main_a
+SET main_u
+I2F_M main_u
+SET main_w
+F2I_M main_w
+OUT 0
+LOD main_f
+F_ADD 1.0
+P_LOD main_g
+F_SU1 0.5
+SF_MLT
+F2I
+OUT 0
+LOD main_g
+F_DIV main_h
+NOP
+NOP
+F_QUO
+F2I
+OUT 0
+LOD main_f
+F_MLT 2.0
+F2I
+SET main_k
+LDI v
+OUT 0
+LOD main_g
+F_MLT 2.0
+F_LES 6.5
+JIZ __Lif2else
+LOD 1
+OUT 0
+JMP __Lif2end
+@__Lif2else LOD 0
+OUT 0
+@__Lif2end LOD main_f
+SET main_m
+F_MLT 4.0
+SET main_w
+F_ADD main_m
+F2I
+OUT 0
+LOD 0
+SET main_k
+@__Lwh1 LOD main_s
+F_ADD 0.5
+SET main_s
+LOD main_k
+LDI v
+ADD main_n
+SET main_n
+INC main_k
+LES 3
+JIZ __Lwh1
+@__Lwh1end F2I_M main_s
+OUT 0
+LOD main_n
+OUT 0
+LOD main_w
+SET main_m
+F_MLT 1.5
+F_SU1 2.0
+F_ADD main_m
+F2I
+OUT 0
+LOD main_f
+P_LOD 0.25
+CAL f64
+F2I
+OUT 0
+LOD main_f
+F_MLT 3.0
+CAL inteiro
+OUT 0
+LOD 0.0
+F_SU1 main_f
+CAL inteiro
+OUT 0
+LOD main_f
+F_SU1 4.0
+F_GRE 0.0
+JIZ __Lif3else
+LOD 1
+OUT 0
+JMP __Lif3end
+@__Lif3else LOD 0
+OUT 0
+@__Lif3end LOD main_a
+OUT 0
+I2F_M main_a
+SET main_w
+F_ADD 0.5
+F2I
+OUT 0
+@fim JMP fim
+@f64 SET_P f64_l
+F_MLT 16.0
+F_ADD f64_l
+RET
+@inteiro SET inteiro_x
+F_GRE 0.0
+JIZ __Lif1else
+LOD inteiro_x
+F_SU1 0.5
+F2I
+RET
+@__Lif1else LOD inteiro_x
+F_ADD 0.5
+F2I
+RET

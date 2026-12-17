@@ -30,9 +30,11 @@
    (#203); QUO, REM and F_QUO reading the division started STG-1 cycles
    before (#113); TOM and CAD jumping to themselves until the partner's bit,
    through two flip-flops unless the link is #LKSYNC, lets them go on (#222).
-   At #PIPE 2 (#237) an MLT keeps the acc in its own cycle and the cycle
-   after it gives the product, whatever the instruction there did (#PIPE 1
-   changes no instruction's meaning: asmcomp's NOPs keep it).
+   With #PIPE option 2 (#237) an MLT keeps the acc in its own cycle and
+   the cycle after it gives the product, whatever the instruction there
+   did; with option 4 (#240) an instruction whose result goes through the
+   float normaliser does the same (option 1 changes no instruction's
+   meaning: asmcomp's NOPs keep it).
 
    TOM k and CAD k talk to a partner modelled here and in tb_iss.v alike (the
    links section below): on a TOM link it takes each word offered after a
@@ -84,7 +86,7 @@ typedef unsigned __int128 u128;
 
 static int NU = 32, MAN = 23, EXP = 8, NBOPER = 9, MDATAS = 64, MINSTS = 64;
 static int SDEPTH = 8, DDEPTH = 8, FFTSIZ = 3, FROUND = 0, ITRADD = 0;
-static int PIPE = 0;           /* #PIPE (#237): at 2 the product of an MLT comes a cycle later */
+static int PIPE = 0;           /* #PIPE options (#237, #240): 2 the product of an MLT comes a cycle later, 4 a normalised result */
 static i64 NUGAIN = 128;
 static int HAS_DIV = 0;        /* DIV, S_DIV, MOD or S_MOD: F_DIV shares their array */
 static int NLINK = 0;
@@ -707,7 +709,7 @@ int main(int argc, char **argv)
         u32 fetch = pc_reg, a, b;
         int jump = 0, k;
         u32 acc0 = acc;              /* the accumulator this cycle */
-        static int mlt_pend = 0;     /* #PIPE 2: an MLT's product waits for the next cycle */
+        static int mlt_pend = 0;     /* #PIPE options 2 and 4: an MLT's product or a normalised result waits for the next cycle */
         static u32 mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
@@ -790,12 +792,17 @@ int main(int argc, char **argv)
         default: die("an opcode the instruction set does not have", cyc);
         }
 
-        /* #PIPE 2 (#237): an MLT keeps the acc in its own cycle, and the
-           cycle after it (the slot, asm_mltslot) gives its product, whatever
-           the instruction there did with the acc it found */
-        if (PIPE >= 2) {
+        /* #PIPE option 2 (#237): an MLT keeps the acc in its own cycle, and
+           the cycle after it (the slot, asm_mltslot) gives its product,
+           whatever the instruction there did with the acc it found; option 4
+           (#240): likewise an instruction whose ALU operation goes through
+           the normaliser (ula.v's is_norm; F_ROT does not) */
+        {
+            int nslot = (PIPE & 4) && (op == F_ADD || op == SF_ADD || op == F_SU1 || op == F_SU2
+                     || op == SF_SU1 || op == SF_SU2 || op == F_MLT || op == SF_MLT || op == F_QUO
+                     || op == I2F || op == I2F_M || op == P_I2F_M || op == F_INN || op == PF_INN);
             if (mlt_pend) { acc = mlt_val; mlt_pend = 0; }
-            if (op == MLT || op == S_MLT) { mlt_val = acc; acc = acc0; mlt_pend = 1; }
+            if (((PIPE & 2) && (op == MLT || op == S_MLT)) || nslot) { mlt_val = acc; acc = acc0; mlt_pend = 1; }
         }
 
         /* the links: my side, as core.v builds it, then the partner, both
