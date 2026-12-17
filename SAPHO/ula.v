@@ -25,7 +25,8 @@ module ula_mux
 	 // the operations the program has (the ula's parameters): an input is built
 	 // into the mux only when its operation is there
 	 parameter   ADD   = 0, F_ADD   = 0,   MLT   = 0, F_MLT   = 0,   DIV   = 0, F_DIV   = 0,   MOD   = 0,
-	 parameter   MLT2  = 0,                // #PIPE 2: MLT keeps the acc, its product comes a cycle later (ula)
+	 parameter   MLT2  = 0,                // #PIPE option 2: MLT keeps the acc, its product comes a cycle later (ula)
+	 parameter   NORM2 = 0,                // #PIPE option 4: a normalised operation keeps the acc, its result comes a cycle later (ula)
 	 parameter   SGN   = 0, F_SGN   = 0,   NEG   = 0,   NEG_M = 0, F_NEG   = 0, F_NEG_M = 0,
 	 parameter   ABS   = 0,   ABS_M = 0, F_ABS   = 0, F_ABS_M = 0,   PST   = 0,   PST_M = 0, F_PST   = 0, F_PST_M = 0,
 	 parameter   NRM   = 0,   NRM_M = 0,   I2F   = 0,   I2F_M = 0,   F2I   = 0,   F2I_M = 0,
@@ -72,9 +73,11 @@ module ula_mux
 	 // special operations (exponent surgery)
 	 input     [NUBITS-1:0] fscl, xpo , xpom,        // F_SCL/SF_SCL, XPO, XPO_M
 	 // outputs: every operation, and the ones that do not go through the
-	 // normaliser only (JIZ reads it: the normaliser stays out of the jump)
+	 // normaliser only (JIZ reads it: the normaliser stays out of the jump);
+	 // and whether op goes through the normaliser
 	output     [NUBITS-1:0] out,
-	output     [NUBITS-1:0] out_fast
+	output     [NUBITS-1:0] out_fast,
+	output                  is_norm
 	);
 
 // One term per operation, OR-ed: a term is its input when op selects it, 0
@@ -83,10 +86,20 @@ module ula_mux
 // operations that go through the normaliser (smx) are not terms: a 2-input
 // mux after the OR picks smx for them, so out_fast is the OR alone.
 
+// the operations whose result goes through the normaliser (smx)
+assign is_norm = (((F_ADD) != 0) & (op == 6'd3 )) |   // F_ADD
+                 (((F_MLT) != 0) & (op == 6'd5 )) |   // F_MLT
+                 (((F_DIV) != 0) & (op == 6'd7 )) |   // F_DIV
+                 (((I2F  ) != 0) & (op == 6'd25)) |   // I2F
+                 (((I2F_M) != 0) & (op == 6'd26)) |   // I2F_M
+                 (((F_SU1) != 0) & (op == 6'd47)) |   // F_SU1
+                 (((F_SU2) != 0) & (op == 6'd48));    // F_SU2
+
 // op 52 starts an F_DIV and keeps the accumulator too: it only tells a
 // divider shared with DIV/MOD that the division is a float one (#113)
 wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52))   // NOP, F_DIV's start
-                       | (((MLT2) != 0) & (op == 6'd4));                      // MLT at #PIPE 2: its product goes out a cycle later
+                       | (((MLT2) != 0) & (op == 6'd4))                       // MLT with #PIPE option 2: its product goes out a cycle later
+                       | (((NORM2) != 0) & is_norm);                           // a normalised operation with #PIPE option 4, likewise
 wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};   //   NOP (and every instruction that keeps the accumulator)
 wire [NUBITS-1:0] t1 = (op == 6'd1) ? in1 : {NUBITS{1'b0}};   //   LOD
 
@@ -139,15 +152,9 @@ assign out_fast = t0 | t1 | t2 | t4 | t6 | t8 | t9 | t10 | t11 | t12 | t13 | t14
                   t31 | t32 | t33 | t34 | t35 | t36 | t37 | t38 | t39 | t40 | t41 | t42 | t43 |
                   t44 | t45 | t46 | t49 | t50 | t51;
 
-// the 2-input mux, only when the program has a normalised operation
-generate if ((F_ADD | F_MLT | F_DIV | I2F | I2F_M | F_SU1 | F_SU2) != 0) begin : norm_out
-	wire is_norm = (((F_ADD) != 0) & (op == 6'd3)) |
-	                 (((F_MLT) != 0) & (op == 6'd5)) |
-	                 (((F_DIV) != 0) & (op == 6'd7)) |
-	                 (((I2F) != 0) & (op == 6'd25)) |
-	                 (((I2F_M) != 0) & (op == 6'd26)) |
-	                 (((F_SU1) != 0) & (op == 6'd47)) |
-	                 (((F_SU2) != 0) & (op == 6'd48));
+// the 2-input mux, only when the program has a normalised operation and not
+// #PIPE option 4, where the normaliser's output joins a cycle later, in ula
+generate if ((F_ADD | F_MLT | F_DIV | I2F | I2F_M | F_SU1 | F_SU2) != 0 && NORM2 == 0) begin : norm_out
 	assign out = (is_norm) ? smx : out_fast;
 end else begin : norm_out
 	assign out = out_fast;
@@ -423,8 +430,10 @@ module norm_mux
 	// muxes only when its operation is there
 	parameter F_ADD  =  0, F_SU1 = 0, F_SU2 = 0, F_MLT = 0, F_DIV = 0,
 	parameter I2F    =  0, I2F_M = 0,
-	parameter I2F_D  =  0                 // 1: I2F arrives aligned and takes the direct path (#155)
+	parameter I2F_D  =  0,                // 1: I2F arrives aligned and takes the direct path (#155)
+	parameter REG    =  0                 // #PIPE option 4: the normaliser's inputs registered, its output a cycle later
 )(
+	 input                clk ,
 	 input [         5:0] op  ,
 	 input [NUBITS+G+1:0] fadd,           // operator outputs carry a 2-bit-wider exponent and G extra mantissa bits
 	 input [NUBITS+G+1:0] fmlt,
@@ -465,8 +474,19 @@ wire [W2-1:0] d26; generate if ((I2F_M) != 0 && I2F_D != 0) begin : gd26 assign 
 
 wire [W2-1:0] imux_d = d5 | d7 | d25 | d26;
 
-// perform the normalization
-ula_norm #(NBMANT,NBEXPO,FROUND,G,LZC,DIR) ula_norm (imux_l, imux_d, use_d, out);
+// perform the normalization; with #PIPE option 4 on the inputs of the cycle before
+// (#240): the register cuts memory -> operator -> normaliser -> acc in two
+wire [W2-1:0] n_l, n_d;
+wire          n_use;
+generate if (REG) begin : reg_in
+	reg [W2-1:0] r_l, r_d;
+	reg          r_use;
+	always @ (posedge clk) begin r_l <= imux_l; r_d <= imux_d; r_use <= use_d; end
+	assign n_l = r_l; assign n_d = r_d; assign n_use = r_use;
+end else begin : reg_in
+	assign n_l = imux_l; assign n_d = imux_d; assign n_use = use_d;
+end endgenerate
+ula_norm #(NBMANT,NBEXPO,FROUND,G,LZC,DIR) ula_norm (n_l, n_d, n_use, out);
 
 endmodule
 
@@ -546,7 +566,7 @@ endmodule
 module ula_mlt
 #(
 	parameter NUBITS = 32,
-	parameter REG    =  0                 // #PIPE 2: the operands registered, the product a cycle later
+	parameter REG    =  0                 // #PIPE option 2: the operands registered, the product a cycle later
 )(
 	 input signed [NUBITS-1:0] in1, in2,
 	output signed [NUBITS-1:0] out,
@@ -1752,8 +1772,8 @@ module ula
 	// to the original datapath), 1 keep the LSB before normalization + saturate/flush
 	// + canonical zero, 2 as 1 + round to nearest even (guard/round/sticky bits)
 	parameter                     FROUND =  0,
-	// pipeline level (#PIPE, #237): 1 the short jump test and read index
-	// below, 2 also the two-cycle MLT
+	// pipeline options (#PIPE, #237, #240), added up: 1 the short jump test
+	// and read index below, 2 the two-cycle MLT, 4 the two-cycle normaliser
 	parameter                     PIPE   =  0,
 
 	// two-parameter arithmetic operations
@@ -1829,9 +1849,9 @@ module ula
 	input         [       5:0] op,
 	input  signed [NUBITS-1:0] in1, in2,
 	output signed [NUBITS-1:0] out,
-	output        [NUBITS-1:0] out_fast,               // out without the normalised operations (JIZ)
-	output                     fj_ok, fj_nz,           // #PIPE 1 and up: a load or a compare, and its zero test
-	output                     fi_ok,                  // #PIPE 1 and up: a load or an add, and the read index it gives
+	output        [NUBITS-1:0] out_fast,               // out without the normalised operations and the slots' results (JIZ, LDI)
+	output                     fj_ok, fj_nz,           // #PIPE option 1: a load or a compare, and its zero test
+	output                     fi_ok,                  // #PIPE option 1: a load or an add, and the read index it gives
 	output        [NUBITS-1:0] fi_idx,
 	input                      clk,                    // the dividers' register cuts
 	input                      inc                     // INC in execution: the adder takes 1 for in2 (only with INC)
@@ -1879,8 +1899,10 @@ generate if ((F_ADD | F_SU1 | F_SU2) != 0) begin : op_fadd ula_fadd #(NBMANT,NBE
 // MLT ------------------------------------------------------------------------
 
 wire signed [NUBITS-1:0] mlt;
-wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the product of the cycle after an MLT (#PIPE 2)
-localparam               MLT2 = (PIPE >= 2) && (MLT != 0);
+wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the results a slot gives (#PIPE options 2 and 4)
+wire                     mux_norm;           // op goes through the normaliser
+localparam               MLT2 = ((PIPE & 2) != 0) && (MLT != 0);
+localparam               NORM2 = ((PIPE & 4) != 0) && ((F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | I2F | I2F_M) != 0);
 
 generate if ((MLT) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2) my_mlt(in1, in2, mlt, clk); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; end endgenerate
 
@@ -2250,12 +2272,12 @@ wire signed [NUBITS-1:0] smx;
 generate if ((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV) != 0) begin : op_smx norm_mux #(NUBITS,NBMANT,NBEXPO,FROUND,G,
 	((F_ADD | F_SU1 | F_SU2) != 0) || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC: someone needs the leading-zero count
 	(FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0)),                             // DIR: someone takes the direct path
-	F_ADD, F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, I2F_D ? 1 : 0)
-	norm_mux(op, fadd, fmlt, fdiv, i2f, i2fm, smx); end else begin : op_smx assign smx = {NUBITS{1'b0}}; end endgenerate
+	F_ADD, F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, I2F_D ? 1 : 0, NORM2 ? 1 : 0)
+	norm_mux(clk, op, fadd, fmlt, fdiv, i2f, i2fm, smx); end else begin : op_smx assign smx = {NUBITS{1'b0}}; end endgenerate
 
 // main mux -------------------------------------------------------------------
 
-ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2),
+ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2), .NORM2(NORM2),
           .ADD(ADD), .F_ADD(F_ADD), .MLT(MLT), .F_MLT(F_MLT), .DIV(DIV), .F_DIV(F_DIV), .MOD(MOD),
           .SGN(SGN), .F_SGN(F_SGN), .NEG(NEG), .NEG_M(NEG_M), .F_NEG(F_NEG), .F_NEG_M(F_NEG_M),
           .ABS(ABS), .ABS_M(ABS_M), .F_ABS(F_ABS), .F_ABS_M(F_ABS_M), .PST(PST), .PST_M(PST_M), .F_PST(F_PST), .F_PST_M(F_PST_M),
@@ -2292,25 +2314,38 @@ ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2),
                            .srs(srs),
                            .smx(smx),
                            .fscl(fscl),.xpo(xpo),.xpom(xpom),.frot(frot),
-                           .out(mux_out),.out_fast(mux_fast));
+                           .out(mux_out),.out_fast(mux_fast),.is_norm(mux_norm));
 
-// #PIPE 2 (#237): the cycle after an MLT gives its product, whatever
-// instruction is in it; asmcomp fills that slot or puts a NOP there (asm_mltslot)
+// The slots. With #PIPE option 2 (#237) the cycle after an MLT gives its
+// product, with option 4 (#240) the cycle after a normalised operation gives
+// its result, whatever instruction is in that cycle; asmcomp fills the slot
+// or puts a NOP there (asm_mltslot). out_fast leaves these results out:
+// asmcomp also puts a NOP between a slot and a JIZ/JNZ/LDI/ILI right after
+// it, so the jump and the read index, which take out_fast without option 1,
+// never need them, and neither the multiplier nor the normaliser reaches the PC
+wire mlt_d, norm_d;
 generate if (MLT2) begin : mlt_slot
-	reg mlt_d;
-	always @ (posedge clk) mlt_d <= (op == 6'd4);   // MLT
-	assign out      = (mlt_d) ? mlt : mux_out;
-	assign out_fast = (mlt_d) ? mlt : mux_fast;
+	reg d;
+	always @ (posedge clk) d <= (op == 6'd4);   // MLT
+	assign mlt_d = d;
 end else begin : mlt_slot
-	assign out      = mux_out;
-	assign out_fast = mux_fast;
+	assign mlt_d = 1'b0;
 end endgenerate
+generate if (NORM2) begin : norm_slot
+	reg d;
+	always @ (posedge clk) d <= mux_norm;
+	assign norm_d = d;
+end else begin : norm_slot
+	assign norm_d = 1'b0;
+end endgenerate
+assign out      = (mlt_d) ? mlt : (norm_d) ? smx : mux_out;
+assign out_fast = mux_fast;
 
-// #PIPE 1 and up (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
+// #PIPE option 1 (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
 // with no slot. A load (op 1: LOD, P_LOD, LDI, ILI, SET_P, POP) gives in1, a
 // compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
 // producer, the registered acc (core.v), after a NOP asmcomp puts there
-generate if (PIPE >= 1) begin : short_test
+generate if ((PIPE & 1) != 0) begin : short_test
 	assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))   // LOD
 	              | (((GRE) != 0) & (op == 6'd40)) | (((F_GRE) != 0) & (op == 6'd41)) | (((EQU)   != 0) & (op == 6'd42));
 	assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]   // LOD, LES, F_LES
@@ -2336,7 +2371,7 @@ end endgenerate
 // accumulator of that cycle, not the division's. The monitor compares out
 // with the inputs of STG-1 cycles before (#183): asmcomp puts every read
 // that far from its start, and the start runs no division operation (#113).
-localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG) - 1;
+localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);   // one more for F_QUO's slot (#PIPE option 4)
 reg [NUBITS-1:0] h_in1 [1:HIST];
 reg [NUBITS-1:0] h_in2 [1:HIST];
 integer hj;
@@ -2348,7 +2383,22 @@ always @ (posedge clk) begin
 	end
 end
 wire [NUBITS-1:0] idv1 = h_in1[IDIV_STG-1], idv2 = h_in2[IDIV_STG-1];   // DIV / MOD that started it
-wire [NUBITS-1:0] fdv1 = h_in1[FDIV_STG-1], fdv2 = h_in2[FDIV_STG-1];   // F_DIV that started it
+wire [NUBITS-1:0] fdv1, fdv2;                                          // F_DIV that started it (below)
+
+// the slots (#PIPE options 2 and 4): an MLT or a normalised operation gives
+// its result in the cycle after its own, so the monitor checks it there,
+// against the inputs and the operation of the cycle before; in the
+// operation's own cycle out is the acc it keeps, and the monitor shows 0
+reg [5:0] h_op;
+initial h_op = 6'd0;   // NOP
+always @ (posedge clk) h_op <= op;
+wire              in_slot = mlt_d | norm_d;                             // the cycle that gives the result
+wire              to_slot = (MLT2 && op == 6'd4) || (NORM2 && mux_norm); // MLT, or a normalised operation, waiting for it
+wire [5:0]        m_op  = (in_slot) ? h_op : (to_slot) ? {6{1'b1}} : op; // all ones: no operation, the monitor shows 0
+wire [NUBITS-1:0] m_in1 = (in_slot) ? h_in1[1] : in1;
+wire [NUBITS-1:0] m_in2 = (in_slot) ? h_in2[1] : in2;
+assign fdv1 = (in_slot) ? h_in1[FDIV_STG] : h_in1[FDIV_STG-1];          // F_QUO in its slot: a cycle further back
+assign fdv2 = (in_slot) ? h_in2[FDIV_STG] : h_in2[FDIV_STG-1];
 
 // get the signed mantissa and the exponent of inputs and output --------------
 
@@ -2372,11 +2422,11 @@ reg signed [NBEXPO-1:0] e_fd1,  e_fd2;
 // word (the defaults 23/8 under #NUBITS 16): the fields would be selected out
 // of range. Then the float view stays at zero.
 generate if (NBMANT + NBEXPO + 1 == NUBITS) begin : fview
-always @ (*) sm_in1 = (in1[NBMANT+NBEXPO]) ? -$signed({1'b0, in1[NBMANT-1:0]}) : $signed({1'b0, in1[NBMANT-1:0]});
-always @ (*) sm_in2 = (in2[NBMANT+NBEXPO]) ? -$signed({1'b0, in2[NBMANT-1:0]}) : $signed({1'b0, in2[NBMANT-1:0]});
+always @ (*) sm_in1 = (m_in1[NBMANT+NBEXPO]) ? -$signed({1'b0, m_in1[NBMANT-1:0]}) : $signed({1'b0, m_in1[NBMANT-1:0]});
+always @ (*) sm_in2 = (m_in2[NBMANT+NBEXPO]) ? -$signed({1'b0, m_in2[NBMANT-1:0]}) : $signed({1'b0, m_in2[NBMANT-1:0]});
 always @ (*) sm_out = (out[NBMANT+NBEXPO]) ? -$signed({1'b0, out[NBMANT-1:0]}) : $signed({1'b0, out[NBMANT-1:0]});
-always @ (*) e_in1  = $signed(in1[NBMANT+NBEXPO-1:NBMANT]);
-always @ (*) e_in2  = $signed(in2[NBMANT+NBEXPO-1:NBMANT]);
+always @ (*) e_in1  = $signed(m_in1[NBMANT+NBEXPO-1:NBMANT]);
+always @ (*) e_in2  = $signed(m_in2[NBMANT+NBEXPO-1:NBMANT]);
 always @ (*) e_ouu  = $signed(out[NBMANT+NBEXPO-1:NBMANT]);
 always @ (*) sm_fd1 = (fdv1[NBMANT+NBEXPO]) ? -$signed({1'b0, fdv1[NBMANT-1:0]}) : $signed({1'b0, fdv1[NBMANT-1:0]});
 always @ (*) sm_fd2 = (fdv2[NBMANT+NBEXPO]) ? -$signed({1'b0, fdv2[NBMANT-1:0]}) : $signed({1'b0, fdv2[NBMANT-1:0]});
@@ -2400,7 +2450,7 @@ real r_fd2; always @ (*) r_fd2 = sm_fd2*$pow(2.0,e_fd2); // real value of F_DIV'
 real delta_float;
 
 always @ (*) begin
-	case (op)
+	case (m_op)
 		6'd3   : delta_float = (r_in1 + r_in2) - r_out; // F_ADD
 		6'd5   : delta_float = (r_in1 * r_in2) - r_out; // F_MLT
 		6'd7   : delta_float = (r_fd1 / r_fd2) - r_out; // F_DIV, read by F_QUO
@@ -2412,8 +2462,8 @@ end
 
 // compute rounding error for int ---------------------------------------------
 
-real in1r; always @ (*) in1r = in1;
-real in2r; always @ (*) in2r = in2;
+real in1r; always @ (*) in1r = m_in1;
+real in2r; always @ (*) in2r = m_in2;
 
 real val_add; always @ (*) val_add = in1r + $itor(add_in2); // INC adds 1, not in2
 real val_mlt; always @ (*) val_mlt = in1r * in2r;
@@ -2431,13 +2481,13 @@ real val_mod; always @ (*) val_mod = idv1s % idv2s;
 real delta_int;
 
 always @ (*) begin
-	case (op)
+	case (m_op)
 		6'd2   : delta_int = val_add - out; // ADD
 		6'd4   : delta_int = val_mlt - out; // MLT
 		6'd6   : delta_int = val_div - out; // DIV, read by QUO
 		6'd8   : delta_int = val_mod - out; // MOD, read by REM
-		6'd25  : delta_int = in2   - r_out; // I2F, int to float with acc
-		6'd26  : delta_int = in1   - r_out; // I2F_M, int to float with mem
+		6'd25  : delta_int = m_in2 - r_out; // I2F, int to float with acc
+		6'd26  : delta_int = m_in1 - r_out; // I2F_M, int to float with mem
 		6'd27  : delta_int = r_in2   - out; // F2I, float to int with acc
 		6'd28  : delta_int = r_in1   - out; // F2I_M, float to int with mem
 		default: delta_int = 0;

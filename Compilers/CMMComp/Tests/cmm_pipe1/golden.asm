@@ -79,7 +79,17 @@ F_GRE 2.5
 JIZ __Lif4else
 LOD 7
 OUT 0
-JMP fim
+JMP __Lif4end
 @__Lif4else LOD 8
 OUT 0
-@__Lif4end @fim JMP fim
+@__Lif4end LOD main_a
+SET main_u
+MLT main_b
+MLT 3
+ADD main_u
+OUT 0
+LOD main_b
+OUT 0
+MLT main_a
+OUT 0
+@fim JMP fim

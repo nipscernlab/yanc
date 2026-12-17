@@ -95,5 +95,5 @@ const_write.cmm|array 'tab' is const and can't be written
 const_no_values.cmm|const array 'z' is never written
 const_dirac.cmm|const array 'v' can't take a Dirac expression
 static_scalar.cmm|static and const go only in front of an array
-# the pipeline level (#237)
-pipe_range.cmm|#PIPE 3 is out of range
+# the pipeline options (#237, #240)
+pipe_range.cmm|#PIPE 8 is out of range

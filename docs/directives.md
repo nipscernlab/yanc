@@ -24,7 +24,7 @@ writes only what it changes. A C++ program says the same with
 | `#FROUND n` | 0 (C++: 2) | how float operations round: 0, 1 or 2 (see [Floating point](floating-point.md)) | always 2 |
 | `#NUGAIN n` | 128 | the divisor of `norm(x)`; a power of two | (no effect) |
 | `#FFTSIZ n` | 3 | how many low bits of the index `v[k)` reverses: 1 to 30, and no more than the data memory's address bits (an FFT array of 2^n words has to fit) | (C± only) |
-| `#PIPE n` | 0 | the pipeline level: 0, 1 or 2 (below) | `pipe` |
+| `#PIPE n` | 0 | the pipeline options, added up: 1, 2, 4 (below) | `pipe` |
 | `#NDSTAC n` | worked out | the data stack depth | `ndstac` |
 | `#SDEPTH n` | worked out | the call stack depth | `sdepth` |
 
@@ -55,30 +55,43 @@ writes only what it changes. A C++ program says the same with
   is at its deepest point) and `fl_overflow` from the first push past full or
   pop of an empty stack, an overflow; the regression fails any run that
   raises `fl_overflow`.
-- **`#PIPE` trades a few cycles for a faster clock** (GitHub issue #237).
-  At 0, the default, the processor is as it has always been. At 1, a
-  `JIZ`/`JNZ` tests a short signal of the instruction before it when that
-  is a load or a compare, and an `LDI`/`ILI` takes its index straight from
-  a load or an add; after any other instruction that writes the acc,
-  asmcomp puts a `NOP` before the jump or the read, which says so ("NOP
-  inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet"). At 2,
-  also the integer multiplier takes its operands a cycle early, and the
-  instruction after an `MLT` is a slot: asmcomp moves there the `SET`,
-  `SET_V`, `PSH` or `OUT` right before the `MLT` when that changes nothing,
-  and puts a `NOP` there otherwise. Each part is built only when the
-  program has the instruction it serves, and the results are the same at
-  every level: only the clock and the cycle count change. It helps only a
-  processor whose slowest path is the jump, the read index or the integer
-  multiplier. On the weights computation of F43 (integer, Cyclone V), a
-  prototype of level 1 took the clock from about 67 MHz to 86 to 88 MHz,
-  and the real level 1 adds 5 `NOP`s, since nearly every jump and indexed
-  read there follows a load, a compare or an add. On `sapho_all`, whose
-  slowest path goes through the float adder and its normaliser, no level
-  changes the clock (about 39 MHz at 0, 1 and 2). At 0 the circuit is the
-  one before `#PIPE`: a formal equivalence check of `sapho_all` proves it.
-  The waveform shows the inserted `NOP`s on the source line of the
-  instruction they wait for, and an instruction moved into an `MLT`'s slot
-  on its own line.
+- **`#PIPE` trades a few cycles for a faster clock** (GitHub issues #237, #240).
+  `n` adds up the options the program wants; 0, the default, is the
+  processor as it has always been.
+  - **1**: a `JIZ`/`JNZ` tests a short signal of the instruction before it
+    when that is a load or a compare, and an `LDI`/`ILI` takes its index
+    straight from a load or an add; after any other instruction that
+    writes the acc, asmcomp puts a `NOP` before the jump or the read, which
+    says so ("NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not
+    ready yet"). For a processor whose slowest path is the jump or the read
+    index.
+  - **2**: the integer multiplier takes its operands a cycle early, and the
+    instruction after an `MLT` is a slot: asmcomp moves there the `SET`,
+    `SET_V` or `PSH` right before the `MLT` when that changes nothing, and
+    puts a `NOP` there otherwise. For a processor whose slowest
+    path is the integer multiplier.
+  - **4**: the float normaliser takes its inputs a cycle early: the
+    instruction after one whose result goes through the normaliser
+    (`F_ADD`, `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`, `I2F`, `F_INN` and their
+    stack and array forms) is a slot in the same way. For a processor with
+    float operations, whose slowest path goes through the normaliser.
+
+  Each part is built only when the program has the instruction it serves,
+  and the results are the same with any options: only the clock, the cycle
+  count and the program's length change. asmcomp says how many slots it
+  filled and how many `NOP`s it added. On the weights computation of F43
+  (integer, Cyclone V), a prototype of option 1 took the clock from about
+  67 MHz to 86 to 88 MHz, and the real option 1 adds 5 `NOP`s there. On
+  `sapho_all`, whose slowest path goes through the float adder and its
+  normaliser, options 1 and 2 do not change the clock (about 39 MHz). On
+  the float version of that program, with no float divider, `#PIPE 4` took
+  the clock from about 54 MHz to about 68 MHz and `#PIPE 5` to about
+  79 MHz, for 15 % more cycles in its float computation and none in its
+  integer part (docs/design/pipeline.md).
+  At 0 the circuit is the one before `#PIPE`: a formal equivalence check
+  proves it. The waveform shows the inserted `NOP`s on the source line of
+  the instruction they wait for, and an instruction moved into a slot on
+  its own line.
 - **The processor's name** is the source file's: there is no directive for
   it (`#PRNAME` is an error since v7.1).
 

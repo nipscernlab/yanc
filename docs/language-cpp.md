@@ -302,10 +302,10 @@ file.cpp` prints the preprocessed source, without its comments.
 | `nuioin`, `nuioou` | the number of input and output ports | 1 and 1 |
 | `nugain` | C±'s `norm()` divisor; C++ has no `norm()`, so it changes nothing | 128 |
 | `ndstac`, `sdepth` | the data and call stack depths | worked out from the program |
-| `pipe` | the pipeline level, 0 to 2 (see [Directives](directives.md#configuration)) | 0 |
+| `pipe` | the pipeline options, added up, 0 to 7 (see [Directives](directives.md#configuration)) | 0 |
 
 The value is a whole number: `nubits` goes from 2 to 32, `nbmant` and
-`nbexpo` from 1 to 30, `nugain` is a power of two, `pipe` goes from 0 to 2,
+`nbexpo` from 1 to 30, `nugain` is a power of two, `pipe` goes from 0 to 7,
 and the others are at least 1. An unknown setting gives a warning, and any other `#pragma` is
 ignored. `#pragma yanc prname` (the name is the
 file's), `fftsiz` and `itradd` (bit-reversed addressing and interrupts

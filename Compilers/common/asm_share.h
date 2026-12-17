@@ -294,8 +294,9 @@ int         asm_div_slot (const char *mn);        // 1 if mn may stand between a
 // is no map), the count prog_log.txt's num_ins grows by, -1 on an I/O error.
 // The .asm is rewritten only when a NOP went in.
 int asm_normnop(const char *asm_path, const char *pc_path);
-// asm_mltslot -- at #PIPE 2, the slot after an MLT (#237): the SET, SET_V,
-// PSH or OUT before it when safe, a NOP otherwise. Run it before asm_normnop.
+// asm_mltslot -- with #PIPE option 2 the slot after an MLT (#237), with
+// option 4 the slot after a normalised float operation (#240): the SET, SET_V
+// or PSH before it when safe, a NOP otherwise. Run it before asm_normnop.
 // Returns the instructions added, counted as asm_normnop counts them, -1 on
 // an I/O error.
 int asm_mltslot(const char *asm_path, const char *pc_path);

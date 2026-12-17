@@ -1,8 +1,8 @@
 #NUBITS 32
 #NUIOIN 1
 #NUIOOU 1
-// Negative fixture (#237): a pipeline level the processor does not have.
-#PIPE 3
+// Negative fixture (#237, #240): #PIPE adds up the options 1, 2 and 4; 8 is none of them.
+#PIPE 8
 void main()
 {
     out(0, 1);
