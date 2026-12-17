@@ -2298,7 +2298,7 @@ ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2),
 // instruction is in it; asmcomp fills that slot or puts a NOP there (asm_mltslot)
 generate if (MLT2) begin : mlt_slot
 	reg mlt_d;
-	always @ (posedge clk) mlt_d <= (op == 6'd4);
+	always @ (posedge clk) mlt_d <= (op == 6'd4);   // MLT
 	assign out      = (mlt_d) ? mlt : mux_out;
 	assign out_fast = (mlt_d) ? mlt : mux_fast;
 end else begin : mlt_slot
@@ -2311,12 +2311,12 @@ end endgenerate
 // compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
 // producer, the registered acc (core.v), after a NOP asmcomp puts there
 generate if (PIPE >= 1) begin : short_test
-	assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))
+	assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))   // LOD
 	              | (((GRE) != 0) & (op == 6'd40)) | (((F_GRE) != 0) & (op == 6'd41)) | (((EQU)   != 0) & (op == 6'd42));
-	assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]
-	              : (op == 6'd40) ? gre[0] : (op == 6'd41) ? fgre[0] : equ[0];
-	assign fi_ok  = (op == 6'd1) | (((ADD) != 0) & (op == 6'd2));
-	assign fi_idx = (op == 6'd1) ? in1 : add;
+	assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]   // LOD, LES, F_LES
+	              : (op == 6'd40) ? gre[0] : (op == 6'd41) ? fgre[0] : equ[0];   // GRE, F_GRE, else EQU
+	assign fi_ok  = (op == 6'd1) | (((ADD) != 0) & (op == 6'd2));   // LOD
+	assign fi_idx = (op == 6'd1) ? in1 : add;   // LOD, else ADD
 end else begin : short_test
 	assign fj_ok  = 1'b0;
 	assign fj_nz  = 1'b0;

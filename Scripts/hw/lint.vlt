@@ -34,6 +34,17 @@ lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'self_addr'*"
 // the link number's bits, read only with two or more links of a kind (#172)
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'lnum'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'xpo'*"
+// #PIPE (#237), linted at levels 0 and 2 (Scripts/hw/lint.sh): the short
+// jump test and read index and the multiplier's clock are used only at 1
+// and up; from 1 the jump and the read index no longer take ula_fast, and
+// at 2 the product joins the ALU output after the mux, not through it
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fj_ok'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fj_nz'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_ok'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_idx'*"
+lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'clk'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'ula_fast'*"
+lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlt'*"
 // the top asmcomp writes declares every link and the addresses of the I/O
 // ports, whether the program uses them or not
 lint_off -rule UNUSEDSIGNAL -file "*sapho_all.v" -match "*'lk_*"

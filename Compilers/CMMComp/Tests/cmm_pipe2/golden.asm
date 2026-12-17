@@ -29,7 +29,6 @@ JIZ __Lwh1
 OUT 0
 LOD main_a
 ADD -3
-NOP
 JIZ __Lif1else
 LOD 1
 OUT 0
@@ -38,7 +37,6 @@ JMP __Lif1end
 OUT 0
 @__Lif1end LOD main_b
 AND main_a
-NOP
 JIZ __Lif2else
 LOD 3
 OUT 0
@@ -47,8 +45,6 @@ JMP __Lif2end
 OUT 0
 @__Lif2end LOD main_a
 MLT main_b
-NOP
-NOP
 JIZ __Lif3else
 LOD 5
 OUT 0
@@ -61,18 +57,15 @@ LDI v
 OUT 0
 LOD 1
 SHR main_b
-NOP
 LDI v
 OUT 0
 LOD main_a
 MLT 2
-NOP
-NOP
 LDI v
 OUT 0
 LOD main_a
-MLT main_b
 SET main_u
+MLT main_b
 ADD main_u
 OUT 0
 LOD main_a
@@ -80,7 +73,6 @@ ADD 1
 P_LOD main_b
 ADD 2
 S_MLT
-NOP
 OUT 0
 LOD main_f
 F_GRE 2.5
