@@ -55,7 +55,7 @@ int  nuioou    =  1;    // number of output ports
 int  nugain    = 128;   // division constant (norm(); a power of two, checked in eval_finish)
 int  fftsiz    =  3;    // FFT size (bits)
 int  fround    =  0;    // float rounding level (0 legacy, 1 truncation + saturation, 2 nearest even)
-int  pipe      =  0;    // pipeline level (#PIPE, #237): 0 today's core, 1 short jump test and read index, 2 and a two-cycle MLT
+int  pipe_lvl  =  0;    // pipeline level (#PIPE, #237): 0 today's core, 1 short jump test and read index, 2 and a two-cycle MLT
 
 // ----------------------------------------------------------------------------
 // local variables ------------------------------------------------------------
@@ -600,7 +600,7 @@ void eval_opernd(char *va, int is_const)
         case 23: instr_oft     (va);                    state =  0; break; // instr with constant offset
         case 24: instr_lea     (va);                    state =  0; break; // load-effective-address pseudo (LEA -> LOD <const>)
         case 25: fround =  atoi(va);                    state =  0; break; // float rounding level
-        case 42: pipe   =  atoi(va);                    state =  0; break; // pipeline level (#237)
+        case 42: pipe_lvl = atoi(va);                    state =  0; break; // pipeline level (#237)
         case 26: keep_name(&sh_var, va);                state = 27; break; // #SHARE: the name
         case 27: var_share(sh_var, va);                 state =  0; break; // #SHARE: the home it uses
         case 28: instr_ind     (va,is_const);           state =  0; break; // indirect load/store: array name or raw base
@@ -695,7 +695,7 @@ void eval_finish()
     // here (the final assembly), a float word in data memory (f2mf checked it)
     if (opc_float()) eval_fp_check();
     if (fround < 0 || fround > 2)  fatal(MSG_ERR_FROUND_RANGE  );
-    if (pipe   < 0 || pipe   > 2)  fatal(MSG_ERR_PIPE_RANGE, pipe);
+    if (pipe_lvl < 0 || pipe_lvl > 2) fatal(MSG_ERR_PIPE_RANGE, pipe_lvl);
 
     // the narrowest mantissas the float multiplier and divider are built for
     // (#191): ula_fmlt at #FROUND 2 selects mult[NBMANT-4:0] for its sticky
