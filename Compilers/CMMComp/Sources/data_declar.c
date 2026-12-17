@@ -18,6 +18,7 @@
 #include "../Headers/symbols.h"
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
+#include "../Headers/arrlife.h"
 #include "../../common/xstr.h"
 
 // ----------------------------------------------------------------------------
@@ -411,94 +412,4 @@ void declare_dirac(int id_name, int id_N, expr_node *rhs)
 {
     declare_arr_1d_parse(id_name, id_N, -1, ARR_INIT_DIRAC);
     stmt_append(stmt_declar_dirac(id_name, id_N, rhs));
-}
-
-// ----------------------------------------------------------------------------
-// the local arrays that share memory (#234) ----------------------------------
-// ----------------------------------------------------------------------------
-// The walker hands over each array that lives only during its function's
-// call (arr_temp) instead of writing its #array. A function's arrays are its
-// frame; a function's frame starts past the frames of every function that can
-// be running when it is called: base(f) = the largest base(c) + frame(c) over
-// its callers c, 0 for a function nobody calls (main, whose locals keep their
-// own words, and a function asm_reach will take out). There is no recursion
-// (check_rec ran first), so the calls form no cycle and the bases settle.
-// Functions that never run at the same time get the same words.
-//
-// The #PRACA restart point is in main, and the itr pulse empties both stacks
-// (interrupt.c): a function it interrupts never resumes, so the interrupt adds
-// no function that runs alongside another.
-
-typedef struct { int id, size; } ovl_arr;
-static ovl_arr *ovl;          // the arrays, in the order the walker met them
-static int      ovl_n, ovl_cap;
-static int     *ovl_off;      // per array: its first word in __ovl
-static int      ovl_top;      // words of __ovl
-
-void ovl_add(int id_var, int size)
-{
-    for (int k = 0; k < ovl_n; k++) if (ovl[k].id == id_var) return;
-    if (ovl_n == ovl_cap) { ovl_cap = ovl_cap ? 2 * ovl_cap : 16; ovl = xrealloc(ovl, ovl_cap * sizeof(ovl_arr)); }
-    ovl[ovl_n].id   = id_var;
-    ovl[ovl_n].size = size;
-    ovl_n++;
-}
-
-// words of an array: a comp has two halves, name and name_i, one after the other
-static int ovl_words(int k) { return ovl[k].size * (v_table[ovl[k].id].type == TY_COMP ? 2 : 1); }
-
-// __ovl, then where each array starts in it (the halves of a comp: types 3 and 4, as #array)
-static void ovl_put(FILE *f)
-{
-    fprintf(f, "#array __ovl 1 %d\n", ovl_top);
-    for (int k = 0; k < ovl_n; k++)
-    {
-        int id = ovl[k].id, type = v_table[id].type;
-        if (type == TY_COMP)
-        {
-            fprintf(f, "#arrayo %s 3 %d __ovl %d\n", v_table[id].name,              ovl[k].size, ovl_off[k]);
-            fprintf(f, "#arrayo %s 4 %d __ovl %d\n", sym(get_img_id(id))->name,  ovl[k].size, ovl_off[k] + ovl[k].size);
-        }
-        else fprintf(f, "#arrayo %s %d %d __ovl %d\n", v_table[id].name, type, ovl[k].size, ovl_off[k]);
-    }
-}
-
-void ovl_finish(const char *asm_file)
-{
-    if (ovl_n == 0) return;
-
-    int *frame = xcalloc(v_count, sizeof(int));   // per function: the words of its arrays
-    int *base  = xcalloc(v_count, sizeof(int));   // per function: where its arrays start
-    int *used  = xcalloc(v_count, sizeof(int));   // per function: words of its frame given out
-    for (int k = 0; k < ovl_n; k++) frame[v_table[ovl[k].id].owner] += ovl_words(k);
-
-    const int *from, *to;
-    int ne = fun_call_edges(&from, &to);
-    for (int changed = 1; changed; )
-    {
-        changed = 0;
-        for (int e = 0; e < ne; e++)
-        {
-            int b = base[from[e]] + frame[from[e]];
-            if (b > base[to[e]]) { base[to[e]] = b; changed = 1; }
-        }
-    }
-
-    ovl_off = xmalloc(ovl_n * sizeof(int));
-    int sum = 0;
-    ovl_top = 0;
-    for (int k = 0; k < ovl_n; k++)
-    {
-        int f = v_table[ovl[k].id].owner;
-        ovl_off[k] = base[f] + used[f];
-        used[f] += ovl_words(k);
-        sum     += ovl_words(k);
-        if (ovl_off[k] + ovl_words(k) > ovl_top) ovl_top = ovl_off[k] + ovl_words(k);
-    }
-
-    asm_after_prname(asm_file, ovl_put);
-    warn(MSG_INFO_OVL_TOTAL, ovl_top, sum);
-
-    free(frame); free(base); free(used); free(ovl_off); free(ovl);
-    ovl = NULL; ovl_off = NULL; ovl_n = ovl_cap = 0;
 }

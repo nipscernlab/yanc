@@ -1,0 +1,225 @@
+## messages
+Info: 172 assembly instructions generated
+Info: 18 words of local arrays live inside global arrays while those are not in use: sum1_t in G1, inplace_u in G3, keep_v in G3, dead_a in G3, dead_b in G1.
+Info: 12 increments made one INC each
+Info: 9 variables share 3 data words (6 saved)
+Heads up: variable 'b' in function 'dead' is never read, so it's out of the program and the waveform (#WAVE b, in the function, keeps it).
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 148 instructions and 22 variables were found
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> integer adder
+Info: adding array handling
+Info: ULA resource -> < operator for int
+Info: adding stack memory for function calls
+Info: adding data output handling
+Info: ULA resource -> integer negative operation
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 13% of the Assembly Instruction Set
+Info: using 11% of the ULA operations
+Processor cmm_arr_glob
+  word          32 bits
+  float         no
+  multiplier    int; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      148 instructions, 22 data words
+Sweet: the processor is good to go.
+## variables
+global G3   1 4
+global G1   1 4
+global G2   1 4
+sum1 t   1 4
+sum1 j 1
+sum1 s 1
+inplace u   1 4
+inplace j 1
+inplace s 1
+keep v   1 4
+keep j 1
+keep s 1
+dead a   1 3
+dead b   1 3
+dead j 1
+main r 1
+main j 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 75: for (j = 0; j < 4; j++) G2[j] = 5 * j + 1;
+1 LOD 0
+2 SET main_j
+3 LOD main_j
+4 P_LOD 5
+5 MLT main_j
+6 ADD 1
+7 STI G2
+8 INC main_j
+9 LES 3
+10 JIZ __Lwh10
+// 76: for (r = 0; r < 2; r++)
+11 LOD 0
+12 SET main_r
+// 78: for (j = 0; j < 4; j++)
+13 LOD 0
+14 SET main_j
+// 80: G3[j] = r + j;
+15 LOD main_j
+16 P_LOD main_r
+17 ADD main_j
+18 STI G3
+// 81: G1[j] = r * 10 + j;
+19 LOD main_j
+20 P_LOD main_r
+21 MLT 10
+22 ADD main_j
+23 STI G1
+// 78: for (j = 0; j < 4; j++)
+24 INC main_j
+25 LES 3
+26 JIZ __Lwh12
+// 83: out(0, sum1());
+27 CAL sum1
+28 OUT 0
+// 84: out(0, inplace());
+29 CAL inplace
+30 OUT 0
+// 85: out(0, keep());
+31 CAL keep
+32 OUT 0
+// 86: out(0, dead());
+33 CAL dead
+34 OUT 0
+// 87: out(0, G2[0] + G2[3]);
+35 LOD_V G2 0
+36 P_LOD_V G2 3
+37 S_ADD
+38 OUT 0
+// 76: for (r = 0; r < 2; r++)
+39 INC main_r
+40 LES 1
+41 JIZ __Lwh11
+// -3: END
+42 JMP fim
+// 33: int s = 0;
+43 LOD 0
+44 SET sum1_s
+// 34: for (j = 0; j < 4; j++) s = s + G1[j];
+45 SET sum1_j
+46 LOD sum1_j
+47 LDI G1
+48 ADD sum1_s
+49 SET sum1_s
+50 INC sum1_j
+51 LES 3
+52 JIZ __Lwh1
+// 35: for (j = 0; j < 4; j++) t[j] = s + j;
+53 LOD 0
+54 SET sum1_j
+55 LOD sum1_j
+56 P_LOD sum1_s
+57 ADD sum1_j
+58 STI sum1_t
+59 INC sum1_j
+60 LES 3
+61 JIZ __Lwh2
+// 36: s = 0;
+62 LOD 0
+63 SET sum1_s
+// 37: for (j = 0; j < 4; j++) s = s + t[3 - j] * (j + 1);
+64 SET sum1_j
+65 NEG_M sum1_j
+66 ADD 3
+67 LDI sum1_t
+68 P_LOD sum1_j
+69 ADD 1
+70 S_MLT
+71 ADD sum1_s
+72 SET sum1_s
+73 INC sum1_j
+74 LES 3
+75 JIZ __Lwh3
+// 38: return s;
+76 LOD sum1_s
+77 RET
+// 45: for (j = 0; j < 4; j++) u[j] = G3[j] * 2;
+78 LOD 0
+79 SET inplace_j
+80 LOD inplace_j
+81 P_LOD inplace_j
+82 LDI G3
+83 MLT 2
+84 STI inplace_u
+85 INC inplace_j
+86 LES 3
+87 JIZ __Lwh4
+// 46: int s = 0;
+88 LOD 0
+89 SET inplace_s
+// 47: for (j = 0; j < 4; j++) s = s + u[j] * (j + 1);
+90 SET inplace_j
+91 LOD inplace_j
+92 LDI inplace_u
+93 P_LOD inplace_j
+94 ADD 1
+95 S_MLT
+96 ADD inplace_s
+97 SET inplace_s
+98 INC inplace_j
+99 LES 3
+100 JIZ __Lwh5
+// 48: return s;
+101 LOD inplace_s
+102 RET
+// 55: for (j = 0; j < 4; j++) v[j] = G2[j] + j;
+103 LOD 0
+104 SET keep_j
+105 LOD keep_j
+106 P_LOD keep_j
+107 LDI G2
+108 ADD keep_j
+109 STI keep_v
+110 INC keep_j
+111 LES 3
+112 JIZ __Lwh6
+// 56: int s = 0;
+113 LOD 0
+114 SET keep_s
+// 57: for (j = 0; j < 4; j++) s = s + v[j];
+115 SET keep_j
+116 LOD keep_j
+117 LDI keep_v
+118 ADD keep_s
+119 SET keep_s
+120 INC keep_j
+121 LES 3
+122 JIZ __Lwh7
+// 58: return s;
+123 LOD keep_s
+124 RET
+// 66: for (j = 0; j < 3; j++) a[j] = j + 1;
+125 LOD 0
+126 SET dead_j
+127 LOD dead_j
+128 P_LOD dead_j
+129 ADD 1
+130 STI dead_a
+131 INC dead_j
+132 LES 2
+133 JIZ __Lwh8
+// 67: for (j = 0; j < 3; j++) b[j] = 7;
+134 LOD 0
+135 SET dead_j
+136 LOD dead_j
+137 P_LOD 7
+138 STI dead_b
+139 INC dead_j
+140 LES 2
+141 JIZ __Lwh9
+// 68: return a[0] + a[1] + a[2];
+142 LOD_V dead_a 0
+143 P_LOD_V dead_a 1
+144 S_ADD
+145 P_LOD_V dead_a 2
+146 S_ADD
+147 RET

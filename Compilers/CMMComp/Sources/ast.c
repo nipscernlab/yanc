@@ -25,6 +25,7 @@
 #include "../Headers/data_declar.h"  // declare_arr_*_emit for STMT_DECLAR_* walker
 #include "../Headers/interrupt.h"
 #include "../Headers/diag.h"
+#include "../Headers/arrlife.h"
 #include "../Headers/convert.h"      // get_cmp_cst for complex cond loads
 #include "../Headers/dirac.h"    // the Dirac notation in loops
 #include "../../common/xstr.h"
@@ -2152,6 +2153,7 @@ void stmt_emit(stmt_node *n)
         }
 
         case STMT_WHILE: {
+            arrlife_loop_begin(n);   // the words a for's body touches (arrlife.c, #236)
             // a while right after `k = c0;` in its block, with no step: the
             // same bottom test as a for. Its continue jumps to Lwh<n> (the
             // loop's top for a while), so Lwh<n> goes right before the test,
@@ -2169,6 +2171,7 @@ void stmt_emit(stmt_node *n)
                 add_sinst(0, "@__Lwh%dend ", n->id);
                 acc_live = 0;
                 expr_free(wt);
+                arrlife_loop_end(n);
                 break;
             }
             expr_node *bt = n->else_body ? for_bottom_test(n, n->then_body ? n->then_body : prev) : NULL;
@@ -2183,6 +2186,7 @@ void stmt_emit(stmt_node *n)
                 add_sinst(0, "@__Lwh%dend ", n->id);
                 acc_live = 0;
                 expr_free(bt);
+                arrlife_loop_end(n);
                 break;
             }
             add_sinst(0, "@__Lwh%d ", n->id);
@@ -2204,6 +2208,7 @@ void stmt_emit(stmt_node *n)
 
             add_instr("JMP __Lwh%d\n",   n->id);
             add_sinst(0, "@__Lwh%dend ", n->id);
+            arrlife_loop_end(n);
             break;
         }
 

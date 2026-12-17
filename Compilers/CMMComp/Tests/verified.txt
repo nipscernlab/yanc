@@ -44,6 +44,9 @@ cmm_comp_zero     | the values worked out in its header
 cmm_comp_part     | the values worked out in its header
 cmm_idx_reuse     | the values worked out in its header
 cmm_arr_ovl       | the values worked out in its header
+cmm_arr_live      | the values worked out in its header
+cmm_arr_glob      | the values worked out in its header
+cmm_arr_stat      | the values worked out in its header
 cmm_int_reassoc   | the values worked out in its header
 sapho_min         | the value worked out in its header
 cmm_unread        | the values worked out in its header

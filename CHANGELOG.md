@@ -9,6 +9,35 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The local arrays share memory by their life inside the call (#236).**
+  An array is in use from a write that can reach a point to a read that can
+  follow it, a loop with an access counting whole; two arrays take the same
+  words when they are never in use at the same time, in one function or
+  across a call made while one of them is. cmmcomp records the reads and
+  writes, the loops and the calls as the walker emits them (`ovl_note`) and
+  packs the arrays by the conflicts, the largest array first. A
+  temporary array may also live inside a global array while the global is
+  not in use: the analysis builds the program's flow from the lines (jumps,
+  calls as summaries of their callees, RETs, the `#PRACA` restart point),
+  follows each global word by word across functions and main's loop, and
+  knows two loops: `for (k = 0; k < N; k++) g[k] = e;` with no read of g
+  rewrites it whole, and `l[k] = e` after the last read of `g[k]` writes l
+  over g index by index (and `g[k] = e` after the last read of `l[k]`).
+  A status function counts too: a RET right after `LOD c` returns c, and a
+  call whose value a JIZ or JNZ tests right away needs, on each branch, only
+  what that branch reads, less what the callee always rewrites before that
+  kind of return (`ok = calcula(); if (ok) ...`). The work is a new module,
+  `arrlife.c`. The Wiener online program of F43 goes from 2 049 to 1 893
+  words of data memory, the same as the hand-written variant of session
+  F43: its six work arrays live inside `PHH`, `PLL` and `WQA`. New tests
+  `cmm_arr_live` (8 words for 21), `cmm_arr_glob` (no word of its own for
+  18) and `cmm_arr_stat` (the status function), which ten wrong layouts,
+  tried by hand, all break;
+  `cmm_arr_ovl` and `proc_rls` keep their layout. Found on the way and
+  fixed: a temporary array written and never read could take the words of
+  one in use; word 0 of an array reached by a plain `LOD`, `SET` or
+  `F_MLT` was not counted; a function's last `RET` was taken as outside
+  it. docs/language-cmm.md, docs/design/local-arrays.md.
 - **C± has `static` and `const` for arrays, and the local arrays of
   different functions share memory (#234).** A local array of a function
   other than `main`, with neither word, lives only during the call: cmmcomp

@@ -100,6 +100,9 @@ operators, exceptions, variadic functions (see
   memory (__ovl); each on its own would take M`**: the local arrays of
   functions that never run at the same time take the same words (GitHub
   issue #234).
+- **`N words of local arrays live inside global arrays while those are not
+  in use: t in G1, ...`**: those arrays take no words of their own (GitHub
+  issue #236).
 - **`constant 0.1 on line N approximated to 0.099999994039535522 (error =
   -5.96e-09)`**: the nearest value the float format holds, and how far it is.
 - **`ULA resource -> ...`** (asmcomp): each piece of the arithmetic unit the

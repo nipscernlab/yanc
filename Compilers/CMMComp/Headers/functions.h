@@ -21,7 +21,6 @@ void par_check(expr e, int k);
 // addresses, so a recursive call runs over its caller's values
 void fun_call_edge(int caller, int callee, int line);
 void check_rec(void);
-int  fun_call_edges(const int **from, const int **to); // the calls the walker recorded (caller, callee): how many
 
 // declaration ----------------------------------------------------------------
 

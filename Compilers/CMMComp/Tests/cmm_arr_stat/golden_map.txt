@@ -1,0 +1,155 @@
+## messages
+Info: 102 assembly instructions generated
+Info: 8 words of local arrays live inside global arrays while those are not in use: calc_w in R, calc2_v in R.
+Info: 1 variables written and never read removed (1 instructions)
+Info: 5 increments made one INC each
+Info: 7 variables share 3 data words (4 saved)
+Heads up: variable 'ok' in function 'main' is never read, so it's out of the program and the waveform (#WAVE ok, in the function, keeps it).
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 91 instructions and 18 variables were found
+Info: adding stack memory for function calls
+Info: adding data output handling
+Info: ULA resource -> integer adder
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> < operator for int
+Info: adding array handling
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 11% of the Assembly Instruction Set
+Info: using 8% of the ULA operations
+Processor cmm_arr_stat
+  word          32 bits
+  float         no
+  multiplier    int; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      91 instructions, 18 data words
+Sweet: the processor is good to go.
+## variables
+global R   1 4
+global S   1 4
+calc k 1
+calc w   1 4
+calc j 1
+calc s 1
+calc2 k 1
+calc2 v   1 4
+calc2 j 1
+main ok 1
+main z 1
+main k 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 49: int k = 4;
+1 LOD 4
+2 SET main_k
+// 52: ok = calc(k);
+3 LOD main_k
+4 CAL calc
+// 53: if (ok)
+5 JIZ __Lif3else
+// 55: out(0, R[0]);
+6 LOD_V R 0
+7 OUT 0
+// 56: out(0, R[3]);
+8 LOD_V R 3
+9 OUT 0
+// 58: z = calc2(k);
+10 LOD main_k
+11 CAL calc2
+12 SET main_z
+// 59: out(0, S[0] + S[3] + 0 * z);
+13 LOD_V S 0
+14 P_LOD_V S 3
+15 S_ADD
+16 P_LOD 0
+17 MLT main_z
+18 S_ADD
+19 OUT 0
+// 60: k = k + 3;
+20 LOD main_k
+21 ADD 3
+22 SET main_k
+// 50: while (k < 9)
+23 LES 8
+24 JIZ __Lwh6top
+// -3: END
+25 JMP fim
+// 23: int calc(int k)
+26 SET calc_k
+// 27: for (j = 0; j < 4; j++) w[j] = k + j;
+27 LOD 0
+28 SET calc_j
+29 LOD calc_j
+30 P_LOD calc_k
+31 ADD calc_j
+32 STI calc_w
+33 INC calc_j
+34 LES 3
+35 JIZ __Lwh1
+// 28: if (k > 5) return 0;
+36 LOD calc_k
+37 LES 5
+38 JIZ __Lif1else
+39 LOD 0
+40 RET
+// 29: int s = 0;
+41 LOD 0
+42 SET calc_s
+// 30: for (j = 0; j < 4; j++) s = s + w[j];
+43 SET calc_j
+44 LOD calc_j
+45 LDI calc_w
+46 ADD calc_s
+47 SET calc_s
+48 INC calc_j
+49 LES 3
+50 JIZ __Lwh2
+// 31: for (j = 0; j < 4; j++) R[j] = w[j] * 2 + s;
+51 LOD 0
+52 SET calc_j
+53 LOD calc_j
+54 P_LOD calc_j
+55 LDI calc_w
+56 MLT 2
+57 ADD calc_s
+58 STI R
+59 INC calc_j
+60 LES 3
+61 JIZ __Lwh3
+// 32: return 1;
+62 LOD 1
+63 RET
+// 35: int calc2(int k)
+64 SET calc2_k
+// 39: for (j = 0; j < 4; j++) v[j] = k * j;
+65 LOD 0
+66 SET calc2_j
+67 LOD calc2_j
+68 P_LOD calc2_k
+69 MLT calc2_j
+70 STI calc2_v
+71 INC calc2_j
+72 LES 3
+73 JIZ __Lwh4
+// 40: if (k > 5) return 0;
+74 LOD calc2_k
+75 LES 5
+76 JIZ __Lif2else
+77 LOD 0
+78 RET
+// 41: for (j = 0; j < 4; j++) S[j] = v[j] + 1;
+79 LOD 0
+80 SET calc2_j
+81 LOD calc2_j
+82 P_LOD calc2_j
+83 LDI calc2_v
+84 ADD 1
+85 STI S
+86 INC calc2_j
+87 LES 3
+88 JIZ __Lwh5
+// 42: return 1;
+89 LOD 1
+90 RET

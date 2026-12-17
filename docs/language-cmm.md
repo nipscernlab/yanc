@@ -154,11 +154,22 @@ float table[64] "table.txt";      // initialised from a file
   A local array of a function other than `main`, with neither word, lives
   only during the call: it holds no value from one call to the next, and
   its words at the start of a call are whatever was there. Such arrays share
-  one area of the data memory, `__ovl`: the arrays of two functions that are
-  never running at the same time get the same words, while a function's
-  arrays never overlap those of the functions that call it, directly or
-  not. The compiler says how many words the area takes and how many the
-  arrays would take on their own. `static` keeps what the function wrote
+  one area of the data memory, `__ovl`, where two arrays get the same words
+  when they are never in use at the same time (GitHub issue #236). An array
+  is in use from its first write to its last read, and a loop with an
+  access to it counts whole; an array in use where a function is called
+  stays apart from the arrays of that function and of the functions it
+  calls. So the arrays of two functions that never run at the same time
+  share, and so do two arrays of one function where the second is born
+  after the first is last read. Such an array may also live inside a global
+  array while the global is not in use: after its last read and before a
+  loop `for (k = 0; k < N; k++) g[k] = ...;` that rewrites it whole, or
+  index by index, when `l[k] = ...` follows the last read of `g[k]` (or
+  `g[k] = ...` the last read of `l[k]`). A function that returns a constant
+  and whose caller tests the value right away (`ok = f(); if (ok) ...`)
+  counts too: what the caller reads only when f returned 1 is not in use
+  on the paths where f returns 0. The compiler says how many words the area takes and how many the arrays
+  would take on their own, and which arrays live inside globals. `static` keeps what the function wrote
   from one call to the next; `const` is never written, so it needs its
   values (between braces or from a file) and cannot take a Dirac
   expression. A local array of another function with values and neither

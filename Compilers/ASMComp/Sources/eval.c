@@ -311,6 +311,7 @@ static void instr_arro(char *va, char *base, int off)
     int addr = var_find(base) + off;
     var_alias   (va, addr);
     sim_regi_arr(va, addr, 1);
+    sim_arr_follow(base);   // a global holding it shows only its own writes too (#236)
 }
 
 // LEA <name>: load-effective-address pseudo-instruction

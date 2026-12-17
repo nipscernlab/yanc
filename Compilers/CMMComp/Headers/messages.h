@@ -443,6 +443,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Info: os arrays locais sem static nem const dividem %d palavras da memória de dados (__ovl); cada um na sua ocuparia %d.\n", \
       "Info: the local arrays with neither static nor const share %d words of data memory (__ovl); each on its own would take %d.\n")
 
+#define MSG_INFO_OVL_HOST \
+    M("Info: %d palavras de arrays locais ficam dentro de arrays globais enquanto estes não estão em uso: %s.\n", \
+      "Info: %d words of local arrays live inside global arrays while those are not in use: %s.\n")
+
 #define MSG_WARN_FLOAT_RECV_INT \
     M("Atenção na linha %d: variável '%s' é float, mas recebe int.\n", \
       "Heads up on line %d: variable '%s' is float, but getting an int.\n")

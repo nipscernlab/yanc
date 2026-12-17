@@ -1,0 +1,62 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// A function's return value tied to its caller's test (#236, step C). calc
+// writes its result R only on the path that returns 1, and main reads R only
+// under `if (ok)`, ok being what calc returned: on a path that returns 0, R's
+// words hold nothing anyone will read, so calc's w lives inside R, though
+// calc may return 0 after w is written. calc2 has the same shape, but main
+// reads S whatever calc2 returns: v may not live in S (on the path that
+// returns 0, S must keep its values). v lives in R instead: while calc2
+// runs, R holds nothing anyone will read.
+// Expected (hand-computed):
+//   k = 4: w = 4 5 6 7, s = 22, R = 2w + s = 30 32 34 36 -> 30, 36
+//          v = 0 4 8 12, S = v + 1 = 1 5 9 13           -> 14
+//   k = 7: calc returns 0, nothing read from R
+//          calc2 returns 0 after writing v, S kept         -> 14
+
+int R[4];
+int S[4];
+
+int calc(int k)
+{
+    int w[4];
+    int j;
+    for (j = 0; j < 4; j++) w[j] = k + j;
+    if (k > 5) return 0;
+    int s = 0;
+    for (j = 0; j < 4; j++) s = s + w[j];
+    for (j = 0; j < 4; j++) R[j] = w[j] * 2 + s;
+    return 1;
+}
+
+int calc2(int k)
+{
+    int v[4];
+    int j;
+    for (j = 0; j < 4; j++) v[j] = k * j;
+    if (k > 5) return 0;
+    for (j = 0; j < 4; j++) S[j] = v[j] + 1;
+    return 1;
+}
+
+void main()
+{
+    int ok;
+    int z;
+    int k = 4;
+    while (k < 9)
+    {
+        ok = calc(k);
+        if (ok)
+        {
+            out(0, R[0]);
+            out(0, R[3]);
+        }
+        z = calc2(k);
+        out(0, S[0] + S[3] + 0 * z);
+        k = k + 3;
+    }
+}
