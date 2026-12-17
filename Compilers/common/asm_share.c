@@ -1084,6 +1084,166 @@ static int reads_fast(const char *mn)
     return strcmp(mn, "JIZ") == 0 || strcmp(mn, "JNZ") == 0 || strcmp(mn, "LDI") == 0 || strcmp(mn, "LDI_V") == 0 || strcmp(mn, "ILI") == 0;
 }
 
+// ---- the pipeline level (#PIPE, #237) -----------------------------------------
+// #PIPE n asks for a deeper pipeline (docs/directives.md, docs/design/pipeline.md):
+//   1  a JIZ/JNZ tests a short signal of the instruction before it when that
+//      is a load (the OR of its operand) or a compare (its bit), and an
+//      LDI/ILI index comes from a load's operand or from the adder; after any
+//      other producer they read the registered acc, so the instruction right
+//      before them must not write the acc: a NOP goes there;
+//   2  level 1, and the integer multiplier's operands registered: the cycle
+//      after an MLT gives its product, whatever instruction is in it (the
+//      slot, asm_mltslot).
+
+// the level the program asks for with #PIPE n (0 without it)
+static int pipe_level(const strtab *lines)
+{
+    for (int i = 0; i < lines->n; i++)
+    {
+        const char *p = lines->s[i];
+        while (*p == ' ' || *p == '\t') p++;
+        if (strncmp(p, "#PIPE", 5) == 0 && (p[5] == ' ' || p[5] == '\t')) return atoi(p + 6);
+    }
+    return 0;
+}
+
+// whether the instruction writes the accumulator (isa.tsv's acc column)
+static int writes_acc(const char *mn)
+{
+    int i = isa_find(mn);
+    return i < 0 || strchr(isa[i].acc, 'w') != NULL;
+}
+
+static int in_list(const char *mn, const char *const *l) { for (; *l; l++) if (strcmp(mn, *l) == 0) return 1; return 0; }
+
+// at #PIPE 1 and up, the producers a reader can follow with no slot: a load
+// or a compare before a JIZ/JNZ, a load or an add before an LDI/ILI
+static int short_test(const char *reader, const char *prev)
+{
+    static const char *const loads[] = {"LOD", "P_LOD", "LDI", "ILI", "LOD_V", "P_LOD_V", "LDI_V", "SET_P", "POP", NULL};
+    static const char *const cmps[]  = {"LES", "S_LES", "GRE", "S_GRE", "EQU", "S_EQU", "F_LES", "SF_LES", "F_GRE", "SF_GRE", NULL};
+    static const char *const adds[]  = {"ADD", "S_ADD", "ADD_V", "INC", "P_INC", NULL};
+    if (in_list(prev, loads)) return 1;
+    if (reader[0] == 'J') return in_list(prev, cmps);
+    return in_list(prev, adds);
+}
+
+static int is_imlt(const char *mn) { return strcmp(mn, "MLT") == 0 || strcmp(mn, "S_MLT") == 0 || strcmp(mn, "MLT_V") == 0; }
+
+static void operand_of(const char *text, char *op, size_t cap)
+{
+    char mn[32]; line_mnemonic(text, mn, sizeof mn);
+    op[0] = 0;
+    const char *p = strstr(text, mn);
+    if (!p) return;
+    p += strlen(mn);
+    while (*p == ' ' || *p == '\t') p++;
+    size_t n = 0;
+    while (p[n] && !isspace((unsigned char)p[n]) && n + 1 < cap) n++;
+    snprintf(op, cap, "%.*s", (int)n, p);
+}
+
+static int has_label(const char *text)
+{
+    const char *p = text;
+    while (*p == ' ' || *p == '\t') p++;
+    return *p == '@';
+}
+
+// ---- asm_mltslot: the slot after an MLT at #PIPE 2 ----------------------------
+// The slot takes the SET, SET_V, PSH or OUT right before the MLT when it can:
+// the acc still holds, in the MLT's own cycle, the value they read. Not when
+// it stores the MLT's own operand, pushes the word an S_MLT pops, follows an
+// INC (the MLT would then be right after the INC, #203), or a label sits on
+// either line (a jump would skip or repeat it). Otherwise a NOP. A JIZ, JNZ,
+// LDI or ILI right after the slot gets a NOP too: the product reaches the
+// registered acc a cycle later.
+int asm_mltslot(const char *asm_path, const char *pc_path)
+{
+    FILE *f = fopen(asm_path, "r");
+    if (!f) return -1;
+    strtab lines = {0}, pc = {0};
+    read_lines(f, &lines);
+    fclose(f);
+    int added = 0, filled = 0, mapped = 0;
+    int *seq = NULL, *row = NULL;
+    char *moved = NULL;
+    if (pipe_level(&lines) < 2) goto done;
+    if (pc_path && (f = fopen(pc_path, "r"))) { read_lines(f, &pc); fclose(f); }
+
+    // the new order: line indices (-1: a NOP), each with its row of the pc map (-1: none)
+    seq = xmalloc((size_t)(2 * lines.n + 4) * sizeof(int));
+    row = xmalloc((size_t)(2 * lines.n + 4) * sizeof(int));
+    moved = xcalloc((size_t)lines.n + 1, 1);
+    int ns = 0, k = 0;
+    for (int ln = 0; ln < lines.n; ln++)
+    {
+        char mn[32]; line_mnemonic(lines.s[ln], mn, sizeof mn);
+        int ik = mn[0] ? k++ : -1;
+        if (moved[ln]) continue;
+        if (!mn[0] || !is_imlt(mn)) { seq[ns] = ln; row[ns++] = ik; continue; }
+
+        int pj = ns - 1;                                   // the instruction before the MLT
+        while (pj >= 0 && seq[pj] >= 0) { char m2[32]; line_mnemonic(lines.s[seq[pj]], m2, sizeof m2); if (m2[0]) break; pj--; }
+        int pp = pj - 1;                                   // and the one before that
+        while (pp >= 0 && seq[pp] >= 0) { char m2[32]; line_mnemonic(lines.s[seq[pp]], m2, sizeof m2); if (m2[0]) break; pp--; }
+        int fill = 0;
+        if (pj >= 0 && seq[pj] >= 0 && !has_label(lines.s[ln]) && !has_label(lines.s[seq[pj]]))
+        {
+            char pm[32], po[256], mo[256], qm[32] = "";
+            line_mnemonic(lines.s[seq[pj]], pm, sizeof pm);
+            operand_of(lines.s[seq[pj]], po, sizeof po);
+            operand_of(lines.s[ln], mo, sizeof mo);
+            if (pp >= 0 && seq[pp] >= 0) line_mnemonic(lines.s[seq[pp]], qm, sizeof qm);
+            int reader = strcmp(pm, "SET") == 0 || strcmp(pm, "SET_V") == 0 || strcmp(pm, "OUT") == 0
+                      || (strcmp(pm, "PSH") == 0 && strcmp(mn, "S_MLT") != 0);
+            fill = reader && (po[0] == 0 || strcmp(po, mo) != 0) && strcmp(qm, "INC") != 0 && strcmp(qm, "P_INC") != 0;
+        }
+        if (fill)
+        {
+            int pl = seq[pj], pr = row[pj];
+            for (int q = pj; q < ns - 1; q++) { seq[q] = seq[q + 1]; row[q] = row[q + 1]; }
+            ns--;
+            seq[ns] = ln; row[ns++] = ik;                  // the MLT
+            seq[ns] = pl; row[ns++] = pr;                  // its slot: the instruction from before it
+            filled++;
+        }
+        else
+        {
+            seq[ns] = ln; row[ns++] = ik;
+            seq[ns] = -1; row[ns++] = ik;                  // a NOP, on the MLT's source line
+            added++;
+        }
+        int nx = ln + 1;                                   // the lines up to the next instruction
+        while (nx < lines.n) { char m3[32]; line_mnemonic(lines.s[nx], m3, sizeof m3); if (m3[0]) break; seq[ns] = nx; row[ns++] = -1; moved[nx] = 1; nx++; }
+        if (nx < lines.n)
+        {
+            char m4[32]; line_mnemonic(lines.s[nx], m4, sizeof m4);
+            if (reads_fast(m4)) { seq[ns] = -1; row[ns++] = k; added++; }   // on the reader's source line
+        }
+    }
+    if (added + filled == 0) goto done;
+
+    f = fopen(asm_path, "w");
+    if (!f) { added = -1; goto done; }
+    for (int i = 0; i < ns; i++) fputs(seq[i] < 0 ? "NOP\n" : lines.s[seq[i]], f);
+    fclose(f);
+    if (pc.n > 0)
+    {
+        f = fopen(pc_path, "w");
+        if (!f) { added = -1; goto done; }
+        for (int i = 0; i < ns; i++) if (row[i] >= 0 && row[i] < pc.n) { fputs(pc.s[row[i]], f); if (seq[i] < 0) mapped++; }
+        fclose(f);
+    }
+    else mapped = added;
+    printf(yanc_lang_en ? "Info: %d MLT slots take the instruction before them, %d NOP added (#PIPE 2)\n"
+                        : "Info: %d esperas de MLT recebem a instrução de antes, %d NOP acrescentado(s) (#PIPE 2)\n", filled, added);
+done:
+    free(seq); free(row); free(moved);
+    st_free(&lines); st_free(&pc);
+    return added < 0 ? -1 : mapped;
+}
+
 int asm_normnop(const char *asm_path, const char *pc_path)
 {
     FILE *f = fopen(asm_path, "r");
@@ -1092,18 +1252,20 @@ int asm_normnop(const char *asm_path, const char *pc_path)
     read_lines(f, &lines);
     fclose(f);
     if (pc_path && (f = fopen(pc_path, "r"))) { read_lines(f, &pc); fclose(f); }
+    int level = pipe_level(&lines);
 
     // the instruction each line holds (-1: none), and which JIZ/JNZ/LDI/ILI get a NOP before them
     int  *ins_of = xmalloc((lines.n + 1) * sizeof(int));
     char (*mn)[32] = xmalloc((lines.n + 1) * sizeof(*mn));
     char *pad = xcalloc(lines.n + 1, 1);                  // per instruction: a NOP goes before it
-    int   n = 0, prev = -1, added = 0;
+    int   n = 0, prev = -1, added = 0, mapped = 0;
     for (int ln = 0; ln < lines.n; ln++)
     {
         line_mnemonic(lines.s[ln], mn[ln], sizeof(mn[ln]));
         ins_of[ln] = mn[ln][0] ? n++ : -1;
         if (ins_of[ln] < 0) continue;
-        if (reads_fast(mn[ln]) && prev >= 0 && asm_is_norm(mn[prev])) { pad[ins_of[ln]] = 1; added++; }
+        if (reads_fast(mn[ln]) && prev >= 0 && (asm_is_norm(mn[prev])
+            || (level >= 1 && writes_acc(mn[prev]) && !short_test(mn[ln], mn[prev])))) { pad[ins_of[ln]] = 1; added++; }
         prev = ln;
     }
     if (added == 0) goto done;
@@ -1123,18 +1285,23 @@ int asm_normnop(const char *asm_path, const char *pc_path)
         if (!f) { added = -1; goto done; }
         for (int i = 0; i < pc.n; i++)
         {
-            if (pad[i]) fputs(pc.s[i], f);
+            if (pad[i]) { fputs(pc.s[i], f); mapped++; }
             fputs(pc.s[i], f);
         }
         fclose(f);
     }
-    printf(yanc_lang_en ? "Info: %d NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it\n"
-                        : "Info: %d NOP inserido(s) entre uma operação float e o JIZ/JNZ/LDI/ILI logo depois dela\n", added);
+    else mapped = added;
+    if (level == 0)
+        printf(yanc_lang_en ? "Info: %d NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it\n"
+                            : "Info: %d NOP inserido(s) entre uma operação float e o JIZ/JNZ/LDI/ILI logo depois dela\n", added);
+    else
+        printf(yanc_lang_en ? "Info: %d NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPE %d)\n"
+                            : "Info: %d NOP inserido(s) antes de um JIZ/JNZ/LDI/ILI cujo operando ainda não está pronto (#PIPE %d)\n", added, level);
 
 done:
     free(pad); free(mn); free(ins_of);
     st_free(&lines); st_free(&pc);
-    return added;
+    return added < 0 ? -1 : mapped;
 }
 
 // ---- asm_depth: how deep the two stacks get -----------------------------------------

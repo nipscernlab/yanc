@@ -30,6 +30,9 @@
    (#203); QUO, REM and F_QUO reading the division started STG-1 cycles
    before (#113); TOM and CAD jumping to themselves until the partner's bit,
    through two flip-flops unless the link is #LKSYNC, lets them go on (#222).
+   At #PIPE 2 (#237) an MLT keeps the acc in its own cycle and the cycle
+   after it gives the product, whatever the instruction there did (#PIPE 1
+   changes no instruction's meaning: asmcomp's NOPs keep it).
 
    TOM k and CAD k talk to a partner modelled here and in tb_iss.v alike (the
    links section below): on a TOM link it takes each word offered after a
@@ -81,6 +84,7 @@ typedef unsigned __int128 u128;
 
 static int NU = 32, MAN = 23, EXP = 8, NBOPER = 9, MDATAS = 64, MINSTS = 64;
 static int SDEPTH = 8, DDEPTH = 8, FFTSIZ = 3, FROUND = 0, ITRADD = 0;
+static int PIPE = 0;           /* #PIPE (#237): at 2 the product of an MLT comes a cycle later */
 static i64 NUGAIN = 128;
 static int HAS_DIV = 0;        /* DIV, S_DIV, MOD or S_MOD: F_DIV shares their array */
 static int NLINK = 0;
@@ -152,6 +156,7 @@ static void read_params(const char *vfile)
     if (vparam(t, "DDEPTH", &v)) DDEPTH = v;
     if (vparam(t, "FFTSIZ", &v)) FFTSIZ = v;
     if (vparam(t, "FROUND", &v)) FROUND = v;
+    if (vparam(t, "PIPE", &v)) PIPE = v;
     if (vparam(t, "ITRADD", &v)) ITRADD = v;
     HAS_DIV = (vparam(t, "DIV", &v) && v) || (vparam(t, "S_DIV", &v) && v) ||
               (vparam(t, "MOD", &v) && v) || (vparam(t, "S_MOD", &v) && v);
@@ -702,6 +707,8 @@ int main(int argc, char **argv)
         u32 fetch = pc_reg, a, b;
         int jump = 0, k;
         u32 acc0 = acc;              /* the accumulator this cycle */
+        static int mlt_pend = 0;     /* #PIPE 2: an MLT's product waits for the next cycle */
+        static u32 mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
         for (j = 0; j < nitr; j++) if (itr[j] == cyc) it = ITRADD > 0;
@@ -781,6 +788,14 @@ int main(int argc, char **argv)
         case PF_NEG_M: case PF_ABS_M: case PF_PST_M: case P_I2F_M: case P_F2I_M:
             dpush(acc); acc = unop(op, rd(x)); break;
         default: die("an opcode the instruction set does not have", cyc);
+        }
+
+        /* #PIPE 2 (#237): an MLT keeps the acc in its own cycle, and the
+           cycle after it (the slot, asm_mltslot) gives its product, whatever
+           the instruction there did with the acc it found */
+        if (PIPE >= 2) {
+            if (mlt_pend) { acc = mlt_val; mlt_pend = 0; }
+            if (op == MLT || op == S_MLT) { mlt_val = acc; acc = acc0; mlt_pend = 1; }
         }
 
         /* the links: my side, as core.v builds it, then the partner, both

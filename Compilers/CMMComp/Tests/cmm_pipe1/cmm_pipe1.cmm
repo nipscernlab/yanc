@@ -1,0 +1,52 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+#PIPE 1
+// The pipeline level 1 (#237). At #PIPE 1 a JIZ/JNZ tests a short signal of
+// the instruction before it when that is a load or a compare, and an LDI
+// index comes straight from a load or an add; after any other producer
+// asmcomp puts a NOP before the reader. At #PIPE 2 the integer multiplier
+// takes its operands a cycle early: the slot after an MLT takes the SET,
+// SET_V, PSH or OUT before it when it can, a NOP otherwise. Each line below
+// goes through one of those cases. Expected (hand-computed):
+//   the loop: JIZ after LES, LDI after LOD, 5 + 6 + ... + 12  -> 68
+//   if (x), x = a - 3 = 0: JIZ after LOD                        -> 2
+//   if (a & b), 3 & 4 = 0: JIZ after AND (a NOP)               -> 4
+//   if (a * b), 12: JIZ after MLT (a NOP)                       -> 5
+//   v[a + 1] = v[4]: LDI after ADD                              -> 9
+//   v[b >> 1] = v[2]: LDI after SHR (a NOP)                     -> 7
+//   v[a * 2] = v[6]: LDI after MLT (a NOP)                      -> 11
+//   u = a; t = a * b: the slot takes SET u at #PIPE 2; u + t    -> 15
+//   (a + 1) * (b + 2)                                           -> 24
+//   if (f < 2.5), f = 1.5: JIZ after F_LES                      -> 7
+
+int v[8] = {5, 6, 7, 8, 9, 10, 11, 12};
+
+void main()
+{
+    int k;
+    int s = 0;
+    int a = 3;
+    int b = 4;
+    int x;
+    int t;
+    int u;
+    float f = 1.5;
+    for (k = 0; k < 8; k++) s = s + v[k];
+    out(0, s);
+    x = a - 3;
+    if (x) out(0, 1); else out(0, 2);
+    if (a & b) out(0, 3); else out(0, 4);
+    if (a * b) out(0, 5); else out(0, 6);
+    out(0, v[a + 1]);
+    out(0, v[b >> 1]);
+    out(0, v[a * 2]);
+    u = a;
+    t = a * b;
+    out(0, u + t);
+    t = (a + 1) * (b + 2);
+    out(0, t);
+    if (f < 2.5) out(0, 7); else out(0, 8);
+}

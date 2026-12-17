@@ -130,6 +130,7 @@ design/unread-variables
 design/local-arrays
 design/inc-in-place
 design/pipeln-and-division
+design/pipeline
 design/iss
 design/normalisation-survey
 design/fadd-survey

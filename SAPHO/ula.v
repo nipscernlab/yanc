@@ -25,6 +25,7 @@ module ula_mux
 	 // the operations the program has (the ula's parameters): an input is built
 	 // into the mux only when its operation is there
 	 parameter   ADD   = 0, F_ADD   = 0,   MLT   = 0, F_MLT   = 0,   DIV   = 0, F_DIV   = 0,   MOD   = 0,
+	 parameter   MLT2  = 0,                // #PIPE 2: MLT keeps the acc, its product comes a cycle later (ula)
 	 parameter   SGN   = 0, F_SGN   = 0,   NEG   = 0,   NEG_M = 0, F_NEG   = 0, F_NEG_M = 0,
 	 parameter   ABS   = 0,   ABS_M = 0, F_ABS   = 0, F_ABS_M = 0,   PST   = 0,   PST_M = 0, F_PST   = 0, F_PST_M = 0,
 	 parameter   NRM   = 0,   NRM_M = 0,   I2F   = 0,   I2F_M = 0,   F2I   = 0,   F2I_M = 0,
@@ -84,12 +85,13 @@ module ula_mux
 
 // op 52 starts an F_DIV and keeps the accumulator too: it only tells a
 // divider shared with DIV/MOD that the division is a float one (#113)
-wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52));   // NOP, F_DIV's start
+wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52))   // NOP, F_DIV's start
+                       | (((MLT2) != 0) & (op == 6'd4));                      // MLT at #PIPE 2: its product goes out a cycle later
 wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};   //   NOP (and every instruction that keeps the accumulator)
 wire [NUBITS-1:0] t1 = (op == 6'd1) ? in1 : {NUBITS{1'b0}};   //   LOD
 
 wire [NUBITS-1:0] t2 ; generate if ((ADD) != 0) begin : g2  assign t2  = (op == 6'd2 ) ? add   : {NUBITS{1'b0}}; end else begin : g2  assign t2  = {NUBITS{1'b0}}; end endgenerate   // ADD
-wire [NUBITS-1:0] t4 ; generate if ((MLT) != 0) begin : g4  assign t4  = (op == 6'd4 ) ? mlt   : {NUBITS{1'b0}}; end else begin : g4  assign t4  = {NUBITS{1'b0}}; end endgenerate   // MLT
+wire [NUBITS-1:0] t4 ; generate if ((MLT) != 0 && (MLT2) == 0) begin : g4  assign t4  = (op == 6'd4 ) ? mlt   : {NUBITS{1'b0}}; end else begin : g4  assign t4  = {NUBITS{1'b0}}; end endgenerate   // MLT
 wire [NUBITS-1:0] t6 ; generate if ((DIV) != 0) begin : g6  assign t6  = (op == 6'd6 ) ? div   : {NUBITS{1'b0}}; end else begin : g6  assign t6  = {NUBITS{1'b0}}; end endgenerate   // DIV
 wire [NUBITS-1:0] t8 ; generate if ((MOD) != 0) begin : g8  assign t8  = (op == 6'd8 ) ? mod   : {NUBITS{1'b0}}; end else begin : g8  assign t8  = {NUBITS{1'b0}}; end endgenerate   // MOD
 wire [NUBITS-1:0] t9 ; generate if ((SGN) != 0) begin : g9  assign t9  = (op == 6'd9 ) ? sgn   : {NUBITS{1'b0}}; end else begin : g9  assign t9  = {NUBITS{1'b0}}; end endgenerate   // SGN
@@ -543,13 +545,21 @@ endmodule
 
 module ula_mlt
 #(
-	parameter NUBITS = 32
+	parameter NUBITS = 32,
+	parameter REG    =  0                 // #PIPE 2: the operands registered, the product a cycle later
 )(
 	 input signed [NUBITS-1:0] in1, in2,
-	output signed [NUBITS-1:0] out
+	output signed [NUBITS-1:0] out,
+	 input                     clk
 );
 
-assign out = in1 * in2;
+generate if (REG) begin : reg_in
+	reg signed [NUBITS-1:0] a_r, b_r;
+	always @ (posedge clk) begin a_r <= in1; b_r <= in2; end
+	assign out = a_r * b_r;
+end else begin : reg_in
+	assign out = in1 * in2;
+end endgenerate
 
 endmodule
 
@@ -1742,6 +1752,9 @@ module ula
 	// to the original datapath), 1 keep the LSB before normalization + saturate/flush
 	// + canonical zero, 2 as 1 + round to nearest even (guard/round/sticky bits)
 	parameter                     FROUND =  0,
+	// pipeline level (#PIPE, #237): 1 the short jump test and read index
+	// below, 2 also the two-cycle MLT
+	parameter                     PIPE   =  0,
 
 	// two-parameter arithmetic operations
 	parameter   ADD   = 0,
@@ -1817,6 +1830,9 @@ module ula
 	input  signed [NUBITS-1:0] in1, in2,
 	output signed [NUBITS-1:0] out,
 	output        [NUBITS-1:0] out_fast,               // out without the normalised operations (JIZ)
+	output                     fj_ok, fj_nz,           // #PIPE 1 and up: a load or a compare, and its zero test
+	output                     fi_ok,                  // #PIPE 1 and up: a load or an add, and the read index it gives
+	output        [NUBITS-1:0] fi_idx,
 	input                      clk,                    // the dividers' register cuts
 	input                      inc                     // INC in execution: the adder takes 1 for in2 (only with INC)
 );
@@ -1863,8 +1879,10 @@ generate if ((F_ADD | F_SU1 | F_SU2) != 0) begin : op_fadd ula_fadd #(NBMANT,NBE
 // MLT ------------------------------------------------------------------------
 
 wire signed [NUBITS-1:0] mlt;
+wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the product of the cycle after an MLT (#PIPE 2)
+localparam               MLT2 = (PIPE >= 2) && (MLT != 0);
 
-generate if ((MLT) != 0) begin : op_mlt ula_mlt #(NUBITS) my_mlt(in1, in2, mlt); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; end endgenerate
+generate if ((MLT) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2) my_mlt(in1, in2, mlt, clk); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; end endgenerate
 
 // F_MLT ----------------------------------------------------------------------
 
@@ -2237,7 +2255,7 @@ generate if ((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV) != 0) begin :
 
 // main mux -------------------------------------------------------------------
 
-ula_mux #(.NUBITS(NUBITS),
+ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2),
           .ADD(ADD), .F_ADD(F_ADD), .MLT(MLT), .F_MLT(F_MLT), .DIV(DIV), .F_DIV(F_DIV), .MOD(MOD),
           .SGN(SGN), .F_SGN(F_SGN), .NEG(NEG), .NEG_M(NEG_M), .F_NEG(F_NEG), .F_NEG_M(F_NEG_M),
           .ABS(ABS), .ABS_M(ABS_M), .F_ABS(F_ABS), .F_ABS_M(F_ABS_M), .PST(PST), .PST_M(PST_M), .F_PST(F_PST), .F_PST_M(F_PST_M),
@@ -2274,7 +2292,37 @@ ula_mux #(.NUBITS(NUBITS),
                            .srs(srs),
                            .smx(smx),
                            .fscl(fscl),.xpo(xpo),.xpom(xpom),.frot(frot),
-                           .out(out),.out_fast(out_fast));
+                           .out(mux_out),.out_fast(mux_fast));
+
+// #PIPE 2 (#237): the cycle after an MLT gives its product, whatever
+// instruction is in it; asmcomp fills that slot or puts a NOP there (asm_mltslot)
+generate if (MLT2) begin : mlt_slot
+	reg mlt_d;
+	always @ (posedge clk) mlt_d <= (op == 6'd4);
+	assign out      = (mlt_d) ? mlt : mux_out;
+	assign out_fast = (mlt_d) ? mlt : mux_fast;
+end else begin : mlt_slot
+	assign out      = mux_out;
+	assign out_fast = mux_fast;
+end endgenerate
+
+// #PIPE 1 and up (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
+// with no slot. A load (op 1: LOD, P_LOD, LDI, ILI, SET_P, POP) gives in1, a
+// compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
+// producer, the registered acc (core.v), after a NOP asmcomp puts there
+generate if (PIPE >= 1) begin : short_test
+	assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))
+	              | (((GRE) != 0) & (op == 6'd40)) | (((F_GRE) != 0) & (op == 6'd41)) | (((EQU)   != 0) & (op == 6'd42));
+	assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]
+	              : (op == 6'd40) ? gre[0] : (op == 6'd41) ? fgre[0] : equ[0];
+	assign fi_ok  = (op == 6'd1) | (((ADD) != 0) & (op == 6'd2));
+	assign fi_idx = (op == 6'd1) ? in1 : add;
+end else begin : short_test
+	assign fj_ok  = 1'b0;
+	assign fj_nz  = 1'b0;
+	assign fi_ok  = 1'b0;
+	assign fi_idx = {NUBITS{1'b0}};
+end endgenerate
 
 // ----------------------------------------------------------------------------
 // flags (simulation) ---------------------------------------------------------

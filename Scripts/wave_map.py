@@ -43,7 +43,9 @@ from tables the compilers write beside it, and asmcomp completes them.
                 do, if, else or switch, or within one statement;
      together   in straight-line code a statement's instructions are not
                 split by another statement's, with the same exceptions;
-                a SET or PSH in a division's first slot (asm_divslot, #113)
+                a SET or PSH in a division's first slot (asm_divslot, #113),
+                or a SET, SET_V, PSH or OUT in the slot after an MLT at
+                #PIPE 2 (asm_mltslot, #237),
                 belongs to the statement before the division, and is held
                 to these two rules against that one, and the division's
                 statement goes on after it;
@@ -96,6 +98,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONT = tuple(",(+-*/&|=<>")                      # a line ending so continues
 DIV_START = ("DIV", "S_DIV", "MOD", "S_MOD", "F_DIV", "SF_DIV")   # read STG-1 words later
+MLT_START = ("MLT", "S_MLT", "MLT_V")                             # at #PIPE 2, the product a word later
 HEAD = re.compile(r"\b(while|for|do|if|else|switch)\b")
 JUMP_FAMILY = [("__Lwh", "while|for|do"), ("__Lif", "if|else"), ("__Lpow", "pow"),
                ("__Lflr", "floor"), ("__Lcel", "ceil"),
@@ -289,7 +292,7 @@ class Program:
                 if mn in io and not re.search(r"\b\w+\s*\(", st):
                     bad.append(("io", a, f"line {s} calls nothing"))
                 back_ok = HEAD.search(self.code.get(s, ""))
-                slot = div is not None and mn in ("SET", "PSH")
+                slot = div is not None and mn in (("SET", "PSH", "SET_V", "OUT") if div[2] else ("SET", "PSH"))
                 if slot:                              # held to the statement before the division
                     prev = div[0]
                 if prev is not None and prev > 0 and s < prev and not back_ok and self.start(prev) > s:
@@ -305,7 +308,7 @@ class Program:
             if s > 0 and slot:                        # the division's statement goes on
                 prev, div = div[1], None
             else:
-                div = (prev, s) if mn in DIV_START and s > 0 else None
+                div = (prev, s, mn in MLT_START) if (mn in DIV_START or mn in MLT_START) and s > 0 else None
                 prev = s
             seen.add(s)
             if mn in ("JMP", "JIZ", "JNZ", "RET", "CAL"):
@@ -545,7 +548,11 @@ def check_vcd(prog, path):
                 if port in outsig and sig in val:
                     x = val[sig] if mirror[sig][1] else signed(val[sig], n)
                     pending.append((t + period, port, sig, x, trunc, a))
-            for item in [x for x in pending if x[0] < now]:
+            # at the end of the file (now is infinite) an output due after the
+            # last time recorded is not on the waveform: the simulation
+            # stopped before the port put it out
+            end = t if now == float("inf") else now
+            for item in [x for x in pending if x[0] < now and x[0] <= end]:
                 pending.remove(item)
                 due, port, sig, x, trunc, at = item
                 got = val.get(outsig[port])

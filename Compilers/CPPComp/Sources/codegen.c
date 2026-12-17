@@ -4088,6 +4088,7 @@ static void emit_header(unit *u)
     emit("#NBEXPO %d", expo);
     emit("#NUGAIN %d", u->nugain >= 0 ? u->nugain : CFG_NUGAIN);
     emit("#FROUND 2");   // C++ always gets the most precise float datapath (round to nearest even)
+    if (u->pipe >= 0) emit("#PIPE %d", u->pipe);   // only when a pragma asks: the pipeline level (#237)
 }
 
 // ---- constant data in the data memory (#arrayd) -----------------------------

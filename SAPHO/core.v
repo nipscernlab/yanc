@@ -636,6 +636,7 @@ module core
 	parameter  signed [NUBITS-1:0] NUGAIN = 128, // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
 	parameter  FFTSIZ =  3,              // ILI size for bit reversal
 	parameter  FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
+	parameter  PIPE   =  0,              // Pipeline level (#PIPE, #237): 0 today's core, 1 short jump test and read index, 2 and a two-cycle MLT
 
 	// links to partner processors (docs/design/toma-and-cade-links.md): link k is
 	// built only where its bit is set; the opcode parameters TOM/CAD say
@@ -1192,6 +1193,9 @@ endgenerate
 
 wire signed [NUBITS-1:0] ula_out;
 wire        [NUBITS-1:0] ula_fast;   // ula_out without the normalised operations
+wire                     fj_ok, fj_nz;      // #PIPE 1 and up: a load or a compare in execution, and its zero test
+wire                     fi_ok;             // #PIPE 1 and up: a load or an add in execution, and the read index it gives
+wire        [NUBITS-1:0] fi_idx;
 
 // INC k (#203) runs as an ADD whose second operand is 1: the ALU's adder takes
 // 1 instead of the accumulator the cycle INC executes, which is the cycle
@@ -1209,6 +1213,7 @@ ula #(.NUBITS (NUBITS ),
       .NBEXPO (NBEXPO ),
       .NUGAIN (NUGAIN ),
       .FROUND (FROUND ),
+      .PIPE   (PIPE   ),
         .ADD  (  ADD   |  S_ADD  |  INC  |  P_INC),
 	  .F_ADD  (F_ADD   | SF_ADD  ),
         .MLT  (  MLT   |  S_MLT  ),
@@ -1259,7 +1264,7 @@ ula #(.NUBITS (NUBITS ),
 	  .F_SCL  (F_SCL   | SF_SCL  ),
 	  .XPO    (XPO              ),
 	  .XPO_M  (XPO_M            ),
-	  .INC    (INC     | P_INC  )) ula (id_ula_op, ula_data_in1, ula_data_in2, ula_out, ula_fast, clk, ex_inc);
+	  .INC    (INC     | P_INC  )) ula (id_ula_op, ula_data_in1, ula_data_in2, ula_out, ula_fast, fj_ok, fj_nz, fi_ok, fi_idx, clk, ex_inc);
 
 assign sp_in = ula_out;
 
@@ -1296,7 +1301,26 @@ assign uic_acc = racc;
 // It reads the ALU before the float normaliser (ula_fast): the normaliser is
 // the longest path, and asmcomp puts a NOP between a normalised operation and
 // a JIZ or JNZ right after it (asm_normnop), so the word tested is never one of them.
-assign  if_acc = |ula_fast;
+//
+// #PIPE 1 and up (#237): the test comes from a short signal of the
+// instruction in execution when it is a load (the OR of its operand) or a
+// compare (its bit), and from the registered acc otherwise; asmcomp puts a
+// NOP before a JIZ/JNZ after any other producer (asm_normnop), so the acc
+// was written two instructions before and racc holds it.
+generate if (PIPE >= 1) begin : jz_test
+	assign if_acc = (fj_ok) ? fj_nz : |racc;
+end else begin : jz_test
+	assign if_acc = |ula_fast;
+end endgenerate
+
+// the read index of LDI/ILI: at #PIPE 1 and up a load's operand or the adder,
+// or the registered acc (the same NOP rule)
+wire [NUBITS-1:0] ldi_idx;
+generate if (PIPE >= 1) begin : ld_index
+	assign ldi_idx = (fi_ok) ? fi_idx : racc;
+end else begin : ld_index
+	assign ldi_idx = ula_fast;
+end endgenerate
 
 // Indirect Addressing --------------------------------------------------------
 
@@ -1308,7 +1332,7 @@ generate
 		           .MDATAW(MDATAW),
 		           .FFTSIZ(FFTSIZ),
 		           .ILI(ILI),.ISI(ISI)) ac(id_sti, id_ldi, id_fft, id_wr,
-		                                   ula_out, ula_fast,
+		                                   ula_out, ldi_idx,
 		                                   if_operand[MDATAW-1:0], sp_data[MDATAW-1:0],
 		                                   dec_wr, mem_addr_rd, dec_addr_wr, mem_data_wr);
 	end else begin : mem_access

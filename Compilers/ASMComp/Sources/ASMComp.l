@@ -42,6 +42,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
 "#NUGAIN"  eval_direct( 9);                         // division constant for the norm() function
 "#FFTSIZ"  eval_direct(10);                         // FFT size (bits)
 "#FROUND"  eval_direct(25);                         // float rounding level (0, 1 or 2)
+"#PIPE"    eval_direct(42);                         // pipeline level (0, 1 or 2, #237)
 
 "#array"   eval_direct(11);                         // regular array
 "#arrays"  eval_direct(14);                         // array with initialization file
@@ -296,6 +297,10 @@ int main(int argc, char *argv[])
   // before the normaliser; Compilers/common/asm_share.h); the source-line map
   // and the instruction count of the compilers follow
   char pc_path[2048]; snprintf(pc_path, sizeof(pc_path), "%s/pc_%s_mem.txt", a.temp_dir, a.name);
+  // at #PIPE 2 the slot after an MLT, before the rule above (#237)
+  int jm = asm_mltslot(a.input, pc_path);
+  if (jm < 0) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
+  if (jm > 0) add_num_ins(a.temp_dir, jm);
   int jn = asm_normnop(a.input, pc_path);
   if (jn < 0) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
   if (jn > 0) add_num_ins(a.temp_dir, jn);

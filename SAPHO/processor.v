@@ -152,6 +152,7 @@ module processor
 	parameter signed [NUBITS-1:0] NUGAIN = 128, // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
 	parameter FFTSIZ =  3,              // ILI size for bit reversal
 	parameter FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
+	parameter PIPE   =  0,              // Pipeline level (#PIPE, #237): 0 today's core, 1 short jump test and read index, 2 and a two-cycle MLT
 
 	// -------------------------------------------------------------------------
 	// Resource-allocation parameters ------------------------------------------
@@ -372,6 +373,7 @@ core #(.NBOPCO ( NBOPCO ),
        .NUGAIN ( NUGAIN ),
        .FFTSIZ ( FFTSIZ ),
        .FROUND ( FROUND ),
+       .PIPE   ( PIPE   ),
        .NLINK  ( NLINK  ),
        .TOMS   ( TOMS   ),
        .CADS   ( CADS   ),
