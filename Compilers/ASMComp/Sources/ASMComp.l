@@ -185,6 +185,10 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "REM"   eval_opcode(112, 0, yytext,    "REM"  ); // acc = the remainder of the MOD / S_MOD four words before (#113)
  "F_QUO"   eval_opcode(113, 0, yytext,  "F_QUO"  ); // acc = the quotient of the F_DIV / SF_DIV three words before (four with DIV/MOD in the program)
 
+   /* the high word of a product (#241) */
+   "MLH"   eval_opcode(114,18, yytext,    "MLH"  ); // acc = the high word of the signed product of acc and memory
+ "S_MLH"   eval_opcode(115, 0, yytext,  "S_MLH"  ); // MLH with stack
+
    /* special instructions */
 
    "NOP"   eval_opcode(  0, 0, yytext,    ""     ); // no operation

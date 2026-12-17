@@ -50,6 +50,7 @@ cmm_arr_stat      | the values worked out in its header
 cmm_pipe1         | the values worked out in its header
 cmm_pipe2         | the values worked out in its header
 cmm_pipe4         | the values worked out in its header
+cmm_mulh          | the values in its header, worked out in Python apart from YANC
 cmm_int_reassoc   | the values worked out in its header
 sapho_min         | the value worked out in its header
 cmm_unread        | the values worked out in its header

@@ -122,6 +122,7 @@ COMEN  "//"[^\n]*
 "pset"        return PST;
 "abs"         return ABS;
 "sign"        return SGN;
+"mulh"        return MULH;
 "copy"        return COPY;
 
 "sqrt"        return SQRT;

@@ -31,7 +31,7 @@ Info: ULA resource -> < operator for int
 Info: ULA resource -> float-point adder
 Info: ULA resource -> float-point divider (not recomended for high frequency opperation)
 Info: stack depths from the program: SDEPTH 1, NDSTAC 3
-Info: using 24% of the Assembly Instruction Set
+Info: using 23% of the Assembly Instruction Set
 Info: using 19% of the ULA operations
 Heads up: output port 1 isn't being used. Burning hardware for nothing!
 Processor proc_rls

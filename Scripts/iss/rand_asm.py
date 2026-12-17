@@ -190,7 +190,7 @@ class Gen:
     # Each returns True when it wrote one instruction (the division slots
     # take only these), or False when it could not with the state as it is.
 
-    INT2 = ['ADD', 'MLT', 'SGN', 'AND', 'ORR', 'XOR', 'LAN', 'LOR', 'LES', 'GRE', 'EQU', 'SHL', 'SHR', 'SRS']
+    INT2 = ['ADD', 'MLT', 'MLH', 'SGN', 'AND', 'ORR', 'XOR', 'LAN', 'LOR', 'LES', 'GRE', 'EQU', 'SHL', 'SHR', 'SRS']
     FLT2 = ['F_ADD', 'F_SU1', 'F_SU2', 'F_MLT', 'F_SGN']
     FCMP = ['F_LES', 'F_GRE']
     INT1 = ['NEG', 'ABS', 'PST', 'NRM', 'INV', 'LIN']
@@ -359,7 +359,7 @@ class Gen:
             else:
                 self.ensure(t)
                 self.stk.pop()
-                if t == 'i': self.emit('S_' + self.r.choice(['ADD', 'MLT', 'AND', 'XOR', 'LES', 'EQU']))
+                if t == 'i': self.emit('S_' + self.r.choice(['ADD', 'MLT', 'MLH', 'AND', 'XOR', 'LES', 'EQU']))
                 else:        self.emit(self.r.choice(['SF_ADD', 'SF_SU1', 'SF_SU2', 'SF_MLT']))
                 self.acc = t
 

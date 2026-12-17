@@ -247,6 +247,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: primeiro seleciona qual informação desse número complexo você quer!\n", \
       "Error on line %d: first pick which info you want from this complex number!\n")
 
+#define MSG_ERR_MULH_TYPE \
+    M("Erro na linha %d: mulh(.,.) multiplica dois int; converta antes um float.\n", \
+      "Error on line %d: mulh(.,.) multiplies two ints; convert a float first.\n")
+
 #define MSG_ERR_SIGN_COMPLEX \
     M("Erro na linha %d: não faz sentido o uso de sign(.,.) com números complexos!\n", \
       "Error on line %d: using sign(.,.) with complex numbers makes zero sense!\n")

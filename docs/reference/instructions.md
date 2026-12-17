@@ -250,3 +250,10 @@ an unknown word of the array named, `addr` its address only).
 | `QUO` | 111 | none | w | - | - | a = the quotient of the DIV four words before |
 | `REM` | 112 | none | w | - | - | a = the remainder of the MOD four words before |
 | `F_QUO` | 113 | none | w | - | - | a = the quotient of the F_DIV three words before (four in a program with DIV or MOD) |
+
+## Wide product
+
+| mnemonic | opcode | operand | a | stack | x | computes |
+|---|---|---|---|---|---|---|
+| `MLH` | 114 | data | rw | - | r | acc = the high word of the signed product of acc and memory, as wide as the two together (#241) |
+| `S_MLH` | 115 | none | rw | pop | - | MLH with stack |

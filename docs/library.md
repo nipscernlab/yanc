@@ -34,11 +34,20 @@ call (`log` 6, `exp` 1), with the same results.
 | `abs(x)` | as `x` | the absolute value (for a `comp`, its modulus, a `float`) | 1 instruction |
 | `pset(x)` | as `x` | `x`, or 0 when `x` is negative | 1 instruction |
 | `sign(x, y)` | as `y` | `y` with the sign of `x` | 2 instructions |
+| `mulh(x, y)` | `int` | the high word of the signed product `x * y`; `int` only | 1 or 2 instructions |
 | `norm(x)` | `int` | `x / #NUGAIN` as a shift, no divider; `int` only | 1 instruction |
 | `copy(x, v)` | | copies the bits of `x` into the variable `v`, with no conversion | a few instructions |
 
 `copy` is how a program looks at a float's bits as an int or builds a float
 from bits (see [Floating point](floating-point.md)).
+
+`mulh` gives the part of a product that `*` drops. The product of two
+`int`s of `#NUBITS` bits has twice as many; `x * y` is its low word and
+`mulh(x, y)` its high word, so the two together hold it exactly: a sum of
+products of 20-bit samples, say, kept without losing the top bits. It uses
+the multiplier `*` uses (`MLH`, `S_MLH`, #241); a program without `mulh`
+builds no more of it than before. With `#PIPE` option 2 it has a slot as
+`*` does.
 
 ## Mathematical functions
 

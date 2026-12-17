@@ -37,9 +37,10 @@ lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'xpo'*"
 // #PIPE (#237, #240), linted at 0 and 7 (Scripts/hw/lint.sh): the short
 // jump test and read index are used only with option 1 and the
 // multiplier's clock only with option 2; with option 1 the jump and the
-// read index no longer take ula_fast, and the product (option 2) and the
-// normaliser's result (option 4) join the ALU output after the mux, not
-// through it; mux_norm marks the normaliser's slot, only with option 4
+// read index no longer take ula_fast, and the product (option 2: both its
+// words, MLT and MLH) and the normaliser's result (option 4) join the ALU
+// output after the mux, not through it; mux_norm marks the normaliser's
+// slot, only with option 4
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fj_ok'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fj_nz'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_ok'*"
@@ -47,6 +48,7 @@ lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_idx'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'clk'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'ula_fast'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlt'*"
+lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlh'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'smx'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'mux_norm'*"
 // the top asmcomp writes declares every link and the addresses of the I/O

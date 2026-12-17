@@ -315,8 +315,9 @@ go to an output port as such: write `real(z)` and `imag(z)`.
 
 The functions that cost little map almost one to one onto instructions:
 `abs(x)`, `pset(x)` (0 if negative), `sign(x, y)` (`y` with the sign of
-`x`), `norm(x)` (`x` divided by `#NUGAIN`, a power of two, without a
-divider) and `copy(x, y)` (copies the bits of `x` into the variable `y`
+`x`), `mulh(x, y)` (the high word of the product `x * y`, which is twice
+as wide as an `int`), `norm(x)` (`x` divided by `#NUGAIN`, a power of
+two, without a divider) and `copy(x, y)` (copies the bits of `x` into the variable `y`
 with no conversion). The mathematical ones become routines of many
 instructions: `sqrt`, `exp`, `log`, `pow`, `sin`, `cos`, `tan`, `atan`,
 `sinh`, `cosh`, `tanh`, `floor`, `ceil`, `round`. See

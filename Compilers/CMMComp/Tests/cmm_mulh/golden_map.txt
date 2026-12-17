@@ -1,0 +1,105 @@
+## messages
+Info: 54 assembly instructions generated
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 54 instructions and 17 variables were found
+Info: ULA resource -> integer negative operation
+Info: ULA resource -> integer multiplier
+Info: adding data output handling
+Info: ULA resource -> integer adder
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 7% of the Assembly Instruction Set
+Info: using 8% of the ULA operations
+Processor cmm_mulh
+  word          32 bits
+  float         no
+  multiplier    int; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      54 instructions, 17 data words
+Sweet: the processor is good to go.
+## variables
+main a 1
+main b 1
+main c 1
+main d 1
+main x 1
+main y 1
+main e 1
+main f 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 23: int a = 123456789;
+1 LOD 123456789
+2 SET main_a
+// 24: int b = 987654321;
+3 LOD 987654321
+4 SET main_b
+// 25: int c = -5;
+5 NEG_M 5
+6 SET main_c
+// 26: int d = 7;
+7 LOD 7
+8 SET main_d
+// 27: int x = 1000000;
+9 LOD 1000000
+10 SET main_x
+// 28: int y = 1000000;
+11 SET main_y
+// 29: int e = -2000000000;
+12 NEG_M 2000000000
+13 SET main_e
+// 30: int f = 2000000000;
+14 LOD 2000000000
+15 SET main_f
+// 31: out(0, mulh(a, b));
+16 LOD main_b
+17 MLH main_a
+18 OUT 0
+// 32: out(0, mulh(c, d));
+19 LOD main_d
+20 MLH main_c
+21 OUT 0
+// 33: out(0, mulh(x, y));
+22 LOD main_y
+23 MLH main_x
+24 OUT 0
+// 34: out(0, x * y);
+25 LOD main_x
+26 MLT main_y
+27 OUT 0
+// 35: out(0, mulh(a + 1, b * 2));
+28 LOD main_a
+29 ADD 1
+30 P_LOD main_b
+31 MLT 2
+32 S_MLH
+33 OUT 0
+// 36: out(0, mulh(a, 3));
+34 LOD 3
+35 MLH main_a
+36 OUT 0
+// 37: out(0, mulh(e, f));
+37 LOD main_f
+38 MLH main_e
+39 OUT 0
+// 38: out(0, mulh(e, e));
+40 LOD main_e
+41 MLH main_e
+42 OUT 0
+// 39: out(0, mulh(d, a));
+43 LOD main_a
+44 MLH main_d
+45 OUT 0
+// 40: out(0, mulh(0 - a, b));
+46 NEG_M main_a
+47 MLH main_b
+48 OUT 0
+// 41: out(0, mulh(a, b + 1));
+49 LOD main_b
+50 ADD 1
+51 MLH main_a
+52 OUT 0
+// -3: END
+53 JMP fim

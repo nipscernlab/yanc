@@ -437,7 +437,7 @@ enum {
     PF_ABS_M, F_PST, F_PST_M, PF_PST_M, F_ROT, XPO, XPO_M, I2F, I2F_M, P_I2F_M, F2I, F2I_M,
     P_F2I_M, AND, S_AND, ORR, S_ORR, XOR, S_XOR, LAN, S_LAN, LOR, S_LOR, LES, S_LES, GRE, S_GRE,
     EQU, S_EQU, F_LES, SF_LES, F_GRE, SF_GRE, SHL, S_SHL, SHR, S_SHR, SRS, S_SRS, INC, P_INC,
-    QUO, REM, F_QUO, NOPCODES
+    QUO, REM, F_QUO, MLH, S_MLH, NOPCODES
 };
 
 /* a two-operand operation: a is the memory word or the stack's top (in1),
@@ -447,6 +447,7 @@ static u32 binop(int op, u32 a, u32 b)
     switch (op) {
     case ADD: case S_ADD: return wd(sx(a) + sx(b));
     case MLT: case S_MLT: return wd((i64)((u64)sx(a) * (u64)sx(b)));
+    case MLH: case S_MLH: return wd((sx(a) * sx(b)) >> NU);     /* the high word of the 2*NUBITS-bit product (#241); NU <= 32 */
     case SGN: case S_SGN: return (sx(a) < 0) ? wd(-sx(iabs(b))) : iabs(b);
     case F_ADD: case SF_ADD: return ref_fadd(a, b);
     case F_SU1: case SF_SU1: return ref_fadd(neg_f(a), b);    /* acc - in1 */
@@ -773,12 +774,12 @@ int main(int argc, char **argv)
             break;
         case ADD: case MLT: case SGN: case F_ADD: case F_SU1: case F_SU2: case F_MLT: case F_SGN:
         case F_SCL: case AND: case ORR: case XOR: case LAN: case LOR: case LES: case GRE: case EQU:
-        case F_LES: case F_GRE: case SHL: case SHR: case SRS:
+        case F_LES: case F_GRE: case SHL: case SHR: case SRS: case MLH:
             acc = binop(op, rd(x), acc); break;
         case S_ADD: case S_MLT: case S_SGN: case SF_ADD: case SF_SU1: case SF_SU2: case SF_MLT:
         case SF_SGN: case SF_SCL: case S_AND: case S_ORR: case S_XOR: case S_LAN: case S_LOR:
         case S_LES: case S_GRE: case S_EQU: case SF_LES: case SF_GRE: case S_SHL: case S_SHR:
-        case S_SRS:
+        case S_SRS: case S_MLH:
             a = dpop(); acc = binop(op, a, acc); break;
         case NEG: case ABS: case PST: case NRM: case INV: case LIN: case F_NEG: case F_ABS:
         case F_PST: case F_ROT: case XPO: case I2F: case F2I:
@@ -802,7 +803,7 @@ int main(int argc, char **argv)
                      || op == SF_SU1 || op == SF_SU2 || op == F_MLT || op == SF_MLT || op == F_QUO
                      || op == I2F || op == I2F_M || op == P_I2F_M || op == F_INN || op == PF_INN);
             if (mlt_pend) { acc = mlt_val; mlt_pend = 0; }
-            if (((PIPE & 2) && (op == MLT || op == S_MLT)) || nslot) { mlt_val = acc; acc = acc0; mlt_pend = 1; }
+            if (((PIPE & 2) && (op == MLT || op == S_MLT || op == MLH || op == S_MLH)) || nslot) { mlt_val = acc; acc = acc0; mlt_pend = 1; }
         }
 
         /* the links: my side, as core.v builds it, then the partner, both

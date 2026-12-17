@@ -12,7 +12,7 @@ Info: ULA resource -> float to int converter
 Info: ULA resource -> integer adder
 Info: ULA resource -> float-point adder
 Info: stack depths from the program: SDEPTH 1, NDSTAC 3
-Info: using 8% of the Assembly Instruction Set
+Info: using 7% of the Assembly Instruction Set
 Info: using 8% of the ULA operations
 Processor func_combos
   word          16 bits

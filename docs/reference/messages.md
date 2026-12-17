@@ -57,6 +57,7 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: link <n> was already used <name> \_sync. A link has one hardware: either the partner is on the same clock (toma\_sync/cade\_sync/fcade\_sync in every use) or it is not (toma/cade/fcade in every use).
 - Error on line <n>: cade() brings one word, and '<name>' is complex (two words). Take the real and the imaginary parts separately.
 - Error on line <n>: first pick which info you want from this complex number!
+- Error on line <n>: mulh(.,.) multiplies two ints; convert a float first.
 - Error on line <n>: using sign(.,.) with complex numbers makes zero sense!
 - Error on line <n>: using the 'pset(.)' function with complex numbers makes zero sense!
 - Error on line <n>: nope! norm(.) is integer-only!

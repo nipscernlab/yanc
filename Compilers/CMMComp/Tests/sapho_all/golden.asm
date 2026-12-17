@@ -137,6 +137,11 @@ SET main_t
 ADD s
 SET s
 LOD main_y
+MLH main_z
+SET main_t
+ADD s
+SET s
+LOD main_y
 LES main_x
 JIZ __Lif3else
 INC s
@@ -260,6 +265,14 @@ ADD 1
 P_LOD main_z
 ADD -1
 S_SGN
+SET main_t
+ADD s
+SET s
+LOD main_z
+ADD -1
+P_LOD main_y
+ADD 2
+S_MLH
 SET main_t
 ADD s
 SET s

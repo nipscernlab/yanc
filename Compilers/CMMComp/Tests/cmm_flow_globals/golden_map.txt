@@ -14,7 +14,7 @@ Info: adding data output handling
 Info: ULA resource -> < operator for int
 Info: ULA resource -> integer adder
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 8% of the Assembly Instruction Set
+Info: using 7% of the Assembly Instruction Set
 Info: using 5% of the ULA operations
 Processor cmm_flow_globals
   word          32 bits

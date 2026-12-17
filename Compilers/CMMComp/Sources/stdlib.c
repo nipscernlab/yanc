@@ -199,6 +199,30 @@ void builtin_fout(int id, expr e) {out_port(id, e, 1);}
 // special functions that save code -------------------------------------------
 // ----------------------------------------------------------------------------
 
+// the high word of the signed product of two ints (MLH, #241): the product is
+// 2*NUBITS bits wide and * gives its low word. It is commutative, so a
+// argument in the acc takes MLH of the one in memory; two computed arguments
+// (the first on the stack, the second in the acc) take S_MLH
+expr builtin_mulh(expr e1, expr e2)
+{
+    if ((e1.type != TY_INT) || (e2.type != TY_INT)) fatal(MSG_ERR_MULH_TYPE, pctx.line_num+1);
+
+    if (e1.id != 0) v_table[e1.id].used = 1;
+    if (e2.id != 0) v_table[e2.id].used = 1;
+
+    if ((e1.id != 0) && (e2.id != 0))                          // both in memory
+    {
+        add_instr("%s %s\n", (acc_live == 0) ? "LOD" : "P_LOD", v_table[e2.id].name);
+        add_instr("MLH %s\n", v_table[e1.id].name);
+    }
+    else if (e1.id != 0) add_instr("MLH %s\n", v_table[e1.id].name);   // the second in the acc
+    else if (e2.id != 0) add_instr("MLH %s\n", v_table[e2.id].name);   // the first in the acc
+    else                 add_instr("S_MLH\n");                         // the first on the stack, the second in the acc
+
+    acc_live = 1;
+    return expr_make(TY_INT, 0);
+}
+
 // takes the sign of the first argument and applies it to the second
 expr builtin_sign(expr e1, expr e2)
 {

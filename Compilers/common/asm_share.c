@@ -164,6 +164,8 @@ static const as_isa isa[] = {
     {"QUO", "none", "-", "-", "-", "w", "-"},
     {"REM", "none", "-", "-", "-", "w", "-"},
     {"F_QUO", "none", "-", "-", "-", "w", "-"},
+    {"MLH", "data", "r", "-", "-", "rw", "-"},
+    {"S_MLH", "none", "-", "-", "pop", "rw", "-"},
     {"P_LOD_V", "offset", "r", "-", "push", "rw", "-"},
     {"SET_V", "offset", "w", "-", "-", "r", "-"},
     {"ADD_V", "offset", "r", "-", "-", "rw", "-"},
@@ -1132,7 +1134,7 @@ static int short_test(const char *reader, const char *prev)
     return in_list(prev, adds);
 }
 
-static int is_imlt(const char *mn) { return strcmp(mn, "MLT") == 0 || strcmp(mn, "S_MLT") == 0 || strcmp(mn, "MLT_V") == 0; }
+static int is_imlt(const char *mn) { return strcmp(mn, "MLT") == 0 || strcmp(mn, "S_MLT") == 0 || strcmp(mn, "MLT_V") == 0 || strcmp(mn, "MLH") == 0 || strcmp(mn, "S_MLH") == 0; }
 
 // the instructions whose ALU operation goes through the normaliser (ula.v's
 // is_norm: ops 3, 5, 7, 25, 26, 47, 48): with #PIPE option 4 their result comes a
@@ -1227,7 +1229,7 @@ int asm_mltslot(const char *asm_path, const char *pc_path)
             if (pp >= 0 && seq[pp] >= 0) line_mnemonic(lines.s[seq[pp]], qm, sizeof qm);
             // a PSH moved past an instruction that pops or pushes the data
             // stack would change what it pops or the order of the pushes
-            int stack = strcmp(mn, "S_MLT") == 0 || strncmp(mn, "SF_", 3) == 0 || strncmp(mn, "P", 1) == 0;
+            int stack = strncmp(mn, "S_", 2) == 0 || strncmp(mn, "SF_", 3) == 0 || strncmp(mn, "P", 1) == 0;
             int input = strcmp(mn, "F_INN") == 0 || strcmp(mn, "PF_INN") == 0;
             int reader = strcmp(pm, "SET") == 0 || strcmp(pm, "SET_V") == 0
                       || (strcmp(pm, "PSH") == 0 && !stack);
@@ -2002,6 +2004,7 @@ static const char *fuse_mem(const char *mn)
 {
     static const char *const pair[][2] = {
         {"S_ADD", "ADD"}, {"S_MLT", "MLT"}, {"S_AND", "AND"}, {"S_ORR", "ORR"}, {"S_XOR", "XOR"},
+        {"S_MLH", "MLH"},
         {"SF_ADD", "F_ADD"}, {"SF_MLT", "F_MLT"},
     };
     for (size_t k = 0; k < sizeof pair / sizeof pair[0]; k++)

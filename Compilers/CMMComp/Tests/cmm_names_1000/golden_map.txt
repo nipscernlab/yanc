@@ -13,7 +13,7 @@ Info: ULA resource -> float to int converter
 Info: ULA resource -> < operator for float
 Info: adding array handling
 Info: stack depths from the program: SDEPTH 1, NDSTAC 2
-Info: using 16% of the Assembly Instruction Set
+Info: using 15% of the Assembly Instruction Set
 Info: using 13% of the ULA operations
 Processor cmm_names_1000
   word          32 bits

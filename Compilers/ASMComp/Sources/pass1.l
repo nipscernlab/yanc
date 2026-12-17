@@ -199,6 +199,8 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "QUO"   p1_opcode( 0); // acc = the quotient of the DIV / S_DIV four words before (#113)
    "REM"   p1_opcode( 0); // acc = the remainder of the MOD / S_MOD four words before (#113)
  "F_QUO"   p1_opcode( 0); // acc = the quotient of the F_DIV / SF_DIV three words before (#113)
+   "MLH"   p1_opcode(18); // acc = the high word of the signed product of acc and memory (#241)
+ "S_MLH"   p1_opcode( 0); // MLH with stack (#241)
 
    "LOD_V" p1_opcode(22); //   LOD with constant offset
  "P_LOD_V" p1_opcode(22); // P_LOD with constant offset

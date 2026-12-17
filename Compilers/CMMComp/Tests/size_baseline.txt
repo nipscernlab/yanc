@@ -80,6 +80,7 @@ cmm_params 327
 cmm_pipe1 86
 cmm_pipe2 86
 cmm_pipe4 129
+cmm_mulh 54
 cmm_pow    116
 cmm_pplus  243
 cmm_reach  21
@@ -128,9 +129,9 @@ procBlind  454
 procBlindOpt 454
 ProcDTW    217
 ResetCheck 20
-sapho_all  915
-sapho_all_a 918
-sapho_all_b 922
+sapho_all  928
+sapho_all_a 931
+sapho_all_b 935
 sapho_min  4
 Seno       58
 Sqrt       76

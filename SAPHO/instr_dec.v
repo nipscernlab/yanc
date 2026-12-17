@@ -147,7 +147,9 @@ module instr_dec
     parameter P_INC    = 0,
     parameter QUO      = 0,
     parameter REM      = 0,
-    parameter F_QUO    = 0
+    parameter F_QUO    = 0,
+    parameter MLH      = 0,
+    parameter S_MLH    = 0
 )(
     input                   clk, rst,
     input      [NBOPCO-1:0] opcode,
@@ -297,6 +299,9 @@ wire [13:0] d110; generate if ((P_INC   ) != 0) begin : g110 assign d110 = (opco
 wire [13:0] d111; generate if ((QUO     ) != 0) begin : g111 assign d111 = (opcode == 7'd111) ? {6'd6 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g111 assign d111 = 14'd0; end endgenerate
 wire [13:0] d112; generate if ((REM     ) != 0) begin : g112 assign d112 = (opcode == 7'd112) ? {6'd8 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g112 assign d112 = 14'd0; end endgenerate
 wire [13:0] d113; generate if ((F_QUO   ) != 0) begin : g113 assign d113 = (opcode == 7'd113) ? {6'd7 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g113 assign d113 = 14'd0; end endgenerate
+// the high word of a product (#241)
+wire [13:0] d114; generate if ((MLH     ) != 0) begin : g114 assign d114 = (opcode == 7'd114) ? {6'd53, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g114 assign d114 = 14'd0; end endgenerate
+wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
 
 wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d13 | d14 | d15 | d23 | d24 | d25 | d26 | d27 | d28 | d29 | d30 | d31 |
@@ -306,7 +311,8 @@ wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d68 | d69 | d70 | d71 | d72 | d73 | d74 | d75 | d76 | d77 | d78 | d79 |
                   d80 | d81 | d82 | d83 | d84 | d85 | d86 | d87 | d88 | d89 | d90 | d91 |
                   d92 | d93 | d94 | d95 | d96 | d97 | d98 | d99 | d100 | d101 | d102 | d103 |
-                  d104 | d105 | d106 | d107 | d108 | d109 | d110 | d111 | d112 | d113;
+                  d104 | d105 | d106 | d107 | d108 | d109 | d110 | d111 | d112 | d113 |
+                  d114 | d115;
 
 
 // mem_wr and req_in leave the processor as they are (the data memory's write

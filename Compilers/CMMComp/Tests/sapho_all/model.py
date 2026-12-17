@@ -33,6 +33,7 @@ def shr(a, n):  return wrap((a % M) >> n)
 def srs(a, n):  return wrap(a >> n)
 def shl(a, n):  return wrap(a << n)
 def sgn(a, b):  return wrap(b if (a < 0) == (b < 0) else -b)
+def mlh(a, b):  return wrap((a * b) >> NUBITS)   # the high word of the 2*NUBITS-bit product (#241)
 def nrm(a):     return tdiv(a, NUGAIN)
 def pst(a):     return 0 if a < 0 else a
 def inv(a):     return wrap(~a)
@@ -71,7 +72,7 @@ def run(inp):
 
     # int with a memory operand
     for t in (wrap(x + y), wrap(x * y), tdiv(z, y), tmod(z, y), x & y, x | y, x ^ y,
-              lan(x, y), lor(x, w), shl(x, y), shr(z, y), srs(z, y), sgn(y, z)):
+              lan(x, y), lor(x, w), shl(x, y), shr(z, y), srs(z, y), sgn(y, z), mlh(z, y)):
         add(t)
     if x < y: s = wrap(s + 1)
     if x > y: s = wrap(s + 2)
@@ -82,7 +83,7 @@ def run(inp):
               tmod(wrap(z - 1), wrap(y + 1)), a & b, a | b, a ^ b,
               lan(a, wrap(y - 3)), lor(wrap(x - 7), b), shl(a, wrap(y - 1)),
               shr(wrap(z - 1), wrap(y - 1)), srs(wrap(z - 1), wrap(y - 1)),
-              sgn(wrap(y + 1), wrap(z - 1))):
+              sgn(wrap(y + 1), wrap(z - 1)), mlh(wrap(z - 1), wrap(y + 2))):
         add(t)
     if a < b: s = wrap(s + 8)
     if a > b: s = wrap(s + 16)

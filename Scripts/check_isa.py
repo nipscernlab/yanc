@@ -109,7 +109,7 @@ def read_table(path):
 # offset. Re-deriving from the name and comparing catches a typo in the table;
 # it does NOT confirm the convention itself, which only execution can
 # (Scripts/iss/, issue #32).
-BINARY = ('ADD', 'MLT', 'DIV', 'MOD', 'SGN', 'AND', 'ORR', 'XOR', 'LAN', 'LOR',
+BINARY = ('ADD', 'MLT', 'MLH', 'DIV', 'MOD', 'SGN', 'AND', 'ORR', 'XOR', 'LAN', 'LOR',
           'LES', 'GRE', 'EQU', 'SHL', 'SHR', 'SRS', 'SU1', 'SU2', 'SCL')
 UNARY = ('NEG', 'ABS', 'PST', 'NRM', 'I2F', 'F2I', 'INV', 'LIN', 'XPO', 'ROT')
 # the ones the naming convention cannot describe, taken from ASMComp.l's own

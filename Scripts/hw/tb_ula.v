@@ -71,7 +71,7 @@ ula #(.NUBITS(NUBITS), .NBMANT(MAN), .NBEXPO(EXP), .NUGAIN(NUGAIN), .FROUND(FROU
       .NRM(1), .NRM_M(1), .I2F(1), .I2F_M(1), .F2I(1), .F2I_M(1),
       .AND(1), .ORR(1), .XOR(1), .INV(1), .INV_M(1), .LAN(1), .LOR(1), .LIN(1), .LIN_M(1),
       .LES(1), .F_LES(1), .GRE(1), .F_GRE(1), .EQU(1), .SHL(1), .SHR(1), .SRS(1),
-      .F_ROT(1), .F_SU1(ADDS), .F_SU2(ADDS), .F_SCL(1), .XPO(1), .XPO_M(1))
+      .F_ROT(1), .F_SU1(ADDS), .F_SU2(ADDS), .F_SCL(1), .XPO(1), .XPO_M(1), .MLH(1))
     dut (.op(op), .in1(in1), .in2(in2), .out(out), .out_fast(out_fast), .clk(clk));
 
 // ------------------------------------------------------------ random ---
@@ -377,6 +377,13 @@ function [NUBITS-1:0] neg_f; input [NUBITS-1:0] x; neg_f = {~x[MAN+EXP], x[MAN+E
 
 function [NUBITS-1:0] b2w; input b; b2w = {{(NUBITS-1){1'b0}}, b}; endfunction
 
+// the high word of the signed 2*NUBITS-bit product, for MLH
+function [NUBITS-1:0] mlh_ref;
+	input signed [NUBITS-1:0] a, b;
+	reg   signed [2*NUBITS-1:0] p;
+	begin p = a * b; mlh_ref = p[2*NUBITS-1:NUBITS]; end
+endfunction
+
 function [NUBITS-1:0] ref_op;
 	input [5:0] o;
 	input signed [NUBITS-1:0] a, b;           // in1 (memory), in2 (accumulator)
@@ -387,6 +394,7 @@ function [NUBITS-1:0] ref_op;
 			6'd1 : ref_op = a;                                         // LOD
 			6'd2 : ref_op = a + b;                                     // ADD
 			6'd4 : ref_op = a * b;                                     // MLT
+			6'd53: ref_op = mlh_ref(a, b);                             // MLH (#241): the product's high word
 			6'd9 : ref_op = (a < 0) ? -((b < 0) ? -b : b) : ((b < 0) ? -b : b);   // SGN: |in2| with in1's sign
 			6'd10: ref_op = fword(f_sgn(a), b[MAN+EXP-1:MAN], f_man(b));         // F_SGN
 			6'd11: ref_op = -b;                                        // NEG
@@ -460,13 +468,13 @@ function is_round; input [5:0] o; is_round = (o == 3 || o == 5 || o == 7 || o ==
 // the divisions: their result is read STG-1 cycles after the operands
 function is_div; input [5:0] o; is_div = (o == 6 || o == 7 || o == 8); endfunction
 
-// every operation, 0 to 52 (without ADDS, all but the three adds; without
+// every operation, 0 to 53 (without ADDS, all but the three adds; without
 // DIVS, but DIV and MOD)
-localparam NOPS = 53 - ((ADDS != 0) ? 0 : 3) - ((DIVS != 0) ? 0 : 2);
+localparam NOPS = 54 - ((ADDS != 0) ? 0 : 3) - ((DIVS != 0) ? 0 : 2);
 reg [5:0] ops [0:NOPS-1];
 initial begin : list
 	integer j, n; n = 0;
-	for (j = 0; j <= 52; j = j + 1) if ((ADDS != 0 || !(j == 3 || j == 47 || j == 48)) && (DIVS != 0 || !(j == 6 || j == 8))) begin
+	for (j = 0; j <= 53; j = j + 1) if ((ADDS != 0 || !(j == 3 || j == 47 || j == 48)) && (DIVS != 0 || !(j == 6 || j == 8))) begin
 		if (n < NOPS) ops[n] = j;
 		n = n + 1;
 	end

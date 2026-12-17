@@ -95,6 +95,7 @@ void main()
         t = z >> y;      s = s + t;
         t = z >>> y;     s = s + t;
         t = sign(y, z);  s = s + t;
+        t = mulh(z, y);  s = s + t;
         if (x < y) s = s + 1;
         if (x > y) s = s + 2;
         if (x == y) s = s + 4;
@@ -113,6 +114,7 @@ void main()
         t = (z - 1) >> (y - 1);   s = s + t;
         t = (z - 1) >>> (y - 1);  s = s + t;
         t = sign((y + 1), (z - 1));   s = s + t;
+        t = mulh((z - 1), (y + 2));   s = s + t;
         if ((x + 1) < (y + 2)) s = s + 8;
         if ((x + 1) > (y + 2)) s = s + 16;
         if ((x + 1) == (y + 5)) s = s + 32;
