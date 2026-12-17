@@ -66,9 +66,10 @@ writes only what it changes. A C++ program says the same with
     ready yet"). For a processor whose slowest path is the jump or the read
     index.
   - **2**: the integer multiplier takes its operands a cycle early, and the
-    instruction after an `MLT` is a slot: asmcomp moves there the `SET`,
-    `SET_V` or `PSH` right before the `MLT` when that changes nothing, and
-    puts a `NOP` there otherwise. For a processor whose slowest
+    instruction after an `MLT` is a slot: the compiler (asmcomp, for an
+    `.asm` written by hand) moves there the `SET`, `SET_V` or `PSH` right
+    before the `MLT` when that changes nothing, and puts a `NOP` there
+    otherwise. For a processor whose slowest
     path is the integer multiplier.
   - **4**: the float normaliser takes its inputs a cycle early: the
     instruction after one whose result goes through the normaliser
@@ -78,8 +79,8 @@ writes only what it changes. A C++ program says the same with
 
   Each part is built only when the program has the instruction it serves,
   and the results are the same with any options: only the clock, the cycle
-  count and the program's length change. asmcomp says how many slots it
-  filled and how many `NOP`s it added. On the weights computation of F43
+  count and the program's length change. The tools say how many slots they
+  filled and how many `NOP`s they added. On the weights computation of F43
   (integer, Cyclone V), a prototype of option 1 took the clock from about
   67 MHz to 86 to 88 MHz, and the real option 1 adds 5 `NOP`s there. On
   `sapho_all`, whose slowest path goes through the float adder and its

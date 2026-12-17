@@ -2616,5 +2616,6 @@ int asm_passes(const char *asm_path, const char *pc_path, int which,
     if ((n = asm_inc(asm_path, pc_path)) > 0) less += n;                       // after the jumps settle (#203)
     if ((n = asm_divslot(asm_path, pc_path)) > 0) less += n;                   // when nothing moves any more (#113)
     asm_share(asm_path);
+    if ((n = asm_mltslot(asm_path, pc_path)) > 0) less -= n;                   // words added: the slots of #PIPELN options 2 and 4 (#237, #240)
     return less;
 }

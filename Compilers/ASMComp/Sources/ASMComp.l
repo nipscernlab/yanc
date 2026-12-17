@@ -301,23 +301,15 @@ int main(int argc, char *argv[])
    mac_dir = a.macros_dir;                   // Macros folder path
   temp_dir = a.temp_dir;                     // the same folder: the tables of the compilers are read from here
 
-  // a JIZ/JNZ/LDI/ILI right after a float operation gets a NOP (they read the ALU
-  // before the normaliser; Compilers/common/asm_share.h); the source-line map
-  // and the instruction count of the compilers follow
+  // code no path reaches is not in the processor (#175), and with #PIPELN
+  // options 2 and 4 the slot after an MLT or a normalised operation takes the
+  // instruction before it (#237, #240): the compilers do both themselves
+  // (asm_passes), a hand-written .asm, which has no prog_log.txt beside it, has
+  // them done here. The passes work on a copy, so the user's file keeps its
+  // routines and a second run finds the file it found the first time, and a
+  // dropped line becomes an empty one, so a message about a line still points
+  // at the user's line
   char pc_path[2048]; snprintf(pc_path, sizeof(pc_path), "%s/pc_%s_mem.txt", a.temp_dir, a.name);
-  // at #PIPELN 2 the slot after an MLT, before the rule above (#237)
-  int jm = asm_mltslot(a.input, pc_path);
-  if (jm < 0) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
-  if (jm > 0) add_num_ins(a.temp_dir, jm);
-  int jn = asm_normnop(a.input, pc_path);
-  if (jn < 0) fatal(MSG_ERR_CANT_OPEN_FILE, a.input);
-  if (jn > 0) add_num_ins(a.temp_dir, jn);
-
-  // code no path reaches is not in the processor (#175): the compilers drop it
-  // themselves (asm_passes), a hand-written .asm, which has no prog_log.txt
-  // beside it, has it dropped here. The pass works on a copy, so the user's
-  // file keeps its routines, and a dropped line becomes an empty one, so a
-  // message about a line still points at the user's line
   const char *src = a.input;                 // what the passes below read
   char log_path[2048]; snprintf(log_path, sizeof(log_path), "%s/prog_log.txt", a.temp_dir);
   FILE *lf = fopen(log_path, "r");
@@ -328,8 +320,17 @@ int main(int argc, char *argv[])
     if (!copy_file(a.input, work_path)) fatal(MSG_ERR_CANT_OPEN_FILE, work_path);
     atexit(remove_work);
     if (asm_reach(work_path, NULL, 1) < 0) fatal(MSG_ERR_CANT_OPEN_FILE, work_path);
+    if (asm_mltslot(work_path, NULL) < 0) fatal(MSG_ERR_CANT_OPEN_FILE, work_path);
     src = work_path;
   }
+
+  // a JIZ/JNZ/LDI/ILI right after a float operation gets a NOP (they read the ALU
+  // before the normaliser; Compilers/common/asm_share.h); the source-line map
+  // and the instruction count of the compilers follow. A NOP it put there
+  // makes the operand ready, so a second run adds none
+  int jn = asm_normnop(src, pc_path);
+  if (jn < 0) fatal(MSG_ERR_CANT_OPEN_FILE, src);
+  if (jn > 0) add_num_ins(a.temp_dir, jn);
 
   pass1_run(src, a.temp_dir, a.name);        // first pass: app_log.txt (name, labels, sizes)
 

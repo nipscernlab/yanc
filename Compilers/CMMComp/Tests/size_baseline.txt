@@ -78,8 +78,8 @@ cmm_opassign 596
 cmm_order_switch 83
 cmm_params 327
 cmm_pipe1 93
-cmm_pipe2 93
-cmm_pipe4 136
+cmm_pipe2 101
+cmm_pipe4 156
 cmm_mulh 54
 cmm_burst 71
 cmm_pow    116

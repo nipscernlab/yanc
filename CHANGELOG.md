@@ -40,7 +40,8 @@ tags consumed by Aurora.
   `LDI`/`ILI` takes its index from a load or the adder; after any other
   producer asmcomp puts a `NOP` before the reader. Option 2: the integer
   multiplier's operands registered, the product a cycle later, and the slot
-  after an `MLT` filled by the `SET`, `SET_V` or `PSH` before it when safe. Option 4: the float normaliser's inputs registered, and a slot in the
+  after an `MLT` filled by the `SET`, `SET_V` or `PSH` before it when safe.
+  Option 4: the float normaliser's inputs registered, and a slot in the
   same way after each instruction whose result goes through it (`F_ADD`,
   `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`, `I2F`, `F_INN` and their stack and
   array forms). Each part is built only when the program has the instruction
@@ -641,6 +642,15 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **asmcomp no longer pads an `.asm` again each time it assembles it**
+  (#237, #240). It filled the slots of `#PIPELN` options 2 and 4 in the
+  `.asm` it was given, and a second run took those `NOP`s for new slots:
+  on `cmm_pipe2` the first run added 8 `NOP`s, the second 7 more. The
+  compilers now fill the slots last in `asm_passes`, and asmcomp only on its
+  work copy of an `.asm` written by hand, which it no longer rewrites. Found
+  by the review of #242. The slots now count in the compiler's `num_ins`:
+  `cmm_pipe2` 93 to 101 and `cmm_pipe4` 136 to 156 in `size_baseline.txt`,
+  the same program as before.
 - **An `OUT` no longer moves into an `MLT`'s slot** (#237, #240). The `OUT`
   puts out the acc after its own cycle, which in the slot is already the
   product, so a program with an `OUT` right before an `MLT` put out the

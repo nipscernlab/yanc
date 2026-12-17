@@ -143,7 +143,7 @@ operation goes through the normaliser (ops 3, 5, 7, 25, 26, 47, 48: `F_ADD`,
 `F_SU1`, `F_SU2`, `F_MLT`, `F_QUO`, `I2F`, `I2F_M`, `F_INN` and their stack
 and array forms; not `F_ROT`, #159) keeps the acc in its own cycle, and the
 next cycle, a slot, gives its result: the scheme of the multiplier, and the
-same pass of asmcomp fills or pads the slot. A `PSH` never moves past an
+same pass fills or pads the slot. A `PSH` never moves past an
 instruction that pops or pushes the data stack, nothing moves into `F_QUO`'s
 slot (the instruction before it is in its division's window, #113), and
 nothing moves into the
@@ -198,10 +198,15 @@ have the case.
 
 - **The compilers** pass it to the `.asm`; cmmcomp and cppcomp refuse a sum
   past 7.
-- **asmcomp** reads the options from the `.asm` line itself: `asm_mltslot`
-  (options 2 and 4) puts the slots, then `asm_normnop` puts the `NOP` before
-  a reader after a producer with no short test (option 1; without it, it does
-  what it did, the float normaliser's rule). It writes `.PIPELN(n)` into the
+- **The passes** read the options from the `.asm` line itself.
+  `asm_mltslot` (options 2 and 4) puts the slots: the compilers run it last
+  in `asm_passes`, and asmcomp only on its work copy of an `.asm` written by
+  hand, because a second run would take its own `NOP`s for new slots (the
+  review of #242 found asmcomp padding the same `.asm` again on each run).
+  Then asmcomp's `asm_normnop` puts the `NOP` before a reader after a
+  producer with no short test (option 1; without it, it does what it did,
+  the float normaliser's rule); a `NOP` it put there makes the operand
+  ready, so a second run adds none. It writes `.PIPELN(n)` into the
   generated top only when n is not 0, so a program without the directive
   gives the same files as before.
 - **`SAPHO/`**: `PIPELN` goes from `processor` to `core` and `ula`; each option
