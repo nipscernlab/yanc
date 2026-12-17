@@ -1,0 +1,42 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// mulh(x, y), the high word of the signed product (MLH, #241). A product of
+// two 32-bit ints is 64 bits wide; x * y gives its low word, mulh(x, y) its
+// high word. Expected (worked out apart from YANC, in Python):
+//   mulh(123456789, 987654321)                  -> 28389652
+//   mulh(-5, 7): -35, the high word all ones    -> -1
+//   mulh(1000000, 1000000), 10^12               -> 232
+//   1000000 * 1000000, its low word             -> -727379968
+//   mulh(a + 1, b * 2): both computed (S_MLH)   -> 56779306
+//   mulh(a, 3): a constant                      -> 0
+//   mulh(-2000000000, 2000000000)               -> -931322575
+//   mulh(-2000000000, -2000000000)              -> 931322574
+//   mulh(d, a), the first in memory, the second -> 0
+//   mulh(-a, b): the first computed             -> -28389653
+//   mulh(a, b + 1): the second computed         -> 28389653
+
+void main()
+{
+    int a = 123456789;
+    int b = 987654321;
+    int c = -5;
+    int d = 7;
+    int x = 1000000;
+    int y = 1000000;
+    int e = -2000000000;
+    int f = 2000000000;
+    out(0, mulh(a, b));
+    out(0, mulh(c, d));
+    out(0, mulh(x, y));
+    out(0, x * y);
+    out(0, mulh(a + 1, b * 2));
+    out(0, mulh(a, 3));
+    out(0, mulh(e, f));
+    out(0, mulh(e, e));
+    out(0, mulh(d, a));
+    out(0, mulh(0 - a, b));
+    out(0, mulh(a, b + 1));
+}

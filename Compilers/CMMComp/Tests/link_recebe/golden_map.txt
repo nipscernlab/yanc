@@ -11,7 +11,7 @@ Info: ULA resource -> < operator for int
 Info: adding cade (CAD), which takes a value from the partner processor
 Info: adding data output handling
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 8% of the Assembly Instruction Set
+Info: using 7% of the Assembly Instruction Set
 Info: using 8% of the ULA operations
 Processor link_recebe
   word          32 bits

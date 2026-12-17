@@ -124,6 +124,7 @@ typedef enum {
     OP_STD_PST,   // pst(x)          -> clears if negative
     OP_STD_ABS,   // abs(x)          -> |x|
     OP_STD_SIGN,  // sign(x, y)      -> y with sign of x
+    OP_STD_MULH,  // mulh(x, y)      -> the high word of the product x * y (#241)
     OP_STD_NRM,   // norm(x)         -> x / NUGAIN
     OP_STD_SQRT,  // sqrt(x)
     OP_STD_ATAN,  // atan(x)

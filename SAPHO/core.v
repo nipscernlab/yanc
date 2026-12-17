@@ -798,6 +798,10 @@ module core
 	parameter    REM   = 0,
 	parameter  F_QUO   = 0,
 
+	// the high word of a product (#241)
+	parameter    MLH   = 0,
+	parameter  S_MLH   = 0,
+
 	// special operations
 	parameter  F_ROT   = 0,   // nearest power-of-two square-root approximation (with ACC)
 	parameter  F_SU1   = 0,   // floating-point subtraction at input 1
@@ -1122,6 +1126,8 @@ instr_dec #(.NBOPCO  ( NBOPCO ),
 			   .QUO  (   QUO  ),
 			   .REM  (   REM  ),
 			 .F_QUO  ( F_QUO  ),
+			   .MLH  (   MLH  ),
+			 .S_MLH  ( S_MLH  ),
 			 .F_ROT  ( F_ROT  ),
 			 .F_SU1  ( F_SU1  ),
 			 .F_SU2  ( F_SU2  ),
@@ -1217,6 +1223,7 @@ ula #(.NUBITS (NUBITS ),
         .ADD  (  ADD   |  S_ADD  |  INC  |  P_INC),
 	  .F_ADD  (F_ADD   | SF_ADD  ),
         .MLT  (  MLT   |  S_MLT  ),
+        .MLH  (  MLH   |  S_MLH  ),
       .F_MLT  (F_MLT   | SF_MLT  ),
         .DIV  (  DIV   |  S_DIV  ),
       .F_DIV  (F_DIV   | SF_DIV  ),

@@ -99,7 +99,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONT = tuple(",(+-*/&|=<>")                      # a line ending so continues
 DIV_START = ("DIV", "S_DIV", "MOD", "S_MOD", "F_DIV", "SF_DIV")   # read STG-1 words later
-MLT_START = ("MLT", "S_MLT", "MLT_V",                             # at #PIPE 2, the product a word later
+MLT_START = ("MLT", "S_MLT", "MLT_V", "MLH", "S_MLH",              # at #PIPE 2, the product a word later
              "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2",        # at #PIPE 3, a normalised result too
              "SF_SU1", "SF_SU2", "F_MLT", "F_MLT_V", "SF_MLT",      # (asm_share.c's nslot_mn, #240)
              "F_QUO", "I2F", "I2F_M", "P_I2F_M", "F_INN", "PF_INN")

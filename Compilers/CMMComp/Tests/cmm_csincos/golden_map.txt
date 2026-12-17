@@ -19,7 +19,7 @@ Info: ULA resource -> & operator
 Info: ULA resource -> int to float converter
 Info: ULA resource -> float scale by a power of two (2^k)
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 25% of the ULA operations
 Processor cmm_csincos
   word          32 bits

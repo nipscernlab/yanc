@@ -16,7 +16,7 @@ Info: ULA resource -> < operator for int
 Info: ULA resource -> float to int converter
 Info: adding data output handling
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 27% of the ULA operations
 Processor cmm_fround_mean
   word          32 bits

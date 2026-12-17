@@ -18,7 +18,7 @@ Info: ULA resource -> integer multiplier
 Info: ULA resource -> > operator for int
 Info: ULA resource -> < operator for int
 Info: stack depths from the program: SDEPTH 1, NDSTAC 2
-Info: using 16% of the Assembly Instruction Set
+Info: using 15% of the Assembly Instruction Set
 Info: using 19% of the ULA operations
 Processor cmm_pplus
   word          32 bits

@@ -9,6 +9,15 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`mulh(x, y)`, the high word of a product (#241).** The product of two
+  `int`s is twice as wide as an `int`; `x * y` gives its low word and
+  `mulh(x, y)` its high word, so a program keeps a wide product or a sum of
+  them exactly. Two new instructions, `MLH x` and `S_MLH` (opcodes 114 and
+  115, ALU operation 53), take the high word of the multiplier `MLT` uses,
+  which then computes the full product; without them the multiplier is as
+  before. With `#PIPE` option 2 they have the `MLT`'s slot. In the ISS,
+  `tb_ula.v`, the random programs of `iss_diff.sh`, `sapho_all` and its
+  model. New test `cmm_mulh`, its outputs worked out in Python.
 - **`#PIPE n`, a deeper pipeline as options added up (#237, #240).**
   Option 1: a `JIZ`/`JNZ` tests a short signal of the instruction before it
   when that is a load (the OR of its operand) or a compare (its bit), and an

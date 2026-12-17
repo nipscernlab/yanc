@@ -11,7 +11,7 @@ Info: ULA resource -> > operator for int
 Info: ULA resource -> ^ operator
 Info: ULA resource -> integer multiplier
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 9% of the Assembly Instruction Set
+Info: using 8% of the Assembly Instruction Set
 Info: using 11% of the ULA operations
 Processor cmm_dowhile
   word          16 bits

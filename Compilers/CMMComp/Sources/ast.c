@@ -547,6 +547,7 @@ void typecheck_expr(expr_node *n)
                 case OP_STD_FCADE:                               n->type = TY_FLOAT;  break;   // float (x = fcade(k); takes x's type)
                 case OP_STD_PST: case OP_STD_ABS:                n->type = lt; break;
                 case OP_STD_SIGN:                                n->type = rt; break;
+                case OP_STD_MULH:                                n->type = TY_INT;  break;
                 case OP_STD_NRM:                                 n->type = TY_INT;  break;
                 // these accept comp: comp argument -> comp result, real arg -> float
                 case OP_STD_SQRT: case OP_STD_ATAN:
@@ -1274,6 +1275,7 @@ static expr ast_emit_expr_impl(expr_node *n)
                 case OP_STD_PST:  { expr a = ast_emit_expr(n->left); return builtin_pst (a); }
                 case OP_STD_ABS:  { expr a = ast_emit_expr(n->left); return builtin_abs (a); }
                 case OP_STD_SIGN: { expr a = ast_emit_expr(n->left); expr b = ast_emit_expr(n->right); return builtin_sign(a, b); }
+                case OP_STD_MULH: { expr a = ast_emit_expr(n->left); expr b = ast_emit_expr(n->right); return builtin_mulh(a, b); }
                 case OP_STD_NRM:  { expr a = ast_emit_expr(n->left); return builtin_norm(a); }
                 case OP_STD_SQRT: { expr a = ast_emit_expr(n->left); return builtin_sqrt(a); }
                 case OP_STD_ATAN: { expr a = ast_emit_expr(n->left); return builtin_atan(a); }

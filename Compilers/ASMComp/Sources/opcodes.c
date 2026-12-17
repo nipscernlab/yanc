@@ -17,7 +17,7 @@
 // the totals the usage report divides by; Scripts/check_isa.py holds them to
 // the code (rule 9), so adding an opcode or an ALU block without updating them
 // fails the regress instead of printing a wrong percentage
-#define ISA_PARAMS 111  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
+#define ISA_PARAMS 113  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
 #define ULA_BLOCKS  36   // distinct ALU blocks opc_add can instantiate (its MSG_INFO_*; u_count++ lines)
 
 int  u_count = 0;	      // ALU operations counter
@@ -258,10 +258,11 @@ void opc_add(char *mne)
 			}
 		}
 
-		if (strcmp(mne, "MLT") == 0)
+		if (strcmp(mne, "MLT") == 0 || strcmp(mne, "MLH") == 0 || strcmp(mne, "S_MLH") == 0)
 		{
 			// if the integer multiplier circuit isn't there yet, write the info
-			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1))
+			// (MLH, #241, takes the high word of the same multiplier)
+			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1) && (find_opc("MLH") == -1) && (find_opc("S_MLH") == -1))
 			{
 				printf(MSG_INFO_INT_MULT); u_count++;
 			}
@@ -270,7 +271,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "S_MLT") == 0)
 		{
 			// if the integer multiplier circuit isn't there yet, write the info
-			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1))
+			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1) && (find_opc("MLH") == -1) && (find_opc("S_MLH") == -1))
 			{
 				printf(MSG_INFO_INT_MULT); u_count++;
 			}
@@ -1036,7 +1037,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "MLT_V") == 0)
 		{
 			// if the integer multiplier circuit isn't there yet, write the info
-			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1))
+			if ((find_opc("MLT") == -1) && (find_opc("S_MLT") == -1) && (find_opc("MLT_V") == -1) && (find_opc("MLH") == -1) && (find_opc("S_MLH") == -1))
 			{
 				printf(MSG_INFO_INT_MULT); u_count++;
 			}
@@ -1075,9 +1076,11 @@ int opc_norm() {return find_opc("NRM") != -1 || find_opc("NRM_M") != -1 || find_
 
 // whether the program has an opcode with op ("MLT", "DIV", "MOD") in its
 // name, among the float ones (fl 1: F_ and SF_) or the int ones (fl 0): the
-// multiplier and the dividers the processor gets
+// multiplier and the dividers the processor gets; MLH (#241) brings the
+// integer multiplier too
 int opc_unit(const char *op, int fl)
 {
+	if (!fl && strcmp(op, "MLT") == 0 && (find_opc("MLH") != -1 || find_opc("S_MLH") != -1)) return 1;
 	for (int i = 0; i < m_count; i++)
 		if (strstr(m_name[i], op) && (strstr(m_name[i], "F_") != NULL) == fl) return 1;
 	return 0;

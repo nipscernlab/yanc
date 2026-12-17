@@ -45,7 +45,7 @@ Info: ULA resource -> > operator for float
 Info: ULA resource -> < operator for float
 Info: ULA resource -> root-square approximation for float
 Info: stack depths from the program: SDEPTH 3, NDSTAC 2
-Info: using 24% of the Assembly Instruction Set
+Info: using 23% of the Assembly Instruction Set
 Info: using 27% of the ULA operations
 Processor procBlind
   word          32 bits

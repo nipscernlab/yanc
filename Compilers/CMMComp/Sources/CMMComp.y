@@ -105,7 +105,7 @@ void  yyerror(char const *s);
 %token NUIOIN NUIOOU NUGAIN FFTSIZ FROUND ITRADD TOAQUI WAVE PIPE      // directives
 %token INN FIN OUT FOUT                                                // stdlib (I/O)
 %token TOMA CADE FCADE TOMAS CADES FCADES                                    // the links to partner processors (_S: the _sync forms)
-%token NRM PST ABS SGN COPY                                            // stdlib (special functions)
+%token NRM PST ABS SGN MULH COPY                                           // stdlib (special functions)
 %token SQRT ATAN SIN COS TAN EXP LOG POW                               // stdlib (non-linear functions)
 %token COSH SINH TANH                                                  // stdlib (hyperbolic)
 %token FLOOR CEIL ROUND                                                // stdlib (rounding)
@@ -160,7 +160,7 @@ void  yyerror(char const *s);
 // walker emits it after the parse (stmt_emit -> ast_emit_expr).
 %type <eval> func_call
 %type <eval> std_in std_fin std_cade std_fcade
-%type <eval> std_pst std_abs std_sign std_nrm
+%type <eval> std_pst std_abs std_sign std_mulh std_nrm
 %type <eval> std_sqrt std_atan std_sin std_cos std_tan std_exp std_log std_pow
 %type <eval> std_cosh std_sinh std_tanh
 %type <eval> std_floor std_ceil std_round
@@ -347,6 +347,7 @@ std_fin  : FIN  '(' unum ')'                   {$$ = expr_stdlib(OP_STD_FIN, $3,
 std_pst  : PST  '(' exp  ')'                   {$$ = expr_stdlib(OP_STD_PST, 0,  $3,   NULL);}  // clears if negative
 std_abs  : ABS  '(' exp  ')'                   {$$ = expr_stdlib(OP_STD_ABS, 0,  $3,   NULL);}  // |x|
 std_sign : SGN  '(' exp  ',' exp ')'           {$$ = expr_stdlib(OP_STD_SIGN, 0,  $3,   $5  );}  // y with sign of x
+std_mulh : MULH '(' exp  ',' exp ')'           {$$ = expr_stdlib(OP_STD_MULH, 0, $3,   $5  );}  // the high word of x * y (#241)
 std_nrm  : NRM  '(' exp  ')'                   {$$ = expr_stdlib(OP_STD_NRM, 0,  $3,   NULL);}  // x / NUGAIN
 std_copy : COPY '(' exp  ',' ID  ')' ';'       {stmt_append(stmt_copy($3, $5));}                // void: copies x into y
 std_sqrt : SQRT '(' exp  ')'                   {$$ = expr_stdlib(OP_STD_SQRT, 0,  $3,   NULL);}  // sqrt(x)
@@ -489,6 +490,7 @@ exp:       terminal                           {$$ = $1;}
          | std_pst                            {$$ = $1;}
          | std_abs                            {$$ = $1;}
          | std_sign                           {$$ = $1;}
+         | std_mulh                           {$$ = $1;}
          | std_nrm                            {$$ = $1;}
          | std_sqrt                           {$$ = $1;}
          | std_atan                           {$$ = $1;}
