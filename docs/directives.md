@@ -82,10 +82,11 @@ writes only what it changes. A C++ program says the same with
   count and the program's length change. The tools say how many slots they
   filled and how many `NOP`s they added. On the weights computation of F43
   (integer, Cyclone V), a prototype of option 1 took the clock from about
-  67 MHz to 86 to 88 MHz, and the real option 1 adds 5 `NOP`s there. On
+  67 MHz to 86 to 88 MHz (docs/design/pipeline.md section 3). On
   `sapho_all`, whose slowest path goes through the float adder and its
   normaliser, options 1 and 2 do not change the clock (about 39 MHz). On
-  the float version of that program, with no float divider, `#PIPELN 4` took
+  F43's float version of its weights computation, with no float divider,
+  `#PIPELN 4` took
   the clock from about 54 MHz to about 68 MHz and `#PIPELN 5` to about
   79 MHz, for 15 % more cycles in its float computation and none in its
   integer part (docs/design/pipeline.md).
@@ -129,9 +130,12 @@ responsibility.
   `toma(k, x)` leaves that offer pending: the first `toma(k, ...)` after the
   restart hands over the word offered before the pulse, and its own word is
   never offered. The simulation prints a warning when this happens. A `cade`
-  wait leaves nothing pending. Do not let a pulse arrive during a `toma`. `#TOAQUI` lets a testbench or other hardware
-see that the program has reached a place, for example the end of an
-initialisation.
+  wait leaves nothing pending. Do not let a pulse arrive during a `toma`.
+- **A burst stops.** A pulse during an `out(p, a)` of a whole array stops
+  it: the words sent before the pulse have gone out, the rest are not sent.
+
+`#TOAQUI` lets a testbench or other hardware see that the program has
+reached a place, for example the end of an initialisation.
 
 ## Waveform
 

@@ -79,7 +79,7 @@ written the cycle before 0.003 %, an `MLT` 2.8 %.
 
 **On `sapho_all`.** EMB_2 builds only some of the processor; `sapho_all`
 (Compilers/CMMComp/Tests) uses every instruction, so every unit is built.
-Timed with the real `#PIPELN` (section 6), same device and flow:
+Timed with the real `#PIPELN` (section 7), same device and flow:
 
 | `#PIPELN` | seed 1 | seed 2 | seed 3 | ALMs after fit |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ normaliser (9.2 ns) -> ALU output mux -> acc (the same with options 1 and 2),
 and neither cut is on it. Options 1 and 2 raise the clock only of a processor
 whose slowest path is the jump, the read index or the integer multiplier; one
 with float operations is held by the normaliser first (section 6). With
-option 4 too (`#PIPELN 7`, #240) the clock rises 5.7 %, and the worst path, in
+option 4 too (`#PIPELN 7`, #240) the clock rises 5.6 %, and the worst path, in
 all three seeds and in the 3 000 worst, becomes the first stage of the divider
 `sapho_all` shares between DIV and F_DIV (memory -> `div_array`, 21.9 ns):
 `sapho_all` has every unit, and its divider is the next limit.

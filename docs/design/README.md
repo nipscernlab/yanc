@@ -31,8 +31,8 @@ code), what was measured and what was deduced, and most end with a section
 | [adv7513-text.md](adv7513-text.md) | `myADV7513Text`: the text screen through an ADV7513 HDMI transmitter, the eleven I2C writes, the DE10-Nano example (2026-11-05, not yet on the board) |
 | [ps2-keyboard.md](ps2-keyboard.md) | `myKeyPS2`: a PS/2 keyboard read with `cade_sync`, the decisions and what was measured (v9.0) |
 | [ip-protection.md](ip-protection.md) | handing SAPHO to Quartus or Vivado without showing its source: IEEE 1735, vendor schemes, a service (notes, parked until a partnership) |
-| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design, not implemented) |
-| [array-unit.md](array-unit.md) | a dual-port memory for arrays, a controller and a MAC (`DOT`): decisions, a prototype measured (parked 2026-10-26) |
+| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design; the first step, `BOT` from the data memory, implemented 2026-12-17, #242) |
+| [array-unit.md](array-unit.md) | a dual-port memory for arrays, a controller and a MAC (`DOT`): decisions, a prototype measured (parked 2026-10-26, its controller taken up 2026-12-17) |
 | [dirac-expressions.md](dirac-expressions.md) | the Dirac notation as expressions with shapes, computed in loops, and loops with pointers and `RPT`: decisions, the parser, the loops in software measured (step b, 2026-10-30) and a prototype with pointers |
 | [asm-names.md](asm-names.md) | user names that collide in the assembly |
 | [unread-variables.md](unread-variables.md) | a variable written and never read leaves the program; `#WAVE` keeps it for the waveform (2026-11-01) |

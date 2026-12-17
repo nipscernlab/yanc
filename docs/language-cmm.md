@@ -293,7 +293,9 @@ to port `p`, one word a clock (the burst out, `BOT`, #242): a matrix row by
 row. The port takes a word every clock, with no wait, so it has to be one
 that can (a FIFO with room for the whole array). It costs three
 instructions whatever the size, against two a word for `out` of each
-element; the processor builds the burst only when a program has one.
+element; the processor builds the burst only when a program has one. A
+`#PRACA` pulse during the burst stops it, with the rest of the array unsent
+([Directives](directives.md)).
 
 In simulation, input port N reads its values from `input_N.txt` beside the
 source, one per line, and output port N writes `output_N.txt` in the output

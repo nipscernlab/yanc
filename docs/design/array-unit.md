@@ -1,13 +1,16 @@
 # Array unit: a memory for arrays, a controller and a MAC
 
-Status: design, started 2026-10-24, **parked on 2026-10-26** (Luciano), to
-be taken up later, whole, in part or changed; section 9 says where it
-stopped and how to resume. Nothing in `main` but this note and the MAC
-study's scripts (`Scripts/hw/mac_study/`). A prototype, to measure and not
+Status: design, started 2026-10-24, parked on 2026-10-26 (Luciano), **taken
+up on 2026-12-17** with its controller alone: the burst out from the data
+memory to a port (`BOT`, issue #242, [burst.md](burst.md) section 8), with
+no array memory and no MAC yet. Section 9 says where it stopped and how it
+was resumed. In `main`, besides `BOT`: this note and the MAC study's
+scripts (`Scripts/hw/mac_study/`). A prototype, to measure and not
 to merge, is kept in the tag `archive/array-unit-proto` (steps 4a and 4b
 of section 7); the implementation for `main` is written again, clean, once
 the decisions are taken. **Rule (Luciano,
-2026-10-24): no code in this repository until every decision below is
+2026-10-24; the controller was let in on 2026-12-17, the rest still under
+it): no code in this repository until every decision below is
 taken, each one backed by tests and measurements made outside the YANC
 code** (prototypes in a scratch folder or a worktree, standalone
 testbenches, models in Python). Tracked in issue #18. Marks: **fact** (read
