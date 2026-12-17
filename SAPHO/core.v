@@ -1390,15 +1390,18 @@ endgenerate
 // opcode, as TOM's and CAD's do (prefetch). In the last cycle the fetch goes
 // on and N is popped, by the stack alone. A #PRACA pulse stops the burst, as
 // it empties the stacks; a word read in that cycle still goes out with the
-// out_en io_ctrl registered for it.
+// out_en io_ctrl registered for it. N of 0 or less sends nothing. The counter
+// has MDATAW+1 bits (NUBITS at most), enough for the whole data memory: an N past that
+// is taken modulo 2^width after the first cycle's tests, as the ISS does.
 generate if ((BOT) != 0) begin : burst
+	localparam        BCW   = (MDATAW + 1 < NUBITS) ? MDATAW + 1 : NUBITS;   // the counter's width
 	wire              b_dec = (if_opcode == OP_BOT);  // BOT in decode
 	reg               b_run  = 1'b0;                  // past its first cycle
 	reg               b_last = 1'b0;                  // this cycle sends the last word
 	reg               b_snd  = 1'b0;                  // this cycle sends a word
 	reg               b_out  = 1'b0;                  // this cycle a word is on mem_data_rd, for io_out
 	reg  [MDATAW-1:0] b_ptr  = {MDATAW{1'b0}};
-	reg  [NUBITS-1:0] b_cnt  = {NUBITS{1'b0}};
+	reg  [BCW   -1:0] b_cnt  = {BCW{1'b0}};
 	always @ (posedge clk) begin
 		b_out <= b_snd;                           // as out_en, which io_ctrl registers whatever comes
 		if (sp_clr) begin b_run <= 1'b0; b_snd <= 1'b0; end
@@ -1406,14 +1409,14 @@ generate if ((BOT) != 0) begin : burst
 			if (!b_run) begin                         // first cycle: take a and N
 				b_run  <= 1'b1;
 				b_ptr  <= ula_out[MDATAW-1:0];
-				b_cnt  <= sp_data;
+				b_cnt  <= sp_data[BCW-1:0];
 				b_last <= ($signed(sp_data) <= 1);
 				b_snd  <= ($signed(sp_data) >= 1);
 			end else begin                            // a word, or none if N was 0
 				if (b_last) b_run <= 1'b0;
 				b_ptr  <= b_ptr + 1'b1;
 				b_cnt  <= b_cnt - 1'b1;
-				b_last <= ($signed(b_cnt) <= 2);
+				b_last <= (b_cnt <= 2);                  // 2 or more here: unsigned
 				b_snd  <= ~b_last;
 			end
 		end

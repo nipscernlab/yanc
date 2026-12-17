@@ -757,6 +757,7 @@ int main(int argc, char **argv)
                 if (dsp <= 0) die("BOT with the data stack empty", cyc);
                 b_run = 1; b_ptr = acc; b_cnt = sx(dstk[dsp - 1]);
                 b_last = b_cnt <= 1; b_zero = b_cnt <= 0;
+                b_cnt &= ((i64)1 << (MDATAW + 1 < NU ? MDATAW + 1 : NU)) - 1;   /* core.v's counter: MDATAW+1 bits, NUBITS at most */
                 fetch = pc_reg - 1; jump = 1;
             } else {
                 int last = b_last;
