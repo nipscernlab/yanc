@@ -42,16 +42,17 @@ void declare_arr_2d_emit(int id_var, int id_x, int id_y, int id_fname);
 void declare_dirac (int id_name, int id_N  , expr_node *rhs         ); // e.g. float a[4] # |B|a>;
 
 // ----------------------------------------------------------------------------
-// local arrays that share memory (#234) --------------------------------------
+// local arrays that share memory (#234, #236) --------------------------------
 // ----------------------------------------------------------------------------
 // A local array of a function other than main, with neither static nor const,
 // lives only during the call (arr_temp). The walker hands each one to ovl_add
-// instead of writing its #array; once the walk is over and every call is
-// known, ovl_finish puts them in one area, __ovl: an array starts past the
-// arrays of every function that can be running when its own is called.
+// instead of writing its #array, and every line it writes to ovl_note; once
+// the walk is over, ovl_finish puts them in one area, __ovl, where two arrays
+// take the same words when they are never in use at the same time.
 
 int  arr_temp  (int id);                  // 1: the array lives only during its function's call
 void ovl_add   (int id_var, int size);    // the walker met such an array (size: its words)
+void ovl_note  (const char *text);        // every line the walker writes: accesses, loops, calls (#236)
 void ovl_finish(const char *asm_file);    // __ovl and its #arrayo lines, after #PRNAME
 
 #endif // CMM_DATA_DECLAR_H

@@ -1,8 +1,8 @@
-# Local arrays that share memory, `static` and `const` (#234)
+# Local arrays that share memory, `static` and `const` (#234, #236)
 
-GitHub issue #234, 2026-12-16. The local arrays of C± functions that never
-run at the same time take the same words of data memory; `static` and
-`const` mark the arrays that cannot.
+GitHub issues #234 and #236, 2026-12-16. The local arrays of C± functions
+take the same words of data memory when they are never in use at the same
+time; `static` and `const` mark the arrays that cannot.
 
 ## 1. The problem
 
@@ -44,17 +44,38 @@ The C meaning of the storage, with two words new to C±:
 
 ## 3. The layout
 
-cmmcomp, after the walker, when every call is known (the edges the walker
-records for `check_rec`, `functions.c`). A function's frame is the words of
-its arrays (a `comp` counts twice, its two halves); its base is the largest
-base + frame over its callers, 0 for a function nobody calls. There is no
-recursion (`check_rec` runs first), so the calls form no cycle and the bases
-settle. An array starts at its function's base plus the arrays declared
-before it in that function. `__ovl` is as large as the highest end.
+The first form (#234) reserved a function's arrays for its whole call: a
+function's frame started past the frames of every function that can be
+running when it is called. In the Wiener online program of F43 `resolve`
+runs inside `calcula`, so its six arrays took 156 words for 156. #236
+packs the arrays by the time each one is in use instead.
 
-This is the overlay of the data of the 8051 compilers. It is safe as long
-as two functions that can be running at the same time are on one chain of
-calls, which holds in C± for two reasons (read in the code):
+**What is recorded.** Every line the walker writes passes through
+`ovl_note` (`data_declar.c`): each read and write of a temporary array (an
+`LDI`, `STI`, `ILI`, `ISI` or `_V` form naming it; a write is what
+`asm_writes_data` says), each backward jump (a loop: C± has no `goto`, so
+its only backward jumps are loops) and each call, by position and function.
+
+**In use.** An array is in use just before instruction p when a write can
+reach p (a write before p, or in a loop around p) and a read can follow it
+(a read at p or after, or in a loop around p). Writes do not count as
+killing the old value: with a computed index a loop rarely writes every
+element, so an array is in use until its last read.
+
+**Conflicts.** Two arrays of one function conflict when both are in use
+before one instruction. An array of f in use at a call of g conflicts with
+every array of g and of the functions g calls, down the chain (`live_at`,
+iterated over the calls until it settles; there is no recursion, since
+`check_rec` runs first).
+
+**Packing.** The largest array first (the walker's order among equals),
+each at the lowest offset clear of the arrays it conflicts with. `__ovl` is
+as large as the highest end. #234's rule is the case where every array is
+in use for the whole call.
+
+It is safe as long as two functions that can be running at the same time
+are on one chain of calls, which holds in C± for two reasons (read in the
+code):
 
 - **No recursion**, and no pointer to a function: every call is a `CAL` the
   walker sees.
@@ -63,9 +84,9 @@ calls, which holds in C± for two reasons (read in the code):
   #188). A function it interrupts never returns, so the interrupt adds no
   function that runs alongside another.
 
-A function that is never called (asm_reach takes it out) is a root, at base
-0: its arrays may make `__ovl` larger than the program needs, which no test
-has.
+A function that is never called (asm_reach takes it out) has nothing in
+use around it: its arrays may make `__ovl` larger than the program needs,
+which no test has.
 
 ## 4. In the assembly
 
@@ -107,8 +128,8 @@ name, so the listing reads as written.
   `loc` (it checks the value kept between calls: now `static`), and
   `proc_rls`'s `rls_update`, whose `Px` and `K` are the only arrays that
   live during a call. Their assembly is unchanged except `proc_rls`, whose
-  two arrays move into `__ovl`: 8 words for 8, since they are in one
-  function. A script that read the `.cmm` files of the laboratory's other folders
+  two arrays move into `__ovl`: 8 words for 8, since `Px` is still read
+  after `K` is born (the same with #236). A script that read the `.cmm` files of the laboratory's other folders
   (aurora, hits, ensino and the rest of `C:\nipscern`) found no local array
   outside `main`.
   The gain is for programs written from now on.
@@ -117,9 +138,32 @@ name, so the listing reads as written.
   arrays of 16. Its expected output is worked out in its header, and the
   second call of `mid`, after `other` and `twist` wrote the same words,
   checks that the area is free between calls.
+- **`cmm_arr_live`** (#236): in one function, `c` takes the words of `a`,
+  which dies before `c` is born, and `g1`'s `t` takes those of `b`, which is
+  not in use at either call of `g1`; a loop that reads one array while
+  writing another, and an array that goes around a loop, keep them apart.
+  8 words for 21. Moving any of five arrays onto words it conflicts with
+  (by hand, in the `.asm`) changes an output in the simulation, so the test
+  sees each conflict (2026-12-16).
+- **The Wiener online program of F43** (EMB_2, M = 26, the work arrays as
+  locals of `calcula` and `resolve`): `__ovl` 156 words for 156 with #234,
+  104 with #236 (`W0` in `cl`'s words, `W1` in `ys`'s, which is born after
+  the last call of `resolve`). Data memory 2 049 words with #234, 1 997 with
+  #236; 2 048 with the arrays global; 1 893 in the hand-written variant of
+  session F43, which also reuses globals and writes element by element
+  (section 6). Its 84 cases in the ISS are for session F43 to run.
 
 ## 6. Open
 
+- **Rewrites and globals (#236, phase 2).** The rest of the hand-written
+  variant needs to know that a loop writes every element of an array before
+  it is read again: a write that kills the old value. Then an array would
+  stop being in use at a full rewrite (`br` in the second system), a local
+  could take a global's words while the global is dead (`cl` in `PHH`,
+  `ys` in `PLL`), and an output written at the index of an input that dies
+  there could take its words (`WQA` over `WA`). With computed indices this
+  is provable only for a pattern (a `for` from 0 to the size, one
+  unconditional store at the index); not started.
 - **C++.** cppcomp keeps its own layout; the same overlay there is a second
   step.
 - **AURORA** colours `static` and `const` only if its C± highlighting lists

@@ -9,6 +9,18 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The local arrays share memory by their life inside the call (#236).**
+  An array is in use from a write that can reach a point to a read that can
+  follow it, a loop with an access counting whole; two arrays take the same
+  words when they are never in use at the same time, in one function or
+  across a call made while one of them is. cmmcomp records the reads and
+  writes, the loops and the calls as the walker emits them (`ovl_note`) and
+  packs `__ovl` by the conflicts, the largest array first. The Wiener
+  online program of F43 goes from 2 049 to 1 997 words of data memory
+  (`__ovl` 104 words for 156). New test `cmm_arr_live` (8 words for 21),
+  which five wrong layouts, tried by hand, all break; `cmm_arr_ovl` and
+  `proc_rls` keep their layout. docs/language-cmm.md,
+  docs/design/local-arrays.md.
 - **C± has `static` and `const` for arrays, and the local arrays of
   different functions share memory (#234).** A local array of a function
   other than `main`, with neither word, lives only during the call: cmmcomp

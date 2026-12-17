@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include  <stdio.h>
+#include  <ctype.h>
 
 // local includes
 #include "../Headers/data_declar.h"
@@ -19,6 +20,7 @@
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
 #include "../../common/xstr.h"
+#include "../../common/asm_share.h"
 
 // ----------------------------------------------------------------------------
 // global variable definitions ------------------------------------------------
@@ -414,16 +416,23 @@ void declare_dirac(int id_name, int id_N, expr_node *rhs)
 }
 
 // ----------------------------------------------------------------------------
-// the local arrays that share memory (#234) ----------------------------------
+// the local arrays that share memory (#234, #236) ----------------------------
 // ----------------------------------------------------------------------------
 // The walker hands over each array that lives only during its function's
-// call (arr_temp) instead of writing its #array. A function's arrays are its
-// frame; a function's frame starts past the frames of every function that can
-// be running when it is called: base(f) = the largest base(c) + frame(c) over
-// its callers c, 0 for a function nobody calls (main, whose locals keep their
-// own words, and a function asm_reach will take out). There is no recursion
-// (check_rec ran first), so the calls form no cycle and the bases settle.
-// Functions that never run at the same time get the same words.
+// call (arr_temp) instead of writing its #array, and every instruction it
+// emits passes through ovl_note: where each such array is read and written,
+// the loops (a backward jump: C± has no goto, so these are its only ones)
+// and the calls. Once the walk is over, ovl_finish packs the arrays into one
+// area, __ovl, giving two arrays the same words only when they are never in
+// use at the same time.
+//
+// An array is in use just before instruction p when a write can reach p (a
+// write before p, or in a loop around p) and a read can follow it (a read at
+// p or after, or in a loop around p). Two arrays of one function conflict
+// when both are in use before one same instruction. An array of f in use at
+// a call of g conflicts with every array of g and of the functions g calls,
+// down the chain (live_at: what is in use while g runs). No recursion
+// (check_rec ran first), so the calls form no cycle and live_at settles.
 //
 // The #PRACA restart point is in main, and the itr pulse empties both stacks
 // (interrupt.c): a function it interrupts never resumes, so the interrupt adds
@@ -435,10 +444,101 @@ static int      ovl_n, ovl_cap;
 static int     *ovl_off;      // per array: its first word in __ovl
 static int      ovl_top;      // words of __ovl
 
+// what ovl_note records, by instruction position (ovl_pos counts the
+// instructions in the order the walker emits them)
+typedef struct { int pos, fid, id, write; } ovl_acc;   // id: the array (either half of a comp)
+typedef struct { int pos, fid, to; } ovl_jmp;           // to: the label's index in ovl_lab
+typedef struct { int pos, fid, callee; } ovl_cal;
+static ovl_acc *o_acc; static int o_nacc, o_cacc;
+static ovl_jmp *o_jmp; static int o_njmp, o_cjmp;
+static ovl_cal *o_cal; static int o_ncal, o_ccal;
+static char   **o_lab; static int *o_labpos; static int o_nlab, o_clab;
+static int      ovl_pos;
+static int     *o_first, *o_last;                      // per function: its first and last position
+
+#define OVL_GROW(a, n, c) do { if ((n) == (c)) { (c) = (c) ? 2 * (c) : 64; (a) = xrealloc((a), (size_t)(c) * sizeof(*(a))); } } while (0)
+
+static int ovl_label(const char *name)
+{
+    for (int i = 0; i < o_nlab; i++) if (strcmp(o_lab[i], name) == 0) return i;
+    OVL_GROW(o_lab, o_nlab, o_clab);
+    o_labpos = xrealloc(o_labpos, (size_t)o_clab * sizeof(int));
+    o_lab[o_nlab] = xstrdup(name);
+    o_labpos[o_nlab] = -1;
+    return o_nlab++;
+}
+
+// an instruction reaching the .asm through an array name: LDI, STI, ILI,
+// ISI and the constant-offset forms (_V)
+static int ovl_arr_mn(const char *mn)
+{
+    size_t n = strlen(mn);
+    return strstr(mn, "LDI") || strstr(mn, "STI") || strstr(mn, "ILI") || strstr(mn, "ISI")
+        || (n > 2 && strcmp(mn + n - 2, "_V") == 0);
+}
+
+// the next word of *s (cut in place), NULL at the end
+static char *ovl_word(char **s)
+{
+    while (**s && isspace((unsigned char)**s)) (*s)++;
+    if (!**s) return NULL;
+    char *w = *s;
+    while (**s && !isspace((unsigned char)**s)) (*s)++;
+    if (**s) *(*s)++ = '\0';
+    return w;
+}
+
+void ovl_note(const char *text)
+{
+    char *s = xstrdup(text), *rest = s;
+    char *tok = ovl_word(&rest);
+    while (tok && tok[0] == '@')
+    {
+        int li = ovl_label(tok + 1);              // first: it may move o_labpos
+        o_labpos[li] = ovl_pos;
+        tok = ovl_word(&rest);
+    }
+    if (!tok || tok[0] == '#' || !asm_is_mnemonic(tok)) { free(s); return; }   // a label alone, a directive
+
+    int fid = ectx.emit_fid;
+    char *opd = ovl_word(&rest);
+    if (fid >= 0 && opd)
+    {
+        if (strcmp(tok, "JMP") == 0 || strcmp(tok, "JIZ") == 0 || strcmp(tok, "JNZ") == 0)
+        {
+            OVL_GROW(o_jmp, o_njmp, o_cjmp);
+            o_jmp[o_njmp++] = (ovl_jmp){ovl_pos, fid, ovl_label(opd)};
+        }
+        else if (strcmp(tok, "CAL") == 0)
+        {
+            int g = find_var(opd);                       // -1: a routine of the library
+            if (g >= 0) { OVL_GROW(o_cal, o_ncal, o_ccal); o_cal[o_ncal++] = (ovl_cal){ovl_pos, fid, g}; }
+        }
+        else if (ovl_arr_mn(tok) && (isalpha((unsigned char)opd[0]) || opd[0] == '_'))
+        {
+            int id = find_var(opd);
+            if (id >= 0 && arr_temp(id))
+            {
+                OVL_GROW(o_acc, o_nacc, o_cacc);
+                o_acc[o_nacc++] = (ovl_acc){ovl_pos, fid, id, asm_writes_data(tok)};
+            }
+        }
+    }
+    if (fid >= 0)
+    {
+        if (!o_first) { o_first = xmalloc((size_t)v_count * sizeof(int)); o_last = xmalloc((size_t)v_count * sizeof(int));
+                        for (int i = 0; i < v_count; i++) o_first[i] = o_last[i] = -1; }
+        if (o_first[fid] < 0) o_first[fid] = ovl_pos;
+        o_last[fid] = ovl_pos;
+    }
+    ovl_pos++;
+    free(s);
+}
+
 void ovl_add(int id_var, int size)
 {
     for (int k = 0; k < ovl_n; k++) if (ovl[k].id == id_var) return;
-    if (ovl_n == ovl_cap) { ovl_cap = ovl_cap ? 2 * ovl_cap : 16; ovl = xrealloc(ovl, ovl_cap * sizeof(ovl_arr)); }
+    OVL_GROW(ovl, ovl_n, ovl_cap);
     ovl[ovl_n].id   = id_var;
     ovl[ovl_n].size = size;
     ovl_n++;
@@ -446,6 +546,14 @@ void ovl_add(int id_var, int size)
 
 // words of an array: a comp has two halves, name and name_i, one after the other
 static int ovl_words(int k) { return ovl[k].size * (v_table[ovl[k].id].type == TY_COMP ? 2 : 1); }
+
+// the array of ovl an access names (either half of a comp), -1 if none
+static int ovl_of(int id)
+{
+    for (int k = 0; k < ovl_n; k++)
+        if (ovl[k].id == id || (v_table[ovl[k].id].type == TY_COMP && get_img_id(ovl[k].id) == id)) return k;
+    return -1;
+}
 
 // __ovl, then where each array starts in it (the halves of a comp: types 3 and 4, as #array)
 static void ovl_put(FILE *f)
@@ -466,39 +574,98 @@ static void ovl_put(FILE *f)
 void ovl_finish(const char *asm_file)
 {
     if (ovl_n == 0) return;
+    int n = ovl_n;
 
-    int *frame = xcalloc(v_count, sizeof(int));   // per function: the words of its arrays
-    int *base  = xcalloc(v_count, sizeof(int));   // per function: where its arrays start
-    int *used  = xcalloc(v_count, sizeof(int));   // per function: words of its frame given out
-    for (int k = 0; k < ovl_n; k++) frame[v_table[ovl[k].id].owner] += ovl_words(k);
-
-    const int *from, *to;
-    int ne = fun_call_edges(&from, &to);
-    for (int changed = 1; changed; )
+    // per array: its function, and the positions where it is in use --------
+    int  *own = xmalloc((size_t)n * sizeof(int));
+    char **use = xcalloc((size_t)n, sizeof(char *));   // use[k][p - first]: in use just before p
+    for (int k = 0; k < n; k++)
     {
-        changed = 0;
-        for (int e = 0; e < ne; e++)
+        int f = own[k] = v_table[ovl[k].id].owner;
+        if (!o_first || o_first[f] < 0) continue;      // never emitted: in use nowhere
+        int lo = o_first[f], hi = o_last[f], len = hi - lo + 2;
+        use[k] = xcalloc((size_t)len, 1);
+        for (int p = lo; p <= hi + 1; p++)
         {
-            int b = base[from[e]] + frame[from[e]];
-            if (b > base[to[e]]) { base[to[e]] = b; changed = 1; }
+            int born = 0, need = 0;
+            for (int a = 0; a < o_nacc; a++)
+            {
+                if (ovl_of(o_acc[a].id) != k) continue;
+                int q = o_acc[a].pos, around = 0;
+                for (int j = 0; j < o_njmp && !around; j++)        // a loop around both p and q
+                {
+                    int h = o_labpos[o_jmp[j].to], e = o_jmp[j].pos;
+                    around = o_jmp[j].fid == f && h >= 0 && h <= e && h <= p && p <= e && h <= q && q <= e;
+                }
+                if ( o_acc[a].write && (q <  p || around)) born = 1;
+                if (!o_acc[a].write && (q >= p || around)) need = 1;
+            }
+            use[k][p - lo] = born && need;
         }
     }
 
-    ovl_off = xmalloc(ovl_n * sizeof(int));
+    // what is in use while each function runs (live_at[g][k]) ----------------
+    char *live_at = xcalloc((size_t)v_count * n, 1);
+    for (int changed = 1; changed; )
+    {
+        changed = 0;
+        for (int c = 0; c < o_ncal; c++)
+        {
+            int f = o_cal[c].fid, g = o_cal[c].callee, p = o_cal[c].pos;
+            for (int k = 0; k < n; k++)
+            {
+                int in = live_at[(size_t)f * n + k]
+                      || (own[k] == f && use[k] && use[k][p - o_first[f]]);
+                if (in && !live_at[(size_t)g * n + k]) { live_at[(size_t)g * n + k] = 1; changed = 1; }
+            }
+        }
+    }
+
+    // two arrays conflict when they can be in use at the same time -----------
+    char *clash = xcalloc((size_t)n * n, 1);
+    for (int a = 0; a < n; a++)
+        for (int b = a + 1; b < n; b++)
+        {
+            int c = 0;
+            if (own[a] == own[b])
+            {
+                int f = own[a];
+                if (use[a] && use[b])
+                    for (int p = 0; p <= o_last[f] - o_first[f] + 1 && !c; p++) c = use[a][p] && use[b][p];
+            }
+            else c = live_at[(size_t)own[b] * n + a] || live_at[(size_t)own[a] * n + b];
+            clash[a * n + b] = clash[b * n + a] = (char)c;
+        }
+
+    // the largest first, each at the lowest offset clear of those it clashes with
+    int *ord = xmalloc((size_t)n * sizeof(int)), *placed = xcalloc((size_t)n, sizeof(int));
+    for (int k = 0; k < n; k++) ord[k] = k;
+    for (int i = 1; i < n; i++)                         // stable: the walker's order among equals
+        for (int j = i; j > 0 && ovl_words(ord[j]) > ovl_words(ord[j - 1]); j--)
+        { int t = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = t; }
+    ovl_off = xmalloc((size_t)n * sizeof(int));
     int sum = 0;
     ovl_top = 0;
-    for (int k = 0; k < ovl_n; k++)
+    for (int i = 0; i < n; i++)
     {
-        int f = v_table[ovl[k].id].owner;
-        ovl_off[k] = base[f] + used[f];
-        used[f] += ovl_words(k);
-        sum     += ovl_words(k);
-        if (ovl_off[k] + ovl_words(k) > ovl_top) ovl_top = ovl_off[k] + ovl_words(k);
+        int k = ord[i], w = ovl_words(k), o = 0;
+        for (int moved = 1; moved; )
+        {
+            moved = 0;
+            for (int j = 0; j < n; j++)
+                if (placed[j] && clash[k * n + j] && o < ovl_off[j] + ovl_words(j) && ovl_off[j] < o + w)
+                { o = ovl_off[j] + ovl_words(j); moved = 1; }
+        }
+        ovl_off[k] = o; placed[k] = 1;
+        sum += w;
+        if (o + w > ovl_top) ovl_top = o + w;
     }
 
     asm_after_prname(asm_file, ovl_put);
     warn(MSG_INFO_OVL_TOTAL, ovl_top, sum);
 
-    free(frame); free(base); free(used); free(ovl_off); free(ovl);
+    for (int k = 0; k < n; k++) free(use[k]);
+    free(use); free(own); free(live_at); free(clash); free(ord); free(placed);
+    free(ovl_off); free(ovl);
     ovl = NULL; ovl_off = NULL; ovl_n = ovl_cap = 0;
 }

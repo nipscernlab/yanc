@@ -424,6 +424,7 @@ void add_instr(const char *inst, ...)
     // ------------------------------------------------------------------------
 
     put_instr(str);
+    ovl_note(str);   // where the local arrays are in use (data_declar.c, #236)
 
     // table for the gtkwave assembly translator ------------------------------
 
@@ -464,10 +465,13 @@ void add_sinst(int type, const char *inst, ...)
     va_list  args;
     va_start(args , inst);
 
-    // straight to the file: a #arrayd line carries a whole brace list, of
-    // any length (a fixed buffer here overflowed past about 25 values)
-    vfprintf(ectx.f_asm, inst, args);
+    // a #arrayd line carries a whole brace list, of any length (a fixed
+    // buffer here overflowed past about 25 values)
+    char *str = xvasprintf(inst, args);
     va_end  (args);
+    fputs(str, ectx.f_asm);
+    ovl_note(str);   // a label is where a loop's jump goes back to (data_declar.c, #236)
+    free(str);
 
     // table for the gtkwave assembly translator ------------------------------
 

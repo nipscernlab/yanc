@@ -1,0 +1,87 @@
+#NUBITS 32
+#NBMANT 23
+#NBEXPO 8
+#NUIOIN 1
+#NUIOOU 1
+// Local arrays share memory by their life inside the call (#236). An array
+// is in use from a write that can reach a point to a read that can follow
+// it, a loop around an access counting whole. Two arrays take the same
+// words only when they are never in use at the same time: in one function,
+// or one in a function and the other in a function called while it is.
+//   h:     a dies in the loop that builds b (backwards, so b in a's words
+//          would break it), before c is born: c takes a's words. g1 is
+//          called while a is in use (first call) and while c is (second):
+//          its t takes b's words, which are not in use at either call.
+//   lp:    u is read in every turn of the loop that writes v: apart.
+//   carry: w goes around the loop (read at its top, written after z) while
+//          z is written before w and read after it: apart.
+// __ovl: a 0..3, b 4..7, c 0..3, t 4..6; u 0..1, v 2..3, w 0, z 1 (lp and
+// carry never run with h): 8 words for 21. Expected (hand-computed):
+//   h(2)      a = 2 3 4 5, g1(2) = 9, b = 10 8 6 4, c = b + 1 = 11 9 7 5,
+//             g1(3) = 12: 9 + 12 + 32                        -> 53
+//   lp(4)     the sum over j = 0, 1, 2 of (4 + j) + (5 + j)   -> 33
+//   carry(1)  z = 2 3 5, w = 2 4 8: 10 + 8                    -> 18
+//   h(1)      after lp and carry wrote the same words:
+//             6 + 9 + (9 + 7 + 5 + 3)                         -> 39
+
+int g1(int k)
+{
+    int t[3];
+    t[0] = k; t[1] = k + 1; t[2] = k + 2;
+    return t[0] + t[1] + t[2];
+}
+
+int h(int k)
+{
+    int a[4];
+    int b[4];
+    int c[4];
+    int j;
+    for (j = 0; j < 4; j++) a[j] = k + j;
+    int s = g1(k);
+    for (j = 0; j < 4; j++) b[j] = a[3 - j] * 2;
+    for (j = 0; j < 4; j++) c[j] = b[j] + 1;
+    s = s + g1(k + 1);
+    for (j = 0; j < 4; j++) s = s + c[j];
+    return s;
+}
+
+int lp(int k)
+{
+    int u[2];
+    int v[2];
+    int j;
+    int r = 0;
+    u[0] = k; u[1] = k + 1;
+    for (j = 0; j < 3; j++)
+    {
+        v[0] = u[0] + j;
+        v[1] = u[1] + j;
+        r = r + v[0] + v[1];
+    }
+    return r;
+}
+
+int carry(int k)
+{
+    int w[1];
+    int z[1];
+    int j;
+    int r = 0;
+    w[0] = k;
+    for (j = 0; j < 3; j++)
+    {
+        z[0] = w[0] + 1;
+        w[0] = w[0] * 2;
+        r = r + z[0];
+    }
+    return r + w[0];
+}
+
+void main()
+{
+    out(0, h(2));
+    out(0, lp(4));
+    out(0, carry(1));
+    out(0, h(1));
+}

@@ -392,14 +392,6 @@ static int rec_dfs(int f, char *state, int *path, int depth)
     return 0;
 }
 
-// every call the walker recorded, each pair once: ovl_finish (data_declar.c)
-// lays out the local arrays by them
-int fun_call_edges(const int **from, const int **to)
-{
-    *from = ce_from; *to = ce_to;
-    return ce_n;
-}
-
 void check_rec(void)
 {
     int top = 0;

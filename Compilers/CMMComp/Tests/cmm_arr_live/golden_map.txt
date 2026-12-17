@@ -1,0 +1,205 @@
+## messages
+Info: 136 assembly instructions generated
+Info: the local arrays with neither static nor const share 8 words of data memory (__ovl); each on its own would take 21.
+Info: 6 increments made one INC each
+Info: 10 variables share 4 data words (6 saved)
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 124 instructions and 17 variables were found
+Info: adding stack memory for function calls
+Info: adding data output handling
+Info: ULA resource -> integer adder
+Info: adding array handling
+Info: ULA resource -> < operator for int
+Info: ULA resource -> integer negative operation
+Info: ULA resource -> integer multiplier
+Info: stack depths from the program: SDEPTH 2, NDSTAC 1
+Info: using 12% of the Assembly Instruction Set
+Info: using 11% of the ULA operations
+Processor cmm_arr_live
+  word          32 bits
+  float         no
+  multiplier    int; divider no
+  data stack    1 words (worked out from the program)
+  call stack    2 words (worked out from the program)
+  memories      124 instructions, 17 data words
+Sweet: the processor is good to go.
+## variables
+g1 k 1
+g1 t   1 3
+h k 1
+h a   1 4
+h b   1 4
+h c   1 4
+h j 1
+h s 1
+lp k 1
+lp u   1 2
+lp v   1 2
+lp j 1
+lp r 1
+carry k 1
+carry w   1 1
+carry z   1 1
+carry j 1
+carry r 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 83: out(0, h(2));
+1 LOD 2
+2 CAL h
+3 OUT 0
+// 84: out(0, lp(4));
+4 LOD 4
+5 CAL lp
+6 OUT 0
+// 85: out(0, carry(1));
+7 LOD 1
+8 CAL carry
+9 OUT 0
+// 86: out(0, h(1));
+10 LOD 1
+11 CAL h
+12 OUT 0
+// -3: END
+13 JMP fim
+// 27: int g1(int k)
+14 SET g1_k
+// 30: t[0] = k; t[1] = k + 1; t[2] = k + 2;
+15 SET_V g1_t 0
+16 ADD 1
+17 SET_V g1_t 1
+18 LOD g1_k
+19 ADD 2
+20 SET_V g1_t 2
+// 31: return t[0] + t[1] + t[2];
+21 LOD_V g1_t 0
+22 P_LOD_V g1_t 1
+23 S_ADD
+24 P_LOD_V g1_t 2
+25 S_ADD
+26 RET
+// 34: int h(int k)
+27 SET h_k
+// 40: for (j = 0; j < 4; j++) a[j] = k + j;
+28 LOD 0
+29 SET h_j
+30 LOD h_j
+31 P_LOD h_k
+32 ADD h_j
+33 STI h_a
+34 INC h_j
+35 LES 3
+36 JIZ __Lwh1
+// 41: int s = g1(k);
+37 LOD h_k
+38 CAL g1
+39 SET h_s
+// 42: for (j = 0; j < 4; j++) b[j] = a[3 - j] * 2;
+40 LOD 0
+41 SET h_j
+42 LOD h_j
+43 P_NEG_M h_j
+44 ADD 3
+45 LDI h_a
+46 MLT 2
+47 STI h_b
+48 INC h_j
+49 LES 3
+50 JIZ __Lwh2
+// 43: for (j = 0; j < 4; j++) c[j] = b[j] + 1;
+51 LOD 0
+52 SET h_j
+53 LOD h_j
+54 P_LOD h_j
+55 LDI h_b
+56 ADD 1
+57 STI h_c
+58 INC h_j
+59 LES 3
+60 JIZ __Lwh3
+// 44: s = s + g1(k + 1);
+61 LOD h_k
+62 ADD 1
+63 CAL g1
+64 ADD h_s
+65 SET h_s
+// 45: for (j = 0; j < 4; j++) s = s + c[j];
+66 LOD 0
+67 SET h_j
+68 LOD h_j
+69 LDI h_c
+70 ADD h_s
+71 SET h_s
+72 INC h_j
+73 LES 3
+74 JIZ __Lwh4
+// 46: return s;
+75 LOD h_s
+76 RET
+// 49: int lp(int k)
+77 SET lp_k
+// 54: int r = 0;
+78 LOD 0
+79 SET lp_r
+// 55: u[0] = k; u[1] = k + 1;
+80 LOD lp_k
+81 SET_V lp_u 0
+82 ADD 1
+83 SET_V lp_u 1
+// 56: for (j = 0; j < 3; j++)
+84 LOD 0
+85 SET lp_j
+// 58: v[0] = u[0] + j;
+86 LOD_V lp_u 0
+87 ADD lp_j
+88 SET_V lp_v 0
+// 59: v[1] = u[1] + j;
+89 LOD_V lp_u 1
+90 ADD lp_j
+91 SET_V lp_v 1
+// 60: r = r + v[0] + v[1];
+92 LOD_V lp_v 0
+93 ADD lp_r
+94 P_LOD_V lp_v 1
+95 S_ADD
+96 SET lp_r
+// 56: for (j = 0; j < 3; j++)
+97 INC lp_j
+98 LES 2
+99 JIZ __Lwh5
+// 62: return r;
+100 LOD lp_r
+101 RET
+// 65: int carry(int k)
+102 SET carry_k
+// 70: int r = 0;
+103 LOD 0
+104 SET carry_r
+// 71: w[0] = k;
+105 LOD carry_k
+106 SET_V carry_w 0
+// 72: for (j = 0; j < 3; j++)
+107 LOD 0
+108 SET carry_j
+// 74: z[0] = w[0] + 1;
+109 LOD_V carry_w 0
+110 ADD 1
+111 SET_V carry_z 0
+// 75: w[0] = w[0] * 2;
+112 LOD_V carry_w 0
+113 MLT 2
+114 SET_V carry_w 0
+// 76: r = r + z[0];
+115 LOD_V carry_z 0
+116 ADD carry_r
+117 SET carry_r
+// 72: for (j = 0; j < 3; j++)
+118 INC carry_j
+119 LES 2
+120 JIZ __Lwh6
+// 78: return r + w[0];
+121 LOD_V carry_w 0
+122 ADD carry_r
+123 RET
