@@ -1,0 +1,9 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#237): a pipeline level the processor does not have.
+#PIPE 3
+void main()
+{
+    out(0, 1);
+}

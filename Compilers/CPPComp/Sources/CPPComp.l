@@ -130,6 +130,7 @@ static void pragma_line(const char *p)
         { "sdepth", offsetof(unit, sdepth), 1, INT_MAX },
         { "nuioin", offsetof(unit, nuioin), 1, INT_MAX },
         { "nuioou", offsetof(unit, nuioou), 1, INT_MAX },
+        { "pipe",   offsetof(unit, pipe),   0, 2 },        // the pipeline level (#237)
     };
     while (*p == ' ' || *p == '\t') p++;
     if (strncmp(p, "yanc", 4) != 0 || is_ident_char(p[4])) return;

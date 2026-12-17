@@ -2067,11 +2067,12 @@ fi
 # #FROUND 2 or for the float divider (#191).
 # arrayo_*: an #arrayo whose base is not an array declared before it, that
 # runs past its base's end, or whose name is taken (#234).
+# pipe_range: a #PIPE level the processor does not have (#237).
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> float format (asmcomp)"
     neg_work="$SCRATCH/work_neg"
-    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared"; do
+    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared" "pipe_range|#PIPE 5 is out of range"; do
         fixture="${fe%%|*}"; expect="${fe#*|}"; name="asm:$fixture"
         neg_listed+=("$fixture.cmm" "$fixture.asm")
         rm -rf "$neg_work"; mkdir -p "$neg_work/p"

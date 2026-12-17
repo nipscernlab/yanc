@@ -9,6 +9,24 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`#PIPE n`, a deeper pipeline as an option (#237).** Level 1: a
+  `JIZ`/`JNZ` tests a short signal of the instruction before it when that is
+  a load (the OR of its operand) or a compare (its bit), and an `LDI`/`ILI`
+  takes its index from a load or the adder; after any other producer asmcomp
+  puts a `NOP` before the reader. Level 2: also the integer multiplier's
+  operands registered, the product a cycle later, and the slot after an
+  `MLT` filled by the `SET`, `SET_V`, `PSH` or `OUT` before it when safe.
+  Each part is built only when the program has the instruction it serves
+  (`generate` on `PIPE` in `processor`, `core`, `ula`); without the directive
+  every file is as before. C++: `#pragma yanc pipe n`. The ISS models level
+  2; `wave_map.py` takes an instruction moved into an `MLT`'s slot as part of
+  the statement before. Measured on F43's EMB_2 (Cyclone V): 66.8 MHz at
+  level 0; the prototypes behind levels 1 and 2 are in
+  docs/design/pipeline.md. On `sapho_all`, held by the float normaliser, no
+  level changes the clock (about 39 MHz); level 0 is proved equivalent to the
+  circuit before. New tests `cmm_pipe1`, `cmm_pipe2` (outputs worked
+  out in the header, equal on the RTL and the ISS) and `pipe_range` in
+  NegTests (cmmcomp and asmcomp).
 - **The local arrays share memory by their life inside the call (#236).**
   An array is in use from a write that can reach a point to a read that can
   follow it, a loop with an access counting whole; two arrays take the same
@@ -593,6 +611,10 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **`wave_map.py --vcd` no longer checks an output due after the last time
+  recorded.** When a simulation stopped one cycle after an `OUT`, the port
+  still showed the word before and the check failed; found running the
+  regression at `#PIPE 1` (#237).
 - **asmcomp refuses a float too narrow for the multiplier or the divider
   (#191).** At `#FROUND 2` the float multiplier needs 4 mantissa bits and
   the float divider needs 2 at any level; narrower, their Verilog did not

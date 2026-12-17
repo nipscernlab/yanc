@@ -1,6 +1,7 @@
 #!/bin/bash
 # Lints SAPHO with Verilator (-Wall) on sapho_all, the program that builds
-# every block it can, with the waivers of Scripts/hw/lint.vlt, each of which
+# every block it can (as written and at #PIPE 2), with the waivers of
+# Scripts/hw/lint.vlt, each of which
 # says why the warning is meant (GitHub issue #35). Exit status 1 on any
 # warning left, 2 when Verilator or the tools are missing.
 #
@@ -18,15 +19,24 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-if ! bin/yanc -o "$TMP/sapho_all" Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm >"$TMP/yanc.log" 2>&1; then
-    echo "lint: sapho_all does not build"; cat "$TMP/yanc.log"; exit 2
-fi
+# twice: as written (#PIPE 0) and at #PIPE 2, whose generate branches (the
+# short jump test, the two-cycle multiplier, #237) level 0 does not build
+mkdir -p "$TMP/p2"
+cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p2/" 2>/dev/null
+{ echo "#PIPE 2"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
 H=SAPHO
-if "$VL" --lint-only -Wall --top-module sapho_all Scripts/hw/lint.vlt \
-        "$TMP/sapho_all/sapho_all.v" $H/processor.v $H/core.v $H/ula.v \
-        $H/addr_dec.v $H/instr_dec.v >"$TMP/lint.log" 2>&1; then
-    echo "lint: SAPHO is clean (sapho_all, Verilator -Wall, Scripts/hw/lint.vlt)"
-    exit 0
-fi
-grep -E "^%(Warning|Error)" "$TMP/lint.log"
-exit 1
+rc=0
+for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm"; do
+    out="$TMP/out_$(basename "$(dirname "$src")")"
+    if ! bin/yanc -o "$out" "$src" >"$TMP/yanc.log" 2>&1; then
+        echo "lint: sapho_all does not build ($src)"; cat "$TMP/yanc.log"; exit 2
+    fi
+    if ! "$VL" --lint-only -Wall --top-module sapho_all Scripts/hw/lint.vlt \
+            "$out/sapho_all.v" $H/processor.v $H/core.v $H/ula.v \
+            $H/addr_dec.v $H/instr_dec.v >"$TMP/lint.log" 2>&1; then
+        grep -E "^%(Warning|Error)" "$TMP/lint.log"
+        rc=1
+    fi
+done
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPE 0 and 2, Verilator -Wall, Scripts/hw/lint.vlt)"
+exit $rc

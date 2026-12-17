@@ -90,6 +90,7 @@ COMEN  "//"[^\n]*
 "#NUGAIN"     return NUGAIN;
 "#FFTSIZ"     return FFTSIZ;
 "#FROUND"     return FROUND;
+"#PIPE"       return PIPE;
 
 "#PRACA"      return ITRADD;
 "#TOAQUI"     return TOAQUI;

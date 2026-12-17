@@ -68,6 +68,10 @@ void fatal(const char *fmt, ...);
     M("Erro no #arrayo de '%s': esse nome já foi declarado.\n", \
       "Error in the #arrayo of '%s': that name was already declared.\n")
 
+#define MSG_ERR_PIPE_RANGE \
+    M("Erro: #PIPE %d está fora da faixa: o nível do pipeline é 0, 1 ou 2.\n", \
+      "Error: #PIPE %d is out of range: the pipeline level is 0, 1 or 2.\n")
+
 #define MSG_ERR_UNKNOWN_WORD \
     M("Erro na linha %d: '%s' não é uma instrução do SAPHO, e a instrução antes dela não leva operando (ou já tem o dela). Confira o mnemônico na tabela de instruções.\n", \
       "Error on line %d: '%s' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.\n")

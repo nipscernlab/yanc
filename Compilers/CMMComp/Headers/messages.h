@@ -58,6 +58,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: #FFTSIZ %d está fora da faixa. v[k) inverte de 1 a 30 bits baixos do índice.\n", \
       "Error on line %d: #FFTSIZ %d is out of range. v[k) reverses 1 to 30 low bits of the index.\n")
 
+#define MSG_ERR_PIPE_RANGE \
+    M("Erro na linha %d: #PIPE %d está fora da faixa: o nível do pipeline é 0, 1 ou 2.\n", \
+      "Error on line %d: #PIPE %d is out of range: the pipeline level is 0, 1 or 2.\n")
+
 #define MSG_ERR_FROUND_RANGE \
     M("Erro na linha %d: #FROUND só aceita 0 (legado), 1 (truncamento + saturação) ou 2 (arredondamento ao par).\n", \
       "Error on line %d: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).\n")

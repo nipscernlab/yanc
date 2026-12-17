@@ -77,6 +77,8 @@ cmm_nubits8 87
 cmm_opassign 596
 cmm_order_switch 83
 cmm_params 327
+cmm_pipe1 76
+cmm_pipe2 76
 cmm_pow    116
 cmm_pplus  243
 cmm_reach  21

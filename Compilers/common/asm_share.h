@@ -289,8 +289,16 @@ int         asm_div_slot (const char *mn);        // 1 if mn may stand between a
 // asmcomp runs it on the .asm it assembles (the compilers' and hand-written
 // ones alike), before its first pass. pc_path (pc_<proc>_mem.txt, may be
 // NULL or missing) repeats the reader's source line for the new word. Returns
-// how many NOPs went in (the .asm is rewritten only then), -1 on an I/O error.
+// how many NOPs went into the part of the program the map covers (the
+// compiler's code, not the assembly macros it appends; all of them when there
+// is no map), the count prog_log.txt's num_ins grows by, -1 on an I/O error.
+// The .asm is rewritten only when a NOP went in.
 int asm_normnop(const char *asm_path, const char *pc_path);
+// asm_mltslot -- at #PIPE 2, the slot after an MLT (#237): the SET, SET_V,
+// PSH or OUT before it when safe, a NOP otherwise. Run it before asm_normnop.
+// Returns the instructions added, counted as asm_normnop counts them, -1 on
+// an I/O error.
+int asm_mltslot(const char *asm_path, const char *pc_path);
 int asm_is_norm(const char *mn);                  // its ALU result goes through the normaliser
 
 // ****************************************************************************

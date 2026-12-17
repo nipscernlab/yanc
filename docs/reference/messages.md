@@ -19,6 +19,7 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: #NUGAIN <n> is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift; anything else becomes a divider, the critical path of the whole ALU.
 - Error on line <n>: #NUBITS <n> is out of range. A SAPHO word has 2 to 32 bits.
 - Error on line <n>: #FFTSIZ <n> is out of range. v[k) reverses 1 to 30 low bits of the index.
+- Error on line <n>: #PIPE <n> is out of range: the pipeline level is 0, 1 or 2.
 - Error on line <n>: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).
 - Error on line <n>: the biggest integer this thing can hold is <n>!
 - Error on line <n>: '<name>' starts with 0, so it is octal, and octal has no 8 or 9.
@@ -321,6 +322,7 @@ value. What the common ones mean and how to get past them is in
 - Error in the #arrayo of '<name>': '<name>' is not an array declared before it.
 - Error in the #arrayo of '<name>': words <n> to <n> run past the end of '<name>', which has <n>.
 - Error in the #arrayo of '<name>': that name was already declared.
+- Error: #PIPE <n> is out of range: the pipeline level is 0, 1 or 2.
 - Error on line <n>: '<name>' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.
 - Error: the constant '<name>' is not a number.
 - Error: the constant <name> does not fit the processor's float (NBMANT <n>, NBEXPO <n>): its exponent is past the maximum.
