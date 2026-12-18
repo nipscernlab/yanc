@@ -15,7 +15,7 @@ Info: ULA resource -> > operator for int
 Info: ULA resource -> < operator for int
 Info: ULA resource -> float-point adder
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 15% of the Assembly Instruction Set
+Info: using 14% of the Assembly Instruction Set
 Info: using 22% of the ULA operations
 Processor cmm_cmpforms
   word          32 bits

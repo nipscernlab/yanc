@@ -1780,6 +1780,8 @@ static void dirac_emit(int dst, expr_node *r, int line)
 static void dirac_out(stmt_node *n)
 {
     expr_node *r = n->rhs;
+    // out(p, a), a whole array named alone: the burst out (#242)
+    if (r->kind == EXPR_VAR && v_table[r->id].dims > AR_NONE) {builtin_out_array(n->id, r->id, n->op); return;}
     shapecheck_expr(r);
 
     if (!is_number(r)) {typecheck_expr(r); r = dirac_fold_neg(r);}

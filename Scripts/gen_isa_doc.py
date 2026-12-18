@@ -95,6 +95,7 @@ FAMILIES = [
     ('In place',              lambda op: 109 <= op <= 110),
     ('Division results',      lambda op: 111 <= op <= 113),
     ('Wide product',          lambda op: 114 <= op <= 115),
+    ('Burst',                 lambda op: op == 116),
 ]
 
 def read_rows(path):

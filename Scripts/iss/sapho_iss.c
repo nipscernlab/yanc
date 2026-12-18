@@ -437,7 +437,7 @@ enum {
     PF_ABS_M, F_PST, F_PST_M, PF_PST_M, F_ROT, XPO, XPO_M, I2F, I2F_M, P_I2F_M, F2I, F2I_M,
     P_F2I_M, AND, S_AND, ORR, S_ORR, XOR, S_XOR, LAN, S_LAN, LOR, S_LOR, LES, S_LES, GRE, S_GRE,
     EQU, S_EQU, F_LES, SF_LES, F_GRE, SF_GRE, SHL, S_SHL, SHR, S_SHR, SRS, S_SRS, INC, P_INC,
-    QUO, REM, F_QUO, MLH, S_MLH, NOPCODES
+    QUO, REM, F_QUO, MLH, S_MLH, BOT, NOPCODES
 };
 
 /* a two-operand operation: a is the memory word or the stack's top (in1),
@@ -711,6 +711,9 @@ int main(int argc, char **argv)
         int jump = 0, k;
         u32 acc0 = acc;              /* the accumulator this cycle */
         static int mlt_pend = 0;     /* #PIPE options 2 and 4: an MLT's product or a normalised result waits for the next cycle */
+        static int b_run = 0, b_last = 0, b_zero = 0;   /* the burst out (#242): past its first cycle; the last word now; N was 0 */
+        static u32 b_ptr;
+        static i64 b_cnt;
         static u32 mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
@@ -744,6 +747,25 @@ int main(int argc, char **argv)
             acc = (op == F_INN || op == PF_INN) ? ref_i2f(a) : a;
             break;
         case OUT: out_c = cyc + 1; out_p = x; out_v = acc; break;
+        case BOT:
+            /* the burst out (#242, core.v): the first cycle takes the pointer
+               (the acc) and N (the stack top) and waits; each cycle after
+               reads a word, which goes out a cycle later as an OUT of it would,
+               straight from the memory: the acc is not touched; the last goes
+               on and pops N */
+            if (!b_run) {
+                if (dsp <= 0) die("BOT with the data stack empty", cyc);
+                b_run = 1; b_ptr = acc; b_cnt = sx(dstk[dsp - 1]);
+                b_last = b_cnt <= 1; b_zero = b_cnt <= 0;
+                fetch = pc_reg - 1; jump = 1;
+            } else {
+                int last = b_last;
+                if (!b_zero) { out_c = cyc + 1; out_p = x; out_v = rd(b_ptr); }
+                b_last = b_cnt <= 2; b_ptr++; b_cnt--;
+                if (last) { b_run = 0; (void)dpop(); }
+                else { fetch = pc_reg - 1; jump = 1; }
+            }
+            break;
         case JMP: fetch = x; jump = 1; break;
         case JIZ: if (acc == 0) { fetch = x; jump = 1; } break;
         case JNZ: if (acc != 0) { fetch = x; jump = 1; } break;
@@ -850,7 +872,7 @@ int main(int argc, char **argv)
 
         /* the interrupt: the fetch goes to ITRADD and both stacks empty, the
            push or pop of the instruction in decode with them (#188) */
-        if (it) { fetch = ITRADD; jump = 1; dsp = 0; isp = 0; }
+        if (it) { fetch = ITRADD; jump = 1; dsp = 0; isp = 0; b_run = 0; }
 
         fetch &= (1u << MINSTW) - 1;
         if ((int)fetch >= MINSTS) die("instruction address past the memory", cyc);

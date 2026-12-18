@@ -147,6 +147,11 @@ IRREGULAR = {
     'QUO':   ('w', '-', '-', '-', '-'),
     'REM':   ('w', '-', '-', '-', '-'),
     'F_QUO': ('w', '-', '-', '-', '-'),
+    # the burst out (#242, docs/design/burst.md section 8): the pointer in the
+    # acc, which it keeps, the size popped from the stack, the words to the
+    # port straight from the memory; it waits in place as TOM and CAD do, so
+    # no flow effect
+    'BOT':   ('r', 'pop', '-', '-', 'out'),
 }
 # a division only starts its divider: it reads the accumulator (and its
 # operand), and the read at the end of the sequence writes the result (#113)
@@ -284,8 +289,16 @@ DEC_CTL = DEC_ROW + r"\s*,\s*" + r"\s*,\s*".join(["1'b([01])"] * 8) + r"\s*\}"
 CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
 
 
+# the rows whose control lines core.v drives itself, not the decoder: BOT's
+# controller pops the size once, at the end, and raises out_en once a word
+# (#242); its row is all 0
+CTL_BY_CORE = ('BOT',)
+
+
 def ctl_from_table(mn):
     """The control lines the table's columns give a decode row (check 14)."""
+    if mn in CTL_BY_CORE:
+        return (False,) * 8
     acc, stack, opnd, flow, io = effects[mn]
     return (stack == 'push', stack == 'pop', opnd in ('w', 'base_w'),
             io == 'in', io == 'out', opnd == 'base_r', opnd == 'base_w',

@@ -1,13 +1,13 @@
 ## messages
-Info: 93 assembly instructions generated
+Info: 100 assembly instructions generated
 Info: 2 variables written and never read removed (5 instructions)
 Info: 1 increments made one INC each
-Info: 6 variables share 5 data words (1 saved)
+Info: 7 variables share 5 data words (2 saved)
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Heads up: variable 't' in function 'main' is never read, so it's out of the program and the waveform (#WAVE t, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
-Info: 2 slots after an MLT or a normalised float operation take the instruction before them, 7 NOP added (#PIPE 2)
-Info: 93 instructions and 25 variables were found
+Info: 2 slots after an MLT or a normalised float operation take the instruction before them, 8 NOP added (#PIPE 2)
+Info: 101 instructions and 27 variables were found
 Info: adding array handling
 Info: ULA resource -> integer adder
 Info: ULA resource -> < operator for int
@@ -17,7 +17,7 @@ Info: ULA resource -> integer multiplier
 Info: ULA resource -> >> operator
 Info: ULA resource -> > operator for float
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 12% of the Assembly Instruction Set
+Info: using 14% of the Assembly Instruction Set
 Info: using 16% of the ULA operations
 Processor cmm_pipe2
   word          32 bits
@@ -25,9 +25,10 @@ Processor cmm_pipe2
   multiplier    int; divider no
   data stack    1 words (worked out from the program)
   call stack    1 words (worked out from the program)
-  memories      93 instructions, 25 data words
+  memories      101 instructions, 27 data words
 Sweet: the processor is good to go.
 ## variables
+main g 1
 main k 1
 main s 1
 main a 1
@@ -40,19 +41,19 @@ lang C+-
 ## listing
 // -1: INTERNAL
 0 NOP
-// 35: int s = 0;
+// 38: int s = 0;
 1 LOD 0
 2 SET main_s
-// 36: int a = 3;
+// 39: int a = 3;
 3 LOD 3
 4 SET main_a
-// 37: int b = 4;
+// 40: int b = 4;
 5 LOD 4
 6 SET main_b
-// 41: float f = 1.5;
+// 44: float f = 1.5;
 7 LOD 1.5
 8 SET main_f
-// 42: for (k = 0; k < 8; k++) s = s + v[k];
+// 45: for (k = 0; k < 8; k++) s = s + v[k];
 9 LOD 0
 10 SET main_k
 11 LOD main_k
@@ -62,20 +63,20 @@ lang C+-
 15 INC main_k
 16 LES 7
 17 JIZ __Lwh1
-// 43: out(0, s);
+// 46: out(0, s);
 18 LOD main_s
 19 OUT 0
-// 44: x = a - 3;
+// 47: x = a - 3;
 20 LOD main_a
 21 ADD -3
-// 45: if (x) out(0, 1); else out(0, 2);
+// 48: if (x) out(0, 1); else out(0, 2);
 22 JIZ __Lif1else
 23 LOD 1
 24 OUT 0
 25 JMP __Lif1end
 26 LOD 2
 27 OUT 0
-// 46: if (a & b) out(0, 3); else out(0, 4);
+// 49: if (a & b) out(0, 3); else out(0, 4);
 28 LOD main_b
 29 AND main_a
 30 JIZ __Lif2else
@@ -84,7 +85,7 @@ lang C+-
 33 JMP __Lif2end
 34 LOD 4
 35 OUT 0
-// 47: if (a * b) out(0, 5); else out(0, 6);
+// 50: if (a * b) out(0, 5); else out(0, 6);
 36 LOD main_a
 37 MLT main_b
 38 NOP
@@ -95,42 +96,42 @@ lang C+-
 43 JMP __Lif3end
 44 LOD 6
 45 OUT 0
-// 48: out(0, v[a + 1]);
+// 51: out(0, v[a + 1]);
 46 LOD main_a
 47 ADD 1
 48 LDI v
 49 OUT 0
-// 49: out(0, v[b >> 1]);
+// 52: out(0, v[b >> 1]);
 50 LOD 1
 51 SHR main_b
 52 LDI v
 53 OUT 0
-// 50: out(0, v[a * 2]);
+// 53: out(0, v[a * 2]);
 54 LOD main_a
 55 MLT 2
 56 NOP
 57 NOP
 58 LDI v
 59 OUT 0
-// 51: u = a;
+// 54: u = a;
 60 LOD main_a
-// 52: t = a * b;
+// 55: t = a * b;
 61 MLT main_b
-// 51: u = a;
+// 54: u = a;
 62 SET main_u
-// 53: out(0, u + t);
+// 56: out(0, u + t);
 63 ADD main_u
 64 OUT 0
-// 54: t = (a + 1) * (b + 2);
+// 57: t = (a + 1) * (b + 2);
 65 LOD main_a
 66 ADD 1
 67 P_LOD main_b
 68 ADD 2
 69 S_MLT
 70 NOP
-// 55: out(0, t);
+// 58: out(0, t);
 71 OUT 0
-// 56: if (f < 2.5) out(0, 7); else out(0, 8);
+// 59: if (f < 2.5) out(0, 7); else out(0, 8);
 72 LOD main_f
 73 F_GRE 2.5
 74 JIZ __Lif4else
@@ -139,25 +140,36 @@ lang C+-
 77 JMP __Lif4end
 78 LOD 8
 79 OUT 0
-// 57: u = a;
+// 60: u = a;
 80 LOD main_a
-// 58: t = a * b * 3;
+// 61: t = a * b * 3;
 81 MLT main_b
-// 57: u = a;
+// 60: u = a;
 82 SET main_u
-// 58: t = a * b * 3;
+// 61: t = a * b * 3;
 83 MLT 3
 84 NOP
-// 59: out(0, u + t);
+// 62: out(0, u + t);
 85 ADD main_u
 86 OUT 0
-// 60: out(0, b);
+// 63: out(0, b);
 87 LOD main_b
 88 OUT 0
-// 61: t = b * a;
+// 64: t = b * a;
 89 MLT main_a
 90 NOP
-// 62: out(0, t);
+// 65: out(0, t);
 91 OUT 0
+// 66: out(0, v);
+92 LOD 8
+93 P_LEA v
+94 BOT 0
+// 67: g = 2000000000;
+95 LOD 2000000000
+96 SET main_g
+// 68: out(0, mulh(g, g));
+97 MLH main_g
+98 NOP
+99 OUT 0
 // -3: END
-92 JMP fim
+100 JMP fim

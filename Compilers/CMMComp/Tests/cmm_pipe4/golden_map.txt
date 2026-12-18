@@ -1,29 +1,29 @@
 ## messages
-Heads up on line 61: if you don't want this warning, use 'fout'.
-Heads up on line 63: if you don't want this warning, use 'fout'.
-Heads up on line 65: variable 'w' is float, but getting an int.
+Heads up on line 64: if you don't want this warning, use 'fout'.
 Heads up on line 66: if you don't want this warning, use 'fout'.
-Heads up on line 67: if you don't want this warning, use 'fout'.
-Heads up on line 68: if you don't want this warning, use 'fout'.
-Heads up on line 69: variable 'k' is int, but getting a float.
-Heads up on line 74: if you don't want this warning, use 'fout'.
-Heads up on line 76: if you don't want this warning, use 'fout'.
-Heads up on line 80: if you don't want this warning, use 'fout'.
-Heads up on line 81: if you don't want this warning, use 'fout'.
-Heads up on line 86: variable 'w' is float, but getting an int.
-Heads up on line 87: if you don't want this warning, use 'fout'.
-Heads up on line 43: gonna convert float to int on the return of function 'inteiro'? Code away then!
-Heads up on line 44: gonna convert float to int on the return of function 'inteiro'? Code away then!
-Info: 130 assembly instructions generated
+Heads up on line 68: variable 'w' is float, but getting an int.
+Heads up on line 69: if you don't want this warning, use 'fout'.
+Heads up on line 70: if you don't want this warning, use 'fout'.
+Heads up on line 71: if you don't want this warning, use 'fout'.
+Heads up on line 72: variable 'k' is int, but getting a float.
+Heads up on line 77: if you don't want this warning, use 'fout'.
+Heads up on line 79: if you don't want this warning, use 'fout'.
+Heads up on line 83: if you don't want this warning, use 'fout'.
+Heads up on line 84: if you don't want this warning, use 'fout'.
+Heads up on line 89: variable 'w' is float, but getting an int.
+Heads up on line 90: if you don't want this warning, use 'fout'.
+Heads up on line 45: gonna convert float to int on the return of function 'inteiro'? Code away then!
+Heads up on line 46: gonna convert float to int on the return of function 'inteiro'? Code away then!
+Info: 137 assembly instructions generated
 Info: 1 divisions, 5 words each for DIV/MOD and 4 for F_DIV (3 added)
 Info: 2 variables written and never read removed (2 instructions)
 Info: 1 increments made one INC each
-Info: 12 variables share 7 data words (5 saved)
+Info: 13 variables share 7 data words (6 saved)
 Heads up: variable 'h' in function 'f64' is never read, so it's out of the program and the waveform (#WAVE h, in the function, keeps it).
 Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
 Info: 4 slots after an MLT or a normalised float operation take the instruction before them, 20 NOP added (#PIPE 4)
-Info: 149 instructions and 28 variables were found
+Info: 156 instructions and 31 variables were found
 Info: ULA resource -> float-point adder
 Info: ULA resource -> float to int converter
 Info: adding data output handling
@@ -36,21 +36,23 @@ Info: ULA resource -> integer adder
 Info: ULA resource -> < operator for int
 Info: adding stack memory for function calls
 Info: ULA resource -> > operator for float
+Info: ULA resource -> integer multiplier
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 19% of the Assembly Instruction Set
-Info: using 25% of the ULA operations
+Info: using 21% of the Assembly Instruction Set
+Info: using 27% of the ULA operations
 Processor cmm_pipe4
   word          32 bits
   float         23 mantissa and 8 exponent bits
-  multiplier    float; divider float
+  multiplier    int and float; divider float
   data stack    1 words (worked out from the program)
   call stack    1 words (worked out from the program)
-  memories      149 instructions, 28 data words
+  memories      156 instructions, 31 data words
 Sweet: the processor is good to go.
 ## variables
 f64 h 2
 f64 l 2
 inteiro x 2
+main gm 1
 main a 1
 main u 1
 main k 1
@@ -66,45 +68,45 @@ lang C+-
 ## listing
 // -1: INTERNAL
 0 NOP
-// 49: int a = 3;
+// 52: int a = 3;
 1 LOD 3
 2 SET main_a
-// 52: int n = 0;
+// 55: int n = 0;
 3 LOD 0
 4 SET main_n
-// 53: float f = 1.5;
+// 56: float f = 1.5;
 5 LOD 1.5
 6 SET main_f
-// 58: float s = 0.0;
+// 61: float s = 0.0;
 7 LOD 0.0
 8 SET main_s
-// 60: g = f + 2.0;
+// 63: g = f + 2.0;
 9 LOD main_f
 10 F_ADD 2.0
 11 NOP
 12 SET main_g
-// 61: out(0, g);
+// 64: out(0, g);
 13 F2I_M main_g
 14 OUT 0
-// 62: h = g * 2.0;
+// 65: h = g * 2.0;
 15 LOD main_g
 16 F_MLT 2.0
 17 NOP
 18 SET main_h
-// 63: out(0, h);
+// 66: out(0, h);
 19 F2I_M main_h
 20 OUT 0
-// 64: u = a;
+// 67: u = a;
 21 LOD main_a
 22 SET main_u
-// 65: w = u;
+// 68: w = u;
 23 I2F_M main_u
 24 NOP
 25 SET main_w
-// 66: out(0, w);
+// 69: out(0, w);
 26 F2I_M main_w
 27 OUT 0
-// 67: out(0, (f + 1.0) * (g - 0.5));
+// 70: out(0, (f + 1.0) * (g - 0.5));
 28 LOD main_f
 29 F_ADD 1.0
 30 NOP
@@ -115,7 +117,7 @@ lang C+-
 35 NOP
 36 F2I
 37 OUT 0
-// 68: out(0, h / g);
+// 71: out(0, h / g);
 38 LOD main_g
 39 F_DIV main_h
 40 NOP
@@ -124,16 +126,16 @@ lang C+-
 43 NOP
 44 F2I
 45 OUT 0
-// 69: k = f * 2.0;
+// 72: k = f * 2.0;
 46 LOD main_f
 47 F_MLT 2.0
 48 NOP
 49 F2I
 50 SET main_k
-// 70: out(0, v[k]);
+// 73: out(0, v[k]);
 51 LDI v
 52 OUT 0
-// 71: if (g * 2.0 > 6.5) out(0, 1); else out(0, 0);
+// 74: if (g * 2.0 > 6.5) out(0, 1); else out(0, 0);
 53 LOD main_g
 54 F_MLT 2.0
 55 NOP
@@ -144,20 +146,20 @@ lang C+-
 60 JMP __Lif2end
 61 LOD 0
 62 OUT 0
-// 72: m = f;
+// 75: m = f;
 63 LOD main_f
-// 73: w = f * 4.0;
+// 76: w = f * 4.0;
 64 F_MLT 4.0
-// 72: m = f;
+// 75: m = f;
 65 SET main_m
-// 74: out(0, m + w);
+// 77: out(0, m + w);
 66 F_ADD main_m
-// 73: w = f * 4.0;
+// 76: w = f * 4.0;
 67 SET main_w
-// 74: out(0, m + w);
+// 77: out(0, m + w);
 68 F2I
 69 OUT 0
-// 75: for (k = 0; k < 4; k++) { s = s + 0.5; n = n + v[k]; }
+// 78: for (k = 0; k < 4; k++) { s = s + 0.5; n = n + v[k]; }
 70 LOD 0
 71 SET main_k
 72 LOD main_s
@@ -171,45 +173,45 @@ lang C+-
 80 INC main_k
 81 LES 3
 82 JIZ __Lwh1
-// 76: out(0, s);
+// 79: out(0, s);
 83 F2I_M main_s
 84 OUT 0
-// 77: out(0, n);
+// 80: out(0, n);
 85 LOD main_n
 86 OUT 0
-// 78: m = w;
+// 81: m = w;
 87 LOD main_w
-// 79: x = w * 1.5 - 2.0;
+// 82: x = w * 1.5 - 2.0;
 88 F_MLT 1.5
-// 78: m = w;
+// 81: m = w;
 89 SET main_m
-// 79: x = w * 1.5 - 2.0;
+// 82: x = w * 1.5 - 2.0;
 90 F_SU1 2.0
 91 NOP
-// 80: out(0, m + x);
+// 83: out(0, m + x);
 92 F_ADD main_m
 93 NOP
 94 F2I
 95 OUT 0
-// 81: out(0, f64(f, 0.25));
+// 84: out(0, f64(f, 0.25));
 96 LOD main_f
 97 P_LOD 0.25
 98 CAL f64
 99 F2I
 100 OUT 0
-// 82: out(0, inteiro(f * 3.0));
+// 85: out(0, inteiro(f * 3.0));
 101 LOD main_f
 102 F_MLT 3.0
 103 NOP
 104 CAL inteiro
 105 OUT 0
-// 83: out(0, inteiro(0.0 - f));
+// 86: out(0, inteiro(0.0 - f));
 106 LOD 0.0
 107 F_SU1 main_f
 108 NOP
 109 CAL inteiro
 110 OUT 0
-// 84: if (f - 4.0 < 0.0) out(0, 1); else out(0, 0);
+// 87: if (f - 4.0 < 0.0) out(0, 1); else out(0, 0);
 111 LOD main_f
 112 F_SU1 4.0
 113 NOP
@@ -220,42 +222,52 @@ lang C+-
 118 JMP __Lif3end
 119 LOD 0
 120 OUT 0
-// 85: out(0, a);
+// 88: out(0, a);
 121 LOD main_a
 122 OUT 0
-// 86: w = a;
+// 89: w = a;
 123 I2F_M main_a
 124 NOP
-// 87: out(0, w + 0.5);
+// 90: out(0, w + 0.5);
 125 F_ADD 0.5
-// 86: w = a;
+// 89: w = a;
 126 SET main_w
-// 87: out(0, w + 0.5);
+// 90: out(0, w + 0.5);
 127 F2I
 128 OUT 0
+// 91: out(0, v);
+129 LOD 8
+130 P_LEA v
+131 BOT 0
+// 92: gm = 2000000000;
+132 LOD 2000000000
+133 SET main_gm
+// 93: out(0, mulh(gm, gm));
+134 MLH main_gm
+135 OUT 0
 // -3: END
-129 JMP fim
-// 36: float f64(float h, float l)
-130 SET_P f64_l
-// 38: return h * 16.0 + l;
-131 F_MLT 16.0
-132 NOP
-133 F_ADD f64_l
-134 NOP
-135 RET
-// 41: int inteiro(float x)
-136 SET inteiro_x
-// 43: if (x < 0.0) return x - 0.5;
-137 F_GRE 0.0
-138 JIZ __Lif1else
-139 LOD inteiro_x
-140 F_SU1 0.5
+136 JMP fim
+// 38: float f64(float h, float l)
+137 SET_P f64_l
+// 40: return h * 16.0 + l;
+138 F_MLT 16.0
+139 NOP
+140 F_ADD f64_l
 141 NOP
-142 F2I
-143 RET
-// 44: return x + 0.5;
-144 LOD inteiro_x
-145 F_ADD 0.5
-146 NOP
-147 F2I
-148 RET
+142 RET
+// 43: int inteiro(float x)
+143 SET inteiro_x
+// 45: if (x < 0.0) return x - 0.5;
+144 F_GRE 0.0
+145 JIZ __Lif1else
+146 LOD inteiro_x
+147 F_SU1 0.5
+148 NOP
+149 F2I
+150 RET
+// 46: return x + 0.5;
+151 LOD inteiro_x
+152 F_ADD 0.5
+153 NOP
+154 F2I
+155 RET

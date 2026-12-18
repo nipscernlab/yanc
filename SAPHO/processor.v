@@ -310,6 +310,9 @@ module processor
 	parameter    MLH   = 0,
 	parameter  S_MLH   = 0,
 
+	// the burst out: an array to a port, a word a clock (#242)
+	parameter    BOT   = 0,
+
 	// special operations
 	parameter  F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
 	parameter  F_SU1   = 0,    // floating-point subtraction at input 1
@@ -338,6 +341,7 @@ module processor
 
 	, output              mem_wr,
 	  output [MDATAW-1:0] mem_addr_wr,
+	  output [NUBITS-1:0] mem_data_wr,  // the word written, for the waveform's mirrors (#242)
 	  output [MINSTW-1:0] pc_sim_val);
 
 `else
@@ -357,7 +361,12 @@ wire        [MINSTW-1:0] instr_addr;
 wire signed [NUBITS-1:0] mem_data_in;
 wire signed [NUBITS-1:0] mem_data_out;
 
-assign io_out = mem_data_out;
+// the output ports' data: the core's (the ALU output, or a burst's word, #242)
+wire        [NUBITS-1:0] core_io_out;
+assign io_out = core_io_out;
+`ifdef YANC_SIM_VIS
+assign mem_data_wr = mem_data_out;
+`endif
 
 wire [NBOPCO+NBOPER-1:0] instr;
 
@@ -486,6 +495,7 @@ core #(.NBOPCO ( NBOPCO ),
 	   .F_QUO  ( F_QUO  ),
 	     .MLH  (   MLH  ),
 	   .S_MLH  ( S_MLH  ),
+	     .BOT  (   BOT  ),
 	   .F_ROT  ( F_ROT  ),
 	   .F_SU1  ( F_SU1  ),
 	   .F_SU2  ( F_SU2  ),
@@ -497,7 +507,7 @@ core #(.NBOPCO ( NBOPCO ),
 	   .XPO_M  ( XPO_M  )) core(clk, rst,
                                 instr, instr_addr,
                                 mem_wr, mem_addr_rd, mem_addr_wr, mem_data_in, mem_data_out,
-                                io_in, addr_in, addr_out, req_in, out_en, itr, cheguei,
+                                io_in, addr_in, addr_out, req_in, out_en, core_io_out, itr, cheguei,
                                 toma, cade, valeu, taqui, cade_dado, toma_dado
 
 `ifdef YANC_SIM_VIS // --------------------------------------------------------

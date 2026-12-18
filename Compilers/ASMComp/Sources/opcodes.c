@@ -17,7 +17,7 @@
 // the totals the usage report divides by; Scripts/check_isa.py holds them to
 // the code (rule 9), so adding an opcode or an ALU block without updating them
 // fails the regress instead of printing a wrong percentage
-#define ISA_PARAMS 113  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
+#define ISA_PARAMS 114  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
 #define ULA_BLOCKS  36   // distinct ALU blocks opc_add can instantiate (its MSG_INFO_*; u_count++ lines)
 
 int  u_count = 0;	      // ALU operations counter
@@ -182,7 +182,7 @@ void opc_add(char *mne)
 			}
 		}
 
-		if (strcmp(mne, "OUT") == 0)
+		if ((strcmp(mne, "OUT") == 0 && find_opc("BOT") == -1) || (strcmp(mne, "BOT") == 0 && find_opc("OUT") == -1))
 		{
 			printf(MSG_INFO_OUTPUT_HANDLING);
 		}
@@ -1063,7 +1063,7 @@ void opc_add(char *mne)
 // checks whether the INN instruction is present
 int opc_inn() {return (find_opc("INN") != -1) | (find_opc("P_INN") != -1) | (find_opc("F_INN") != -1) | (find_opc("PF_INN") != -1);}
 // checks whether the OUT instruction is present
-int opc_out() {return  find_opc("OUT") != -1;}
+int opc_out() {return  find_opc("OUT") != -1 || find_opc("BOT") != -1;}   // BOT (#242) uses the output ports too
 int opc_tom() {return  find_opc("TOM") != -1;}
 // checks whether the CAL instruction is present
 int opc_cal() {return  find_opc("CAL") != -1;}

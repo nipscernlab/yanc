@@ -29,6 +29,7 @@ expr builtin_cade_expr(int type, int k); // cade(k) (1, int) / fcade(k) (2, floa
 
 expr builtin_sign(expr e1, expr e2); // takes the sign of the first argument and applies it to the second
 expr builtin_mulh(expr e1, expr e2); // the high word of the product of two ints (MLH, #241)
+void builtin_out_array(int id, int arr, int is_fout); // out(p, a), a whole int array: the burst out (BOT, #242)
 expr builtin_abs (expr e);           // absolute value
 expr builtin_pst (expr e);           // clears if negative
 expr builtin_norm(expr e);           // division by constant

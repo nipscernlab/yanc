@@ -320,7 +320,8 @@ static void instr_arro(char *va, char *base, int off)
 // numeric constant cell, then emits a plain LOD pointing to that cell. The
 // callee at runtime gets the array's base as a value in the accumulator and
 // dereferences it with LDI 0 / STI 0 (a raw base, see instr_ind). opc_idx must
-// already be LOD's by the time this is called (set by eval_opcode("LEA", ...)).
+// already be LOD's (P_LOD's for P_LEA, #242) by the time this is called (set
+// by eval_opcode("LEA", ...)).
 void instr_lea(char *va)
 {
     int addr = var_find(va);
@@ -598,7 +599,7 @@ void eval_opernd(char *va, int is_const)
         case 21: instr_out     (va);                    state =  0; break; // output operations
         case 22: keep_name(&off_base, va);              state = 23; break; // prepare constant offset
         case 23: instr_oft     (va);                    state =  0; break; // instr with constant offset
-        case 24: instr_lea     (va);                    state =  0; break; // load-effective-address pseudo (LEA -> LOD <const>)
+        case 24: instr_lea     (va);                    state =  0; break; // load-effective-address pseudo (LEA -> LOD <const>, P_LEA -> P_LOD <const>)
         case 25: fround =  atoi(va);                    state =  0; break; // float rounding level
         case 42: pipe_opts = atoi(va);                  state =  0; break; // pipeline options (#237, #240)
         case 26: keep_name(&sh_var, va);                state = 27; break; // #SHARE: the name

@@ -8,6 +8,7 @@ NOP
 #PIPE 2
 #arrayd v 1 8 8 5 6 7 8 9 10 11 12
 #SHARE main_u main_s
+#SHARE main_g main_a
 @main LOD 0
 SET main_s
 LOD 3
@@ -91,5 +92,12 @@ OUT 0
 LOD main_b
 OUT 0
 MLT main_a
+OUT 0
+LOD 8
+P_LEA v
+BOT 0
+LOD 2000000000
+SET main_g
+MLH main_g
 OUT 0
 @fim JMP fim

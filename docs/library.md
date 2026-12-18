@@ -24,6 +24,7 @@ call (`log` 6, `exp` 1), with the same results.
 | `fin(p)` | `float` | reads input port `p` and converts it to float |
 | `out(p, x)` | | writes the int `x` to output port `p` (a float is converted, with a warning) |
 | `fout(p, x)` | | converts the float `x` to an int (truncating) and writes it to output port `p` |
+| `out(p, a)` | | writes the whole int array `a` (named with no index) to output port `p`, a word a clock (`BOT`, #242) |
 
 `p` is an integer literal, below `#NUIOIN` or `#NUIOOU`.
 

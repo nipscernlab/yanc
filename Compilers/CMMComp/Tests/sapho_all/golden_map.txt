@@ -101,7 +101,7 @@ Info: adding data output handling
 Info: ULA resource -> root-square approximation for float
 Info: ULA resource -> float scale by a power of two (2^k)
 Info: ULA resource -> base-2 exponent extraction of float
-Info: using 95% of the Assembly Instruction Set
+Info: using 94% of the Assembly Instruction Set
 Info: using 100% of the ULA operations
 Processor sapho_all
   word          32 bits

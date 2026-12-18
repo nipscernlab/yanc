@@ -138,7 +138,9 @@ operation goes through the normaliser (ops 3, 5, 7, 25, 26, 47, 48: `F_ADD`,
 and array forms; not `F_ROT`, #159) keeps the acc in its own cycle, and the
 next cycle, a slot, gives its result: the scheme of the multiplier, and the
 same pass of asmcomp fills or pads the slot. A `PSH` never moves past an
-instruction that pops or pushes the data stack, and nothing moves into the
+instruction that pops or pushes the data stack, nothing moves into `F_QUO`'s
+slot (the instruction before it is in its division's window, #113), and
+nothing moves into the
 slot of an input (`F_INN`, `PF_INN`): in its own cycle the ALU gives back its
 second operand, which for them is the input port, not the acc (#240, found
 by `proc_rls`). Without
