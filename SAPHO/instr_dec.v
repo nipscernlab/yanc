@@ -9,7 +9,8 @@
 // row builds nothing, so the decoder grows with the program, like the rest
 // of the ALU, in the same form as the ALU's output mux (an OR of guarded
 // terms, 2026-10-17; it was a case inside a function, the form measured at
-// 76 -> 31 ALUTs against the hand-expanded one before it). Everything is a
+// 76 -> 31 ALUTs against the hand-expanded one before it: Quartus, the
+// decoder of sapho_all, 2026-09-25, commit 8504a310). Everything is a
 // continuous assignment, never an always @ (*): Icarus runs an always @ (*)
 // only when a signal it reads changes, and the opcode is already 0 at t=0
 // and stays 0 through the reset, so such a block never ran and every control
@@ -302,10 +303,10 @@ wire [13:0] d112; generate if ((REM     ) != 0) begin : g112 assign d112 = (opco
 wire [13:0] d113; generate if ((F_QUO   ) != 0) begin : g113 assign d113 = (opcode == 7'd113) ? {6'd7 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g113 assign d113 = 14'd0; end endgenerate
 // the high word of a product (#241)
 wire [13:0] d114; generate if ((MLH     ) != 0) begin : g114 assign d114 = (opcode == 7'd114) ? {6'd53, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g114 assign d114 = 14'd0; end endgenerate
+wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
 // the burst out (#242): its controller (core.v) drives the read, the output
 // enable and the pop itself, and the ALU keeps the acc, so the row is all 0
 wire [13:0] d116; generate if ((BOT     ) != 0) begin : g116 assign d116 = (opcode == 7'd116) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g116 assign d116 = 14'd0; end endgenerate
-wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
 
 wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d13 | d14 | d15 | d23 | d24 | d25 | d26 | d27 | d28 | d29 | d30 | d31 |
@@ -332,7 +333,7 @@ assign req_in = req_in_d & ~rst;
 
 // INC and P_INC, held at 0 in reset as mem_wr: the write they lead to
 generate if ((INC | P_INC) != 0) begin : inc_dec
-    assign inc = ((opcode == 7'd109) | (opcode == 7'd110)) & ~rst;
+    assign inc = ((((INC) != 0) & (opcode == 7'd109)) | (((P_INC) != 0) & (opcode == 7'd110))) & ~rst;   // INC, P_INC: each only if built
 end else begin : inc_dec
     assign inc = 1'b0;
 end endgenerate

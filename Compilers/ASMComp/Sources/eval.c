@@ -3,7 +3,7 @@
 // as the lexer scans the .asm ------------------------------------------------
 // ----------------------------------------------------------------------------
 
-#define NBITS_OPC 7 // must match the verilog (in proc.v)
+#define NBITS_OPC 7 // must match NBOPCO in SAPHO/processor.v and core.v (instr_dec.v holds it to 7)
 
 // global includes
 #include   <math.h>

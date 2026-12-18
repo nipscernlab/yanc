@@ -82,7 +82,7 @@ module prefetch
 	output    [NBOPER       -1:0] operand   ,
 	 input    [NBOPCO+NBOPER-1:0] mem_instr ,
 	output    [MINSTW       -1:0] instr_addr,
-	 input                        is_um     ,
+	 input                        acc_nz    ,
 	output                        isp_push  ,
 	output                        isp_pop   ,
 	 input                        itr
@@ -97,14 +97,14 @@ localparam [NBOPCO-1:0] OP_BOT = 116;
 wire wJMP;
 wire wJMPZ;
 
-// the conditional jumps test the same bit, is_um (the acc is not zero): JIZ
+// the conditional jumps test the same bit, acc_nz (the acc is not zero): JIZ
 // jumps when it is clear, JNZ when it is set. Each is there only when the
 // program uses it.
 wire wJIZ, wJNZ;
-generate if ((JIZ) != 0) begin : jiz_sel assign wJIZ = (opcode == OP_JIZ) & ~is_um; end
-         else            begin : jiz_sel assign wJIZ = 1'b0;                       end endgenerate
-generate if ((JNZ) != 0) begin : jnz_sel assign wJNZ = (opcode == OP_JNZ) &  is_um; end
-         else            begin : jnz_sel assign wJNZ = 1'b0;                       end endgenerate
+generate if ((JIZ) != 0) begin : jiz_sel assign wJIZ = (opcode == OP_JIZ) & ~acc_nz; end
+         else            begin : jiz_sel assign wJIZ = 1'b0;                        end endgenerate
+generate if ((JNZ) != 0) begin : jnz_sel assign wJNZ = (opcode == OP_JNZ) &  acc_nz; end
+         else            begin : jnz_sel assign wJNZ = 1'b0;                        end endgenerate
 
 assign wJMPZ = (opcode == OP_JMP) | wJIZ | wJNZ;
 
@@ -149,17 +149,17 @@ end endgenerate
 assign opcode     =  mem_instr[NBOPCO+NBOPER-1:NBOPER];
 assign operand    =  mem_instr[NBOPER       -1:     0];
 
-// During rst the fetch address is 0, not the PC: instruction memory reads
-// synchronously, so the word fetched on the reset edge is the first one
-// executed afterwards. Fetching at the old PC let a JMP / JIZ / CAL sitting
-// there run right after a mid-run reset and send the program back where it
-// was. At boot the PC is already 0, so this makes every reset a boot.
 // the jump target: the operand, or self_addr when TOM/CAD/BOT wait (only
 // with TOM, CAD or BOT in the program)
 wire [MINSTW-1:0] jmp_addr;
 generate if ((TOM) != 0 || (CAD) != 0 || (BOT) != 0) begin : jmp_tgt assign jmp_addr = (pc_self) ? self_addr : operand[MINSTW-1:0]; end
          else                          begin : jmp_tgt assign jmp_addr =                          operand[MINSTW-1:0]; end endgenerate
 
+// During rst the fetch address is 0, not the PC: instruction memory reads
+// synchronously, so the word fetched on the reset edge is the first one
+// executed afterwards. Fetching at the old PC let a JMP / JIZ / CAL sitting
+// there run right after a mid-run reset and send the program back where it
+// was. At boot the PC is already 0, so this makes every reset a boot.
 generate if (ITRADD>0) begin : itr_fetch
 
 assign instr_addr = (rst) ? {MINSTW{1'b0}} : (itr) ? ITRADD : (pc_load) ? jmp_addr : pc_instr;
@@ -318,7 +318,7 @@ module instr_fetch
 	input  [NBINST-1:0] instr,
 	output [MINSTW-1:0] addr,
 
-	input               acc,
+	input               acc_nz,
 	output [NBOPCO-1:0] opcode,
 	output [NBOPER-1:0] operand
 
@@ -372,7 +372,7 @@ prefetch #(.MINSTW(MINSTW),
 		   .CAD   (CAD   ),
 		   .BOT   (BOT   )) pf(rst, tom_go, cad_go, bot_go, self_addr, pf_self, pc_addr, opcode, operand,
                                pf_instr, pf_addr,
-                               acc,
+                               acc_nz,
                                pf_isp_push, pf_isp_pop,
                                itr);
 
@@ -863,7 +863,7 @@ module core
 
 // Instruction fetch ----------------------------------------------------------
 
-wire              if_acc;
+wire              acc_nz;
 wire [NBOPCO-1:0] if_opcode;
 wire [NBOPER-1:0] if_operand;
 wire              tom_go, cad_go;
@@ -892,7 +892,7 @@ instr_fetch #(
 	                                .bot_go (bot_go    ),
 	                                .instr  (instr     ),
 	                                .addr   (instr_addr),
-	                                .acc    (if_acc    ),
+	                                .acc_nz (acc_nz    ),
 	                                .opcode (if_opcode ),
 	                                .operand(if_operand)
 	
@@ -1323,7 +1323,7 @@ end else begin : toma_reg
 end endgenerate
 
 assign uic_acc = racc;
-// JIZ / JNZ branch decision: if_acc must reflect "accumulator is non-zero" across the
+// JIZ / JNZ branch decision: acc_nz must reflect "accumulator is non-zero" across the
 // WHOLE word, not just bit 0. Using ula_out[0] alone made `while (x)` / `if (x)`
 // misbehave for any multi-bit value with a clear LSB (e.g. 2, 4, ...). The
 // OR-reduction gives true C truthiness; JIZ jumps iff the word is exactly zero.
@@ -1337,9 +1337,9 @@ assign uic_acc = racc;
 // NOP before a JIZ/JNZ after any other producer (asm_normnop), so the acc
 // was written two instructions before and racc holds it.
 generate if ((PIPELN & 1) != 0) begin : jz_test
-	assign if_acc = (fj_ok) ? fj_nz : |racc;
+	assign acc_nz = (fj_ok) ? fj_nz : |racc;
 end else begin : jz_test
-	assign if_acc = |ula_fast;
+	assign acc_nz = |ula_fast;
 end endgenerate
 
 // the read index of LDI/ILI: with #PIPELN option 1 a load's operand or the adder,
