@@ -5,7 +5,7 @@ NOP
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-#PIPE 2
+#PIPELN 2
 #arrayd v 1 8 8 5 6 7 8 9 10 11 12
 #SHARE main_u main_s
 #SHARE main_g main_a
@@ -46,6 +46,8 @@ JMP __Lif2end
 OUT 0
 @__Lif2end LOD main_a
 MLT main_b
+NOP
+NOP
 JIZ __Lif3else
 LOD 5
 OUT 0
@@ -62,11 +64,13 @@ LDI v
 OUT 0
 LOD main_a
 MLT 2
+NOP
+NOP
 LDI v
 OUT 0
 LOD main_a
-SET main_u
 MLT main_b
+SET main_u
 ADD main_u
 OUT 0
 LOD main_a
@@ -74,6 +78,7 @@ ADD 1
 P_LOD main_b
 ADD 2
 S_MLT
+NOP
 OUT 0
 LOD main_f
 F_GRE 2.5
@@ -84,14 +89,16 @@ JMP __Lif4end
 @__Lif4else LOD 8
 OUT 0
 @__Lif4end LOD main_a
-SET main_u
 MLT main_b
+SET main_u
 MLT 3
+NOP
 ADD main_u
 OUT 0
 LOD main_b
 OUT 0
 MLT main_a
+NOP
 OUT 0
 LOD 8
 P_LEA v
@@ -99,5 +106,6 @@ BOT 0
 LOD 2000000000
 SET main_g
 MLH main_g
+NOP
 OUT 0
 @fim JMP fim

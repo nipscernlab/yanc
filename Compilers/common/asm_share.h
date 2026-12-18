@@ -286,19 +286,22 @@ int         asm_div_slot (const char *mn);        // 1 if mn may stand between a
 // accumulator, the normalised result. A label on that line stays there: a
 // jump to it comes from a jump, never from the normalised operation.
 //
-// asmcomp runs it on the .asm it assembles (the compilers' and hand-written
-// ones alike), before its first pass. pc_path (pc_<proc>_mem.txt, may be
+// asmcomp runs it on the .asm it assembles (the compilers' and, on its work
+// copy, hand-written ones), before its first pass. It adds no NOP to a file it
+// already padded, so a second run leaves the file as it is. pc_path (pc_<proc>_mem.txt, may be
 // NULL or missing) repeats the reader's source line for the new word. Returns
 // how many NOPs went into the part of the program the map covers (the
 // compiler's code, not the assembly macros it appends; all of them when there
 // is no map), the count prog_log.txt's num_ins grows by, -1 on an I/O error.
 // The .asm is rewritten only when a NOP went in.
 int asm_normnop(const char *asm_path, const char *pc_path);
-// asm_mltslot -- with #PIPE option 2 the slot after an MLT (#237), with
+// asm_mltslot -- with #PIPELN option 2 the slot after an MLT (#237), with
 // option 4 the slot after a normalised float operation (#240): the SET, SET_V
-// or PSH before it when safe, a NOP otherwise. Run it before asm_normnop.
-// Returns the instructions added, counted as asm_normnop counts them, -1 on
-// an I/O error.
+// or PSH before it when safe, a NOP otherwise. Run it once, before
+// asm_normnop: a second run would take its own NOPs for new slots, so the
+// compilers run it last in asm_passes and asmcomp only on the work copy of a
+// hand-written .asm. Returns the instructions added, counted as asm_normnop
+// counts them, -1 on an I/O error.
 int asm_mltslot(const char *asm_path, const char *pc_path);
 int asm_is_norm(const char *mn);                  // its ALU result goes through the normaliser
 
@@ -341,7 +344,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
 //
 // cmmcomp and cppcomp both run, after their code generation: asm_fuse,
 // asm_reach, asm_divk, asm_divseq, asm_unread, asm_callarg, asm_reach again,
-// asm_tail, asm_jnz, asm_inc, asm_divslot and asm_share, each with the order
+// asm_tail, asm_jnz, asm_inc, asm_divslot, asm_share and asm_mltslot, each with the order
 // its own comment above asks for. asm_reach runs again after asm_callarg: a
 // block whose store asm_unread took out and whose value asm_callarg then
 // dropped is empty, and the jump over it goes to the instruction right after
@@ -350,7 +353,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
 // does its own fusion in its peephole, and keeps every division as written
 // and every call a call); the others always run. gone and keep go to
 // asm_unread (NULL for none). Returns how many instructions the pc map lost,
-// net (asm_divseq adds words): what the caller takes off its count.
+// net (asm_divseq and asm_mltslot add words): what the caller takes off its count.
 enum { ASM_P_FUSE = 1, ASM_P_DIVK = 2, ASM_P_TAIL = 4 };
 int asm_passes(const char *asm_path, const char *pc_path, int which,
                void (*gone)(const char *name), int (*keep)(const char *name));

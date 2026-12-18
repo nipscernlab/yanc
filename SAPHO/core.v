@@ -648,7 +648,7 @@ module core
 	parameter  signed [NUBITS-1:0] NUGAIN = 128, // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
 	parameter  FFTSIZ =  3,              // ILI size for bit reversal
 	parameter  FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
-	parameter  PIPE   =  0,              // Pipeline options (#PIPE, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+	parameter  PIPELN =  0,              // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser; 0 today's core
 
 	// links to partner processors (docs/design/toma-and-cade-links.md): link k is
 	// built only where its bit is set; the opcode parameters TOM/CAD say
@@ -1221,8 +1221,8 @@ endgenerate
 
 wire signed [NUBITS-1:0] ula_out;
 wire        [NUBITS-1:0] ula_fast;   // ula_out without the normalised operations and the slots' results
-wire                     fj_ok, fj_nz;      // #PIPE option 1: a load or a compare in execution, and its zero test
-wire                     fi_ok;             // #PIPE option 1: a load or an add in execution, and the read index it gives
+wire                     fj_ok, fj_nz;      // #PIPELN option 1: a load or a compare in execution, and its zero test
+wire                     fi_ok;             // #PIPELN option 1: a load or an add in execution, and the read index it gives
 wire        [NUBITS-1:0] fi_idx;
 
 // INC k (#203) runs as an ADD whose second operand is 1: the ALU's adder takes
@@ -1241,7 +1241,7 @@ ula #(.NUBITS (NUBITS ),
       .NBEXPO (NBEXPO ),
       .NUGAIN (NUGAIN ),
       .FROUND (FROUND ),
-      .PIPE   (PIPE   ),
+      .PIPELN (PIPELN ),
         .ADD  (  ADD   |  S_ADD  |  INC  |  P_INC),
 	  .F_ADD  (F_ADD   | SF_ADD  ),
         .MLT  (  MLT   |  S_MLT  ),
@@ -1331,21 +1331,21 @@ assign uic_acc = racc;
 // the longest path, and asmcomp puts a NOP between a normalised operation and
 // a JIZ or JNZ right after it (asm_normnop), so the word tested is never one of them.
 //
-// #PIPE option 1 (#237): the test comes from a short signal of the
+// #PIPELN option 1 (#237): the test comes from a short signal of the
 // instruction in execution when it is a load (the OR of its operand) or a
 // compare (its bit), and from the registered acc otherwise; asmcomp puts a
 // NOP before a JIZ/JNZ after any other producer (asm_normnop), so the acc
 // was written two instructions before and racc holds it.
-generate if ((PIPE & 1) != 0) begin : jz_test
+generate if ((PIPELN & 1) != 0) begin : jz_test
 	assign if_acc = (fj_ok) ? fj_nz : |racc;
 end else begin : jz_test
 	assign if_acc = |ula_fast;
 end endgenerate
 
-// the read index of LDI/ILI: with #PIPE option 1 a load's operand or the adder,
+// the read index of LDI/ILI: with #PIPELN option 1 a load's operand or the adder,
 // or the registered acc (the same NOP rule)
 wire [NUBITS-1:0] ldi_idx;
-generate if ((PIPE & 1) != 0) begin : ld_index
+generate if ((PIPELN & 1) != 0) begin : ld_index
 	assign ldi_idx = (fi_ok) ? fi_idx : racc;
 end else begin : ld_index
 	assign ldi_idx = ula_fast;
@@ -1390,15 +1390,18 @@ endgenerate
 // opcode, as TOM's and CAD's do (prefetch). In the last cycle the fetch goes
 // on and N is popped, by the stack alone. A #PRACA pulse stops the burst, as
 // it empties the stacks; a word read in that cycle still goes out with the
-// out_en io_ctrl registered for it.
+// out_en io_ctrl registered for it. N of 0 or less sends nothing. The counter
+// has MDATAW+1 bits (NUBITS at most), enough for the whole data memory: an N past that
+// is taken modulo 2^width after the first cycle's tests, as the ISS does.
 generate if ((BOT) != 0) begin : burst
+	localparam        BCW   = (MDATAW + 1 < NUBITS) ? MDATAW + 1 : NUBITS;   // the counter's width
 	wire              b_dec = (if_opcode == OP_BOT);  // BOT in decode
 	reg               b_run  = 1'b0;                  // past its first cycle
 	reg               b_last = 1'b0;                  // this cycle sends the last word
 	reg               b_snd  = 1'b0;                  // this cycle sends a word
 	reg               b_out  = 1'b0;                  // this cycle a word is on mem_data_rd, for io_out
 	reg  [MDATAW-1:0] b_ptr  = {MDATAW{1'b0}};
-	reg  [NUBITS-1:0] b_cnt  = {NUBITS{1'b0}};
+	reg  [BCW   -1:0] b_cnt  = {BCW{1'b0}};
 	always @ (posedge clk) begin
 		b_out <= b_snd;                           // as out_en, which io_ctrl registers whatever comes
 		if (sp_clr) begin b_run <= 1'b0; b_snd <= 1'b0; end
@@ -1406,14 +1409,14 @@ generate if ((BOT) != 0) begin : burst
 			if (!b_run) begin                         // first cycle: take a and N
 				b_run  <= 1'b1;
 				b_ptr  <= ula_out[MDATAW-1:0];
-				b_cnt  <= sp_data;
+				b_cnt  <= sp_data[BCW-1:0];
 				b_last <= ($signed(sp_data) <= 1);
 				b_snd  <= ($signed(sp_data) >= 1);
 			end else begin                            // a word, or none if N was 0
 				if (b_last) b_run <= 1'b0;
 				b_ptr  <= b_ptr + 1'b1;
 				b_cnt  <= b_cnt - 1'b1;
-				b_last <= ($signed(b_cnt) <= 2);
+				b_last <= (b_cnt <= 2);                  // 2 or more here: unsigned
 				b_snd  <= ~b_last;
 			end
 		end

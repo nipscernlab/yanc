@@ -56,7 +56,9 @@ or adding comments, English only.
 YANC prints its diagnostics in English by default, in Portuguese with
 `--lang=pt` or `YANC_LANG=pt`. In cmmcomp, cppcomp and asmcomp, user-facing
 strings live in `<Component>/Headers/messages.h` and use the `M(pt, en)`
-macro plus a named `MSG_*` identifier (the `yanc` driver uses `M()` inline,
+macro plus a named `MSG_*` identifier; what the code the three share prints
+(the passes of `asm_share.c`, `xstr.c`) is in
+`Compilers/common/shared_messages.h` (the `yanc` driver uses `M()` inline,
 `gen_gtkw` keeps its few at the top of `Scripts/gen_gtkw.c`; cppcomp's
 internal errors, `msg_internal`, stay in English: they report a defect of
 cppcomp to whoever maintains it):

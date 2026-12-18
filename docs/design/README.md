@@ -31,15 +31,15 @@ code), what was measured and what was deduced, and most end with a section
 | [adv7513-text.md](adv7513-text.md) | `myADV7513Text`: the text screen through an ADV7513 HDMI transmitter, the eleven I2C writes, the DE10-Nano example (2026-11-05, not yet on the board) |
 | [ps2-keyboard.md](ps2-keyboard.md) | `myKeyPS2`: a PS/2 keyboard read with `cade_sync`, the decisions and what was measured (v9.0) |
 | [ip-protection.md](ip-protection.md) | handing SAPHO to Quartus or Vivado without showing its source: IEEE 1735, vendor schemes, a service (notes, parked until a partnership) |
-| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design, not implemented) |
-| [array-unit.md](array-unit.md) | a dual-port memory for arrays, a controller and a MAC (`DOT`): decisions, a prototype measured (parked 2026-10-26) |
+| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design; the first step, `BOT` from the data memory, implemented 2026-12-17, #242) |
+| [array-unit.md](array-unit.md) | a dual-port memory for arrays, a controller and a MAC (`DOT`): decisions, a prototype measured (parked 2026-10-26, its controller taken up 2026-12-17) |
 | [dirac-expressions.md](dirac-expressions.md) | the Dirac notation as expressions with shapes, computed in loops, and loops with pointers and `RPT`: decisions, the parser, the loops in software measured (step b, 2026-10-30) and a prototype with pointers |
 | [asm-names.md](asm-names.md) | user names that collide in the assembly |
 | [unread-variables.md](unread-variables.md) | a variable written and never read leaves the program; `#WAVE` keeps it for the waveform (2026-11-01) |
 | [local-arrays.md](local-arrays.md) | `static` and `const` for arrays, and the local arrays of functions that never run at the same time in one area, `__ovl` (#234, 2026-12-16) |
 | [inc-in-place.md](inc-in-place.md) | `INC k`, k = k + 1 in one word on the ADD's adder, its write a cycle late: the rule after it, the cycles and the fits measured (2026-11-12) |
 | [pipeln-and-division.md](pipeln-and-division.md) | the slow dividers: the pipeline tried and dropped, the register cuts kept (5 and 4 stages since 2026-10-16, section 4.4) |
-| [pipeline.md](pipeline.md) | `#PIPE`: a deeper pipeline where the program's time goes down, the cuts measured on F43's EMB_2 and why level 1 is a short test per producer (#237, 2026-12-17) |
+| [pipeline.md](pipeline.md) | `#PIPELN`: a deeper pipeline where the program's time goes down, the cuts measured on F43's EMB_2 and why option 1 is a short test per producer (#237, 2026-12-17) |
 | [iss.md](iss.md) | an instruction-set simulator written from the instruction table, and random programs run on it and on the RTL, compared cycle by cycle (#32, 2026-11-23) |
 | [normalisation-survey.md](normalisation-survey.md) | the known ways to normalise a float on an FPGA: eight built, two fitted, none faster; finished, `pnorm` kept |
 | [fadd-survey.md](fadd-survey.md) | the known ways to align the exponents and add; the add as a separate circuit built, not fitted; finished, `pnorm` kept |

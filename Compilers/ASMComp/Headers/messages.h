@@ -68,9 +68,9 @@ void fatal(const char *fmt, ...);
     M("Erro no #arrayo de '%s': esse nome já foi declarado.\n", \
       "Error in the #arrayo of '%s': that name was already declared.\n")
 
-#define MSG_ERR_PIPE_RANGE \
-    M("Erro: #PIPE %d está fora da faixa: o #PIPE soma as opções 1, 2 e 4, de 0 a 7.\n", \
-      "Error: #PIPE %d is out of range: #PIPE adds up the options 1, 2 and 4, from 0 to 7.\n")
+#define MSG_ERR_PIPELN_RANGE \
+    M("Erro: #PIPELN %d está fora da faixa: o #PIPELN soma as opções 1, 2 e 4, de 0 a 7.\n", \
+      "Error: #PIPELN %d is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.\n")
 
 #define MSG_ERR_UNKNOWN_WORD \
     M("Erro na linha %d: '%s' não é uma instrução do SAPHO, e a instrução antes dela não leva operando (ou já tem o dela). Confira o mnemônico na tabela de instruções.\n", \

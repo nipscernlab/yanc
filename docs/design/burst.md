@@ -87,7 +87,8 @@ and a FIFO see), 2026-10-14:
 **Facts** behind it (`core.v`, `processor.v`): `out_en` is the decoder's
 `id_out_en` through one register (`io_ctrl`: `en_out <= out_en`); the data
 pin `out` is `io_out = mem_data_out`, the ALU output (`ula_out`), with no
-register. **Measured:** the two are valid in the same clock, the one in
+register (as of 2026-10-14; since #242 the core's `io_out` is the ALU output
+or, during a burst, the word the data memory gives, section 8). **Measured:** the two are valid in the same clock, the one in
 which the `OUT` is in the ALU stage; the consumer writes on the edge that
 ends it. The generated testbench recorded 5, 7, 11 on port 0 and 9 on port
 1, as written.
@@ -146,7 +147,8 @@ other clock: it can say full longer than needed (safe), never less
    a time; `BOT` ends before the next instruction runs, so one pair is
    enough unless a `BOT` on one port must interleave with another. Assumed
    not needed.
-5. **Names and opcodes.** **Fact:** opcodes go up to 107 of 128 (7 bits).
+5. **Names and opcodes.** **Fact:** opcodes go up to 107 of 128 (7 bits)
+   (on 2026-10-14; `BOT` took 116 on 2026-12-17).
    The new ones fit at the end of the table, so no opcode moves and an
    older `.asm` keeps its meaning; a new SAPHO is still needed for the new
    instructions (SAPHO and asmcomp from the same release, as since v5.5).
@@ -181,8 +183,10 @@ every edge.
    next word from a FIFO that is already empty and take garbage. `myFIFO`
    already has an `almost_empty` output; the margin rule of section 4
    applies here too.
-2. **The element type.** Today `out` of a float sends its raw bits (with a
-   warning) and `fout` converts it to an int. A burst of a float array
+2. **The element type.** In C++ `out` of a float sends its raw bits (with a
+   warning) and `fout` converts it to an int; in C± `out` converts it
+   (`F2I`), already on 2026-10-14 (this item said raw bits there too,
+   corrected on 2026-12-17). A burst of a float array
    needs the same choice; the word goes through the ALU, so a conversion
    per word (`F2I`) is possible. A `comp` element is two words.
 3. **Size 0 and size 1.** The registered "next is the last" flag must
@@ -212,6 +216,10 @@ the data-memory read address, and `out_ok` into the fetch. Area with
 `Scripts/hw/area.sh NOSHARE=1`.
 
 ## 7. Steps
+
+As planned on 2026-10-14. Step 1 was done differently on 2026-12-17: `BOT`
+alone, with N on the stack and the address in the acc, no `BSZ`, `BPT` or
+`out_ok` yet (section 8).
 
 1. HDL: the `burst` block and `BOT`, `BSZ`, `BPT` behind their generate;
    asmcomp knows the opcodes (`isa.tsv`, `check_isa.py`). A hand-written

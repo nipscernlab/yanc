@@ -134,14 +134,14 @@ $(BIN):
 # uses on purpose (the generated parser is the same with or without it)
 $(BIN)/cmmcomp$(EXE): $(addprefix $(CMM)/,$(CMMCOMP_C)) \
                       $(CMM)/CMMComp.l $(CMM)/CMMComp.y \
-                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
                       $(wildcard Compilers/CMMComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(CMM) && $(BISON) -y -d -Wno-yacc CMMComp.y && $(FLEX) CMMComp.l
 	$(CC) $(CFLAGS) $(CMM_WARN) -o $@ $(addprefix $(CMM)/,$(CMMCOMP_C)) $(CMM)/lex.yy.c $(CMM)/y.tab.c $(addprefix $(COMMON)/,$(CMMCOMP_COMMON)) $(UTF8) $(CMM_STACK) $(LDLIBS)
 
 # --- asmcomp (flex: pass1.l is the first pass, ASMComp.l the second) --------
 $(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/pass1.l $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
-                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/proc_name.c $(COMMON)/proc_name.h \
+                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/proc_name.c $(COMMON)/proc_name.h \
                       $(wildcard Compilers/ASMComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(ASM) && $(FLEX) -o ASMComp.c ASMComp.l && $(FLEX) -o pass1_lex.c pass1.l
 	$(CC) $(CFLAGS) -o $@ $(ASM)/ASMComp.c $(ASM)/pass1_lex.c $(addprefix $(ASM)/,$(ASMCOMP_C)) $(addprefix $(COMMON)/,$(ASMCOMP_COMMON)) $(UTF8) $(LDLIBS)
@@ -149,7 +149,7 @@ $(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/
 # --- cppcomp (flex + bison; cpppp.c is its preprocessor) --------------------
 $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
                       $(CPP)/CPPComp.l $(CPP)/CPPComp.y \
-                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
                       $(wildcard Compilers/CPPComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(CPP) && $(BISON) -y -d CPPComp.y && $(FLEX) CPPComp.l
 	$(CC) $(CFLAGS) -Wall -o $@ $(addprefix $(CPP)/,$(CPPCOMP_C)) \
@@ -168,11 +168,11 @@ $(LIBFST)/%.o: $(LIBFST)/%.c $(wildcard $(LIBFST)/*.h)
 $(BIN)/comp2gtkw$(EXE): $(SCR)/comp2gtkw.c $(UTF8) | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $(SCR)/comp2gtkw.c $(UTF8) $(LDLIBS)
 
-$(BIN)/gen_gtkw$(EXE): $(SCR)/gen_gtkw.c $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(LIBFST_O) | $(BIN)
+$(BIN)/gen_gtkw$(EXE): $(SCR)/gen_gtkw.c $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(LIBFST_O) | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $(SCR)/gen_gtkw.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(LIBFST_O) $(UTF8) $(ZLIB) $(LDLIBS)
 
 # --- yanc, the driver (runs the tools next to it) ---------------------------
-$(BIN)/yanc$(EXE): Compilers/Driver/yanc.c $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
+$(BIN)/yanc$(EXE): Compilers/Driver/yanc.c $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(VERSION_H) | $(BIN)
 	$(CC) $(CFLAGS) -o $@ Compilers/Driver/yanc.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
 
 # --- the UTF-8 manifest (Windows) ----------------------------------------------

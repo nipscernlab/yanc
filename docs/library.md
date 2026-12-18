@@ -47,7 +47,7 @@ from bits (see [Floating point](floating-point.md)).
 `mulh(x, y)` its high word, so the two together hold it exactly: a sum of
 products of 20-bit samples, say, kept without losing the top bits. It uses
 the multiplier `*` uses (`MLH`, `S_MLH`, #241); a program without `mulh`
-builds no more of it than before. With `#PIPE` option 2 it has a slot as
+builds no more of it than before. With `#PIPELN` option 2 it has a slot as
 `*` does.
 
 ## Mathematical functions

@@ -17,7 +17,7 @@ long long mant_pow2(void); // 2^NBMANT, defined for any #NBMANT
 // only asmcomp reads it: #NDSTAC, #SDEPTH)
 typedef enum {
     DIR_ASM_ONLY, DIR_NBMANT, DIR_NBEXPO, DIR_NUIOIN, DIR_NUIOOU,
-    DIR_FROUND, DIR_NUGAIN, DIR_NUBITS, DIR_FFTSIZ, DIR_PIPE
+    DIR_FROUND, DIR_NUGAIN, DIR_NUBITS, DIR_FFTSIZ, DIR_PIPELN
 } dir_code;
 
 void directive_exec (const char *dir, int id, dir_code t);

@@ -3,7 +3,7 @@
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-#PIPE 4
+#PIPELN 4
 // The pipeline option 4 alone (#240): the float normaliser takes its inputs
 // a cycle early. The cycle after an instruction whose result goes through
 // the normaliser (F_ADD, F_SU1/2, F_MLT, F_QUO, I2F, F_INN and their stack

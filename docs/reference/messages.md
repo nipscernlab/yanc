@@ -19,7 +19,7 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: #NUGAIN <n> is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift; anything else becomes a divider, the critical path of the whole ALU.
 - Error on line <n>: #NUBITS <n> is out of range. A SAPHO word has 2 to 32 bits.
 - Error on line <n>: #FFTSIZ <n> is out of range. v[k) reverses 1 to 30 low bits of the index.
-- Error on line <n>: #PIPE <n> is out of range: #PIPE adds up the options 1, 2 and 4, from 0 to 7.
+- Error on line <n>: #PIPELN <n> is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.
 - Error on line <n>: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).
 - Error on line <n>: the biggest integer this thing can hold is <n>!
 - Error on line <n>: '<name>' starts with 0, so it is octal, and octal has no 8 or 9.
@@ -324,7 +324,7 @@ value. What the common ones mean and how to get past them is in
 - Error in the #arrayo of '<name>': '<name>' is not an array declared before it.
 - Error in the #arrayo of '<name>': words <n> to <n> run past the end of '<name>', which has <n>.
 - Error in the #arrayo of '<name>': that name was already declared.
-- Error: #PIPE <n> is out of range: #PIPE adds up the options 1, 2 and 4, from 0 to 7.
+- Error: #PIPELN <n> is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.
 - Error on line <n>: '<name>' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.
 - Error: the constant '<name>' is not a number.
 - Error: the constant <name> does not fit the processor's float (NBMANT <n>, NBEXPO <n>): its exponent is past the maximum.
@@ -442,3 +442,29 @@ value. What the common ones mean and how to get past them is in
 - Processor <name>
 - Bad format!
 - Sweet: the processor is good to go.
+
+## The passes the three share (asm_share.c)
+
+### Errors
+
+- Error: out of memory.
+
+### Information
+
+- Info: <n> variables share <n> data words (<n> saved)
+- Info: <n> unreachable instructions removed
+- Info: <n> jumps to the next instruction removed
+- Info: <n> divisions, <n> words each for DIV/MOD and <n> for F\_DIV (<n> added)
+- Info: <n> slots after an MLT or a normalised float operation take the instruction before them, <n> NOP added (#PIPELN <n>)
+- Info: <n> NOP inserted between a float operation and the JIZ/JNZ/LDI/ILI after it
+- Info: <n> NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN <n>)
+- Info: <n> divisions by a constant kept: the float divider is needed anyway
+- Info: <n> divisions by a constant became products by the reciprocal: no float divider
+- Info: <n> variables written and never read removed (<n> instructions)
+- Info: <n> instructions computing an argument never read removed
+- Info: <n> instructions computing a value never read removed
+- Info: <n> pairs of instructions fused into one
+- Info: <n> calls that end a function made jumps
+- Info: <n> JIZ + JMP pairs made one JNZ each
+- Info: <n> increments made one INC each
+- Info: <n> divisions take one word less: the SET or PSH before each runs in its first slot

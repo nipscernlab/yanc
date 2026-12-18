@@ -442,11 +442,12 @@ def main():
     # 11: asm_share.c's list of the mnemonics whose ALU operation goes through
     # the float normaliser (asm_normnop puts a NOP between one of them and a
     # JIZ, LDI or ILI right after it): every mnemonic whose opcode has an instr_dec.v row with
-    # ALU operation 3, 5, 7, 25, 26, 46, 47 or 48, aliases included
+    # ALU operation 3, 5, 7, 25, 26, 47 or 48, aliases included (ula.v is_norm;
+    # F_ROT, 46, skips the normaliser, #159)
     if os.path.exists(share_p):
         dec_text = open(os.path.join(root, 'SAPHO', 'instr_dec.v'), encoding='utf-8', errors='replace').read()
         norm_ops = {int(m.group(2)) for m in re.finditer(DEC_ROW, dec_text)
-            if int(m.group(3)) in (3, 5, 7, 25, 26, 46, 47, 48)}
+            if int(m.group(3)) in (3, 5, 7, 25, 26, 47, 48)}
         want = {mn for mn in table if table[mn][0] in norm_ops}
         m = re.search(r'norm_mn\[\]\s*=\s*\{(.*?)\};', text, re.S)
         have = set(re.findall(r'"([A-Z_0-9]+)"', m.group(1))) if m else set()
