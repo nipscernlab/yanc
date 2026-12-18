@@ -257,7 +257,7 @@ always @ (negedge clk) if (run) begin
 	$fdisplay(fd, "%0d F %0h", cnext - 1, dut.pc_sim_val);
 	// the word written is the data memory's input, not the output pins': they
 	// were one signal until the burst out put its words on the pins alone (#242)
-	if (dut.mem_wr)      $fdisplay(fd, "%0d W %0h %0h", cnext - 1, dut.mem_addr_wr, `PINST.mem_data_out);
+	if (dut.mem_wr)      $fdisplay(fd, "%0d W %0h %0h", cnext - 1, dut.mem_addr_wr, `PINST.mem_data_wr);
 	if (dut.proc_req_in) $fdisplay(fd, "%0d I %0h", cnext - 1, dut.addr_in);
 	if (dut.proc_out_en) $fdisplay(fd, "%0d O %0h %0h", cnext - 1, dut.addr_out, out);
 	for (iv = 0; iv < 3; iv = iv + 1) if (take[iv]) $fdisplay(fd, "%0d T %0h %0h", cnext - 1, iv, tdado);

@@ -920,7 +920,6 @@ module ula_fdiv
 	 input                 clk
 );
 
-localparam W = MAN+G;
 
 wire                  s1 = in1[MAN+EXP      ];
 wire                  s2 = in2[MAN+EXP      ];
@@ -1884,6 +1883,12 @@ module ula
 // format (NUBITS+G+2 wires), so overflow/underflow can be detected there.
 localparam G = (FROUND == 2) ? 3 : 0;
 
+// which float operations the program has: the adder's (F_ADD, F_SU1, F_SU2,
+// the denormaliser and the adder) and every one whose result goes through
+// the normaliser (those, F_MLT, F_DIV, I2F, I2F_M)
+localparam HAS_FADD = (F_ADD | F_SU1 | F_SU2) != 0;
+localparam HAS_NORM = HAS_FADD || ((F_MLT | F_DIV | I2F | I2F_M) != 0);
+
 // floating-point denormalization circuit -------------------------------------
 
 wire signed [NBEXPO-1:0] e_out;                       // the larger exponent
@@ -1894,7 +1899,7 @@ wire      [NBMANT+G-1:0] dn_m_big, dn_m_small;        // aligned magnitudes (+ G
 wire					 su1 = (F_SU1 != 0) & (op == 6'd47); // invert sign of in1 for F_SU1
 wire                     su2 = (F_SU2 != 0) & (op == 6'd48); // invert sign of in2 for F_SU2
 
-generate if ((F_ADD | F_SU1 | F_SU2) != 0) begin : op_denorm ula_denorm #(NBMANT,NBEXPO,G) denorm(su1, su2, in1, in2, e_out, dn_s_big, dn_s_small, dn_m_big, dn_m_small); end endgenerate
+generate if (HAS_FADD) begin : op_denorm ula_denorm #(NBMANT,NBEXPO,G) denorm(su1, su2, in1, in2, e_out, dn_s_big, dn_s_small, dn_m_big, dn_m_small); end endgenerate
 
 // ADD ------------------------------------------------------------------------
 
@@ -1913,7 +1918,7 @@ generate if ((ADD) != 0) begin : op_add ula_add #(NUBITS) my_add(in1, add_in2, a
 
 wire signed [NUBITS+G+1:0] fadd;
 
-generate if ((F_ADD | F_SU1 | F_SU2) != 0) begin : op_fadd ula_fadd #(NBMANT,NBEXPO,FROUND,G) my_fadd(e_out, dn_s_big, dn_s_small, dn_m_big, dn_m_small, fadd); end else begin : op_fadd assign fadd = {NUBITS+G+2{1'b0}}; end endgenerate
+generate if (HAS_FADD) begin : op_fadd ula_fadd #(NBMANT,NBEXPO,FROUND,G) my_fadd(e_out, dn_s_big, dn_s_small, dn_m_big, dn_m_small, fadd); end else begin : op_fadd assign fadd = {NUBITS+G+2{1'b0}}; end endgenerate
 
 // MLT ------------------------------------------------------------------------
 
@@ -1922,7 +1927,7 @@ wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the results a s
 wire                     mux_norm;           // op goes through the normaliser
 wire signed [NUBITS-1:0] mlh;                // MLH (#241): the product's high word
 localparam               MLT2 = ((PIPELN & 2) != 0) && ((MLT | MLH) != 0);
-localparam               NORM2 = ((PIPELN & 4) != 0) && ((F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | I2F | I2F_M) != 0);
+localparam               NORM2 = ((PIPELN & 4) != 0) && HAS_NORM;
 
 generate if ((MLT | MLH) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2, (MLH != 0)) my_mlt(in1, in2, mlt, clk, mlh); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; assign mlh = {NUBITS{1'b0}}; end endgenerate
 
@@ -1957,13 +1962,26 @@ generate if (DIV_SH) begin : op_div_sh
 end else begin : op_div_sh
 end endgenerate
 
-generate if (DIV_SH) begin : op_idiv end else if ((DIV | MOD) != 0) begin : op_idiv ula_idiv #(.NUBITS(NUBITS), .STG(IDIV_STG), .BOTH((DIV != 0) && (MOD != 0))) my_idiv(in1, in2, div, mod, clk, op == 6'd8); end else begin : op_idiv assign div = {NUBITS{1'b0}}; assign mod = {NUBITS{1'b0}}; end endgenerate
+generate if (DIV_SH) begin : op_idiv                           // the shared divider above gives div and mod
+end else if ((DIV | MOD) != 0) begin : op_idiv
+	ula_idiv #(.NUBITS(NUBITS), .STG(IDIV_STG), .BOTH((DIV != 0) && (MOD != 0)))
+	    my_idiv(in1, in2, div, mod, clk, op == 6'd8);                // REM reads the remainder (MOD, 8)
+end else begin : op_idiv
+	assign div = {NUBITS{1'b0}};
+	assign mod = {NUBITS{1'b0}};
+end endgenerate
 
 // F_DIV ----------------------------------------------------------------------
 // four cycles (see ula_fdiv): F_DIV starts it, F_QUO reads it three words later
 // (ALU operation 7)
 
-generate if (DIV_SH) begin : op_fdiv end else if ((F_DIV) != 0) begin : op_fdiv ula_fdiv #(.MAN(NBMANT), .EXP(NBEXPO), .FROUND(FROUND), .G(G), .STG(FDIV_STG)) my_fdiv(in1, in2, fdiv, clk); end else begin : op_fdiv assign fdiv = {NUBITS+G+2{1'b0}}; end endgenerate
+generate if (DIV_SH) begin : op_fdiv                           // the shared divider above gives fdiv
+end else if ((F_DIV) != 0) begin : op_fdiv
+	ula_fdiv #(.MAN(NBMANT), .EXP(NBEXPO), .FROUND(FROUND), .G(G), .STG(FDIV_STG))
+	    my_fdiv(in1, in2, fdiv, clk);
+end else begin : op_fdiv
+	assign fdiv = {NUBITS+G+2{1'b0}};
+end endgenerate
 
 // The negators' operand (#193) ------------------------------------------------
 // SGN, NEG, NEG_M, ABS, ABS_M, I2F and I2F_M each negate one operand: in2
@@ -2109,7 +2127,7 @@ endgenerate
 // the leading-zero count anyway (#155): then the normaliser builds no count
 // for I2F, and I2F's own count covers the whole word. With an add the count
 // is there already, and I2F keeps its short count of the top field.
-localparam I2F_D = (FROUND != 0) && ((F_ADD | F_SU1 | F_SU2) == 0);
+localparam I2F_D = (FROUND != 0) && !HAS_FADD;
 
 generate if ((I2F | I2F_M) != 0) begin : op_i2f ula_i2f #(NUBITS,NBMANT,NBEXPO,FROUND,G,I2F_D ? 1 : 0) my_i2f (i2f_in, i2f_out); end else begin : op_i2f assign i2f_out = {NUBITS+G+2{1'b0}}; end endgenerate
 
@@ -2143,7 +2161,15 @@ wire [NUBITS-1:0] f2i_xword, f2i_xmag;
 wire [NBEXPO-1:0] f2i_xamt;
 wire              f2i_xleft;
 
-generate if (HAS_F2I) begin : op_f2i ula_f2i #(NBMANT,NBEXPO,FROUND,F2I_SH) my_f2i (f2i_in, f2i_out, f2i_xword, f2i_xamt, f2i_xleft, f2i_xmag); end else begin : op_f2i assign f2i_out = {NUBITS{1'b0}}; assign f2i_xword = {NUBITS{1'b0}}; assign f2i_xamt = {NBEXPO{1'b0}}; assign f2i_xleft = 1'b0; end endgenerate
+generate if (HAS_F2I) begin : op_f2i
+	ula_f2i #(NBMANT,NBEXPO,FROUND,F2I_SH)
+	    my_f2i (f2i_in, f2i_out, f2i_xword, f2i_xamt, f2i_xleft, f2i_xmag);
+end else begin : op_f2i
+	assign f2i_out   = {NUBITS{1'b0}};
+	assign f2i_xword = {NUBITS{1'b0}};
+	assign f2i_xamt  = {NBEXPO{1'b0}};
+	assign f2i_xleft = 1'b0;
+end endgenerate
 
 // the output mux keeps one leg per operation (t27, t28), each under its own
 // parameter, both reading the one converter
@@ -2289,8 +2315,8 @@ generate if ((XPO_M) != 0) begin : op_xpom ula_xpo #(NBMANT,NBEXPO) my_xpom(in1,
 
 wire signed [NUBITS-1:0] smx;
 
-generate if ((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV) != 0) begin : op_smx norm_mux #(NUBITS,NBMANT,NBEXPO,FROUND,G,
-	((F_ADD | F_SU1 | F_SU2) != 0) || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC: someone needs the leading-zero count
+generate if (HAS_NORM) begin : op_smx norm_mux #(NUBITS,NBMANT,NBEXPO,FROUND,G,
+	HAS_FADD || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC: someone needs the leading-zero count
 	(FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0)),                             // DIR: someone takes the direct path
 	F_ADD, F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, I2F_D ? 1 : 0, NORM2 ? 1 : 0)
 	norm_mux(clk, op, fadd, fmlt, fdiv, i2f, i2fm, smx); end else begin : op_smx assign smx = {NUBITS{1'b0}}; end endgenerate

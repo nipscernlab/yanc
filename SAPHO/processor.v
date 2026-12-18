@@ -89,8 +89,9 @@ endmodule
 
 // ONE default parameter set, shared by processor.v, core.v, ula.v, asmcomp,
 // cmmcomp and cppcomp (audit 1.7). It is cppcomp's set, because that is the one
-// actually exercised: all 81 C++ tests omit every #pragma and run on it, while
-// every C+- fixture sets the directives explicitly. The defaults only apply to
+// actually exercised: most C++ tests set no #pragma and run on it (112 of
+// the 117 on 2026-12-17), while every C+- fixture sets the directives
+// explicitly. The defaults only apply to
 // a hand instantiation or a directive nobody wrote -- the generated <proc>.v
 // always passes all of them -- which is exactly why they used to drift apart
 // unnoticed (this file said NUBITS 16 next to NBMANT 23 + NBEXPO 8, a format
@@ -350,6 +351,7 @@ module processor
 
 wire                     mem_wr;
 wire        [MDATAW-1:0] mem_addr_wr;
+wire        [NUBITS-1:0] mem_data_wr;
 
 `endif // ---------------------------------------------------------------------
 
@@ -358,15 +360,11 @@ wire        [MDATAW-1:0] mem_addr_rd;
 // core -----------------------------------------------------------------------
 
 wire        [MINSTW-1:0] instr_addr;
-wire signed [NUBITS-1:0] mem_data_in;
-wire signed [NUBITS-1:0] mem_data_out;
+wire        [NUBITS-1:0] mem_data_rd;   // the word the data memory gives
 
 // the output ports' data: the core's (the ALU output, or a burst's word, #242)
 wire        [NUBITS-1:0] core_io_out;
 assign io_out = core_io_out;
-`ifdef YANC_SIM_VIS
-assign mem_data_wr = mem_data_out;
-`endif
 
 wire [NBOPCO+NBOPER-1:0] instr;
 
@@ -506,7 +504,7 @@ core #(.NBOPCO ( NBOPCO ),
 	   .XPO    (   XPO  ),
 	   .XPO_M  ( XPO_M  )) core(clk, rst,
                                 instr, instr_addr,
-                                mem_wr, mem_addr_rd, mem_addr_wr, mem_data_in, mem_data_out,
+                                mem_wr, mem_addr_rd, mem_addr_wr, mem_data_rd, mem_data_wr,
                                 io_in, addr_in, addr_out, req_in, out_en, core_io_out, itr, cheguei,
                                 toma, cade, valeu, taqui, cade_dado, toma_dado
 
@@ -527,6 +525,6 @@ mem_instr # (.NADDRE(MINSTS       ),
 
 mem_data # (.NADDRE(MDATAS),
             .NBDATA(NUBITS),
-            .FNAME (DFILE )) mdata(clk, mem_wr, mem_addr_rd, mem_addr_wr, mem_data_out, mem_data_in);
+            .FNAME (DFILE )) mdata(clk, mem_wr, mem_addr_rd, mem_addr_wr, mem_data_wr, mem_data_rd);
 
 endmodule
