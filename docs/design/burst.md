@@ -187,8 +187,12 @@ every edge.
    warning) and `fout` converts it to an int; in C± `out` converts it
    (`F2I`), already on 2026-10-14 (this item said raw bits there too,
    corrected on 2026-12-17). A burst of a float array
-   needs the same choice; the word goes through the ALU, so a conversion
-   per word (`F2I`) is possible. A `comp` element is two words.
+   needs the same choice. This item said the word goes through the ALU, so
+   that a conversion per word (`F2I`) is possible; in the `BOT` that was
+   built (section 8) the word reaches the pins by a multiplexer, not through
+   the ALU, so it cannot be converted on the way, and `out(p, a)` refuses a
+   float array for now (corrected on 2026-12-19, #242). A `comp` element is
+   two words.
 3. **Size 0 and size 1.** The registered "next is the last" flag must
    handle both: with size 0, `BOT` sends nothing and does not wait.
 4. **The compiler passes that drop and share data.** `asm_reach` removes

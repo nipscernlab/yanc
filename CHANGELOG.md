@@ -642,6 +642,16 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **The manual on an int divided by zero** (review of the issues,
+  2026-12-19). `docs/floating-point.md` still said the result is not
+  defined; since #34 it is: -1, or 1 for a negative dividend, with the
+  dividend as the remainder, as `docs/reference/instructions.md` and
+  `docs/language-cpp.md` say. The same page now points to the ISS as the
+  bit-for-bit model of the float (#226). The comment of `processor.v` on
+  `$readmemb` under Yosys said Yosys ignores it; checked with Yosys 0.66, it
+  reads it, and the guard is there because it would stop on the default
+  file name (#179). `docs/design/burst.md` 5a item 2 no longer says the
+  burst's word goes through the ALU.
 - **asmcomp no longer pads an `.asm` again each time it assembles it**
   (#237, #240). It filled the slots of `#PIPELN` options 2 and 4 in the
   `.asm` it was given, and a second run took those `NOP`s for new slots:

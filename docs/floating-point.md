@@ -58,8 +58,9 @@ and saturate. A program that converts large integers needs `#FROUND 1`.
 
 **Dividing a float by zero** gives, at levels 1 and 2, the largest float
 with the sign of the quotient (`1.0 / 0.0` and `0.0 / 0.0` alike); at level
-0 the result is not defined. An int divided by zero is not defined at any
-level.
+0 the result is not defined. An int divided by zero does not depend on the
+level: the quotient is -1, or 1 for a negative dividend, and the remainder
+is the dividend ([Instruction set](reference/instructions.md)).
 
 **Scaling by a power of two** (`F_SCL`, `x * 2^k` with `k` an int, which
 `exp()` uses) follows the same rule at levels 1 and 2: a result below the
@@ -81,6 +82,15 @@ loses a bit there; from level 1 on it works.
 The costs are LUT counts measured with Yosys on a 32-bit processor using
 float addition, multiplication, conversions and comparisons, before v6.0
 (see `docs/design/precision-and-width-review.md`).
+
+## A model of the float, bit for bit
+
+`Scripts/iss/sapho_iss.c`, the instruction-set simulator, computes every
+float operation as the ALU does, for the format and the `#FROUND` level it
+reads from the generated processor, and `Scripts/iss/iss_diff.sh` holds it
+to the hardware on random programs ([design note](design/iss.md)). It is the
+reference to start from when a model of a program has to give the same
+words as the processor, not only close ones.
 
 ## Looking at a float's bits
 
