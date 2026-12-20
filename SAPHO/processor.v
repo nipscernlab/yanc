@@ -35,7 +35,12 @@ module mem_instr
 reg [NBDATA-1:0] mem [0:NADDRE-1];
 
 `ifdef YOSYS
-	// Yosys ignores this
+	// Not read under Yosys. Yosys does read $readmemb, but read_verilog
+	// without -defer runs it on the generic module with the default FNAME
+	// and stops when that file is absent. With no contents and no write,
+	// Yosys then removes the memory (its output becomes 0), so a Yosys count
+	// must make mem_instr and mem_data black boxes, as regress.sh's
+	// sapho_min-cells step does (issue #179, Yosys 0.66, 2026-12-19).
 `else
 	initial $readmemb(FNAME, mem);
 `endif
@@ -71,7 +76,7 @@ module mem_data
 reg [NBDATA-1:0] mem [0:NADDRE-1];
 
 `ifdef YOSYS
-	// Yosys ignores this
+	// Not read under Yosys, for the reason given in mem_instr above.
 `else
 	initial $readmemb(FNAME, mem);
 `endif

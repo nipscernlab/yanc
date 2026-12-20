@@ -8,6 +8,20 @@ tags consumed by Aurora.
 
 ## [Unreleased]
 
+## [v10.0] – 2026-12-20
+
+A major version because what was built with v9.2 must be built again:
+opcodes 18 and up moved (`JNZ` took 18), the waveform is FST instead of
+VCD, and `SAPHO/` changed a lot, so take `SAPHO/` and asmcomp from the
+same release. `#PIPELN` adds a deeper pipeline. The ALU shares one unit
+wherever two instructions did the same work: one negator, one shifter,
+one divider array and one converter each way between int and float.
+Each stack is as deep as the program goes. C± gains `static` and
+`const` arrays, the compound assignments, `mulh()` and `out(p, a)`, the
+burst of an array to a port. An instruction-set simulator models the
+float bit for bit and is compared with the RTL on random programs. The
+defects listed under Fixed, in asmcomp, cppcomp and `SAPHO/`, are gone.
+
 ### Added
 - **`out(p, a)`: an int array to a port, a word a clock (#242).** The first
   step of the array unit (docs/design/array-unit.md): its controller, alone,
@@ -642,6 +656,16 @@ tags consumed by Aurora.
   has 1001 characters, and the most a name may have is 1000".
 
 ### Fixed
+- **The manual on an int divided by zero** (review of the issues,
+  2026-12-19). `docs/floating-point.md` still said the result is not
+  defined; since #34 it is: -1, or 1 for a negative dividend, with the
+  dividend as the remainder, as `docs/reference/instructions.md` and
+  `docs/language-cpp.md` say. The same page now points to the ISS as the
+  bit-for-bit model of the float (#226). The comment of `processor.v` on
+  `$readmemb` under Yosys said Yosys ignores it; checked with Yosys 0.66, it
+  reads it, and the guard is there because it would stop on the default
+  file name (#179). `docs/design/burst.md` 5a item 2 no longer says the
+  burst's word goes through the ALU.
 - **asmcomp no longer pads an `.asm` again each time it assembles it**
   (#237, #240). It filled the slots of `#PIPELN` options 2 and 4 in the
   `.asm` it was given, and a second run took those `NOP`s for new slots:
@@ -4225,7 +4249,8 @@ history).
   MinGW-w64, packages them in `yanc-bin-vN.zip`, and publishes the zip
   as a release asset.
 
-[Unreleased]: https://github.com/nipscernlab/yanc/compare/v9.2...HEAD
+[Unreleased]: https://github.com/nipscernlab/yanc/compare/v10.0...HEAD
+[v10.0]: https://github.com/nipscernlab/yanc/releases/tag/v10.0
 [v9.2]: https://github.com/nipscernlab/yanc/releases/tag/v9.2
 [v9.1]: https://github.com/nipscernlab/yanc/releases/tag/v9.1
 [v9.0]: https://github.com/nipscernlab/yanc/releases/tag/v9.0
