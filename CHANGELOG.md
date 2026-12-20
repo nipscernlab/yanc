@@ -8,6 +8,19 @@ tags consumed by Aurora.
 
 ## [Unreleased]
 
+### Added
+- **A program runs on the instruction-set simulator with its files
+  (#226).** `Scripts/iss/sapho_iss.c -d <folder>` reads `input_N.txt` and
+  `cade_k.txt` and writes `output_N.txt` and `toma_k.txt` as the generated
+  testbench does, for the testbench's number of cycles: the outputs of the
+  simulation, the float bit for bit, without simulating the Verilog.
+  `-o` names the output folder, `-q` leaves out the trace. A program with no
+  float instruction is no longer refused for a `NUBITS` other than
+  `1 + NBEXPO + NBMANT`. `Scripts/iss/iss_files.sh`, in the regression under
+  `--no-sim` too, runs the 226 test programs that way and requires the
+  simulation's goldens. The manual says how in
+  [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
+
 ## [v10.0] – 2026-12-20
 
 A major version because what was built with v9.2 must be built again:

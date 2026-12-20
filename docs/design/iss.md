@@ -203,6 +203,55 @@ before the partner takes the word (from cycle 60), `TOM` or `CAD` seeing the
 partner through one flip-flop (from cycles 67 and 352), and `CAD` going on
 with no word offered (from cycle 348).
 
+## A program on its files (#226, 2026-12-20)
+
+The ISS was built to be compared with the RTL, so its input ports read a
+function of the read count and its trace is the output. Issue #226 asked
+for a model that predicts a program's `output_N.txt` from its
+`input_N.txt`; the float of the ISS was already that model, and what was
+missing was the files. `sapho_iss -d <folder>` now runs a program as the
+testbench asmcomp writes (`hdl.c`) runs it:
+
+- `INN` on port N reads the next integer of `input_N.txt`; past its end, or
+  with no file, the port keeps its last word, 0 before the first, as the
+  testbench's `in_N` does when its `$fscanf` fails;
+- each word an `OUT` or a `BOT` puts out goes to `output_N.txt` in signed
+  decimal, and a port the program writes has its file even when the run
+  never writes it, as in the testbench;
+- the partner of `CAD` link k offers the next integer of `cade_k.txt` as
+  soon as the last word is taken, and the partner of `TOM` link k takes
+  each word at once and writes it to `toma_k.txt`, which is what the
+  testbench's partners do; a `CAD` that waits after the file ends stops the
+  run with status 3, where the testbench waits until its time is up;
+- the run lasts what the testbench beside the `.v` lasts. It runs N clocks
+  in ten slices of N/10 periods; a word an `OUT` puts out in cycle N-3 or
+  before reaches `output_N.txt`, one of cycle N-2 does not. This was
+  measured, not derived: on the 31 C± tests that never halt, the last word
+  in the golden and the first one past it bound the end to exactly that
+  cycle. The testbench also stops at the halt, and so does the run.
+
+A program with no float instruction keeps the default `NBMANT` and
+`NBEXPO` whatever its `NUBITS` (`cmm_nofloat`, `sapho_min`); the ISS used to
+refuse those, and now refuses the mismatch only when a float instruction is
+there to use it.
+
+`Scripts/iss/iss_files.sh`, in the regression under `--no-sim` too, runs
+every program the CMM and CPP phases built this way and requires the
+simulation's goldens: 109 C± tests (`golden_sim/`) and 117 C++ tests
+(`golden.txt`, and `golden_toma_k.txt` for the links), 226 programs in about
+a minute and a quarter on the lab machine. Left out: DTW and LINK, several
+processors on a top of their own, and ResetCheck, whose golden comes from a
+testbench that pulses the reset. The six C++ tests that run under the
+Verilator harness get their `testN.in` as `input_0.txt` and are compared on
+the lines the harness keeps.
+
+Two mutants of the new code were each caught: every input file read one
+word late (18 tests differ) and the run one cycle longer (5 tests differ).
+
+Not done: the ISS stays a file of `Scripts/`, built with gcc, not a tool of
+`bin/` and of the release. Shipping it there would need its messages in
+English and in Portuguese, as every message a user sees.
+
 ## Found on the way
 
 asmcomp drops a line whose mnemonic it does not know, without an error or a

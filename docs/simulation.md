@@ -97,6 +97,48 @@ spaces and still run the binary from the output folder.
 
 **The one thing to remember:** `+define+YANC_TRACE` is what makes your variables, arrays, the PC→C± line table and the assembly opcode appear in the waveform. Icarus gets them for free (it predefines `__ICARUS__`); Verilator only compiles that visibility harness when you pass the define. The trace deliberately carries only the `<proc>`-level user signals — the CPU internals below each processor are fenced out with `/* verilator tracing_off */`. **In particular the stack-monitoring flags and the ULA rounding-error taps (`fl_max`, `fl_overflow`, `fl_top`, `pointeri`, `delta_int`, `delta_float`) are intentionally *not* in the Verilator waveform**: keeping them would force Verilator to evaluate the expensive real-valued ULA monitoring logic every cycle, which defeats the whole point of using Verilator (speed). Those debug signals remain available under the Icarus flow (`Scripts\single_proc.bat` / `multi_proc.bat`), where raw speed is not the goal.
 
+## Running on the instruction-set simulator
+
+`Scripts/iss/sapho_iss.c` runs the program asmcomp built without simulating
+the Verilog, instruction by instruction, as the processor does it: the same
+words, the float bit for bit, cycle for cycle (`Scripts/iss/iss_diff.sh`
+holds it to the hardware, [design note](design/iss.md)). With `-d` it runs
+the program on its files, as the generated testbench does, and writes the
+same `output_N.txt`. It is a C file, built with gcc, in the UCRT64 terminal
+on Windows as on Linux:
+
+```sh
+export YANC=/path/to/yanc
+gcc -O2 -o "$YANC/bin/sapho_iss" "$YANC/Scripts/iss/sapho_iss.c" -lm
+# from the output folder
+"$YANC/bin/sapho_iss" my_program.v my_program_inst.mif my_program_data.mif -d . -q
+```
+
+- `-d <folder>`: the folder of `input_N.txt` and `cade_k.txt`, the source's,
+  as for the testbench: `.` when the output folder is the default, the
+  source's own. `INN` on port N reads the next integer of
+  `input_N.txt`; when the file ends, or there is none, the port keeps its
+  last word (0 before the first), as the testbench's does. The partner of
+  link k offers the words of `cade_k.txt` and takes what `toma(k, x)` hands
+  over.
+- `-o <folder>`: where `output_N.txt` and `toma_k.txt` go (default: the
+  current folder), signed decimal, one word a line, as the testbench writes
+  them.
+- The run lasts the testbench's cycles (it reads `<prname>_tb.v`, beside the
+  `.v`), or ends at the halt, `JMP` to itself, as the testbench does; `-n`
+  gives another count. A `CAD` that waits after `cade_k.txt` ends stops the
+  run with status 3, where the testbench would wait for ever.
+- `-q` leaves out the trace it prints on stdout otherwise, one line per
+  event and cycle (the fetch address, each memory write, input read and
+  output, the stacks' depths).
+
+It does not model what is not the processor: the peripherals of `SAPHO/`
+(the text screens, the keyboard, the FIFOs), a top of several processors,
+and a reset or interrupt pulse during the run. A stack past its depth or an
+address past the memory stops it with an error. The regression runs every
+test program this way and requires the outputs of its simulation
+(`Scripts/iss/iss_files.sh`).
+
 ## Formatting the waveform — `gen_gtkw` (optional)
 
 After simulating with **either** Icarus or Verilator you have a raw `<tb>.fst`:

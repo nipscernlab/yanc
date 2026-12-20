@@ -90,7 +90,9 @@ float operation as the ALU does, for the format and the `#FROUND` level it
 reads from the generated processor, and `Scripts/iss/iss_diff.sh` holds it
 to the hardware on random programs ([design note](design/iss.md)). It is the
 reference to start from when a model of a program has to give the same
-words as the processor, not only close ones.
+words as the processor, not only close ones. It also runs a whole program
+on its `input_N.txt` and writes the `output_N.txt` the simulation would
+([Simulation](simulation.md#running-on-the-instruction-set-simulator)).
 
 ## Looking at a float's bits
 
