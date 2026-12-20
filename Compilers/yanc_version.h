@@ -8,6 +8,6 @@
 #ifndef YANC_VERSION_H
 #define YANC_VERSION_H
 
-#define YANC_VERSION "9.2"
+#define YANC_VERSION "10.0"
 
 #endif
