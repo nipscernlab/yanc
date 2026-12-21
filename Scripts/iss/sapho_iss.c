@@ -54,13 +54,18 @@
    checked.
 
    Usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt]
-                    [-p partner] [-h]
+                    [-p partner] [-d dir] [-o dir] [-q] [-h]
      -n  cycles to run (default: until the halt loop, a JMP to itself, has
          run 4 cycles; the count is printed on stderr as "cycles N")
      -i  cycles in which the interrupt pin is high (#ITRAD programs)
      -l  the salt of the links' partner (tb_iss.v's +LS), default 0
      -p  the links' partner read from a file (tb_iss.v's +P), in place of
          the seeded one (the partner file section below)
+     -d  run the program on its files, as the testbench asmcomp writes runs
+         it (the files section below): the input ports read dir/input_N.txt,
+         the CAD links dir/cade_k.txt
+     -o  the folder output_N.txt and toma_k.txt go to with -d (default: .)
+     -q  no trace on stdout
      -h  print on stderr the cycles where an interrupt shows the most: "inc C"
          where INC or P_INC is in decode (the pulse drops its write), "stk C"
          where the data stack holds words (the pulse empties it)
@@ -69,18 +74,47 @@
    the cycles before it, as the stack's counter holds them.
 
    The input ports read in(k, port) for the k-th read of the run, the same
-   function tb_iss.v uses (iss_in below). */
+   function tb_iss.v uses (iss_in below), or with -d the program's files.
+
+   Files (-d, #226). The run is the generated <prname>_tb.v's (hdl.c), so
+   that a program gives here the output_N.txt the simulation gives:
+     - INN on port N reads the next integer of input_N.txt, in decimal; when
+       the file ends, or there is none, the port keeps the last word (0
+       before the first), as the testbench's in_N does;
+     - each word an OUT or a BOT puts out on port N is a line of output_N.txt,
+       in signed decimal; a port the program writes has its file, empty if
+       the run never gets there;
+     - the partner of CAD link k offers the next integer of cade_k.txt as
+       soon as the last word was taken; when the file ends, a CAD k that
+       waits stops the run (the testbench would wait for ever);
+     - the partner of TOM link k takes each word as soon as it sees it, and
+       writes it to toma_k.txt in signed decimal.
+   Not modelled: the peripherals of SAPHO/ (the text screens, the keyboard,
+   the FIFOs) and the interrupt pin, which the testbench holds low. */
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdarg.h>
 
 typedef uint32_t u32;
 typedef int64_t i64;
 typedef uint64_t u64;
 typedef unsigned __int128 u128;
+
+static int quiet;                   /* -q: no trace */
+
+/* one line of the trace on stdout */
+static void tr(const char *fmt, ...)
+{
+    va_list ap;
+    if (quiet) return;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+}
 
 /* ------------------------------------------------------------ parameters --- */
 
@@ -440,6 +474,21 @@ enum {
     QUO, REM, F_QUO, MLH, S_MLH, BOT, NOPCODES
 };
 
+/* an instruction that reads or writes the float format */
+static int is_float_op(int op)
+{
+    switch (op) {
+    case F_INN: case PF_INN: case F_ADD: case SF_ADD: case F_SU1: case F_SU2: case SF_SU1:
+    case SF_SU2: case F_MLT: case SF_MLT: case F_DIV: case SF_DIV: case F_SGN: case SF_SGN:
+    case F_SCL: case SF_SCL: case F_NEG: case F_NEG_M: case PF_NEG_M: case F_ABS: case F_ABS_M:
+    case PF_ABS_M: case F_PST: case F_PST_M: case PF_PST_M: case F_ROT: case XPO: case XPO_M:
+    case I2F: case I2F_M: case P_I2F_M: case F2I: case F2I_M: case P_F2I_M: case F_LES:
+    case SF_LES: case F_GRE: case SF_GRE: case F_QUO:
+        return 1;
+    }
+    return 0;
+}
+
 /* a two-operand operation: a is the memory word or the stack's top (in1),
    b the accumulator (in2); the result goes to the accumulator */
 static u32 binop(int op, u32 a, u32 b)
@@ -621,6 +670,119 @@ static void pf_take(int k, u32 w)
         for (q = 0; q < pf_nans; q++) if (pf_ans[q].k == k && pf_ans[q].i == w) lk[pf_ans[q].j].pD = pf_ans[q].w;
 }
 
+/* ---------------------------------------------------------------- files --- */
+/* -d (#226): the program's own files, as its testbench reads and writes them
+   (the files section of the header comment). */
+
+static int dmode;                   /* -d given */
+static const char *din = ".", *dout = ".";
+static FILE **f_in, **f_out;        /* by port; NULL: none */
+static u32 *in_last;                /* the word port N gives now */
+static int *in_tried;
+static FILE *f_cad[MAXLK], *f_tom[MAXLK];
+static int cad_end[MAXLK];
+
+static FILE *f_open(const char *dir, const char *name, int n, const char *mode)
+{
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s_%d.txt", dir, name, n);
+    return fopen(path, mode);
+}
+
+/* a decimal integer of a data file into a word; 0 when the file ends */
+static int f_int(FILE *f, u32 *w)
+{
+    long long v;
+    if (!f || fscanf(f, "%lld", &v) != 1) return 0;
+    *w = wd((i64)v);
+    return 1;
+}
+
+static void f_line(FILE *f, u32 w)
+{
+    fprintf(f, "%lld\n", (long long)sx(w));
+    fflush(f);
+}
+
+/* the output files of the ports the program writes, and of its TOM links */
+static void files_open(void)
+{
+    int n = 1 << NBOPER, a, k;
+    f_in = calloc(n, sizeof *f_in); f_out = calloc(n, sizeof *f_out);
+    in_last = calloc(n, sizeof *in_last); in_tried = calloc(n, sizeof *in_tried);
+    for (a = 0; a < MINSTS; a++) {
+        int op = (int)(imem[a] >> NBOPER), x = (int)(imem[a] & ((1u << NBOPER) - 1));
+        if ((op == OUT || op == BOT) && !f_out[x]) {
+            f_out[x] = f_open(dout, "output", x, "wb");
+            if (!f_out[x]) { fprintf(stderr, "sapho_iss: cannot write %s/output_%d.txt\n", dout, x); exit(2); }
+        }
+    }
+    for (k = 0; k < NLINK; k++) {
+        if (BIT(TOMS, k)) {
+            f_tom[k] = f_open(dout, "toma", k, "wb");
+            if (!f_tom[k]) { fprintf(stderr, "sapho_iss: cannot write %s/toma_%d.txt\n", dout, k); exit(2); }
+        }
+        if (BIT(CADS, k)) {
+            f_cad[k] = f_open(din, "cade", k, "r");
+            if (!f_cad[k]) fprintf(stderr, "sapho_iss: warning: no %s/cade_%d.txt: CAD %d gets no word\n", din, k, k);
+        }
+    }
+}
+
+static void files_close(void)
+{
+    int n, k;
+    if (!dmode) return;
+    for (n = 0; n < (1 << NBOPER); n++) { if (f_in[n]) fclose(f_in[n]); if (f_out[n]) fclose(f_out[n]); }
+    for (k = 0; k < MAXLK; k++) { if (f_cad[k]) fclose(f_cad[k]); if (f_tom[k]) fclose(f_tom[k]); }
+}
+
+/* the cycles the testbench beside <prname>.v runs, <prname>_tb.v (hdl.c):
+   its clock count N is ten slices of N/10 periods. A word an OUT puts out
+   in cycle N-3 or before reaches output_N.txt, one of cycle N-2 does not
+   (measured against the simulation of the 31 C± tests that never halt,
+   2026-12-20), so the run is N-2 cycles; -1 (until the halt) without the
+   testbench. The testbench also stops at the halt, and so does the run. */
+static long tb_cycles(const char *vfile)
+{
+    char path[4096], *t, *p;
+    size_t n = strlen(vfile);
+    double half, slice;
+    FILE *f;
+    if (n < 2 || strcmp(vfile + n - 2, ".v")) return -1;
+    snprintf(path, sizeof path, "%.*s_tb.v", (int)(n - 2), vfile);
+    if (!(f = fopen(path, "rb"))) {
+        fprintf(stderr, "sapho_iss: warning: no %s: the run goes until the halt\n", path);
+        return -1;
+    }
+    fclose(f);
+    t = slurp(path);
+    p = strstr(t, "always #");
+    half = p ? strtod(p + 8, NULL) : 0;
+    p = strstr(t, "// wall-clock slice");
+    while (p && p > t && *p != '#') p--;
+    slice = (p && *p == '#') ? strtod(p + 1, NULL) : 0;
+    free(t);
+    if (half <= 0 || slice <= 0) {
+        fprintf(stderr, "sapho_iss: warning: %s gives no clock count: the run goes until the halt\n", path);
+        return -1;
+    }
+    return (long)(10.0 * slice / (2.0 * half) + 0.5) - 2;
+}
+
+/* INN on port p: the next word of input_p.txt, or the last one */
+static u32 in_file(u32 p)
+{
+    u32 w;
+    if (!in_tried[p]) {
+        in_tried[p] = 1;
+        f_in[p] = f_open(din, "input", (int)p, "r");
+        if (!f_in[p]) fprintf(stderr, "sapho_iss: warning: no %s/input_%u.txt: port %u reads 0\n", din, p, p);
+    }
+    if (f_int(f_in[p], &w)) in_last[p] = w;
+    return in_last[p];
+}
+
 static void dpush(u32 v) { if (dsp >= DDEPTH) die("data stack overflow", cyc); dstk[dsp++] = v; }
 static u32  dpop(void)   { if (dsp <= 0) die("data stack underflow", cyc); return dstk[--dsp]; }
 static void ipush(u32 v) { if (isp >= SDEPTH) die("instruction stack overflow", cyc); istk[isp++] = v; }
@@ -634,7 +796,7 @@ static u32 daddr(u32 a)
 }
 
 static u32 rd(u32 a) { return dmem[daddr(a)]; }
-static void wr(u32 a, u32 v) { a = daddr(a); dmem[a] = v; printf("%ld W %x %x\n", cyc, a, v); }
+static void wr(u32 a, u32 v) { a = daddr(a); dmem[a] = v; tr("%ld W %x %x\n", cyc, a, v); }
 
 /* the low FFTSIZ bits of an index reversed, the bits above kept (rel_addr) */
 static u32 fft_rev(u32 x)
@@ -669,19 +831,22 @@ int main(int argc, char **argv)
 {
     long ncyc = -1, itr[64];
     const char *pfile = NULL;
-    int nitr = 0, i, halt_run = 0, hot = 0, last_d = -1, last_r = -1;
+    int nitr = 0, i, halt_run = 0, hot = 0, last_d = -1, last_r = -1, stuck = 0;
     u32 pc_reg = 1, ir;              /* the PC register, and the word in decode */
     long inc_c = -1; u32 inc_a = 0, inc_v = 0;
     long out_c = -1; u32 out_p = 0, out_v = 0;
 
     if (argc < 4) {
-        fprintf(stderr, "usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt] [-p partner] [-h]\n");
+        fprintf(stderr, "usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt] [-p partner] [-d dir] [-o dir] [-q] [-h]\n");
         return 2;
     }
     for (i = 4; i < argc; i++) {
         if (!strcmp(argv[i], "-n") && i + 1 < argc) ncyc = atol(argv[++i]);
         else if (!strcmp(argv[i], "-l") && i + 1 < argc) lk_salt = (u32)strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "-p") && i + 1 < argc) pfile = argv[++i];
+        else if (!strcmp(argv[i], "-d") && i + 1 < argc) { dmode = 1; din = argv[++i]; }
+        else if (!strcmp(argv[i], "-o") && i + 1 < argc) dout = argv[++i];
+        else if (!strcmp(argv[i], "-q")) quiet = 1;
         else if (!strcmp(argv[i], "-h")) hot = 1;
         else if (!strcmp(argv[i], "-i") && i + 1 < argc) {
             char *p = argv[++i];
@@ -689,15 +854,26 @@ int main(int argc, char **argv)
         } else { fprintf(stderr, "sapho_iss: unknown option %s\n", argv[i]); return 2; }
     }
 
+    if (dmode && pfile) { fprintf(stderr, "sapho_iss: -d and -p both give the links' partner: one of them\n"); return 2; }
+
     read_params(argv[1]);
     EMIN = -(1 << (EXP - 1)); EMAX = (1 << (EXP - 1)) - 1;
     MMASK = (1u << MAN) - 1; EMASK = (1u << EXP) - 1;
     ZERO = 1u << (MAN + EXP - 1);
-    if (1 + EXP + MAN != NU) die("NUBITS is not 1 + NBEXPO + NBMANT", -1);
 
     if (pfile) pf_read(pfile);
     imem = read_mif(argv[2], MINSTS);
     dmem = read_mif(argv[3], MDATAS);
+    /* a program with no float instruction keeps the default NBMANT and
+       NBEXPO whatever its NUBITS (cmm_nofloat, sapho_min): the format only
+       has to fit the word when a float instruction is there to use it */
+    if (1 + EXP + MAN != NU)
+        for (i = 0; i < MINSTS; i++)
+            if (is_float_op((int)(imem[i] >> NBOPER))) die("NUBITS is not 1 + NBEXPO + NBMANT", -1);
+    if (dmode) {
+        files_open();
+        if (ncyc < 0) ncyc = tb_cycles(argv[1]);
+    }
     dstk = calloc(DDEPTH + 1, sizeof *dstk);
     istk = calloc(SDEPTH + 1, sizeof *istk);
     for (i = 0; i < DHIST; i++) dh[i].c = -1;
@@ -719,14 +895,17 @@ int main(int argc, char **argv)
 
         for (j = 0; j < nitr; j++) if (itr[j] == cyc) it = ITRADD > 0;
 
-        if (dsp != last_d) { printf("%ld D %x\n", cyc, dsp); last_d = dsp; }
-        if (isp != last_r) { printf("%ld R %x\n", cyc, isp); last_r = isp; }
+        if (dsp != last_d) { tr("%ld D %x\n", cyc, dsp); last_d = dsp; }
+        if (isp != last_r) { tr("%ld R %x\n", cyc, isp); last_r = isp; }
         if (hot && (op == INC || op == P_INC)) fprintf(stderr, "inc %ld\n", cyc);
         if (hot && dsp > 0) fprintf(stderr, "stk %ld\n", cyc);
 
         /* what a cycle before left to show now */
-        if (inc_c == cyc) { dmem[daddr(inc_a)] = inc_v; printf("%ld W %x %x\n", cyc, daddr(inc_a), inc_v); }
-        if (out_c == cyc) printf("%ld O %x %x\n", cyc, out_p, out_v);
+        if (inc_c == cyc) { dmem[daddr(inc_a)] = inc_v; tr("%ld W %x %x\n", cyc, daddr(inc_a), inc_v); }
+        if (out_c == cyc) {
+            tr("%ld O %x %x\n", cyc, out_p, out_v);
+            if (dmode && f_out[out_p]) f_line(f_out[out_p], out_v);
+        }
 
         switch (op) {
         case NOP: break;
@@ -741,8 +920,8 @@ int main(int argc, char **argv)
         case PSH: dpush(acc); break;
         case POP: acc = dpop(); break;
         case INN: case F_INN: case P_INN: case PF_INN:
-            printf("%ld I %x\n", cyc, x);
-            a = iss_in(nin++, x);
+            tr("%ld I %x\n", cyc, x);
+            a = dmode ? in_file(x) : iss_in(nin++, x);
             if (op == P_INN || op == PF_INN) dpush(acc);
             acc = (op == F_INN || op == PF_INN) ? ref_i2f(a) : a;
             break;
@@ -845,19 +1024,33 @@ int main(int argc, char **argv)
             if (op == CAD && (int)x == k) {
                 acc = lk[k].pD;              /* every CAD cycle loads the word on the link */
                 if (tin != lk[k].C) nC[k] = !lk[k].C;
-                else { fetch = pc_reg - 1; jump = 1; }
+                else {
+                    fetch = pc_reg - 1; jump = 1;
+                    if (dmode && cad_end[k] && lk[k].pT == lk[k].C) {
+                        fprintf(stderr, "sapho_iss: CAD %d waits for ever: %s/cade_%d.txt has no more words (cycle %ld)\n", k, din, k, cyc);
+                        stuck = 1;
+                        cyc++;
+                        goto done;
+                    }
+                }
             }
         }
         for (k = 0; k < NLINK; k++) { pC0[k] = lk[k].pC; pT0[k] = lk[k].pT; }
         for (k = 0; k < NLINK; k++) {
             if (BIT(TOMS, k) && (!pf_on || pf_tom[k]) && lk[k].T != lk[k].pC) {   /* a word waits to be taken */
-                if (lk[k].pdt == (pf_on ? pf_lat[k] : lk_delay(lk[k].pjt, k, 0))) {
-                    printf("%ld T %x %x\n", cyc, k, lk[k].off);
+                if (lk[k].pdt == (pf_on ? pf_lat[k] : dmode ? 0 : lk_delay(lk[k].pjt, k, 0))) {
+                    tr("%ld T %x %x\n", cyc, k, lk[k].off);
+                    if (dmode) f_line(f_tom[k], lk[k].off);
                     lk[k].pC = !lk[k].pC; lk[k].pjt++; lk[k].pdt = 0;
                     if (pf_on) pf_take(k, lk[k].off);
                 } else lk[k].pdt++;
             }
-            if (!pf_on && BIT(CADS, k) && lk[k].C == lk[k].pT) {        /* the last word was taken */
+            if (dmode && BIT(CADS, k) && lk[k].C == lk[k].pT && !cad_end[k]) {   /* cade_k.txt's next word */
+                u32 w;
+                if (f_int(f_cad[k], &w)) { lk[k].pD = w; lk[k].pT = !lk[k].pT; lk[k].pjc++; }
+                else cad_end[k] = 1;
+            }
+            if (!pf_on && !dmode && BIT(CADS, k) && lk[k].C == lk[k].pT) {        /* the last word was taken */
                 if (lk[k].pdc == lk_delay(lk[k].pjc, k, 1)) {
                     lk[k].pD = lk_word(lk[k].pjc, k);
                     lk[k].pT = !lk[k].pT; lk[k].pjc++; lk[k].pdc = 0;
@@ -877,11 +1070,11 @@ int main(int argc, char **argv)
 
         fetch &= (1u << MINSTW) - 1;
         if ((int)fetch >= MINSTS) die("instruction address past the memory", cyc);
-        printf("%ld F %x\n", cyc, fetch);
+        tr("%ld F %x\n", cyc, fetch);
 
         /* the halt loop: a JMP to itself */
-        if (ncyc < 0) {
-            if (cyc > 5000000) die("no halt loop reached in 5,000,000 cycles", cyc);
+        if (ncyc < 0 || dmode) {
+            if (ncyc < 0 && cyc > 5000000) die("no halt loop reached in 5,000,000 cycles", cyc);
             if (op == JMP && jump && fetch == (pc_reg - 1)) { if (++halt_run >= 4) { cyc++; break; } }
             else halt_run = 0;
         }
@@ -889,6 +1082,8 @@ int main(int argc, char **argv)
         pc_reg = fetch + 1;
         ir = imem[fetch];
     }
+done:
     fprintf(stderr, "cycles %ld\n", cyc);
-    return 0;
+    files_close();
+    return stuck ? 3 : 0;
 }

@@ -72,6 +72,10 @@
 #      traces compared cycle by cycle (#32, #223; skipped by --no-sim and
 #      --cpp-only).
 #
+#   3e. Every test program on the instruction-set simulator with its own
+#      files (Scripts/iss/iss_files.sh, #226): the outputs must be the
+#      simulation's goldens; under --no-sim too.
+#
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
 #      malformed program with a clean non-zero exit and the expected diagnostic
@@ -1849,6 +1853,26 @@ if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
     else
         echo "SKIP (iss_diff-verilator): verilator not found"
     fi
+fi
+
+# ---- 4a0j. every test program on the ISS with its own files ----------------
+# Scripts/iss/iss_files.sh (#226): each test the CMM and CPP phases built runs
+# on the instruction-set simulator as its testbench runs it (input_N.txt and
+# cade_k.txt in, output_N.txt and toma_k.txt out), and must write what the
+# simulation wrote (golden_sim/, golden.txt, golden_toma_k.txt). No simulator
+# is needed, so it runs under --no-sim too; about a minute.
+echo ""
+echo "==> every test program on the instruction-set simulator, with its files"
+iss_c="$WORK_DIR"; iss_p="$WORK_CPP"
+[ "$CPP_ONLY" -eq 1 ] && iss_c="-"
+[ "$CMM_ONLY" -eq 1 ] && iss_p="-"
+if t_out=$(bash "$ROOT/Scripts/iss/iss_files.sh" -c "$iss_c" -p "$iss_p" -q 2>&1); then
+    echo "PASS (iss_files): $(printf '%s\n' "$t_out" | tail -1 | sed 's/^iss_files: //')"
+    pass=$((pass + 1))
+else
+    echo "FAIL (iss_files):"
+    printf '%s\n' "$t_out" | tail -14 | sed 's/^/    /'
+    fail=$((fail + 1)); failed_names+=("iss_files")
 fi
 
 # ---- 4a. every SAPHO block ---------------------------------------------------
