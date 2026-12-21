@@ -10,15 +10,21 @@
 //   - LAYOUT = "ABNT2" (default) or "US": each key gives the ASCII symbol of its
 //     position on that layout, Shift included (ABNT2's accent keys give the
 //     symbol itself, ~ ^ `, no composition). Enter = 10, Backspace = 8,
-//     Tab = 9, Esc = 27. Keys without an ASCII character give nothing: arrows,
+//     Tab = 9, Esc = 27. Page Up = -2 and Page Down = -3, with or without
+//     Shift or Ctrl (E0 7D and E0 7A; keypad 9 and 3, the same codes without
+//     E0, give nothing). Keys without an ASCII character give nothing: arrows,
 //     F1-F12, the keypad, Caps Lock, and on ABNT2 the c-cedilla, acute and
 //     diaeresis.
 //   - Shift and Ctrl are the only states: Ctrl+A..Z give 1..26, Ctrl with any
 //     other key gives nothing. Nothing is sent back to the keyboard: both
 //     wires are inputs.
 //   - Codes, an int of 8 bits: 0-127 ASCII; -96 to -1 are kept for special
-//     keys (none delivered yet); -128 to -97 never come from the keyboard
-//     (screen commands, myVGAText).
+//     keys (-2 and -3 delivered, Page Up and Page Down); -128 to -97 never
+//     come from the keyboard (screen commands, myVGAText): a program that
+//     echoes what is typed cannot clear or scroll the screen by mistake, and
+//     one that wants Page Up to show the screen's history writes -126 for
+//     -2 and -125 for -3 (the C++ line editor does, Compilers/CPPComp/
+//     Includes/yanc_term).
 //
 // Chain: two flip-flops on each wire, ps2_clk filtered -> 11-bit frame (start, 8 data bits LSB
 // first, odd parity, stop), a bad frame dropped, the bit count restarted when
@@ -201,6 +207,8 @@ wire [15:0] k      = key(code);
 wire        letter = (k[7:0] >= "a") & (k[7:0] <= "z");
 wire [ 7:0] chr    = (lct | rct) ? (letter ? {3'd0, k[4:0]} : 8'd0)   // "a" = 0x61: its low 5 bits are 1
                    : (lsh | rsh) ? k[15:8] : k[7:0];
+// the extended keys that give a code: Page Up E0 7D -> -2, Page Down E0 7A -> -3
+wire [ 7:0] xchr   = (code == 8'h7D) ? 8'hFE : (code == 8'h7A) ? 8'hFD : 8'd0;
 
 always @ (posedge clk) begin
 	put <= 1'b0;
@@ -221,6 +229,10 @@ always @ (posedge clk) begin
 			end
 			if (!ext && !brk && chr != 8'd0) begin
 				ch  <= chr;
+				put <= 1'b1;
+			end
+			if (ext && !brk && xchr != 8'd0) begin
+				ch  <= xchr;
 				put <= 1'b1;
 			end
 			brk <= 1'b0;

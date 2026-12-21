@@ -68,7 +68,16 @@ project:
    reach the program. Every word `cade()` returns is a character: printable
    ASCII, or Enter = 10, Backspace = 8, Tab = 9, Esc = 27. Delivering them
    later (a marker bit with a key code was proposed) does not change the
-   words a program gets today, only adds new ones.
+   words a program gets today, only adds new ones. The first two, on
+   2026-12-21 (Dênis Magno's proposal of 2026-12-20, accepted by Luciano):
+   Page Up (E0 7D) gives -2 and Page Down (E0 7A) -3, from the special
+   keys' range of decision 19, Shift or Ctrl held or not; keypad 9 and 3,
+   the same scancodes without E0, still give nothing. Not -126 and -125,
+   the screen's history commands he first proposed: the keyboard never
+   gives a screen command, so a program that echoes what is typed cannot
+   clear or scroll the screen by mistake; a program that wants the history
+   writes -126 for -2 and -125 for -3, as the C++ line editor does
+   (`Compilers/CPPComp/Includes/yanc_term`).
 7. **No Caps Lock, for now** (Luciano): the key is ignored, only Shift
    gives capitals. No hidden state, nothing sent back to the keyboard: the
    PS/2 pins stay inputs and the block has no transmitter. (Caps Lock with
@@ -124,7 +133,7 @@ everything you suggested"; what was left for later is in GitHub issue #3):
 19. **The codes are shared with the screen**: 0-127 ASCII; 128-159 screen
     commands, never from the keyboard; 160-255 for the keyboard's special
     keys (arrows, F-keys, later; decision 6), which the screen always
-    ignores. Today the block gives 1-127 only. Since 2026-10-28 the codes
+    ignores. Today the block gives 1-127, and -2 and -3 (decision 6). Since 2026-10-28 the codes
     are an int of 8 bits: the commands are -128 to -97 and the special
     keys -96 to -1, the same bit patterns, and the block sign-extends its
     word ([vga-text.md](vga-text.md), decision 18).

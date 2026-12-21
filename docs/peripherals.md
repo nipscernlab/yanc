@@ -68,11 +68,20 @@ any `#NUBITS`:
 |---|---|---|---|
 | 0 to 127 | ASCII | gives them | draws 32 to 126, obeys 8, 9, 10, ignores the rest |
 | -128 to -97 | screen commands | never gives them | -128 clear, -127 cursor, -126 and -125 the history; -124 to -97 kept for later commands, ignored now |
-| -96 to -1 | the keyboard's special keys | none yet (arrows, F-keys... later) | always ignored |
+| -96 to -1 | the keyboard's special keys | -2 Page Up, -3 Page Down; the rest kept (arrows, F-keys... later) | always ignored |
 
 A code the screen ignores costs the program one `toma` and nothing else,
 so an echo loop `toma_sync(1, cade_sync(0));` stays correct when the
-keyboard learns new keys.
+keyboard learns new keys. To page through the screen's history with Page
+Up and Page Down, a program writes -126 for -2 and -125 for -3; the C++
+`<iostream>` does it while it reads a line
+([C++](language-cpp.md#text-on-the-keyboard-and-the-screen)):
+
+```c
+int c = cade_sync(0);
+if (c == -2) c = -126; else if (c == -3) c = -125;
+toma_sync(1, c);
+```
 
 ## Keyboard: `myKeyPS2`
 
@@ -86,8 +95,9 @@ int c = cade_sync(0);     // waits for a key; c is its character
 **What the program gets.** Only presses (holding a key repeats it, the
 keyboard's own repeat). Every word is a character: the printable ASCII of
 the key's position on the chosen layout, Shift included, or Enter = 10,
-Backspace = 8, Tab = 9, Esc = 27. Keys without an ASCII character give
-nothing: the arrows, F1 to F12, the numeric keypad, Caps Lock (only Shift
+Backspace = 8, Tab = 9, Esc = 27, and Page Up = -2 and Page Down = -3,
+Shift or Ctrl held or not (2026-12-21). Other keys without an ASCII
+character give nothing: the arrows, F1 to F12, the numeric keypad, Caps Lock (only Shift
 makes capitals), and on ABNT2 the `ç`, the acute `´` and the diaeresis
 `¨`. ABNT2's accent keys give the accent itself (`~`, `^`, `` ` ``), with
 no composition.

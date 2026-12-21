@@ -21,6 +21,8 @@
 // a digit or Enter gives nothing; `tem_tecla` is 1 while a character waits
 // and 0 once the queue is drained; a reset of the block alone while the
 // program's C is 1 hands it no phantom character, and the link works after.
+// Added on 2026-12-21: Page Up (E0 7D) gives -2 and Page Down (E0 7A) -3,
+// Shift held or not; keypad 9 and 3 (7D and 7A without E0) give nothing.
 // Added for GitHub issue #64: with LINK_SYNC = 0 (the block's default) the
 // reader runs on a clock of its own, 1.6 times the block's, and takes T
 // through two flip-flops of it, as the SAPHO does; with LINK_SYNC = 1 it is
@@ -136,9 +138,9 @@ wire t_r = LINK_SYNC ? taqui : ts2;
 always @ (posedge rck) begin
 	if (!rst && run && t_r != c) begin
 		if (dly == 0) begin
-			if (dado[31:8] !== 24'd0) begin
+			if (dado[31:8] !== {24{dado[7]}}) begin   // the code sign-extended: -2 is all ones but bit 0
 				errs = errs + 1;
-				$display("  word %h: high bits not zero", dado);
+				$display("  word %h: high bits not the sign of bit 7", dado);
 			end
 			got[ngot] = dado[7:0];
 			ngot = ngot + 1;
@@ -235,6 +237,13 @@ initial begin
 	tap(8'h66); want(8'd8);                   // Backspace
 	tap(8'h0D); want(8'd9);                   // Tab
 	tap(8'h76); want(8'd27);                  // Esc
+
+	// Page Up and Page Down: -2 and -3, with Shift too; the release gives nothing
+	tap_ext(8'h7D); want(8'hFE);
+	tap_ext(8'h7A); want(8'hFD);
+	press(8'h12); tap_ext(8'h7D); want(8'hFE); solta(8'h12);
+	tap(8'h7D); tap(8'h7A);                   // keypad 9 and 3, the same codes without E0: nothing
+	tap(letter[0]); want("a");
 
 	// keys that give nothing, and must not disturb the next one
 	tap_ext(8'h75); tap_ext(8'h6B);           // arrows
