@@ -173,7 +173,10 @@ int  yanc_line_len = 0;
 int  yanc_line_pos = 0;
 
 // a line from the keyboard: printable characters kept (and echoed),
-// backspace takes the last one back, Enter ends it; other keys are dropped
+// backspace takes the last one back, Enter ends it; Page Up and Page Down
+// (myKeyPS2's -2 and -3) move the screen through the lines that left its
+// top (myVGAText's -126 and -125, with HIST_LINES) and stay out of the line,
+// with or without YANC_ECHO; other keys are dropped
 inline void yanc_read_line() {
     yanc_line_len = 0;
     yanc_line_pos = 0;
@@ -187,6 +190,10 @@ inline void yanc_read_line() {
                 yanc_put(8);
 #endif
             }
+        } else if (c == -2) {
+            yanc_put(-126);
+        } else if (c == -3) {
+            yanc_put(-125);
         } else if (c == 9 || (c >= 32 && c <= 126)) {
             if (c == 9) c = ' ';      // a tab is a blank: backspace stays one column
             if (yanc_line_len < YANC_LINE_MAX) {

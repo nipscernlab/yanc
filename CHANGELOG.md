@@ -9,6 +9,16 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **Page Up and Page Down on the PS/2 keyboard** (Dênis Magno's proposal,
+  2026-12-20). `myKeyPS2` gives -2 for Page Up (E0 7D) and -3 for Page Down
+  (E0 7A), from the range kept for the keyboard's special keys, with or
+  without Shift or Ctrl; keypad 9 and 3 still give nothing. While `std::cin`
+  or `getchar` reads a line, the C++ line editor writes -126 and -125 for
+  them, so the screen shows the lines that left its top (`HIST_LINES`), and
+  keeps them out of the line. The keyboard still never gives a screen
+  command: a C± program that wants the history writes -126 for -2 and -125
+  for -3 itself (`docs/peripherals.md`). New test `test119`, and
+  `Scripts/hw/tb_keyps2.v` checks both keys, with Shift, and the keypad.
 - **A program runs on the instruction-set simulator with its files
   (#226).** `Scripts/iss/sapho_iss.c -d <folder>` reads `input_N.txt` and
   `cade_k.txt` and writes `output_N.txt` and `toma_k.txt` as the generated

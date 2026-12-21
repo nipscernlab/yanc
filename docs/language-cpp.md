@@ -250,7 +250,11 @@ be off by one. `cout.put(c)` and `cout.write(s, n)` also work. In C:
 
 **Reading.** As on a PC, nothing reaches the program before Enter: the
 characters typed show on the screen and Backspace takes the last one back.
-On a PC the terminal does that; here `std::cin` and `getchar` do. Then:
+On a PC the terminal does that; here `std::cin` and `getchar` do. Page Up
+and Page Down show the lines that left the top of the screen and come back
+(the screen's -126 and -125, with `HIST_LINES` on the block;
+[Peripherals](peripherals.md#character-codes-keyboard-and-screen)), with or
+without `YANC_ECHO`, and are not part of the line. Then:
 
 | call | reads |
 |---|---|
