@@ -14,7 +14,8 @@ module adv7513text_tb;
 reg clk = 0, rst = 1;
 always #20 clk = ~clk;                      // 25 MHz
 
-wire       tm, va, hs, vs, de, px;
+wire       tm, va, hs, vs, de, tck;
+wire [23:0] px;
 wire [7:0] dd, o;
 wire       scl, sda;
 pullup (scl);
@@ -22,7 +23,7 @@ pullup (sda);
 
 hdmi_demo P (.clk(clk), .rst(rst), .out(o), .toma_1(tm), .valeu_1(va), .toma_dado(dd));
 myADV7513Text #(.NUBITS(8), .LINK_SYNC(1)) H (.clk(clk), .rst(rst),
-	.toma(tm), .dado(dd), .valeu(va), .hs(hs), .vs(vs), .ativo(de), .pixel(px),
+	.toma(tm), .dado(dd), .valeu(va), .tx_d(px), .tx_de(de), .tx_hs(hs), .tx_vs(vs), .tx_clk(tck),
 	.scl(scl), .sda(sda));
 
 integer nstop = 0;                          // STOPs on the bus

@@ -43,18 +43,26 @@
 // again, and the picture shows whether the chip took the writes. SCL and SDA
 // are open drain; the board pulls them up.
 //
-// One clock, the pixel clock of the mode, as myVGAText. A board's top maps the
-// outputs to the ADV7513 (DE10-Nano, Boards/DE10-Nano/hdmi_text/):
-//   assign HDMI_TX_D  = {24{pixel}};  (pixel is 0 outside the visible window)
-//   assign HDMI_TX_DE = ativo;   assign HDMI_TX_HS = hs;   assign HDMI_TX_VS = vs;
-//                               (hs and vs with the mode's polarity, which the
-//                               chip passes through: 0x17 left at its default)
-//   assign HDMI_TX_CLK = ~clk;   (the chip latches on the rising edge: mid-pixel)
+// One clock, the pixel clock of the mode, as myVGAText. The outputs are the
+// ADV7513's own pins, so a board's top wires them straight to it (Dênis
+// Magno, 2026-12-20: the four lines that mapped myVGAText's logic outputs
+// in the top added nothing and could go wrong):
+//   tx_d    D[23:0]: D[23:16] red, D[15:8] green, D[7:0] blue (input ID 0,
+//           Programming Guide, Table 16), all 24 the lit pixel: white on
+//           black, 0 outside the visible window
+//   tx_de   DE, 1 in the visible window
+//   tx_hs, tx_vs   HSYNC and VSYNC with the mode's polarity, which the chip
+//           passes through (0x17 left at its default)
+//   tx_clk  CLK, the pixel clock inverted: the chip latches on its rising
+//           edge, and the outputs change on the rising edge of clk, so it
+//           samples them half a pixel later
+// The screen keeps one bit a pixel (myVGAText): colour would take another
+// screen memory, not other outputs.
 //
-// Wiring, link k:
+// Wiring, link k (DE10-Nano, Boards/DE10-Nano/hdmi_text/):
 //   myADV7513Text hdmi (.clk(clk25), .rst(rst), .toma(toma_k), .dado(toma_dado),
-//       .valeu(valeu_k), .hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel),
-//       .scl(I2C_SCL), .sda(I2C_SDA));
+//       .valeu(valeu_k), .tx_d(HDMI_TX_D), .tx_de(HDMI_TX_DE), .tx_hs(HDMI_TX_HS),
+//       .tx_vs(HDMI_TX_VS), .tx_clk(HDMI_TX_CLK), .scl(I2C_SCL), .sda(I2C_SDA));
 //   with the SAPHO on clk25 too: myADV7513Text #(.LINK_SYNC(1)) hdmi (...);
 //   800x600 on a 40 MHz clock: myADV7513Text #(.RESOLUCAO(600)) hdmi (.clk(clk40), ...);
 // Checked by Scripts/hw/tb_adv7513text.v.
@@ -74,10 +82,11 @@ module myADV7513Text
 	input               toma,               // from the SAPHO's toma_k: its T bit
 	input  [NUBITS-1:0] dado,               // from the SAPHO's toma_dado
 	output              valeu,              // to the SAPHO's valeu_k: the block's C bit
-	output              hs,                 // horizontal sync, the mode's polarity
-	output              vs,                 // vertical sync, the mode's polarity
-	output              ativo,              // 1 in the visible window (the DE)
-	output              pixel,              // 1 = lit, 0 outside the window
+	output       [23:0] tx_d,               // to the ADV7513's D: 24 x the lit pixel, 0 outside the window
+	output              tx_de,              // to its DE: 1 in the visible window
+	output              tx_hs,              // to its HSYNC: the mode's polarity
+	output              tx_vs,              // to its VSYNC: the mode's polarity
+	output              tx_clk,             // to its CLK: the pixel clock inverted
 	inout               scl,                // I2C to the ADV7513, open drain
 	inout               sda
 );
@@ -91,9 +100,16 @@ generate if (WB < 11) begin : wait_check
 	myADV7513Text_WAIT_BITS_must_be_at_least_11 wait_rule ();
 end endgenerate
 
+wire hs, vs, ativo, pixel;
 myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO), .HIST_LINES(HIST_LINES)) tela (
 	.clk(clk), .rst(rst), .toma(toma), .dado(dado), .valeu(valeu),
 	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel));
+
+assign tx_d   = {24{pixel}};            // pixel is 0 outside the window
+assign tx_de  = ativo;
+assign tx_hs  = hs;
+assign tx_vs  = vs;
+assign tx_clk = ~clk;
 
 // ----------------------------------------------------------------------------
 // the ADV7513's writes: {register, value} ------------------------------------

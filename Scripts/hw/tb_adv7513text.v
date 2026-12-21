@@ -1,8 +1,10 @@
 `timescale 1ns/1ps
 // Testbench of SAPHO/myADV7513Text.v (docs/design/adv7513-text.md). Two things:
 //   - the screen: a myVGAText of reference takes the same reset and the same
-//     words through the toma link; every output of the block (valeu, hs, vs,
-//     ativo, pixel) must equal the reference's in every cycle, the screen
+//     words through the toma link; every output of the block must be the
+//     reference's in every cycle (valeu; tx_hs, tx_vs and tx_de its hs, vs
+//     and ativo; tx_d 24 copies of its pixel; tx_clk the clock inverted),
+//     the screen
 //     memories must hold the same text at the end, and that text must be the
 //     one written;
 //   - the I2C: an ADV7513 played on the bus (it answers every byte with an
@@ -38,7 +40,8 @@ always #20 clk = ~clk;                       // 25 MHz
 
 reg  t = 0;                                  // the SAPHO's T bit
 reg  [NUBITS-1:0] w = 0;
-wire valeu, hs, vs, ativo, pixel;
+wire valeu, hs, vs, ativo, tx_clk;
+wire [23:0] tx_d;
 wire valeu_r, hs_r, vs_r, ativo_r, pixel_r;
 wire scl, sda;
 pullup (scl);
@@ -46,7 +49,7 @@ pullup (sda);
 
 myADV7513Text #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO), .WAIT_BITS(WAIT_BITS)) dut (
 	.clk(clk), .rst(rst), .toma(t), .dado(w), .valeu(valeu),
-	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel), .scl(scl), .sda(sda));
+	.tx_d(tx_d), .tx_de(ativo), .tx_hs(hs), .tx_vs(vs), .tx_clk(tx_clk), .scl(scl), .sda(sda));
 myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO)) vga (
 	.clk(clk), .rst(rst), .toma(t), .dado(w), .valeu(valeu_r),
 	.hs(hs_r), .vs(vs_r), .ativo(ativo_r), .pixel(pixel_r));
@@ -57,11 +60,16 @@ task err; input [8*80-1:0] m; begin errs = errs + 1; if (errs < 20) $display("  
 // ------------------------------------------------- the screen: the reference --
 
 always @ (posedge clk)
-	if ({valeu, hs, vs, ativo, pixel} !== {valeu_r, hs_r, vs_r, ativo_r, pixel_r}) begin
+	if ({valeu, hs, vs, ativo, tx_d} !== {valeu_r, hs_r, vs_r, ativo_r, {24{pixel_r}}}) begin
 		errs = errs + 1;
-		if (errs < 20) $display("  at %0t: valeu hs vs ativo pixel %b%b%b%b%b, myVGAText %b%b%b%b%b", $time,
-		                        valeu, hs, vs, ativo, pixel, valeu_r, hs_r, vs_r, ativo_r, pixel_r);
+		if (errs < 20) $display("  at %0t: valeu tx_hs tx_vs tx_de tx_d %b%b%b%b %h, myVGAText valeu hs vs ativo pixel %b%b%b%b%b", $time,
+		                        valeu, hs, vs, ativo, tx_d, valeu_r, hs_r, vs_r, ativo_r, pixel_r);
 	end
+// tx_clk the clock inverted, at both edges
+always @ (clk) #1 if (tx_clk !== ~clk) begin
+	errs = errs + 1;
+	if (errs < 20) $display("  at %0t: tx_clk %b with clk %b", $time, tx_clk, clk);
+end
 
 task toma; input integer v; begin
 	@(posedge clk);

@@ -365,21 +365,27 @@ what a simulated keyboard types, and a 32-bit C++ SAPHO that uses
 
 The text screen of `myVGAText` on the HDMI connector of a board whose
 transmitter is an Analog Devices ADV7513, as the DE10-Nano: the same words,
-the same `toma` link, the same pins, plus the two I2C pins with which the
-block sets the chip up after each reset. The block is tied to that chip:
+the same `toma` link, with the chip's own pins as outputs, plus the two I2C
+pins with which the block sets the chip up after each reset. The block is tied to that chip:
 the writes it makes are the ADV7513's registers, and the chip sends DVI,
 picture only, with no sound and no InfoFrame. Another transmitter, or HDMI
 made inside the FPGA, needs another block. A program written for `myVGAText` runs unchanged; the top
-swaps the module and adds `scl` and `sda`. The block holds a `myVGAText`,
+swaps the module and wires its outputs to the chip's pins. The block holds a `myVGAText`,
 so the font, the words and the scan are the same file.
 
 **Parameters.** `NUBITS`, `LINK_SYNC`, `RESOLUCAO` and `HIST_LINES`, as
 `myVGAText`. `WAIT_BITS` (0, the mode's own wait) is for testbenches only.
 
-**Pins.** Those of `myVGAText`, and:
+**Pins.** `clk`, `rst`, `toma`, `dado` and `valeu`, as `myVGAText`, and the
+ADV7513's (Dênis Magno, 2026-12-20: the top no longer maps the screen's
+logic outputs to the chip):
 
 | pin | direction | connect to |
 |---|---|---|
+| `tx_d[23:0]` | out | the chip's D: red, green and blue, 8 bits each, all of them the lit pixel (white on black), 0 outside the window |
+| `tx_de` | out | its DE: 1 in the visible window |
+| `tx_hs`, `tx_vs` | out | its HSYNC and VSYNC, with the mode's polarity |
+| `tx_clk` | out | its CLK: the pixel clock inverted, so the chip samples in the middle of the pixel |
 | `scl`, `sda` | inout | the ADV7513's I2C, open drain (the block pulls low or lets go; the board pulls up) |
 
 **The chip's set-up.** 216 to 339 ms after reset, by mode (260 ms at
@@ -396,12 +402,14 @@ read: if the monitor shows nothing, the set-up did not take.
 `Boards/DE10-Nano/hdmi_text/de10nano_hdmi.v`:
 
 ```verilog
-assign HDMI_TX_D   = {24{pixel}};    // white on black; pixel is 0 outside the window
-assign HDMI_TX_DE  = ativo;
-assign HDMI_TX_HS  = hs;
-assign HDMI_TX_VS  = vs;
-assign HDMI_TX_CLK = ~clk;           // the chip samples in the middle of the pixel
+myADV7513Text #(.NUBITS(8), .LINK_SYNC(1)) tela (
+    .clk(clk), .rst(rst), .toma(toma_1), .dado(toma_dado), .valeu(valeu_1),
+    .tx_d(HDMI_TX_D), .tx_de(HDMI_TX_DE), .tx_hs(HDMI_TX_HS), .tx_vs(HDMI_TX_VS),
+    .tx_clk(HDMI_TX_CLK), .scl(I2C_SCL), .sda(I2C_SDA));
 ```
+
+The screen keeps one bit a pixel, so the 24 bits of D are all the same;
+colour would take another screen memory, not other outputs.
 
 The pixel clock comes from a PLL at 25.175 MHz (the board gives 50 MHz);
 another mode needs the PLL at that mode's clock and `.RESOLUCAO` on the
