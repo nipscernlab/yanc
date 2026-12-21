@@ -35,21 +35,13 @@ wire [7:0] toma_dado, out;
 hdmi_demo sapho (.clk(clk), .rst(rst), .out(out),
                  .toma_1(toma_1), .valeu_1(valeu_1), .toma_dado(toma_dado));
 
-// the screen: 80 x 30 characters, and the ADV7513's set-up over I2C
-wire hs, vs, ativo, pixel;
+// the screen: 80 x 30 characters, white on black, and the ADV7513's set-up
+// over I2C. The block's outputs are the chip's pins; its clock goes out
+// inverted, so the chip samples half a pixel after the outputs change. The
+// margin is checked by de10nano_hdmi.sdc.
 myADV7513Text #(.NUBITS(8), .LINK_SYNC(1)) tela (
 	.clk(clk), .rst(rst), .toma(toma_1), .dado(toma_dado), .valeu(valeu_1),
-	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel), .scl(I2C_SCL), .sda(I2C_SDA));
-
-// the ADV7513: D[23:16] red, D[15:8] green, D[7:0] blue (input ID 0, ADV7513
-// Programming Guide, Table 16), white on black. The chip latches on the rising
-// edge of its clock; the outputs change on the rising edge of clk, so the
-// clock goes out inverted and the chip samples half a pixel later. The margin
-// is checked by de10nano_hdmi.sdc.
-assign HDMI_TX_D   = {24{pixel}};
-assign HDMI_TX_DE  = ativo;
-assign HDMI_TX_HS  = hs;
-assign HDMI_TX_VS  = vs;
-assign HDMI_TX_CLK = ~clk;
+	.tx_d(HDMI_TX_D), .tx_de(HDMI_TX_DE), .tx_hs(HDMI_TX_HS), .tx_vs(HDMI_TX_VS),
+	.tx_clk(HDMI_TX_CLK), .scl(I2C_SCL), .sda(I2C_SDA));
 
 endmodule

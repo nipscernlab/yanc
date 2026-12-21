@@ -21,6 +21,17 @@ tags consumed by Aurora.
   simulation's goldens. The manual says how in
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
+### Changed
+- **`myADV7513Text` gives the ADV7513's own pins** (Dênis Magno's critique,
+  2026-12-20). The outputs were `myVGAText`'s, `hs`, `vs`, `ativo` and
+  `pixel`, and the board's top mapped them to the chip in five lines. They
+  are now `tx_d[23:0]`, `tx_de`, `tx_hs`, `tx_vs` and `tx_clk`, which the top
+  wires straight to `HDMI_TX_*`: the block is tied to that chip anyway. The
+  circuit is the same wires; a top written for the old ports must change
+  (`Boards/DE10-Nano/hdmi_text/de10nano_hdmi.v` did). A program does not.
+  `myVGAText` is unchanged. `Scripts/hw/tb_adv7513text.v` checks the five
+  outputs against `myVGAText`'s every cycle and the clock at both edges.
+
 ## [v10.0] – 2026-12-20
 
 A major version because what was built with v9.2 must be built again:

@@ -34,10 +34,17 @@ Facts from his DE10-Nano project:
 
 ## 2. Decided
 
-1. **The same interface as `myVGAText`** (Luciano, 2026-11-05): the same
-   toma link and words, the same `hs`, `vs`, `ativo`, `pixel`, so a program
-   that writes to the VGA screen writes to this one unchanged and the top
-   swaps the module. Two pins more, the I2C.
+1. **The same link as `myVGAText`** (Luciano, 2026-11-05): the same toma
+   link and words, so a program that writes to the VGA screen writes to
+   this one unchanged and the top swaps the module. The outputs were
+   `myVGAText`'s too (`hs`, `vs`, `ativo`, `pixel`), which the top mapped to
+   the chip in five lines. Since 2026-12-21 (Dênis Magno's critique of
+   2026-12-20, accepted by Luciano) they are the chip's own pins, `tx_d`,
+   `tx_de`, `tx_hs`, `tx_vs` and `tx_clk`: the block is tied to the ADV7513
+   anyway, the five lines added nothing, and a top could get them wrong.
+   The circuit is the same wires (deduced; not fitted again). It does not
+   limit colour either way: the screen keeps one bit a pixel. Two pins
+   more, the I2C.
 2. **The leanest block that shows the screen, at the highest clock it
    allows** (Luciano): cut everything the picture does not need.
 
@@ -83,7 +90,8 @@ What follows was decided in the implementation, within those two:
    write again, and whether the chip took the writes shows on the monitor.
    Weighed: a sticky NACK flag for an LED (a few registers, not measured),
    which helps a board test and is not needed for the picture.
-7. **`HDMI_TX_CLK = ~clk` stays, now with an `.sdc`.** The chip latches on
+7. **`HDMI_TX_CLK = ~clk` stays, now with an `.sdc`** (in the block since
+   2026-12-21, its `tx_clk`). The chip latches on
    the rising edge of its clock and the block's outputs change on the rising
    edge of `clk`, so the inverted clock puts the chip's sample in the middle
    of the pixel. `de10nano_hdmi.sdc` describes that forwarded clock and the
@@ -103,9 +111,10 @@ What follows was decided in the implementation, within those two:
 `WAIT_BITS` (13): the I2C writes start 2^WAIT_BITS lines after reset; only a
 testbench lowers it (at least 11).
 
-**Pins.** Those of `myVGAText` (`clk`, `rst`, `toma`, `dado`, `valeu`, `hs`,
-`vs`, `ativo`, `pixel`), plus `scl` and `sda`, open drain (the block pulls
-low or lets go; the board pulls up).
+**Pins.** `clk`, `rst`, `toma`, `dado` and `valeu`, as `myVGAText`; the
+chip's `tx_d[23:0]` (24 copies of the lit pixel), `tx_de`, `tx_hs`, `tx_vs`
+and `tx_clk` (the clock inverted); and `scl` and `sda`, open drain (the
+block pulls low or lets go; the board pulls up).
 
 **I2C.** After the wait, write n (0 to 10) takes 32 slots of four lines:
 slot 0 the START (SDA falls with SCL high), slots 1 to 27 the bits of
@@ -115,15 +124,19 @@ slots 29 to 31 the bus free. Each write takes 4.07 ms, the eleven 44.7 ms;
 the counter then stops until the next reset. Every edge is one line, 31.8
 us, from the next: far above every fast-mode limit (1.3 us at most).
 
-**The board's top** (DE10-Nano):
+**The board's top** (DE10-Nano) wires the outputs to the pins:
 
 ```verilog
-assign HDMI_TX_D   = {24{pixel}};   // pixel is 0 outside the visible window
-assign HDMI_TX_DE  = ativo;
-assign HDMI_TX_HS  = hs;
-assign HDMI_TX_VS  = vs;
-assign HDMI_TX_CLK = ~clk;
+myADV7513Text #(.NUBITS(8), .LINK_SYNC(1)) tela (
+    .clk(clk), .rst(rst), .toma(toma_1), .dado(toma_dado), .valeu(valeu_1),
+    .tx_d(HDMI_TX_D), .tx_de(HDMI_TX_DE), .tx_hs(HDMI_TX_HS), .tx_vs(HDMI_TX_VS),
+    .tx_clk(HDMI_TX_CLK), .scl(I2C_SCL), .sda(I2C_SDA));
 ```
+
+Until 2026-12-21 the block gave `myVGAText`'s outputs and the top had
+`assign HDMI_TX_D = {24{pixel}}`, `HDMI_TX_DE = ativo`, `HDMI_TX_HS = hs`,
+`HDMI_TX_VS = vs` and `HDMI_TX_CLK = ~clk`; the same assignments are now
+in the block.
 
 **The example** (`Boards/DE10-Nano/hdmi_text/`): `hdmi_demo.cpp`, a C++
 SAPHO of 8 bits on the pixel clock (`toma_sync`, `LINK_SYNC` 1), writes a
