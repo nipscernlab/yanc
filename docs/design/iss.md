@@ -212,9 +212,10 @@ for a model that predicts a program's `output_N.txt` from its
 missing was the files. `sapho_iss -d <folder>` now runs a program as the
 testbench asmcomp writes (`hdl.c`) runs it:
 
-- `INN` on port N reads the next integer of `input_N.txt`; past its end, or
-  with no file, the port keeps its last word, 0 before the first, as the
-  testbench's `in_N` does when its `$fscanf` fails;
+- `INN` on port N, and each word a `BIN` asks of it (#260), reads the next
+  integer of `input_N.txt`; past its end, or with no file, the port keeps
+  its last word, 0 before the first, as the testbench's `in_N` does when
+  its `$fscanf` fails;
 - each word an `OUT` or a `BOT` puts out goes to `output_N.txt` in signed
   decimal, and a port the program writes has its file even when the run
   never writes it, as in the testbench;

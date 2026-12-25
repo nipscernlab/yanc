@@ -9,6 +9,25 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The burst in, `in(p, a)` (#260).** A whole int array from input port
+  `p`, one word a clock, `a[0]` first: `BIN p`, opcode 117, in `BOT`'s form
+  (`LOD N; P_LEA a; BIN p`). `a # |in(p)⟩` with an int array compiles to it
+  too, so a program that has it now needs a source that gives a word every
+  clock, where it took four instructions a word before; `|in(p)⟩` inside an
+  expression (`|s⟩ + |in(p)⟩`) and with a float array still reads a word at
+  a time. The port must give a word every clock: `BIN` does not wait. The next
+  instruction already reads the last word (N + 2 cycles). `BIN` and `BOT`
+  share one controller, which a program builds only with one of them, and
+  the mode register only with both; with `BOT` alone it is the circuit of
+  before. The word goes through `INN`'s path, so the acc ends with it. The
+  lifetimes of the arrays count `in(p, a)` as a write of the whole array.
+  This controller is the one the array unit's MAC for vectors (#18) builds
+  on ([burst.md](docs/design/burst.md) section 10). New test
+  `cmm_burst_in`; `cmm_pipe1`, `cmm_pipe2` and `cmm_pipe4` also take a burst
+  in, so their goldens grow on purpose; negative fixtures `burst_in_float`,
+  `burst_in_scalar` and `div_bin`; the ISS, `iss_diff`'s random programs
+  and `lint.sh` know it. The instruction set has 115 opcode parameters, so
+  the share of it a program uses, in asmcomp's messages, can drop a point.
 - **Page Up and Page Down on the PS/2 keyboard** (Dênis Magno's proposal,
   2026-12-20). `myKeyPS2` gives -2 for Page Up (E0 7D) and -3 for Page Down
   (E0 7A), from the range kept for the keyboard's special keys, with or
