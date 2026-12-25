@@ -6,7 +6,7 @@ Info: ULA resource -> integer adder
 Info: adding data output handling
 Info: ULA resource -> integer multiplier
 Info: stack depths from the program: SDEPTH 1, NDSTAC 2
-Info: using 7% of the Assembly Instruction Set
+Info: using 6% of the Assembly Instruction Set
 Info: using 5% of the ULA operations
 Processor cmm_reorder
   word          16 bits

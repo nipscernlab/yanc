@@ -302,9 +302,18 @@ class Gen:
             self.emit('LOD %s' % (self.var(t) if r.random() < 0.6 else self.const(t)))
             self.acc = t
         elif c == 'inn':
-            t = r.choice('if')
-            self.emit('%s %d' % ('INN' if t == 'i' else 'F_INN', r.randrange(2)))
-            self.acc = t
+            if r.random() < 0.3 and not getattr(self, 'in_slot', False):
+                # the burst in (#260): N words of a port into an int array,
+                # from its start; the acc ends with the last word (the
+                # address when N is 0), an int either way
+                n = r.randrange(ASIZE + 1)
+                self.emit('LOD %d' % n); self.emit('P_LEA ia')
+                self.emit('BIN %d' % r.randrange(2))
+                self.acc = 'i'
+            else:
+                t = r.choice('if')
+                self.emit('%s %d' % ('INN' if t == 'i' else 'F_INN', r.randrange(2)))
+                self.acc = t
         elif c == 'pinn':
             self.stk.append(self.acc)
             t = r.choice('if')
@@ -399,7 +408,7 @@ class Gen:
                 self.emit('F_DIV %s' % (self.fvar() if r.random() < 0.7 else self.fconst()))
             nslot, read, res = (3 if self.idiv else 2), 'F_QUO', 'f'
         depth = len(self.stk)
-        self.in_slot = True                   # one word a slot: no burst (#242) there
+        self.in_slot = True                   # one word a slot: no burst (#242, #260) there
         for _ in range(nslot):
             if r.random() < 0.3:
                 self.emit('NOP')

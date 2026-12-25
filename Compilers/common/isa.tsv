@@ -175,6 +175,7 @@ F_QUO	113	none	w	-	-	-	-	acc = the quotient of the F_DIV or SF_DIV three words b
 MLH	114	data	rw	-	r	-	-	acc = the high word of the signed product of acc and memory, as wide as the two together (#241)
 S_MLH	115	none	rw	pop	-	-	-	MLH with stack
 BOT	116	out	r	pop	-	-	out	burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc keeps the address (#242)
+BIN	117	in	rw	pop	-	-	in	burst in: the port's words to mem[acc], ..., mem[acc + N - 1], a word a clock, N popped from the stack; the acc ends with the last word (#260)
 LEA	1	lea	w	-	addr	-	-	load-effective-address: acc = &var (pseudo, expands to LOD <const>)
 P_LEA	2	lea	rw	push	addr	-	-	PUSH + LEA (pseudo, expands to P_LOD <const>, #242)
 LOD_V	1	offset	w	-	r	-	-	LOD with constant offset

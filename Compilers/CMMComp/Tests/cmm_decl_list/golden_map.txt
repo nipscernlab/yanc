@@ -17,7 +17,7 @@ Info: ULA resource -> float-point adder
 Info: adding stack memory for function calls
 Info: ULA resource -> > operator for int
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 14% of the Assembly Instruction Set
+Info: using 13% of the Assembly Instruction Set
 Info: using 19% of the ULA operations
 Processor cmm_decl_list
   word          32 bits

@@ -203,6 +203,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "MLH"   p1_opcode(18); // acc = the high word of the signed product of acc and memory (#241)
  "S_MLH"   p1_opcode( 0); // MLH with stack (#241)
    "BOT"   p1_opcode(21); // burst out: mem[acc .. acc + N - 1] to the port, N popped (#242)
+   "BIN"   p1_opcode(20); // burst in: the words of the port to mem[acc .. acc + N - 1], N popped (#260)
 
    "LOD_V" p1_opcode(22); //   LOD with constant offset
  "P_LOD_V" p1_opcode(22); // P_LOD with constant offset

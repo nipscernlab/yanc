@@ -167,6 +167,7 @@ static const as_isa isa[] = {
     {"MLH", "data", "r", "-", "-", "rw", "-"},
     {"S_MLH", "none", "-", "-", "pop", "rw", "-"},
     {"BOT", "out", "-", "-", "pop", "r", "out"},
+    {"BIN", "in", "-", "-", "pop", "rw", "in"},
     {"P_LOD_V", "offset", "r", "-", "push", "rw", "-"},
     {"SET_V", "offset", "w", "-", "-", "r", "-"},
     {"ADD_V", "offset", "r", "-", "-", "rw", "-"},
@@ -951,15 +952,17 @@ int asm_div_words(const char *mn)
 // The divider carries its division to the end on its own, and the division
 // keeps the accumulator (#113): between it and its read any instruction may
 // run that lets the read come on time and read the right divider. Not a jump
-// or a call (the read would not follow), not TOM, CAD or BOT (they wait in
-// place, and the result would pass, #242), and not a division or a read.
+// or a call (the read would not follow), not TOM, CAD, BOT or BIN (they wait
+// in place, and the result would pass, #242, #260), and not a division or a
+// read.
 int asm_div_slot(const char *mn)
 {
     int i = isa_find(mn);
     if (i < 0) return 0;
     return strcmp(isa[i].flow, "-") == 0 && strcmp(isa[i].cls, "link") != 0
         && !asm_div_kind(mn) && strcmp(isa[i].mn, "QUO") != 0 && strcmp(isa[i].mn, "REM") != 0
-        && strcmp(isa[i].mn, "F_QUO") != 0 && strcmp(isa[i].mn, "BOT") != 0;
+        && strcmp(isa[i].mn, "F_QUO") != 0 && strcmp(isa[i].mn, "BOT") != 0
+        && strcmp(isa[i].mn, "BIN") != 0;
 }
 
 // the mnemonic of a line, after its labels ("" if the line holds no instruction)

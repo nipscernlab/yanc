@@ -69,12 +69,13 @@ module prefetch
 	parameter              JNZ        = 0,
 	parameter              TOM        = 0,
 	parameter              CAD        = 0,
-	parameter              BOT        = 0
+	parameter              BOT        = 0,
+	parameter              BIN        = 0
 )(
 	 input                        rst       ,
 	 input                        tom_go    , // the partner took my value (TOM may go on)
 	 input                        cad_go    , // the partner offers a value (CAD may go on)
-	 input                        bot_go    , // the burst sends its last word (BOT may go on, #242)
+	 input                        burst_go  , // the burst ends this cycle (BOT or BIN may go on, #242, #260)
 	 input    [MINSTW       -1:0] self_addr , // address of the instruction now decoded (TOM/CAD wait)
 	output                        pc_self   , // TOM/CAD waits: fetch self_addr again
 	 input    [MINSTW       -1:0] pc_instr  ,
@@ -92,7 +93,7 @@ module prefetch
 // holds them to the table)
 localparam [NBOPCO-1:0] OP_JMP = 16, OP_JIZ = 17, OP_JNZ = 18, OP_CAL = 19;
 localparam [NBOPCO-1:0] OP_RET = 20, OP_TOM = 21, OP_CAD = 22;
-localparam [NBOPCO-1:0] OP_BOT = 116;
+localparam [NBOPCO-1:0] OP_BOT = 116, OP_BIN = 117;
 
 wire wJMP;
 wire wJMPZ;
@@ -118,13 +119,16 @@ generate if ((TOM) != 0) begin : tom_sel assign wTOM = (opcode == OP_TOM) & ~tom
 generate if ((CAD) != 0) begin : cad_sel assign wCAD = (opcode == OP_CAD) & ~cad_go; end
          else            begin : cad_sel assign wCAD = 1'b0;                        end endgenerate
 
-// the burst out (#242, docs/design/burst.md section 8) waits in place the
-// same way, until its controller (core) says the last word goes out
-wire wBOT;
-generate if ((BOT) != 0) begin : bot_sel assign wBOT = (opcode == OP_BOT) & ~bot_go; end
-         else            begin : bot_sel assign wBOT = 1'b0;                        end endgenerate
+// the bursts (#242, #260, docs/design/burst.md sections 8 and 10) wait in
+// place the same way, until their controller (core) says the burst ends;
+// each opcode is compared only with its instruction in the program
+wire wBRS;
+generate if ((BOT) != 0 && (BIN) != 0) begin : brs_sel assign wBRS = (opcode == OP_BOT || opcode == OP_BIN) & ~burst_go; end
+    else if ((BOT) != 0)               begin : brs_sel assign wBRS = (opcode == OP_BOT) & ~burst_go;                     end
+    else if ((BIN) != 0)               begin : brs_sel assign wBRS = (opcode == OP_BIN) & ~burst_go;                     end
+    else                               begin : brs_sel assign wBRS = 1'b0;                                               end endgenerate
 
-assign pc_self = wTOM | wCAD | wBOT;
+assign pc_self = wTOM | wCAD | wBRS;
 assign wJMP    = wJMPZ | pc_self;
 
 wire pc_load;
@@ -149,10 +153,10 @@ end endgenerate
 assign opcode     =  mem_instr[NBOPCO+NBOPER-1:NBOPER];
 assign operand    =  mem_instr[NBOPER       -1:     0];
 
-// the jump target: the operand, or self_addr when TOM/CAD/BOT wait (only
-// with TOM, CAD or BOT in the program)
+// the jump target: the operand, or self_addr when TOM/CAD/BOT/BIN wait (only
+// with TOM, CAD, BOT or BIN in the program)
 wire [MINSTW-1:0] jmp_addr;
-generate if ((TOM) != 0 || (CAD) != 0 || (BOT) != 0) begin : jmp_tgt assign jmp_addr = (pc_self) ? self_addr : operand[MINSTW-1:0]; end
+generate if ((TOM) != 0 || (CAD) != 0 || (BOT) != 0 || (BIN) != 0) begin : jmp_tgt assign jmp_addr = (pc_self) ? self_addr : operand[MINSTW-1:0]; end
          else                          begin : jmp_tgt assign jmp_addr =                          operand[MINSTW-1:0]; end endgenerate
 
 // During rst the fetch address is 0, not the PC: instruction memory reads
@@ -307,13 +311,14 @@ module instr_fetch
 	parameter JNZ    = 0,
 	parameter TOM    = 0,
 	parameter CAD    = 0,
-	parameter BOT    = 0
+	parameter BOT    = 0,
+	parameter BIN    = 0
 )(
 	input               clk, rst,
 	input               itr,
 	output              cheguei,
 	input               tom_go, cad_go,
-	input               bot_go,
+	input               burst_go,
 
 	input  [NBINST-1:0] instr,
 	output [MINSTW-1:0] addr,
@@ -348,11 +353,11 @@ wire [MINSTW-1:0] pf_addr;
 wire              pf_self;
 wire [MINSTW-1:0] self_addr;
 
-// the address of the instruction now decoded, for a waiting TOM/CAD/BOT: the
-// instruction memory reads synchronously, so it is the address presented in
-// the previous cycle (only with TOM, CAD or BOT in the program)
+// the address of the instruction now decoded, for a waiting TOM/CAD/BOT/BIN:
+// the instruction memory reads synchronously, so it is the address presented
+// in the previous cycle (only with TOM, CAD, BOT or BIN in the program)
 generate
-	if (TOM != 0 || CAD != 0 || BOT != 0) begin : self_blk
+	if (TOM != 0 || CAD != 0 || BOT != 0 || BIN != 0) begin : self_blk
 		reg [MINSTW-1:0] r_self = 0;
 		always @ (posedge clk) r_self <= addr;
 		assign self_addr = r_self;
@@ -370,7 +375,8 @@ prefetch #(.MINSTW(MINSTW),
 		   .JNZ   (JNZ   ),
 		   .TOM   (TOM   ),
 		   .CAD   (CAD   ),
-		   .BOT   (BOT   )) pf(rst, tom_go, cad_go, bot_go, self_addr, pf_self, pc_addr, opcode, operand,
+		   .BOT   (BOT   ),
+		   .BIN   (BIN   )) pf(rst, tom_go, cad_go, burst_go, self_addr, pf_self, pc_addr, opcode, operand,
                                pf_instr, pf_addr,
                                acc_nz,
                                pf_isp_push, pf_isp_pop,
@@ -814,8 +820,10 @@ module core
 	parameter    MLH   = 0,
 	parameter  S_MLH   = 0,
 
-	// the burst out: an array to a port, a word a clock (#242)
+	// the bursts: an array to a port (#242) and a port into an array (#260),
+	// a word a clock
 	parameter    BOT   = 0,
+	parameter    BIN   = 0,
 
 	// special operations
 	parameter  F_ROT   = 0,   // nearest power-of-two square-root approximation (with ACC)
@@ -867,8 +875,8 @@ wire              acc_nz;
 wire [NBOPCO-1:0] if_opcode;
 wire [NBOPER-1:0] if_operand;
 wire              tom_go, cad_go;
-wire              bot_go;                    // the burst sends its last word (#242)
-wire              b_send, b_pop;             // the burst sends a word; it pops its size (#242)
+wire              burst_go;                  // the burst ends this cycle (#242, #260)
+wire              b_send, b_req, b_pop;      // the burst sends a word; it reads one; it pops its size (#242, #260)
 
 instr_fetch #(
 	.NBINST     (NBINST     ),
@@ -883,13 +891,14 @@ instr_fetch #(
 	.JNZ        (JNZ        ),
 	.TOM        (TOM        ),
 	.CAD        (CAD        ),
-	.BOT        (BOT        )) instr_fetch (.clk    (clk       ),
+	.BOT        (BOT        ),
+	.BIN        (BIN        )) instr_fetch (.clk    (clk       ),
 	                                .rst    (rst       ),
 	                                .itr    (itr       ),
 	                                .cheguei(cheguei   ),
 	                                .tom_go (tom_go    ),
 	                                .cad_go (cad_go    ),
-	                                .bot_go (bot_go    ),
+	                                .burst_go(burst_go ),
 	                                .instr  (instr     ),
 	                                .addr   (instr_addr),
 	                                .acc_nz (acc_nz    ),
@@ -917,7 +926,7 @@ instr_fetch #(
 // compared and the links multiplexed only with TOM (or CAD) on two or more.
 
 localparam [NBOPCO-1:0] OP_TOM = 21, OP_CAD = 22;
-localparam [NBOPCO-1:0] OP_BOT = 116;                // the burst out (#242)
+localparam [NBOPCO-1:0] OP_BOT = 116, OP_BIN = 117;  // the bursts out (#242) and in (#260)
 
 function integer n_ones (input [NLINK-1:0] m); integer i; begin
 	n_ones = 0; for (i = 0; i < NLINK; i = i + 1) n_ones = n_ones + m[i];
@@ -1150,6 +1159,7 @@ instr_dec #(.NBOPCO  ( NBOPCO ),
 			   .MLH  (   MLH  ),
 			 .S_MLH  ( S_MLH  ),
 			   .BOT  (   BOT  ),
+			   .BIN  (   BIN  ),
 			 .F_ROT  ( F_ROT  ),
 			 .F_SU1  ( F_SU1  ),
 			 .F_SU2  ( F_SU2  ),
@@ -1204,16 +1214,16 @@ ula_in1_ctrl #(.NUBITS(NUBITS)) uic1 (clk, rst, id_dsp_pop, mem_data_rd, sp_data
 // CAD reads the partner's out bus through the same path as INN, but raises no
 // req_in outside: the choice between io_in and cade_dado is made in here, and
 // only a program with both pays for it.
-localparam HAS_INN = ((INN | P_INN | F_INN | PF_INN) != 0);
+localparam HAS_INN = ((INN | P_INN | F_INN | PF_INN | BIN) != 0);   // BIN's words come in as INN's do (#260)
 localparam HAS_CAD = (CAD != 0);
 generate if (HAS_INN && HAS_CAD) begin : uic_in2
 wire              is_cad = (id_opcode == OP_CAD);
 wire [NUBITS-1:0] in_sel = (is_cad) ? cad_word : io_in;
-ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in | is_cad, uic_acc, in_sel, ula_data_in2);
+ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in | b_req | is_cad, uic_acc, in_sel, ula_data_in2);
 end else if (HAS_CAD) begin : uic_in2   // cade() and no in(): the partner is the only input
 ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_opcode == OP_CAD, uic_acc, cad_word, ula_data_in2);
 end else if (HAS_INN) begin : uic_in2   // in() only: as before the link existed
-ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in , uic_acc, io_in, ula_data_in2);
+ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in | b_req, uic_acc, io_in, ula_data_in2);
 end else begin : uic_in2 assign ula_data_in2 = racc; end
 endgenerate
 
@@ -1373,37 +1383,78 @@ generate
 	end
 endgenerate
 
-// Burst out (#242, docs/design/burst.md section 8) -----------------------------
-// BOT p sends mem[a], ..., mem[a + N - 1] to port p, a word a clock, and
-// waits in place meanwhile, as TOM and CAD do (prefetch). The program puts N
-// on the stack top and a in the acc (LOD N; P_LEA a; BOT p). In BOT's first
-// cycle in decode the controller takes them: a from ula_out, the value the
-// acc takes on that edge, N from the stack top. In each cycle after, it reads
-// the word at its pointer and raises out_en, and a cycle later the word, as
-// the data memory gives it, goes to the output ports' data (io_out) in place
-// of the ALU output: the ALU and the acc are not used, the acc keeps a. The
-// decisions are registers set the cycle before, while BOT is the instruction
-// in decode (it waits in place, so it is in the next one too): "send a word"
-// (b_snd: the read address's mux and out_en) and "the next is the last"
-// (bot_go); no comparator is on the read address or the fetch, and the read
-// address's select decodes no opcode. The wait in place itself compares the
-// opcode, as TOM's and CAD's do (prefetch). In the last cycle the fetch goes
-// on and N is popped, by the stack alone. A #PRACA pulse stops the burst, as
-// it empties the stacks; a word read in that cycle still goes out with the
-// out_en io_ctrl registered for it. N of 0 or less sends nothing. The counter
-// has MDATAW+1 bits (NUBITS at most), enough for the whole data memory: an N past that
-// is taken modulo 2^width after the first cycle's tests, as the ISS does.
-generate if ((BOT) != 0) begin : burst
+// Bursts (#242, #260, docs/design/burst.md sections 8 and 10) ---------------
+// BOT p sends mem[a], ..., mem[a + N - 1] to port p, a word a clock; BIN p
+// writes the words port p gives, a word a clock, to mem[a], ..., mem[a + N -
+// 1]. Both wait in place meanwhile, as TOM and CAD do (prefetch), so they
+// never run at the same time, and a program with both has one controller:
+// one pointer, one counter, one set of the registers below. It is the
+// controller the array unit's operations (#18, docs/design/array-unit.md)
+// will reuse; b_in, the mode, is the first bit of the field they widen.
+//
+// The program puts N on the stack top and a in the acc (LOD N; P_LEA a;
+// BOT p or BIN p). In the burst's first cycle in decode the controller takes
+// them: a from ula_out, the value the acc takes on that edge, N from the
+// stack top. In each cycle after it raises b_snd, "a word this cycle":
+// - BOT reads the word at its pointer and raises out_en; a cycle later
+//   (b_out) the word, as the data memory gives it, goes to the output ports'
+//   data (io_out) in place of the ALU output. The ALU and the acc are not
+//   used: the acc keeps a.
+// - BIN raises req_in. The word goes as INN's goes: ior takes it on that
+//   edge, and a cycle later (b_out) the ALU passes it, BIN's operation being
+//   INN's, and it is written at the pointer, as SET would write it: no new
+//   multiplexer on the data path, only the pointer on the write address. So
+//   the pointer steps with b_out, not with b_snd, and holds the address of
+//   the word being written. The acc ends with the last word (a when N is 0).
+// The decisions are registers set the cycle before, while the burst is the
+// instruction in decode (it waits in place, so it is in the next one too):
+// b_snd, b_out and b_last, "this cycle sends the last word". BOT ends with
+// its last word; BIN a cycle later, when that word is written (b_last and no
+// b_snd), so that the next instruction reads it: N + 1 cycles for BOT, N + 2
+// for BIN, and 2 for either when N is 0. When it ends the fetch goes on and N
+// is popped, by the stack alone. The wait in place compares the opcode, as
+// TOM's and CAD's do (prefetch). A #PRACA pulse stops the burst, as it
+// empties the stacks; a word BOT read in that cycle still goes out with the
+// out_en io_ctrl registered for it, and the word BIN asked for in that cycle
+// is not written, as INC's write is dropped: the instruction at the restart
+// point may write the memory in that cycle. N of 0 or less moves nothing.
+// The counter has MDATAW+1 bits (NUBITS at most), enough for the whole data
+// memory: an N past that is taken modulo 2^width after the first cycle's
+// tests, as the ISS does.
+//
+// Only what the program uses is built: the block with BOT or BIN; the read
+// address, io_out and out_en only with BOT; req_in, the write address and
+// its enable only with BIN; the mode register only with both. The mode
+// enters only out_en, req_in, the write and the end (b_go): the write must
+// know it, since b_out is still high in the cycle after a BOT, when the
+// next instruction may write the memory.
+localparam B_OUT = (BOT != 0), B_IN = (BIN != 0);
+wire              b_wr;                         // BIN writes a word this cycle
+wire [MDATAW-1:0] b_wa;                         // at this address
+generate if (B_OUT || B_IN) begin : burst
 	localparam        BCW   = (MDATAW + 1 < NUBITS) ? MDATAW + 1 : NUBITS;   // the counter's width
-	wire              b_dec = (if_opcode == OP_BOT);  // BOT in decode
+	wire              b_isbot = B_OUT && (if_opcode == OP_BOT);
+	wire              b_isbin = B_IN  && (if_opcode == OP_BIN);
+	wire              b_dec   = b_isbot | b_isbin;   // a burst in decode
+	wire              b_in;                     // the burst in decode or ending is a BIN
 	reg               b_run  = 1'b0;                  // past its first cycle
 	reg               b_last = 1'b0;                  // this cycle sends the last word
-	reg               b_snd  = 1'b0;                  // this cycle sends a word
-	reg               b_out  = 1'b0;                  // this cycle a word is on mem_data_rd, for io_out
+	reg               b_snd  = 1'b0;                  // this cycle sends (BOT) or asks for (BIN) a word
+	reg               b_out  = 1'b0;                  // this cycle BOT's word is on mem_data_rd, BIN's on ula_out
 	reg  [MDATAW-1:0] b_ptr  = {MDATAW{1'b0}};
 	reg  [BCW   -1:0] b_cnt  = {BCW{1'b0}};
+	wire              b_go   = b_run & b_last & ~(b_in & b_snd);   // the burst ends this cycle
+	if (B_OUT && B_IN) begin : mode
+		reg b_mode = 1'b0;
+		always @ (posedge clk) if (b_dec & ~b_run) b_mode <= b_isbin;
+		assign b_in = b_mode;
+	end else begin : mode
+		assign b_in = B_IN;
+	end
 	always @ (posedge clk) begin
-		b_out <= b_snd;                           // as out_en, which io_ctrl registers whatever comes
+		// as out_en, which io_ctrl registers whatever comes; BIN's write is
+		// dropped by a #PRACA pulse
+		b_out <= b_snd & ~(b_in & sp_clr);
 		if (sp_clr) begin b_run <= 1'b0; b_snd <= 1'b0; end
 		else if (b_dec) begin
 			if (!b_run) begin                         // first cycle: take a and N
@@ -1413,23 +1464,38 @@ generate if ((BOT) != 0) begin : burst
 				b_last <= ($signed(sp_data) <= 1);
 				b_snd  <= ($signed(sp_data) >= 1);
 			end else begin                            // a word, or none if N was 0
-				if (b_last) b_run <= 1'b0;
-				b_ptr  <= b_ptr + 1'b1;
+				if (b_go) b_run <= 1'b0;
+				if (~b_in | b_out) b_ptr <= b_ptr + 1'b1;   // BOT past the word it read, BIN past the word it wrote
 				b_cnt  <= b_cnt - 1'b1;
 				b_last <= (b_cnt <= 2);                  // 2 or more here: unsigned
 				b_snd  <= ~b_last;
 			end
 		end
 	end
-	assign b_send = b_snd;
-	assign b_pop  = b_dec & b_run & b_last;
-	assign bot_go = b_run & b_last;
-	assign mem_addr_rd = (b_snd) ? b_ptr : dec_addr_rd;
-	assign io_out = (b_out) ? mem_data_rd : mem_data_wr;
+	assign b_pop    = b_dec & b_go;
+	assign burst_go = b_go;
+	assign b_send   = b_snd & ~b_in;
+	assign b_req    = b_snd &  b_in;
+	assign b_wr     = b_out &  b_in;
+	assign b_wa     = b_ptr;
+	// with both bursts the selects need not know the mode: during a BIN the
+	// word read at the pointer goes nowhere (the ALU passes ior), and the
+	// pins' word goes nowhere either (out_en is low), so the read side is
+	// BOT's as it was
+	if (B_OUT) begin : rd_side
+		assign mem_addr_rd = (b_snd) ? b_ptr : dec_addr_rd;
+		assign io_out = (b_out) ? mem_data_rd : mem_data_wr;
+	end else begin : rd_side
+		assign mem_addr_rd = dec_addr_rd;
+		assign io_out = mem_data_wr;
+	end
 end else begin : burst
-	assign b_send = 1'b0;
-	assign b_pop  = 1'b0;
-	assign bot_go = 1'b0;
+	assign b_send   = 1'b0;
+	assign b_req    = 1'b0;
+	assign b_pop    = 1'b0;
+	assign burst_go = 1'b0;
+	assign b_wr     = 1'b0;
+	assign b_wa     = {MDATAW{1'b0}};
 	assign mem_addr_rd = dec_addr_rd;
 	assign io_out = mem_data_wr;
 end endgenerate
@@ -1447,24 +1513,24 @@ localparam INC_ITR = (ITRADD > 0);
 generate if ((INC | P_INC) != 0) begin : inc_wr
 	reg              inc_w;  always @ (posedge clk) if (rst) inc_w <= 1'b0; else inc_w <= id_inc & ~(INC_ITR & itr);
 	reg [MDATAW-1:0] inc_a;  always @ (posedge clk) inc_a <= if_operand[MDATAW-1:0];
-	assign mem_wr      = dec_wr | inc_w;
-	assign mem_addr_wr = (inc_w) ? inc_a : dec_addr_wr;
+	assign mem_wr      = dec_wr | inc_w | b_wr;
+	assign mem_addr_wr = (b_wr) ? b_wa : (inc_w) ? inc_a : dec_addr_wr;
 end else begin : inc_wr
-	assign mem_wr      = dec_wr;
-	assign mem_addr_wr = dec_addr_wr;
+	assign mem_wr      = dec_wr | b_wr;
+	assign mem_addr_wr = (b_wr) ? b_wa : dec_addr_wr;
 end endgenerate
 
 // I/O Control ----------------------------------------------------------------
 
-generate if ((INN | F_INN | P_INN | PF_INN | OUT | BOT) != 0) begin : io_ports
+generate if ((INN | F_INN | P_INN | PF_INN | OUT | BOT | BIN) != 0) begin : io_ports
 io_ctrl #(.NBOPER(NBOPER),
           .NBIOIN(NBIOIN),
           .NBIOOU(NBIOOU),
-		     .INN(   INN),
+		     .INN(   INN | BIN),
 		   .F_INN( F_INN),
 		   .P_INN( P_INN),
 		  .PF_INN(PF_INN),
-		     .OUT(   OUT | BOT)) io(clk, rst, id_req_in, id_out_en | b_send,
+		     .OUT(   OUT | BOT)) io(clk, rst, id_req_in | b_req, id_out_en | b_send,
                               if_operand,
                               req_in, addr_in, out_en, addr_out);
 end else begin : io_ports
