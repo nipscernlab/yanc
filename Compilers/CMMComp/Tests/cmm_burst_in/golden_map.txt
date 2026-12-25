@@ -1,0 +1,147 @@
+## messages
+Info: 92 assembly instructions generated
+Info: 6 words of local arrays live inside global arrays while those are not in use: f_q in a, f_p in m.
+Info: 1 variables written and never read removed (1 instructions)
+Info: 1 JIZ + JMP pairs made one JNZ each
+Info: 2 increments made one INC each
+Info: 2 variables share 1 data words (1 saved)
+Heads up: variable 'k' in function 'main' is never read, so it's out of the program and the waveform (#WAVE k, in the function, keeps it).
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 86 instructions and 30 variables were found
+Info: adding data input handling
+Info: adding data output handling
+Info: adding stack memory for function calls
+Info: adding array handling
+Info: ULA resource -> integer adder
+Info: ULA resource -> < operator for int
+Info: stack depths from the program: SDEPTH 1, NDSTAC 2
+Info: using 15% of the Assembly Instruction Set
+Info: using 5% of the ULA operations
+Processor cmm_burst_in
+  word          32 bits
+  float         no
+  multiplier    no; divider no
+  data stack    2 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      86 instructions, 30 data words
+Sweet: the processor is good to go.
+## variables
+f k 1
+main k 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 43: in(0, a);
+1 LOD 5
+2 P_LEA a
+3 BIN 0
+// 44: out(0, a);
+4 LOD 5
+5 P_LEA a
+6 BOT 0
+// 45: in(0, a);
+7 LOD 5
+8 P_LEA a
+9 BIN 0
+// 46: out(0, a[4]);
+10 LOD_V a 4
+11 OUT 0
+// 47: in(0, one);
+12 LOD 1
+13 P_LEA one
+14 BIN 0
+// 48: out(0, one);
+15 LOD 1
+16 P_LEA one
+17 BOT 0
+// 49: in(0, two);
+18 LOD 2
+19 P_LEA two
+20 BIN 0
+// 50: out(0, two);
+21 LOD 2
+22 P_LEA two
+23 BOT 0
+// 51: two # |in(0)>;
+24 LOD 2
+25 P_LEA two
+26 BIN 0
+// 52: out(0, two);
+27 LOD 2
+28 P_LEA two
+29 BOT 0
+// 53: in(0, m);
+30 LOD 4
+31 P_LEA m
+32 BIN 0
+// 54: out(0, m);
+33 LOD 4
+34 P_LEA m
+35 BOT 0
+// 55: in(1, b);
+36 LOD 3
+37 P_LEA b
+38 BIN 1
+// 56: out(0, b);
+39 LOD 3
+40 P_LEA b
+41 BOT 0
+// 57: out(0, b);
+42 LOD 3
+43 P_LEA b
+44 BOT 0
+// 58: in(0, b);
+45 LOD 3
+46 P_LEA b
+47 BIN 0
+// 59: out(0, b);
+48 LOD 3
+49 P_LEA b
+50 BOT 0
+// 60: k = in(0);
+51 INN 0
+// 61: out(0, k);
+52 OUT 0
+// 62: f();
+53 CAL f
+// 63: two # |two> + |in(0)>;
+54 LOD -2
+55 SET __dk0_main
+56 PSH
+57 LDI_V two 2
+58 P_INN 0
+59 S_ADD
+60 STI_V two 2
+61 INC __dk0_main
+62 JNZ __Ld0
+// 64: out(0, two);
+63 LOD 2
+64 P_LEA two
+65 BOT 0
+// -3: END
+66 JMP fim
+// 34: for (k = 0; k < 3; k++) q[k] = k + 1;
+67 LOD 0
+68 SET f_k
+69 LOD f_k
+70 P_LOD f_k
+71 ADD 1
+72 STI f_q
+73 INC f_k
+74 LES 2
+75 JIZ __Lwh1
+// 35: in(0, p);
+76 LOD 3
+77 P_LEA f_p
+78 BIN 0
+// 36: out(0, q);
+79 LOD 3
+80 P_LEA f_q
+81 BOT 0
+// 37: out(0, p);
+82 LOD 3
+83 P_LEA f_p
+84 BOT 0
+// 38: }
+85 RET

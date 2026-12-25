@@ -133,6 +133,9 @@ responsibility.
   wait leaves nothing pending. Do not let a pulse arrive during a `toma`.
 - **A burst stops.** A pulse during an `out(p, a)` of a whole array stops
   it: the words sent before the pulse have gone out, the rest are not sent.
+  A pulse during an `in(p, a)` stops it too: the words read before the
+  pulse's cycle are in the array, and the word read in that cycle and the
+  rest are not written.
 
 `#TOAQUI` lets a testbench or other hardware see that the program has
 reached a place, for example the end of an initialisation.

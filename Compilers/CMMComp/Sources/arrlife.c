@@ -238,7 +238,7 @@ void ovl_note(const char *text)
             int k = off ? atoi(off) : 0;
             int hint = -1;
             for (int j = nH - 1; j >= 0 && hint < 0; j--) if (HN[j].sym == id) hint = j;
-            if (strcmp(tok, "P_LEA") == 0)               { lo = 0; hi = n - 1; }             // out(p, a): BOT reads it whole (#242)
+            if (strcmp(tok, "P_LEA") == 0)               { lo = 0; hi = n - 1; }             // out(p, a): BOT reads it whole (#242); in(p, a): BIN writes it (below)
             else if (!indirect_mn(tok))                  { lo = hi = arr_mn(tok) ? k : 0; }   // a word known here
             else if (hint >= 0 && k == 0)                { lo = HN[hint].lo; hi = HN[hint].hi; }
             if (lo < 0 || hi >= n) { lo = 0; hi = n - 1; }
@@ -248,6 +248,11 @@ void ovl_note(const char *text)
             if (w && strstr(tok, "INC")) { GROW(A, nA, cA); A[nA++] = (aacc){nI, o, 0, h + lo, h + hi}; }   // INC reads it too
         }
     }
+    // in(p, a) (#260): BIN writes the whole array its P_LEA named, and
+    // reads none of it, so the P_LEA right before is a write; as a read the
+    // array's words would stay live from an older write, and a local array
+    // written by in() could not share them
+    if (strcmp(tok, "BIN") == 0 && nA > 0 && A[nA - 1].pos == nI - 1) A[nA - 1].write = 1;
     nI++;
     free(s);
 }

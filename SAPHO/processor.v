@@ -316,8 +316,10 @@ module processor
 	parameter    MLH   = 0,
 	parameter  S_MLH   = 0,
 
-	// the burst out: an array to a port, a word a clock (#242)
+	// the bursts: an array to a port (#242) and a port into an array (#260),
+	// a word a clock
 	parameter    BOT   = 0,
+	parameter    BIN   = 0,
 
 	// special operations
 	parameter  F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
@@ -499,6 +501,7 @@ core #(.NBOPCO ( NBOPCO ),
 	     .MLH  (   MLH  ),
 	   .S_MLH  ( S_MLH  ),
 	     .BOT  (   BOT  ),
+	     .BIN  (   BIN  ),
 	   .F_ROT  ( F_ROT  ),
 	   .F_SU1  ( F_SU1  ),
 	   .F_SU2  ( F_SU2  ),

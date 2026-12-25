@@ -1,7 +1,8 @@
 # Burst: a whole array through a port, one word per clock
 
 Status: design, 2026-10-14; the first step, `BOT` alone from the data
-memory, implemented on 2026-12-17 (section 8, issue #242). The design is Luciano's
+memory, implemented on 2026-12-17 (section 8, issue #242); the burst in,
+`BIN`, on the same controller, on 2026-12-25 (section 10, issue #260). The design is Luciano's
 (the `burst` block, a size register, a counter, an instruction that waits in
 place); this note adds the refinements discussed on 2026-10-14 and the
 timing measured before writing it. Since 2026-10-24 the burst is part of
@@ -286,3 +287,95 @@ input in1.
   `isa.tsv`).
 - What the accumulator holds after a burst, and that an interrupt during a
   burst leaves the array half sent.
+
+## 10. The burst in: `BIN` on the same controller (2026-12-25, #260)
+
+Some sources give a new word every clock and do not wait, a sampled signal
+for instance, and a program that needs consecutive words could not take
+them: `INN; SET_V` unrolled takes two clocks a word, so every second word
+was lost. `BIN p` reads N words from input port p into the data memory, one
+a clock, in `BOT`'s form: `LOD N; P_LEA a; BIN p`. In C±, `in(p, a)` with a
+whole int array, and `a # |in(p)⟩` with an int array (Luciano, 2026-12-25:
+both forms; a part of the array, `in(p, a, n)`, later).
+
+Luciano's two requirements (2026-12-25): a program with `BIN` and `BOT`
+has one burst circuit, not two, and only the circuit a program uses is
+built. Both wait in place, so they never run at the same time.
+
+**One controller** (`core.v`, the `burst` block). Pointer, counter,
+"a word this cycle" (`b_snd`), its copy a cycle later (`b_out`) and "this
+cycle has the last word" (`b_last`) are shared. What the second direction
+adds:
+
+- **The mode**, `b_in`: a register set in the first cycle only when the
+  program has both instructions, a constant otherwise. It is the first bit
+  of the field the array unit's operations will widen (#18,
+  [array-unit.md](array-unit.md)): the controller, the pointer, the
+  counter, the wait in place and the pop of N are what `DOT` reuses.
+- **The data path is `INN`'s.** `b_snd` raises `req_in`; `ior` takes the
+  word on that edge; a cycle later the ALU passes it with `INN`'s operation
+  (op 0, the decode row of `BIN` being all 0, as `BOT`'s), and it is written
+  at the pointer, as `SET` writes the ALU output. No multiplexer on the data:
+  the pointer enters the write address's multiplexer, beside `INC`'s
+  address, with the write enable `b_out`. The acc ends with the last word,
+  with the address when N is 0. **fact**
+- **The pointer steps with `b_out`** for `BIN` (with `b_snd` for `BOT`), so
+  it holds the address of the word being written, and no delayed copy of
+  it is needed. **fact**
+- **One more cycle at the end.** `BIN` ends when the last word is written,
+  the cycle after the last `b_snd`: the end is `b_run & b_last & ~(b_in &
+  b_snd)`, one gate more, no register. The next instruction reads the last
+  word (it is read on the edge after the write) and has the write port to
+  itself. N + 2 cycles for `BIN`, N + 1 for `BOT`, 2 for either when N is 0.
+  **fact**, checked in simulation (`cmm_burst_in` reads `a[4]` right after
+  `in(0, a)`, and the `cmm_pipe` tests `v[7]` right after `in(0, v)`).
+- **A `#PRACA` pulse** stops the burst; the word asked for in that cycle is
+  not written, as `INC`'s write is dropped: the instruction at the restart
+  point may write the memory in that cycle.
+
+What each program builds:
+
+| piece | neither | only `BOT` | only `BIN` | both |
+|---|---|---|---|---|
+| pointer, counter, `b_run`, `b_last`, `b_snd`, `b_out`, wait in place, pop of N | no | yes | yes | yes, once |
+| pointer on the read address, memory word on `io_out`, `out_en` | no | yes | no | yes, `BOT`'s selects |
+| `req_in` and `ior` (`INN`'s, also with any `INN` in the program) | no | no | yes | yes |
+| pointer on the write address, its enable | no | no | yes | yes |
+| the mode register | no | no | no | yes |
+
+The mode does not enter the read side: during a `BIN` the word read at the
+pointer goes nowhere (the ALU passes `ior`) and so does the word on the
+pins (`out_en` is low), so the read address's and the pins' selects are
+`BOT`'s, `b_snd` and `b_out` (a reading of the diff in the Wiener session,
+2026-12-25). It must enter the write: `b_out` is still high in the cycle
+after a `BOT`, when the next instruction may write the memory. With `BOT`
+alone the block is the one of section 8: the mode is the
+constant 0 and every term it enters folds away (**measured**: Yosys,
+below). The prefetch compares the opcode with 116, 117 or both, as the
+program has them.
+
+In the compilers: `BIN` is opcode 117, counts as an input instruction
+wherever `INN` does (asmcomp's ports and messages), and cannot stand
+between a division and its read (`NegTests/div_bin.asm`). The `#236`
+analysis of the arrays' lifetimes (`arrlife.c`) counts the `P_LEA` before a
+`BIN` as a write of the whole array, not a read: a local array filled by
+`in()` may then share words with one that is dead by then. The ISS models
+it cycle by cycle, `rand_asm.py` draws it for `iss_diff.sh`, and
+`lint.sh` lints `sapho_all` with each burst and with both.
+
+Left out of this step: an empty FIFO (no `in_ok` pin: the source must have
+a word every clock), float and `comp` arrays, C++, and `in(p, a, n)`.
+
+Checked: `cmm_burst_in` (words 101 to 126 and 201 to 203, hand-computed:
+a vector, one word, two words, the Dirac form, a matrix, port 1, `BOT` then
+`BIN` and `BIN` then `BOT` with nothing between, an `INN` after, two local
+arrays that must not share words, and `|in(0)⟩` inside an expression, which
+stays a word at a time) on the RTL and on the ISS with its files;
+the `cmm_pipe` tests at `#PIPELN` 1, 2 and 4; the negative fixtures;
+`dirac_cases.py`; `check_isa`; `lint.sh`; `iss_diff.sh -n 40`, ISS against
+RTL cycle by cycle on 40 random programs with 192 `BIN` among them,
+interrupts and links included. Yosys proves the processor of `sapho_all`
+(no burst, 23 801 equivalence cells) and of `cmm_burst` (`BOT` alone, 9 012)
+built with this `SAPHO/` equivalent to the one of `main` (e9ef900d); with
+`BIN` alone the netlist has no mode register and the pointer reaches the
+write address only. Not yet: `fmax.sh` and `area.sh`.

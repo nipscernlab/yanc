@@ -99,3 +99,6 @@ static_scalar.cmm|static and const go only in front of an array
 pipe_range.cmm|#PIPELN 8 is out of range
 # the burst out (#242)
 burst_float.cmm|sends a whole int array, a word a clock
+# the burst in (#260)
+burst_in_float.cmm|fills a whole int array, a word a clock
+burst_in_scalar.cmm|fills a whole int array, a word a clock

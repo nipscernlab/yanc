@@ -135,6 +135,29 @@ void builtin_out_array(int id, int arr, int is_fout)
     acc_live = 0;   // acc released
 }
 
+// in(p, a), or a # |in(p)⟩, with a whole int array: the burst in (BIN,
+// #260, docs/design/burst.md section 10), a word a clock, a[0] first. The
+// operands are BOT's: N on the stack, a's address in the acc, the port as
+// BIN's operand; BIN pops N, and the acc ends with the last word. The source
+// must give a word every clock: BIN does not wait for one
+void builtin_in_array(int id, int arr)
+{
+    if (v_table[arr].type == TY_NONE) fatal(MSG_ERR_DECL_FIRST, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
+    if (v_table[arr].type != TY_INT || v_table[arr].dims == AR_NONE)
+        fatal(MSG_ERR_IN_ARRAY_TYPE, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
+    if (atoi(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
+
+    v_table[arr].used = 1;
+    int n = (v_table[arr].dims == AR_2D) ? v_table[arr].size * v_table[arr].cols : v_table[arr].size;
+
+    // a statement starts with acc free
+    add_instr("LOD %d\n", n);
+    add_instr("P_LEA %s\n", v_table[arr].name);
+    add_instr("BIN %s\n", v_table[id].name);
+
+    acc_live = 0;   // the acc holds the last word, which nothing reads
+}
+
 // ----------------------------------------------------------------------------
 // the link to a partner processor (docs/design/toma-and-cade.md) --------------------
 // ----------------------------------------------------------------------------

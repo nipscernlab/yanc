@@ -152,6 +152,11 @@ IRREGULAR = {
     # port straight from the memory; it waits in place as TOM and CAD do, so
     # no flow effect
     'BOT':   ('r', 'pop', '-', '-', 'out'),
+    # the burst in (#260, burst.md section 10): the pointer in the acc, the
+    # size popped from the stack, the port's words written to the memory; it
+    # waits in place, and the acc ends with the last word, which the ALU
+    # passes on its way to the memory
+    'BIN':   ('rw', 'pop', '-', '-', 'in'),
 }
 # a division only starts its divider: it reads the accumulator (and its
 # operand), and the read at the end of the sequence writes the result (#113)
@@ -289,10 +294,10 @@ DEC_CTL = DEC_ROW + r"\s*,\s*" + r"\s*,\s*".join(["1'b([01])"] * 8) + r"\s*\}"
 CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
 
 
-# the rows whose control lines core.v drives itself, not the decoder: BOT's
-# controller pops the size once, at the end, and raises out_en once a word
-# (#242); its row is all 0
-CTL_BY_CORE = ('BOT',)
+# the rows whose control lines core.v drives itself, not the decoder: the
+# bursts' controller pops the size once, at the end, and raises out_en (BOT,
+# #242) or req_in (BIN, #260) once a word; their rows are all 0
+CTL_BY_CORE = ('BOT', 'BIN')
 
 
 def ctl_from_table(mn):

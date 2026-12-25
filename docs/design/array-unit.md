@@ -2,9 +2,10 @@
 
 Status: design, started 2026-10-24, parked on 2026-10-26 (Luciano), **taken
 up on 2026-12-17** with its controller alone: the burst out from the data
-memory to a port (`BOT`, issue #242, [burst.md](burst.md) section 8), with
-no array memory and no MAC yet. Section 9 says where it stopped and how it
-was resumed. In `main`, besides `BOT`: this note and the MAC study's
+memory to a port (`BOT`, issue #242, [burst.md](burst.md) section 8), and
+on 2026-12-25 the burst in on the same controller (`BIN`, #260), with no
+array memory and no MAC yet. Section 9 says where it stopped and how it
+was resumed. In `main`, besides `BOT` and `BIN`: this note and the MAC study's
 scripts (`Scripts/hw/mac_study/`). A prototype, to measure and not
 to merge, is kept in the tag `archive/array-unit-proto` (steps 4a and 4b
 of section 7); the implementation for `main` is written again, clean, once
@@ -698,6 +699,12 @@ per clock (four ports, or the banks left out in section 5).
 the burst out from the data memory to a port (`BOT`, issue #242,
 [burst.md](burst.md) section 8), in `DOT`'s form (decision 4, form A: N on
 the stack, the address in the acc), with no array memory and no MAC yet.
+On 2026-12-25 the same controller took the burst in (`BIN`, issue #260,
+burst.md section 10), in the same form: one controller for the two
+directions, with a mode register only when a program has both. Luciano,
+that day: the burst in is the start of the MAC mode for vectors. The
+controller's pointer, counter, wait in place and pop of N are what `DOT`
+reuses, and the mode is the first bit of the field its operations widen.
 The rest of this note stands as it was.
 
 Parked by Luciano on 2026-10-26, with `main` back to its own line of

@@ -9,6 +9,7 @@
 #include  <stdio.h>
 
 #include "../Headers/messages.h"
+#include "../Headers/opcodes.h"
 
 // ----------------------------------------------------------------------------
 // local variables ------------------------------------------------------------
@@ -17,7 +18,7 @@
 // the totals the usage report divides by; Scripts/check_isa.py holds them to
 // the code (rule 9), so adding an opcode or an ALU block without updating them
 // fails the regress instead of printing a wrong percentage
-#define ISA_PARAMS 114  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
+#define ISA_PARAMS 115  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
 #define ULA_BLOCKS  36   // distinct ALU blocks opc_add can instantiate (its MSG_INFO_*; u_count++ lines)
 
 int  u_count = 0;	      // ALU operations counter
@@ -131,8 +132,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "INN") == 0)
 		{
 			// if the input-handling circuit isn't there yet, write the info
-			if ((find_opc(  "INN") == -1) && (find_opc( "F_INN") == -1) &&
-			    (find_opc("P_INN") == -1) && (find_opc("PF_INN") == -1))
+			if (!opc_inn())
 			{
 				printf(MSG_INFO_INPUT_HANDLING);
 			}
@@ -141,8 +141,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "F_INN") == 0)
 		{
 			// if the input-handling circuit isn't there yet, write the info
-			if ((find_opc(  "INN") == -1) && (find_opc( "F_INN") == -1) &&
-			    (find_opc("P_INN") == -1) && (find_opc("PF_INN") == -1))
+			if (!opc_inn())
 			{
 				printf(MSG_INFO_INPUT_HANDLING);
 			}
@@ -158,8 +157,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "P_INN") == 0)
 		{
 			// if the input-handling circuit isn't there yet, write the info
-			if ((find_opc(  "INN") == -1) && (find_opc( "F_INN") == -1) &&
-			    (find_opc("P_INN") == -1) && (find_opc("PF_INN") == -1))
+			if (!opc_inn())
 			{
 				printf(MSG_INFO_INPUT_HANDLING);
 			}
@@ -168,8 +166,7 @@ void opc_add(char *mne)
 		if (strcmp(mne, "PF_INN") == 0)
 		{
 			// if the input-handling circuit isn't there yet, write the info
-			if ((find_opc(  "INN") == -1) && (find_opc( "F_INN") == -1) &&
-			    (find_opc("P_INN") == -1) && (find_opc("PF_INN") == -1))
+			if (!opc_inn())
 			{
 				printf(MSG_INFO_INPUT_HANDLING);
 			}
@@ -180,6 +177,12 @@ void opc_add(char *mne)
 			{
 				printf(MSG_INFO_INT2FLOAT); u_count++;
 			}
+		}
+
+		// the burst in reads the input ports as INN does (#260)
+		if (strcmp(mne, "BIN") == 0 && !opc_inn())
+		{
+			printf(MSG_INFO_INPUT_HANDLING);
 		}
 
 		if ((strcmp(mne, "OUT") == 0 && find_opc("BOT") == -1) || (strcmp(mne, "BOT") == 0 && find_opc("OUT") == -1))
@@ -1061,7 +1064,8 @@ void opc_add(char *mne)
 }
 
 // checks whether the INN instruction is present
-int opc_inn() {return (find_opc("INN") != -1) | (find_opc("P_INN") != -1) | (find_opc("F_INN") != -1) | (find_opc("PF_INN") != -1);}
+int opc_inn() {return (find_opc("INN") != -1) | (find_opc("P_INN") != -1) | (find_opc("F_INN") != -1) | (find_opc("PF_INN") != -1)
+                    | (find_opc("BIN") != -1);}   // BIN (#260) uses the input ports too
 // checks whether the OUT instruction is present
 int opc_out() {return  find_opc("OUT") != -1 || find_opc("BOT") != -1;}   // BOT (#242) uses the output ports too
 int opc_tom() {return  find_opc("TOM") != -1;}

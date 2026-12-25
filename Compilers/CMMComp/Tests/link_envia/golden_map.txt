@@ -8,7 +8,7 @@ Info: ULA resource -> integer adder
 Info: ULA resource -> integer multiplier
 Info: adding toma (TOM), which hands a value to the partner processor
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 7% of the Assembly Instruction Set
+Info: using 6% of the Assembly Instruction Set
 Info: using 8% of the ULA operations
 Processor link_envia
   word          32 bits

@@ -100,4 +100,12 @@ LOD 2000000000
 SET main_g
 MLH main_g
 OUT 0
+LOD 8
+P_LEA v
+BIN 0
+LOD_V v 7
+OUT 0
+LOD 8
+P_LEA v
+BOT 0
 @fim JMP fim

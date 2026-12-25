@@ -189,8 +189,9 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "MLH"   eval_opcode(114,18, yytext,    "MLH"  ); // acc = the high word of the signed product of acc and memory
  "S_MLH"   eval_opcode(115, 0, yytext,  "S_MLH"  ); // MLH with stack
 
-   /* the burst out (#242) */
+   /* the bursts out (#242) and in (#260) */
    "BOT"   eval_opcode(116,21, yytext,    "BOT"  ); // mem[acc .. acc + N - 1] to the port, N popped
+   "BIN"   eval_opcode(117,20, yytext,    "BIN"  ); // the words of the port to mem[acc .. acc + N - 1], N popped (#260)
 
    /* special instructions */
 

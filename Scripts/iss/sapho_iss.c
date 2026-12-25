@@ -78,9 +78,10 @@
 
    Files (-d, #226). The run is the generated <prname>_tb.v's (hdl.c), so
    that a program gives here the output_N.txt the simulation gives:
-     - INN on port N reads the next integer of input_N.txt, in decimal; when
-       the file ends, or there is none, the port keeps the last word (0
-       before the first), as the testbench's in_N does;
+     - INN on port N, and each word BIN asks of it, reads the next
+       integer of input_N.txt, in decimal; when the file ends, or there is
+       none, the port keeps the last word (0 before the first), as the
+       testbench's in_N does;
      - each word an OUT or a BOT puts out on port N is a line of output_N.txt,
        in signed decimal; a port the program writes has its file, empty if
        the run never gets there;
@@ -471,7 +472,7 @@ enum {
     PF_ABS_M, F_PST, F_PST_M, PF_PST_M, F_ROT, XPO, XPO_M, I2F, I2F_M, P_I2F_M, F2I, F2I_M,
     P_F2I_M, AND, S_AND, ORR, S_ORR, XOR, S_XOR, LAN, S_LAN, LOR, S_LOR, LES, S_LES, GRE, S_GRE,
     EQU, S_EQU, F_LES, SF_LES, F_GRE, SF_GRE, SHL, S_SHL, SHR, S_SHR, SRS, S_SRS, INC, P_INC,
-    QUO, REM, F_QUO, MLH, S_MLH, BOT, NOPCODES
+    QUO, REM, F_QUO, MLH, S_MLH, BOT, BIN, NOPCODES
 };
 
 /* an instruction that reads or writes the float format */
@@ -888,6 +889,7 @@ int main(int argc, char **argv)
         u32 acc0 = acc;              /* the accumulator this cycle */
         static int mlt_pend = 0;     /* #PIPELN options 2 and 4: an MLT's product or a normalised result waits for the next cycle */
         static int b_run = 0, b_last = 0, b_zero = 0;   /* the burst out (#242): past its first cycle; the last word now; N was 0 */
+        static int b_snd = 0;                           /* the burst in (#260): a word asked for this cycle */
         static u32 b_ptr;
         static i64 b_cnt;
         static u32 mlt_val;
@@ -943,6 +945,33 @@ int main(int argc, char **argv)
                 if (!b_zero) { out_c = cyc + 1; out_p = x; out_v = rd(b_ptr); }
                 b_last = b_cnt <= 2; b_ptr++; b_cnt--;
                 if (last) { b_run = 0; (void)dpop(); }
+                else { fetch = pc_reg - 1; jump = 1; }
+            }
+            break;
+        case BIN:
+            /* the burst in (#260, core.v): the first cycle takes the pointer
+               (the acc) and N (the stack top) and waits; each of the next N
+               cycles reads a word from the port, as an INN, and the word is
+               written a cycle later, as INC's word is (inc_c: the two never
+               meet, the memory has one write port); the burst ends the cycle
+               after its last word, when that word is written, and pops N. A
+               #PRACA pulse drops the write of the word read in its cycle */
+            if (!b_run) {
+                if (dsp <= 0) die("BIN with the data stack empty", cyc);
+                b_run = 1; b_ptr = acc; b_cnt = sx(dstk[dsp - 1]);
+                b_last = b_cnt <= 1; b_snd = b_cnt >= 1;
+                b_cnt &= ((i64)1 << (MDATAW + 1 < NU ? MDATAW + 1 : NU)) - 1;   /* core.v's counter: MDATAW+1 bits, NUBITS at most */
+                fetch = pc_reg - 1; jump = 1;
+            } else {
+                int go = b_last && !b_snd, snd = b_snd;
+                if (snd) {
+                    tr("%ld I %x\n", cyc, x);
+                    acc = dmode ? in_file(x) : iss_in(nin++, x);
+                    if (!it) { inc_c = cyc + 1; inc_a = b_ptr; inc_v = acc; }
+                    b_ptr++;
+                }
+                b_snd = !b_last; b_last = b_cnt <= 2; b_cnt--;
+                if (go) { b_run = 0; (void)dpop(); }
                 else { fetch = pc_reg - 1; jump = 1; }
             }
             break;

@@ -25,16 +25,24 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/p2"
 cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p2/" 2>/dev/null
 { echo "#PIPELN 7"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
-# and a third time with a burst out (#242), which sapho_all cannot run (its
-# blocks_except.txt): the same program with out(0, ia) after its own output,
-# linted only, never simulated
-mkdir -p "$TMP/p3"
-cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p3/" 2>/dev/null
-sed 's/^\( *\)out(0, t \& 15);/&\n\1out(0, ia);/' Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm > "$TMP/p3/sapho_all.cmm"
-grep -q "out(0, ia);" "$TMP/p3/sapho_all.cmm" || { echo "lint: the burst line did not go into sapho_all"; exit 2; }
+# and three more times with the bursts (#242, #260), which sapho_all cannot
+# run (its blocks_except.txt): the same program with out(0, ia), in(0, ia)
+# or both after its own output, so that each branch of the bursts' block is
+# built (BOT alone, BIN alone, the two sharing it); linted only, never
+# simulated
+burst_copy() {   # burst_copy <folder> <lines to add>
+    mkdir -p "$TMP/$1"
+    cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/$1/" 2>/dev/null
+    sed "s/^\( *\)out(0, t \& 15);/&\n\1$2/" Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm > "$TMP/$1/sapho_all.cmm"
+    grep -qF "$2" "$TMP/$1/sapho_all.cmm" || { echo "lint: the burst line did not go into sapho_all ($1)"; exit 2; }
+}
+burst_copy p3 "out(0, ia);"
+burst_copy p4 "in(0, ia);"
+burst_copy p5 "in(0, ia); out(0, ia);"
 H=SAPHO
 rc=0
-for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm"; do
+for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm" \
+           "$TMP/p4/sapho_all.cmm" "$TMP/p5/sapho_all.cmm"; do
     out="$TMP/out_$(basename "$(dirname "$src")")"
     top=$(basename "$src" .cmm)
     if ! bin/yanc -o "$out" "$src" >"$TMP/yanc.log" 2>&1; then
@@ -47,5 +55,5 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7 and with a burst, Verilator -Wall, Scripts/hw/lint.vlt)"
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, and with each burst and both, Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc

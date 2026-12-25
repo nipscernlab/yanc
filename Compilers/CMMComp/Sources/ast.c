@@ -1480,6 +1480,14 @@ stmt_node *stmt_toma(int k, expr_node *rhs)
     return n;
 }
 
+stmt_node *stmt_in_array(int port, int arr)
+{
+    stmt_node *n = snode_new(STMT_IN_ARRAY);
+    n->id  = port;
+    n->id2 = arr;
+    return n;
+}
+
 stmt_node *stmt_copy(expr_node *rhs, int dst_id)
 {
     stmt_node *n = snode_new(STMT_COPY);
@@ -1773,6 +1781,9 @@ static void dirac_emit(int dst, expr_node *r, int line)
     typecheck_expr(r);
     r = dirac_fold_neg(r);
     dirac_check_target(dst, r, line);
+    // a # |in(p)⟩, a whole int array from a port: the burst in (#260), as
+    // in(p, a); a float or comp array still takes its words one by one
+    if (r->kind == EXPR_DIRAC_IN && v_table[dst].type == TY_INT) {builtin_in_array(r->id, dst); return;}
     dirac_loops(dst, r, line);
 }
 
@@ -2071,6 +2082,10 @@ void stmt_emit(stmt_node *n)
 
         case STMT_COPY:
             builtin_copy(ast_emit_expr(n->rhs), n->id);
+            break;
+
+        case STMT_IN_ARRAY:
+            builtin_in_array(n->id, n->id2);
             break;
 
         case STMT_DIRAC:

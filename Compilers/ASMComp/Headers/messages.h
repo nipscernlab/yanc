@@ -199,8 +199,8 @@ void fatal(const char *fmt, ...);
     M("Erro: %s leva %d palavras, e a última é a leitura do resultado (esperava %s, achei %s). Os compiladores escrevem a sequência; num .asm feito à mão, escreva-a.\n", \
       "Error: %s takes %d words, and the last one reads its result (expected %s, found %s). The compilers write the sequence; in a hand-written .asm, write it out.\n")
 #define MSG_ERR_DIV_SLOT \
-    M("Erro: %s está entre %s e a leitura do resultado. Ali só cabe uma instrução que não desvie, não espere no lugar (TOM, CAD, BOT) e não comece nem leia uma divisão: NOP, SET, PSH...\n", \
-      "Error: %s stands between %s and the read of its result. Only an instruction that does not jump, wait in place (TOM, CAD, BOT) or start or read a division fits there: NOP, SET, PSH...\n")
+    M("Erro: %s está entre %s e a leitura do resultado. Ali só cabe uma instrução que não desvie, não espere no lugar (TOM, CAD, BOT, BIN) e não comece nem leia uma divisão: NOP, SET, PSH...\n", \
+      "Error: %s stands between %s and the read of its result. Only an instruction that does not jump, wait in place (TOM, CAD, BOT, BIN) or start or read a division fits there: NOP, SET, PSH...\n")
 
 #define MSG_ERR_PORT_NUM \
     M("Erro: o operando de %s é o número da porta, um inteiro a partir de 0 (achei '%s').\n", \

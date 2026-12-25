@@ -1,0 +1,65 @@
+#NUBITS 32
+#NUIOIN 2
+#NUIOOU 1
+// in(p, a) with a whole int array: the burst in (BIN, #260,
+// docs/design/burst.md section 10), a word a clock, into the data memory.
+// input_0.txt is 101, 102, ...; input_1.txt is 201, 202, ...
+// Expected (hand-computed), all on port 0:
+//   in(0, a), a[5]; out(0, a): BIN then BOT          -> 101 102 103 104 105
+//   in(0, a) again, then a[4] read at once: the
+//   word BIN wrote last (106 to 109 before it)       -> 110
+//   in(0, one), one word; out(0, one)                -> 111
+//   in(0, two), two words; out(0, two)               -> 112 113
+//   two # |in(0)⟩, the Dirac form; out(0, two)       -> 114 115
+//   in(0, m), a 2 x 2 matrix, row by row; out(0, m)  -> 116 117 118 119
+//   in(1, b), port 1; out(0, b)                      -> 201 202 203
+//   out(0, b) then in(0, b) at once, then out(0, b)  -> 201 202 203 120 121 122
+//   k = in(0), an INN after the bursts               -> 123
+//   f(): q written by a loop, p by in(0, p), then
+//   q and p sent: the two must not share words       -> 1 2 3 124 125 126
+//   two # |two⟩ + |in(0)⟩, in an expression: still a
+//   word at a time (INN), not BIN; two was 114 115   -> 241 243
+
+int a[5];
+int one[1];
+int two[2];
+int m[2][2];
+int b[3];
+
+void f()
+{
+    int q[3];
+    int p[3];
+    int k;
+    for (k = 0; k < 3; k++) q[k] = k + 1;
+    in(0, p);
+    out(0, q);
+    out(0, p);
+}
+
+void main()
+{
+    int k;
+    in(0, a);
+    out(0, a);
+    in(0, a);
+    out(0, a[4]);
+    in(0, one);
+    out(0, one);
+    in(0, two);
+    out(0, two);
+    two # |in(0)⟩;
+    out(0, two);
+    in(0, m);
+    out(0, m);
+    in(1, b);
+    out(0, b);
+    out(0, b);
+    in(0, b);
+    out(0, b);
+    k = in(0);
+    out(0, k);
+    f();
+    two # |two⟩ + |in(0)⟩;
+    out(0, two);
+}

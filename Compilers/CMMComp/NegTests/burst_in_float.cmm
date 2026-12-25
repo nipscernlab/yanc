@@ -1,0 +1,11 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#260): in(p, a) fills a whole int array; a float array
+// does not come in whole yet.
+float fa[3];
+void main()
+{
+    in(0, fa);
+    out(0, fa[0]);
+}

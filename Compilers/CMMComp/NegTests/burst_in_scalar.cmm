@@ -1,0 +1,11 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#260): in(p, a) fills a whole array; an int that is not
+// an array is read with x = in(p).
+int x;
+void main()
+{
+    in(0, x);
+    out(0, x);
+}
