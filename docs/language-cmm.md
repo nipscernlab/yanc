@@ -297,6 +297,21 @@ element; the processor builds the burst only when a program has one. A
 `#PRACA` pulse during the burst stops it, with the rest of the array unsent
 ([Directives](directives.md)).
 
+`in(p, a)`, a statement with the name of an int array, fills the whole
+array from port `p`, one word a clock, `a[0]` first and a matrix row by row
+(the burst in, `BIN`, #260). The Dirac form `a # |in(p)⟩` with an int array
+does the same, so a program written with it before #260 now needs a source
+that gives a word every clock; `|in(p)⟩` inside an expression, as in
+`s # |s⟩ + |in(p)⟩`, still reads a word at a time. The port must give a new word every clock: the processor
+does not wait for one, so the source has to be one that always has a word
+(a sampled signal, or a FIFO that holds the whole array). It costs three
+instructions whatever the size, against two a word for `a[k] = in(p)` of
+each element. The next instruction already reads the last word. A program
+with both `in(p, a)` and `out(p, a)` has one burst circuit for the two, and
+one with neither has none. A `#PRACA` pulse stops it, with the rest of the
+array unread. A float or comp array is still read a word at a time, with
+`v # |in(p)⟩` or a loop.
+
 In simulation, input port N reads its values from `input_N.txt` beside the
 source, one per line, and output port N writes `output_N.txt` in the output
 folder.

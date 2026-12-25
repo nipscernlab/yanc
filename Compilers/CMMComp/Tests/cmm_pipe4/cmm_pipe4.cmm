@@ -32,6 +32,8 @@
 //   is (it puts out the acc after its own cycle); w + 0.5        -> 3, 3 (3.5)
 //   out(0, v): the burst out (#242) of v with these options     -> 5 .. 12
 //   mulh(gm, gm), gm = 2000000000: MLH (#241)                  -> 931322574
+//   in(0, v), the burst in (#260), input_0.txt 31 .. 38, then
+//   v[7] read at once and v sent                              -> 38 31 .. 38
 
 int v[8] = {5, 6, 7, 8, 9, 10, 11, 12};
 
@@ -91,4 +93,7 @@ void main()
     out(0, v);
     gm = 2000000000;
     out(0, mulh(gm, gm));
+    in(0, v);
+    out(0, v[7]);
+    out(0, v);
 }

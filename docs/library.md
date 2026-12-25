@@ -25,6 +25,7 @@ call (`log` 6, `exp` 1), with the same results.
 | `out(p, x)` | | writes the int `x` to output port `p` (a float is converted, with a warning) |
 | `fout(p, x)` | | converts the float `x` to an int (truncating) and writes it to output port `p` |
 | `out(p, a)` | | writes the whole int array `a` (named with no index) to output port `p`, a word a clock (`BOT`, #242) |
+| `in(p, a)` | | fills the whole int array `a` from input port `p`, a word a clock (`BIN`, #260); a statement, not a value |
 
 `p` is an integer literal, below `#NUIOIN` or `#NUIOOU`.
 
@@ -124,6 +125,7 @@ output port with `out` or `fout`:
 | `C # \|A\|\|B\|;` | the matrix product |
 | `M # c\|I\|;` | `c` times the identity |
 | `v # c\|in(0)⟩;` | reads `v`'s size of words from port 0, each times `c` |
+| `ia # \|in(0)⟩;` | an int array alone from a port: `in(0, ia)`, a word a clock (`BIN`) |
 | `float D[4] # \|M\|a⟩;` | declares `D` and computes it |
 | `out(0, \|M\|a⟩);` | writes each element of `M a` to port 0 |
 | `a # c -> \|a⟩;` | shifts `a` by one place, `c` entering (the same array on both sides; not a product) |

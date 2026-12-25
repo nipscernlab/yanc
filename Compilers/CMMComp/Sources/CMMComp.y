@@ -307,6 +307,7 @@ stmt_full: '{' stmt_list '}' // statement block
          |      for_stmt     // for loop (desugared to while + init/step)
          |  if_else_stmt     // if/else
          |       std_out     // stdlib data output
+         |     std_inarr     // stdlib data input into a whole array (the burst in, #260)
          |      std_toma     // hands a value to the partner processor
          |      std_fout     // stdlib data output (converting to float)
          |      std_copy     // copies the value of the first argument into the second (no type checking)
@@ -337,6 +338,7 @@ exp_list :                              {args_frame_push();}
 std_out  : OUT  '(' unum ',' exp ')' ';'            {stmt_append(stmt_out($3, $5, 0));}  // data output
 std_fout : FOUT '(' unum ',' exp ')' ';'            {stmt_append(stmt_out($3, $5, 1));}  // data output (converting to float)
 std_in   : INN  '(' unum ')'                   {$$ = expr_stdlib(OP_STD_IN, $3, NULL, NULL);}  // data input
+std_inarr: INN  '(' unum ',' ID ')' ';'        {stmt_append(stmt_in_array($3, $5));}            // a port into a whole int array, a word a clock (#260)
 std_toma : TOMA  '(' unum ',' exp ')' ';'      {stmt_append(stmt_toma(link_use($3, 0), $5));}   // hands exp over link INUM
          | TOMAS '(' unum ',' exp ')' ';'      {stmt_append(stmt_toma(link_use($3, 1), $5));}   // the same, partner on my clock
 std_cade : CADE  '(' unum ')'                   {$$ = expr_stdlib(OP_STD_CADE,  link_use($3, 0), NULL, NULL);}  // takes link INUM's word (int)
