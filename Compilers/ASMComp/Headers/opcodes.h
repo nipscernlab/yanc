@@ -10,7 +10,9 @@ int   opc_total();         // returns how many opcode parameters exist
 int   opc_utotal();        // returns how many ALU blocks exist
 int   opc_inn ();          // checks whether the INN instruction is present
 int   opc_out ();          // checks whether the OUT instruction is present
-int   opc_tom ();          // checks whether the TOM instruction is present (toma, docs/design/toma-and-cade.md)
+int   opc_tom ();          // checks whether TOM or TMB is present (toma, docs/design/toma-and-cade.md; #262)
+int   opc_tmb ();          // checks whether TMB, the burst toma, is present (#262)
+int   opc_cdb ();          // checks whether CDB, the burst cade, is present (#262)
 int   opc_cal ();          // checks whether the CAL instruction is present
 int   opc_float();         // checks whether any float opcode is present
 int   opc_fft ();          // checks whether ILI or ISI (the FFT's v[k)) is used

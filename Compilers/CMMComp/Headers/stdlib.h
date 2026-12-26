@@ -31,6 +31,8 @@ expr builtin_sign(expr e1, expr e2); // takes the sign of the first argument and
 expr builtin_mulh(expr e1, expr e2); // the high word of the product of two ints (MLH, #241)
 void builtin_out_array(int id, int arr, int is_fout); // out(p, a), a whole int array: the burst out (BOT, #242)
 void builtin_in_array (int id, int arr);              // in(p, a), a whole int array: the burst in (BIN, #260)
+void builtin_toma_array(int k, int arr);              // toma(k, a), a whole array to the partner: the link burst (TMB, #262)
+void builtin_cade_array(int k, int arr);              // cade(k, a), the partner's words into a whole array (CDB, #262)
 expr builtin_abs (expr e);           // absolute value
 expr builtin_pst (expr e);           // clears if negative
 expr builtin_norm(expr e);           // division by constant

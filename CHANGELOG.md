@@ -9,6 +9,22 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The link bursts, `toma(k, a)` and `cade(k, a)` (#262).** A whole int or
+  float array between two SAPHOs: `TMB k` (118) and `CDB k` (119), in
+  `BOT`'s form, on the controller of `BOT` and `BIN`, which a program builds
+  with only the bursts it has. On a `_sync` link (`toma_sync(k, a)`,
+  `cade_sync(k, a)`) the first word goes by the handshake and the rest a
+  word a clock with a valid bit: 8 words in 14 cycles of the writer,
+  measured. On a synchronized link each word goes by the handshake, about 8
+  cycles a word between a 20 ns and a 27.3 ns clock, measured. A last-word
+  bit ends the reader's block when the writer's is shorter; a `#PRACA` pulse
+  on a `_sync` writer ends the block there. New pins `toma_vld`, `toma_fim`,
+  `cade_vld_k` and `cade_fim_k`; new project pass `LINKB` (`lkb_w`,
+  `lkb_rs`, `lkb_ra`) and negative fixtures `link_arr_comp` and
+  `link_arr_scalar`. The ISS does not model them yet. The instruction set
+  has 117 opcode parameters, so the share of it a program uses, in
+  asmcomp's messages, can drop a point ([burst.md](docs/design/burst.md)
+  section 11).
 - **The burst in, `in(p, a)` (#260).** A whole int array from input port
   `p`, one word a clock, `a[0]` first: `BIN p`, opcode 117, in `BOT`'s form
   (`LOD N; P_LEA a; BIN p`). `a # |in(p)⟩` with an int array compiles to it
@@ -51,6 +67,15 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
+- **The `toma` and `out` words from a register (#7).** `toma_dado` is a
+  register on every link now, `_sync` ones included, and the `out` pins'
+  word is the accumulator (or a burst's word from the data memory), so a
+  partner or a block that decodes the word no longer lengthens the path
+  through the SAPHO's ALU. No cycle changes: the register loads on the edge
+  T flips, and in `out_en`'s cycle `OUT` passes the accumulator. No
+  flip-flop is added without `#ITRAD` or `TMB` (the accumulator is the
+  register). The Fmax against before is not measured yet
+  ([toma-and-cade-links.md](docs/design/toma-and-cade-links.md) section 12).
 - **`myADV7513Text` gives the ADV7513's own pins** (Dênis Magno's critique,
   2026-12-20). The outputs were `myVGAText`'s, `hs`, `vs`, `ativo` and
   `pixel`, and the board's top mapped them to the chip in five lines. They

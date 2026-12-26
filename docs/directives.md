@@ -136,6 +136,11 @@ responsibility.
   A pulse during an `in(p, a)` stops it too: the words read before the
   pulse's cycle are in the array, and the word read in that cycle and the
   rest are not written.
+- **A link burst stops.** A pulse during a `cade(k, a)` stops it as
+  `in(p, a)`'s. A pulse during a `toma_sync(k, a)` ends the block there: the
+  reader takes the words sent before it and stops, and the link stays in
+  step. During a `toma(k, a)` on a synchronized link it leaves the word on
+  offer pending, as in a `toma(k, x)`: do not let a pulse arrive there.
 
 `#TOAQUI` lets a testbench or other hardware see that the program has
 reached a place, for example the end of an initialisation.

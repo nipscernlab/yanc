@@ -1488,6 +1488,14 @@ stmt_node *stmt_in_array(int port, int arr)
     return n;
 }
 
+stmt_node *stmt_cade_array(int k, int arr)
+{
+    stmt_node *n = snode_new(STMT_CADE_ARRAY);
+    n->id  = k;     // the link number
+    n->id2 = arr;
+    return n;
+}
+
 stmt_node *stmt_copy(expr_node *rhs, int dst_id)
 {
     stmt_node *n = snode_new(STMT_COPY);
@@ -2077,7 +2085,13 @@ void stmt_emit(stmt_node *n)
             break;
 
         case STMT_TOMA:
+            // toma(k, a), a whole array named alone: the link burst (#262)
+            if (n->rhs->kind == EXPR_VAR && v_table[n->rhs->id].dims > AR_NONE) {builtin_toma_array(n->id, n->rhs->id); break;}
             builtin_toma(ast_emit_expr(n->rhs), n->id);
+            break;
+
+        case STMT_CADE_ARRAY:
+            builtin_cade_array(n->id, n->id2);
             break;
 
         case STMT_COPY:

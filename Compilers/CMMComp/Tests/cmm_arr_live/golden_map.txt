@@ -13,7 +13,7 @@ Info: ULA resource -> < operator for int
 Info: ULA resource -> integer negative operation
 Info: ULA resource -> integer multiplier
 Info: stack depths from the program: SDEPTH 2, NDSTAC 1
-Info: using 12% of the Assembly Instruction Set
+Info: using 11% of the Assembly Instruction Set
 Info: using 11% of the ULA operations
 Processor cmm_arr_live
   word          32 bits

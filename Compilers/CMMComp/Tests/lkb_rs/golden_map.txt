@@ -1,0 +1,59 @@
+## messages
+Info: 31 assembly instructions generated
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 31 instructions and 16 variables were found
+Info: adding the burst cade (CDB), which takes a whole array from the partner processor
+Info: adding data output handling
+Info: adding cade (CAD), which takes a value from the partner processor
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 5% of the Assembly Instruction Set
+Info: using 0% of the ULA operations
+Processor lkb_rs
+  word          32 bits
+  float         no
+  multiplier    no; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      31 instructions, 16 data words
+Sweet: the processor is good to go.
+## variables
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 15: cade_sync(0, r); out(0, r);                         // A: 10 .. 17
+1 LOD 8
+2 P_LEA main_r
+3 CDB 0
+4 LOD 8
+5 P_LEA main_r
+6 BOT 0
+// 16: cade_sync(0, r); out(0, r);                         // B: 20 .. 27
+7 LOD 8
+8 P_LEA main_r
+9 CDB 0
+10 LOD 8
+11 P_LEA main_r
+12 BOT 0
+// 17: cade_sync(0, r); out(0, r[0]); out(0, r[1]); out(0, r[2]);   // C: 30 31 32
+13 LOD 8
+14 P_LEA main_r
+15 CDB 0
+16 LOD_V main_r 0
+17 OUT 0
+18 LOD_V main_r 1
+19 OUT 0
+20 LOD_V main_r 2
+21 OUT 0
+// 18: cade_sync(0, q); out(0, q);                         // D: 20 .. 23
+22 LOD 4
+23 P_LEA main_q
+24 CDB 0
+25 LOD 4
+26 P_LEA main_q
+27 BOT 0
+// 19: out(0, cade_sync(0));                               // 99
+28 CAD 0
+29 OUT 0
+// -3: END
+30 JMP fim

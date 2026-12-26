@@ -1,0 +1,20 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+#NBMANT 23
+#NBEXPO 8
+#NUGAIN 128
+
+// link bursts fixture, project pass LINKB (#262): the reader on lkb_w's
+// link 0, on its clock (_sync forms).
+void main()
+{
+    int r[8];
+    int q[4];
+
+    cade_sync(0, r); out(0, r);                         // A: 10 .. 17
+    cade_sync(0, r); out(0, r);                         // B: 20 .. 27
+    cade_sync(0, r); out(0, r[0]); out(0, r[1]); out(0, r[2]);   // C: 30 31 32
+    cade_sync(0, q); out(0, q);                         // D: 20 .. 23
+    out(0, cade_sync(0));                               // 99
+}

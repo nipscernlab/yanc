@@ -102,6 +102,11 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // the value toma() offers, one for every link (wired to each partner's
     // cade_dado_j)
     if (opc_tom()) fprintf(f_veri, ",\noutput signed [%d:0] toma_dado", nubits-1);
+    // the link bursts (#262): the writer's valid and last-word bits, one for
+    // every link as toma_dado; the reader's, per link it reads with CDB
+    if (opc_tmb()) fprintf(f_veri, ",\noutput toma_vld,\noutput toma_fim");
+    if (opc_cdb()) for (int k = 0; k < lnk_count(); k++)
+        if (lnk_cad(k)) fprintf(f_veri, ",\ninput  cade_vld_%d,\ninput  cade_fim_%d", k, k);
 
     // close the port list
     fprintf(f_veri, ");\n\n");
@@ -142,6 +147,14 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
             else            fprintf(f_veri, "assign lk_taqui[%d] = 1'b0;\nassign lk_cade_dado[%d:%d] = 0;\n", k, (k+1)*nubits-1, k*nubits);
         }
         if (opc_tom()) fprintf(f_veri, "assign toma_dado = lk_toma_dado;\n");
+        // the link bursts (#262)
+        fprintf(f_veri, "wire lk_toma_vld, lk_toma_fim;\nwire [%d:0] lk_cade_vld, lk_cade_fim;\n", nl-1);
+        if (opc_tmb()) fprintf(f_veri, "assign toma_vld = lk_toma_vld;\nassign toma_fim = lk_toma_fim;\n");
+        for (int k = 0; k < nl; k++)
+        {
+            if (opc_cdb() && lnk_cad(k)) fprintf(f_veri, "assign lk_cade_vld[%d] = cade_vld_%d;\nassign lk_cade_fim[%d] = cade_fim_%d;\n", k, k, k, k);
+            else                         fprintf(f_veri, "assign lk_cade_vld[%d] = 1'b0;\nassign lk_cade_fim[%d] = 1'b0;\n", k, k);
+        }
     }
 
     // always needed for the processor connection
@@ -231,9 +244,9 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, ".DFILE(\"%s_data.mif\"),\n"  , prname);
     fprintf(f_veri, ".IFILE(\"%s_inst.mif\"))\n\n", prname);
     fprintf(f_veri, "`ifdef YANC_SIM_VIS\n");
-    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, mem_wr, mem_addr_wr, mem_data_wr, pc_sim_val);\n", prname);
+    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim, mem_wr, mem_addr_wr, mem_data_wr, pc_sim_val);\n", prname);
     fprintf(f_veri, "`else\n");
-    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado);\n", prname);
+    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim);\n", prname);
     fprintf(f_veri, "`endif\n\n");
 
     // ------------------------------------------------------------------------
@@ -675,6 +688,8 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
         if (lnk_cad(k))          fprintf(f_veri, "wire proc_cade_%d;\nreg  tb_taqui_%d = 0;\nreg  signed [%d:0] tb_cade_dado_%d = 0;\n", k, k, nubits-1, k);
     }
     if (opc_tom())               fprintf(f_veri, "wire signed [%d:0] proc_toma_dado;\n", nubits-1);
+    if (opc_tmb())               fprintf(f_veri, "wire proc_toma_vld, proc_toma_fim;\n");
+    if (opc_tmb())               fprintf(f_veri, "integer tb_toma_lnk = 0; // the link whose T flipped last (#262)\n");
 
     // ------------------------------------------------------------------------
     // processor instance -----------------------------------------------------
@@ -705,6 +720,11 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
         if (lnk_cad(k))          fprintf(f_veri, ",proc_cade_%d,tb_taqui_%d,tb_cade_dado_%d", k, k, k);
     }
     if (opc_tom())               fprintf(f_veri, ",proc_toma_dado");
+    // the link bursts (#262): the testbench takes and offers a word per
+    // handshake, so it never raises valid or the last-word bit
+    if (opc_tmb())               fprintf(f_veri, ",proc_toma_vld,proc_toma_fim");
+    if (opc_cdb()) for (int k = 0; k < lnk_count(); k++)
+        if (lnk_cad(k))          fprintf(f_veri, ",1'b0,1'b0");
     // close the instance
                                  fprintf(f_veri, ");\n\n"      );
 
@@ -903,8 +923,19 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
             fprintf(f_veri, "always @ (posedge clk) if (proc_toma_%d != tb_valeu_%d) begin\n", k, k);
             fprintf(f_veri, "    $fdisplay(data_toma_%d, \"%%0d\", proc_toma_dado); $fflush(data_toma_%d);\n", k, k);
             fprintf(f_veri, "    tb_valeu_%d <= proc_toma_%d;\n", k, k);
+            if (opc_tmb()) fprintf(f_veri, "    tb_toma_lnk <= %d;\n", k);
             fprintf(f_veri, "end\n\n");
         }
+    }
+
+    // TMB on a _sync link (#262): after its first word, the rest of the block
+    // comes a word a clock with toma_vld, on the link whose T flipped last
+    if (opc_tmb())
+    {
+                for (int k = 0; k < lnk_count(); k++)
+            if (lnk_tom(k) && lnk_sync(k))
+                fprintf(f_veri, "always @ (posedge clk) if (proc_toma_vld && tb_toma_lnk == %d) begin $fdisplay(data_toma_%d, \"%%0d\", proc_toma_dado); $fflush(data_toma_%d); end\n", k, k, k);
+        fprintf(f_veri, "\n");
     }
 
     // ------------------------------------------------------------------------

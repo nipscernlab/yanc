@@ -95,7 +95,7 @@ FAMILIES = [
     ('In place',              lambda op: 109 <= op <= 110),
     ('Division results',      lambda op: 111 <= op <= 113),
     ('Wide product',          lambda op: 114 <= op <= 115),
-    ('Burst',                 lambda op: 116 <= op <= 117),
+    ('Burst',                 lambda op: 116 <= op <= 119),
 ]
 
 def read_rows(path):
@@ -162,7 +162,7 @@ def render(rows):
     w('`NOP` more. The division only starts the divider and leaves `a` as it is;')
     w('`QUO`, `REM` or `F_QUO` writes the result. So a word between the two may')
     w('hold any instruction that does not jump, wait in place (`TOM`, `CAD`,')
-    w('`BOT`, `BIN`) or divide, and')
+    w('`BOT`, `BIN`, `TMB`, `CDB`) or divide, and')
     w('the compilers move the `SET` or `PSH` that comes before a division into')
     w('the first one: `SET y; F_DIV k; NOP; NOP; F_QUO` is written')
     w('`F_DIV k; SET y; NOP; F_QUO`. asmcomp refuses any other instruction')

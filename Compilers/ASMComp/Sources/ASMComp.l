@@ -193,6 +193,10 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
    "BOT"   eval_opcode(116,21, yytext,    "BOT"  ); // mem[acc .. acc + N - 1] to the port, N popped
    "BIN"   eval_opcode(117,20, yytext,    "BIN"  ); // the words of the port to mem[acc .. acc + N - 1], N popped (#260)
 
+   /* the link bursts (#262) */
+   "TMB"   eval_opcode(118,29, yytext,    "TMB"  ); // mem[acc .. acc + N - 1] to the partner on link <operand>, N popped
+   "CDB"   eval_opcode(119,29, yytext,    "CDB"  ); // the words of the partner on link <operand> to mem[acc ..], N popped
+
    /* special instructions */
 
    "NOP"   eval_opcode(  0, 0, yytext,    ""     ); // no operation

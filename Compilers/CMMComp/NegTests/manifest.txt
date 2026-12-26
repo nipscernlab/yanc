@@ -102,3 +102,6 @@ burst_float.cmm|sends a whole int array, a word a clock
 # the burst in (#260)
 burst_in_float.cmm|fills a whole int array, a word a clock
 burst_in_scalar.cmm|fills a whole int array, a word a clock
+# the link bursts (#262)
+link_arr_comp.cmm|pass a whole int or float array
+link_arr_scalar.cmm|pass a whole int or float array

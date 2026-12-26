@@ -157,6 +157,11 @@ IRREGULAR = {
     # waits in place, and the acc ends with the last word, which the ALU
     # passes on its way to the memory
     'BIN':   ('rw', 'pop', '-', '-', 'in'),
+    # the link bursts (#262, burst.md section 11): BOT's operands, the link
+    # number as the operand; TMB keeps the acc, CDB ends with the last word
+    # it took; both wait in place
+    'TMB':   ('r', 'pop', '-', '-', '-'),
+    'CDB':   ('rw', 'pop', '-', '-', '-'),
 }
 # a division only starts its divider: it reads the accumulator (and its
 # operand), and the read at the end of the sequence writes the result (#113)
@@ -296,8 +301,9 @@ CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
 
 # the rows whose control lines core.v drives itself, not the decoder: the
 # bursts' controller pops the size once, at the end, and raises out_en (BOT,
-# #242) or req_in (BIN, #260) once a word; their rows are all 0
-CTL_BY_CORE = ('BOT', 'BIN')
+# #242) or req_in (BIN, #260) once a word, or work the link (TMB, CDB,
+# #262); their rows are all 0
+CTL_BY_CORE = ('BOT', 'BIN', 'TMB', 'CDB')
 
 
 def ctl_from_table(mn):

@@ -152,7 +152,9 @@ module instr_dec
     parameter MLH      = 0,
     parameter S_MLH    = 0,
     parameter BOT      = 0,
-    parameter BIN      = 0
+    parameter BIN      = 0,
+    parameter TMB      = 0,
+    parameter CDB      = 0
 )(
     input                   clk, rst,
     input      [NBOPCO-1:0] opcode,
@@ -307,6 +309,8 @@ wire [13:0] d114; generate if ((MLH     ) != 0) begin : g114 assign d114 = (opco
 // the burst in (#260): the controller drives the reads, the write and the
 // pop; the ALU passes the port's word as INN's operation does (op 0)
 wire [13:0] d117; generate if ((BIN     ) != 0) begin : g117 assign d117 = (opcode == 7'd117) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g117 assign d117 = 14'd0; end endgenerate
+wire [13:0] d118; generate if ((TMB     ) != 0) begin : g118 assign d118 = (opcode == 7'd118) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g118 assign d118 = 14'd0; end endgenerate
+wire [13:0] d119; generate if ((CDB     ) != 0) begin : g119 assign d119 = (opcode == 7'd119) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g119 assign d119 = 14'd0; end endgenerate
 wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
 // the burst out (#242): its controller (core.v) drives the read, the output
 // enable and the pop itself, and the ALU keeps the acc, so the row is all 0
@@ -321,7 +325,7 @@ wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d80 | d81 | d82 | d83 | d84 | d85 | d86 | d87 | d88 | d89 | d90 | d91 |
                   d92 | d93 | d94 | d95 | d96 | d97 | d98 | d99 | d100 | d101 | d102 | d103 |
                   d104 | d105 | d106 | d107 | d108 | d109 | d110 | d111 | d112 | d113 |
-                  d114 | d115 | d116 | d117;
+                  d114 | d115 | d116 | d117 | d118 | d119;
 
 
 // mem_wr and req_in leave the processor as they are (the data memory's write

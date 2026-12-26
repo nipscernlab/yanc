@@ -59,6 +59,7 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: first pick which info you want from this complex number!
 - Error on line <n>: out(p, <name>) sends a whole int array, a word a clock; a float or comp array does not go out whole yet.
 - Error on line <n>: in(p, a) fills a whole int array, a word a clock, and '<name>' is not one; a float or comp array does not come in whole yet.
+- Error on line <n>: toma(k, a) and cade(k, a) pass a whole int or float array, a word an element, and '<name>' is not one; a comp array does not pass whole yet.
 - Error on line <n>: mulh(.,.) multiplies two ints; convert a float first.
 - Error on line <n>: using sign(.,.) with complex numbers makes zero sense!
 - Error on line <n>: using the 'pset(.)' function with complex numbers makes zero sense!
@@ -400,6 +401,8 @@ value. What the common ones mean and how to get past them is in
 - Info: adding data output handling
 - Info: adding toma (TOM), which hands a value to the partner processor
 - Info: adding cade (CAD), which takes a value from the partner processor
+- Info: adding the burst toma (TMB), which hands a whole array to the partner processor
+- Info: adding the burst cade (CDB), which takes a whole array from the partner processor
 - Info: adding stack memory for function calls
 - Info: ULA resource -> int to float converter
 - Info: ULA resource -> float to int converter

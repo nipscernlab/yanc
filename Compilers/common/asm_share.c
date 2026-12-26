@@ -168,6 +168,8 @@ static const as_isa isa[] = {
     {"S_MLH", "none", "-", "-", "pop", "rw", "-"},
     {"BOT", "out", "-", "-", "pop", "r", "out"},
     {"BIN", "in", "-", "-", "pop", "rw", "in"},
+    {"TMB", "link", "-", "-", "pop", "r", "-"},
+    {"CDB", "link", "-", "-", "pop", "rw", "-"},
     {"P_LOD_V", "offset", "r", "-", "push", "rw", "-"},
     {"SET_V", "offset", "w", "-", "-", "r", "-"},
     {"ADD_V", "offset", "r", "-", "-", "rw", "-"},
@@ -952,9 +954,9 @@ int asm_div_words(const char *mn)
 // The divider carries its division to the end on its own, and the division
 // keeps the accumulator (#113): between it and its read any instruction may
 // run that lets the read come on time and read the right divider. Not a jump
-// or a call (the read would not follow), not TOM, CAD, BOT or BIN (they wait
-// in place, and the result would pass, #242, #260), and not a division or a
-// read.
+// or a call (the read would not follow), not TOM, CAD or a burst (they wait
+// in place, and the result would pass, #242, #260, #262: TMB and CDB are of
+// the link class), and not a division or a read.
 int asm_div_slot(const char *mn)
 {
     int i = isa_find(mn);

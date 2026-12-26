@@ -255,6 +255,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: in(p, a) enche um array de int inteiro, uma palavra por ciclo, e '%s' não é um; um array float ou comp ainda não entra inteiro.\n", \
       "Error on line %d: in(p, a) fills a whole int array, a word a clock, and '%s' is not one; a float or comp array does not come in whole yet.\n")
 
+#define MSG_ERR_LINK_ARRAY_TYPE \
+    M("Erro na linha %d: toma(k, a) e cade(k, a) passam um array de int ou float inteiro, uma palavra por elemento, e '%s' não é um; um array comp ainda não passa inteiro.\n", \
+      "Error on line %d: toma(k, a) and cade(k, a) pass a whole int or float array, a word an element, and '%s' is not one; a comp array does not pass whole yet.\n")
+
 #define MSG_ERR_MULH_TYPE \
     M("Erro na linha %d: mulh(.,.) multiplica dois int; converta antes um float.\n", \
       "Error on line %d: mulh(.,.) multiplies two ints; convert a float first.\n")

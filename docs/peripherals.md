@@ -344,14 +344,15 @@ Cyclone V (Quartus 23.1, `NUBITS` 32): 207 ALMs and 174.8 MHz at 640 x 480,
 273 ALMs and 152.1 MHz at 1280 x 960 with 30 lines of history
 ([design/vga-text.md](design/vga-text.md), section 6).
 
-**Why the word goes through a register.** The SAPHO puts the `toma` word
-straight out of its ALU. Decoded in the same cycle, the SAPHO's longest path
-(data memory, float adder, normaliser) and the block's decode were one
-path: that 32-bit system ran at 26.2 to 26.6 MHz, 1.8 ns of margin at 25
-MHz. The register cuts it there, at one cycle more per word. The word on
-`out` also comes straight from the ALU: a block of your own that decodes a
-`toma` or an `out` word, rather than only storing it, should register it
-first (GitHub issue #7 weighs a register inside the SAPHO).
+**Why the word goes through a register.** The SAPHO used to put the
+`toma` word straight out of its ALU. Decoded in the same cycle, the SAPHO's
+longest path (data memory, float adder, normaliser) and the block's decode
+were one path: that 32-bit system ran at 26.2 to 26.6 MHz, 1.8 ns of margin
+at 25 MHz. The register cuts it there, at one cycle more per word. Since
+#7 (2026-12-25) the SAPHO itself puts the `toma` and `out` words out of a
+register, so a block of your own may decode them as they come; whether the
+screen's own register is still worth its cycle waits for the fits #7
+asks for.
 
 **Reset** clears the screen (the whole memory: 2,400 cycles at 640 x 480). A word the program offers
 meanwhile waits and is carried out after it. On reset the block's C bit

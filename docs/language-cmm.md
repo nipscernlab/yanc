@@ -353,6 +353,17 @@ instructions: `sqrt`, `exp`, `log`, `pow`, `sin`, `cos`, `tan`, `atan`,
 `cade(k)` and `fcade(k)` take a word from it. See
 [Several processors](multiprocessor.md).
 
+`toma(k, a)`, with the name of an int or float array alone, hands the whole
+array over; the statement `cade(k, a)` fills the whole array `a` from link
+`k`. It stops when `a` is full or when the writer's block ends, whichever
+comes first, and the words of `a` past the last one taken keep no value the
+program may read. With the `_sync` forms, `toma_sync(k, a)` and
+`cade_sync(k, a)`, the words after the first go a word a clock, and only
+another processor reading in `cade_sync(k, a)` can take them; with the plain
+forms each word waits for the reader, so any reader takes them, a word or a
+block at a time. A comp array does not pass whole yet. See
+[design/burst.md](design/burst.md) section 11.
+
 ## The preprocessor
 
 `#define NAME text` replaces the name by the text from there on:

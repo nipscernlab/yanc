@@ -1,0 +1,115 @@
+## messages
+Info: 77 assembly instructions generated
+Info: 3 increments made one INC each
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 71 instructions and 29 variables were found
+Info: ULA resource -> integer adder
+Info: adding array handling
+Info: ULA resource -> < operator for int
+Info: adding the burst toma (TMB), which hands a whole array to the partner processor
+Info: adding toma (TOM), which hands a value to the partner processor
+Info: adding data output handling
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 9% of the Assembly Instruction Set
+Info: using 5% of the ULA operations
+Processor lkb_w
+  word          32 bits
+  float         no
+  multiplier    no; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      71 instructions, 29 data words
+Sweet: the processor is good to go.
+## variables
+main n 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 19: for (n = 0; n < 8; n++) w[n] = 10 + n;
+1 LOD 0
+2 SET main_n
+3 LOD main_n
+4 P_LOD 10
+5 ADD main_n
+6 STI main_w
+7 INC main_n
+8 LES 7
+9 JIZ __Lwh1
+// 20: toma_sync(0, w);                  // A: 8 words
+10 LOD 8
+11 P_LEA main_w
+12 TMB 0
+// 21: for (n = 0; n < 8; n++) w[n] = 20 + n;
+13 LOD 0
+14 SET main_n
+15 LOD main_n
+16 P_LOD 20
+17 ADD main_n
+18 STI main_w
+19 INC main_n
+20 LES 7
+21 JIZ __Lwh2
+// 22: toma_sync(0, w);                  // B: 8 words
+22 LOD 8
+23 P_LEA main_w
+24 TMB 0
+// 23: s[0] = 30; s[1] = 31; s[2] = 32;
+25 LOD 30
+26 SET_V main_s 0
+27 LOD 31
+28 SET_V main_s 1
+29 LOD 32
+30 SET_V main_s 2
+// 24: toma_sync(0, s);                  // C: 3 words, the reader stops at the last
+31 LOD 3
+32 P_LEA main_s
+33 TMB 0
+// 25: toma_sync(0, w);                  // D: 8 words, the reader takes 4, the rest is lost
+34 LOD 8
+35 P_LEA main_w
+36 TMB 0
+// 26: toma_sync(0, 99);                 // a word: T and C still in step
+37 LOD 99
+38 TOM 0
+// 29: for (n = 0; n < 8; n++) w[n] = 40 + n;
+39 LOD 0
+40 SET main_n
+41 LOD main_n
+42 P_LOD 40
+43 ADD main_n
+44 STI main_w
+45 INC main_n
+46 LES 7
+47 JIZ __Lwh3
+// 30: toma(1, w);                       // E: 8 words
+48 LOD 8
+49 P_LEA main_w
+50 TMB 1
+// 31: toma(1, w);                       // F: 8 words, read as 5 and then 3
+51 LOD 8
+52 P_LEA main_w
+53 TMB 1
+// 32: toma(1, s);                       // G: 3 words, the reader stops at the last
+54 LOD 3
+55 P_LEA main_s
+56 TMB 1
+// 33: toma(1, 5); toma(1, 6); toma(1, 7);   // H: words, read as a block of 3
+57 LOD 5
+58 TOM 1
+59 LOD 6
+60 TOM 1
+61 LOD 7
+62 TOM 1
+// 34: toma(1, s);                       // I: a block, read a word at a time
+63 LOD 3
+64 P_LEA main_s
+65 TMB 1
+// 35: toma(1, 77);                      // a word
+66 LOD 77
+67 TOM 1
+// 36: out(0, 1);                        // done
+68 LOD 1
+69 OUT 0
+// -3: END
+70 JMP fim

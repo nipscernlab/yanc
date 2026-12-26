@@ -25,7 +25,7 @@ divider for the two, and its float division takes five words too, one
 `NOP` more. The division only starts the divider and leaves `a` as it is;
 `QUO`, `REM` or `F_QUO` writes the result. So a word between the two may
 hold any instruction that does not jump, wait in place (`TOM`, `CAD`,
-`BOT`, `BIN`) or divide, and
+`BOT`, `BIN`, `TMB`, `CDB`) or divide, and
 the compilers move the `SET` or `PSH` that comes before a division into
 the first one: `SET y; F_DIV k; NOP; NOP; F_QUO` is written
 `F_DIV k; SET y; NOP; F_QUO`. asmcomp refuses any other instruction
@@ -266,3 +266,5 @@ an unknown word of the array named, `addr` its address only).
 |---|---|---|---|---|---|---|
 | `BOT` | 116 | out | r | pop | - | burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc keeps the address (#242) |
 | `BIN` | 117 | in | rw | pop | - | burst in: the port's words to mem[acc], ..., mem[acc + N - 1], a word a clock, N popped from the stack; the acc ends with the last word (#260) |
+| `TMB` | 118 | link | r | pop | - | burst toma: mem[acc], ..., mem[acc + N - 1] to the partner on link <operand>, N popped; on a _sync link a word a clock after the first, on another a word per handshake; the acc keeps the address (#262) |
+| `CDB` | 119 | link | rw | pop | - | burst cade: the partner's words on link <operand> to mem[acc], ..., up to N of them or the partner's last word, N popped; the acc ends with the last word (#262) |

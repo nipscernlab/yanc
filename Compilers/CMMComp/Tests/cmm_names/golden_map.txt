@@ -32,7 +32,7 @@ Info: ULA resource -> < operator for float
 Info: ULA resource -> root-square approximation for float
 Info: ULA resource -> float-point divider (not recomended for high frequency opperation)
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 25% of the ULA operations
 Processor cmm_names
   word          32 bits

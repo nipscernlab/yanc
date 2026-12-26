@@ -2,7 +2,9 @@
 
 Status: design, 2026-10-14; the first step, `BOT` alone from the data
 memory, implemented on 2026-12-17 (section 8, issue #242); the burst in,
-`BIN`, on the same controller, on 2026-12-25 (section 10, issue #260). The design is Luciano's
+`BIN`, on the same controller, on 2026-12-25 (section 10, issue #260); the
+link bursts, `TMB` and `CDB`, on it too, on 2026-12-25 (section 11, issue
+#262). The design is Luciano's
 (the `burst` block, a size register, a counter, an instruction that waits in
 place); this note adds the refinements discussed on 2026-10-14 and the
 timing measured before writing it. Since 2026-10-24 the burst is part of
@@ -379,3 +381,86 @@ interrupts and links included. Yosys proves the processor of `sapho_all`
 built with this `SAPHO/` equivalent to the one of `main` (e9ef900d); with
 `BIN` alone the netlist has no mode register and the pointer reaches the
 write address only. Not yet: `fmax.sh` and `area.sh`.
+
+## 11. The link bursts: `TMB` and `CDB` on the same controller (2026-12-25, #262)
+
+`toma(k, a)` and `cade(k, a)` pass a whole int or float array between two
+SAPHOs, as `toma(k, x)` and `cade(k)` pass a word
+([toma-and-cade.md](toma-and-cade.md)). The decisions are Luciano's,
+recorded on #262 with the reasons: a last-word bit, the writer marking the
+last word on a `#PRACA` pulse, a wire first and a measurement before a
+register, and a word per handshake on a synchronized link. They were
+adjusted after a reading of the peripherals: a valid bit on a `_sync` link,
+the extra words left waiting on a synchronized one, and the `#188` rule for
+a pulse on a synchronized writer.
+
+| | `_sync` link (`toma_sync(k, a)`, `cade_sync(k, a)`) | synchronized link (`toma(k, a)`, `cade(k, a)`) |
+|---|---|---|
+| first word | T and C, as `toma`/`cade` | T and C |
+| the rest | a word a clock, with `toma_vld`; no backpressure | T and C, a word each |
+| last word | `toma_fim` with it | `toma_fim` with it, held while T is seen |
+| reader's N full first | it leaves; the writer's other words are lost | it leaves; the other words wait for the next `cade` |
+| writer's block shorter | the reader stops at `toma_fim` | the reader stops at `toma_fim` |
+| `#PRACA` on the writer | `toma_fim` with no word: the reader stops | the `#188` rule: the program does not interrupt there |
+| `#PRACA` on the reader | its write dropped, as `BIN`'s | the same |
+
+**Instructions.** `TMB k` (118) and `CDB k` (119), of the link class: `LOD
+N; P_LEA a; TMB k`, as `BOT`. Both pop N and wait in place. `TMB` keeps the
+address in the acc; `CDB` ends with the last word it took, which comes
+through `CAD`'s input path (`ior`) and is written at the pointer as `BIN`
+writes. Both are rows of zeros in the decoder; the controller does the rest.
+
+**One controller.** `TMB` is `BOT`'s read side, with the word going to
+`toma_dado` instead of `io_out`; `CDB` is `BIN`'s write side, with the word
+taken from `cade_dado` instead of the port. The mode grows to two bits, each
+a register only when the program has bursts that differ in it (whether the
+burst writes the memory, whether it is a link's), so a program with
+`BOT` and `BIN` alone builds the block of section 10. The controller flips
+T or C of the link in its operand, through the per-link logic `TOM` and
+`CAD` use, and reads whether the partner took the word (`c_eq`) or offers
+one (`t_ne`).
+
+**Pins.** A processor with `TMB` has `toma_vld` and `toma_fim`, one each
+for every link, as `toma_dado`; one with `CDB` has `cade_vld_k` and
+`cade_fim_k` for each link `k` it reads. The top wires them as `toma_dado`:
+`W.toma_vld -> R.cade_vld_j`, `W.toma_fim -> R.cade_fim_j`. A link with no
+burst writer ties the reader's two bits to 0, and the reader stops at its N.
+
+**Who can read a `_sync` burst.** Only a reader that takes a word every
+clock: a SAPHO in `cade_sync(k, a)`, or a block made for it. A `cade_sync`
+reader of a word, or myVGAText, takes the first word and misses the rest.
+The keyboard and the text screens keep working, unchanged, with the per-word
+form (#263 weighs a FIFO on the screens' input).
+
+**The word.** `toma_dado` is a register when the program has `TMB`, loaded
+with the word at the pointer when T flips, with each word of the stream,
+and with `TOM`'s word when T flips (#7, [toma-and-cade-links.md](toma-and-cade-links.md)
+section 12).
+
+**Timing (measured, Icarus, `LINKB`).** On a `_sync` link, 8 words took the
+writer 14 cycles from its first cycle to its last, with the reader waiting.
+On a synchronized link, with the reader on a 27.3 ns clock and the writer
+on 20 ns, 8 words took the writer 66 cycles, about 8 a word. A `toma_sync`
+word in a loop took about 16 cycles (toma-and-cade.md section 5).
+
+**In the compilers.** cmmcomp writes `TMB` for `toma(k, a)` or
+`toma_sync(k, a)` with an array named alone, and `CDB` for the statement
+`cade(k, a)` or `cade_sync(k, a)`; a comp array, or a name that is not an
+array, is refused (`NegTests/link_arr_comp`, `link_arr_scalar`). The
+lifetimes of the arrays count `cade(k, a)` as a write of the whole array,
+as `in(p, a)`: the words past the last one a short block brings hold no
+value the program may read. asmcomp counts `TMB` k and `CDB` k as `TOM` k
+and `CAD` k for the link's pins and parameters, and keeps both out of the
+slot of a division. C++ has no burst yet, as for `BOT` and `BIN`.
+
+**Checked.** The project pass `LINKB`: `lkb_w` writes on a `_sync` link to
+`lkb_rs` and on a synchronized one to `lkb_ra`, with blocks as long as the
+reader's array, shorter and longer, a word after a block, a block read as
+words and words read as a block; the outputs match the sequences the
+programs say. A `#PRACA` pulse on a `_sync` writer in the middle of a block
+of 40 (a scratch test, not in the regression): the reader got the first 13
+words and stopped, and the block sent after the restart arrived whole.
+`lint.sh` lints `sapho_all` with the four bursts on a link of each kind;
+`LINK3` passes with `toma_dado` registered. Not yet: the ISS and
+`iss_diff` do not model `TMB` and `CDB`, `fmax.sh` and `area.sh`, a Yosys
+equivalence against `main` for programs without the link bursts.

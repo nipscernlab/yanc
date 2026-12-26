@@ -1,0 +1,11 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#262): cade(k, a) fills a whole array; an int that is not
+// an array takes its word with x = cade(k).
+int x;
+void main()
+{
+    cade(0, x);
+    out(0, x);
+}

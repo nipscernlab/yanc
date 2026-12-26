@@ -23,7 +23,7 @@ code), what was measured and what was deduced, and most end with a section
 |---|---|
 | [cli-v7.1.md](cli-v7.1.md) | the v7.1 command line, the `yanc` driver and the output folder, against v6.0 |
 | [toma-and-cade.md](toma-and-cade.md) | two SAPHOs passing a value: the protocol, the single-link design (v7.0, superseded in part) |
-| [toma-and-cade-links.md](toma-and-cade-links.md) | several links per processor: chains, fan-out, fan-in, two clocks |
+| [toma-and-cade-links.md](toma-and-cade-links.md) | several links per processor: chains, fan-out, fan-in, two clocks; the word from a register on every link (#7) |
 | [myfifo.md](myfifo.md) | `myFIFO` fixed, the two-clock `myDCFIFO` |
 | [cpp-iostream.md](cpp-iostream.md) | `<iostream>`, `<cstdio>`, `<cstring>` for CPPComp on the keyboard and the screen, and the overload rules they needed (v9.1) |
 | [fround1-subtraction.md](fround1-subtraction.md) | `#FROUND 1`: its subtraction is not the exact truncation the manual promised; the fix tried, its cost and accuracy measured, and why the hardware stays (2026-10-22) |
@@ -31,7 +31,7 @@ code), what was measured and what was deduced, and most end with a section
 | [adv7513-text.md](adv7513-text.md) | `myADV7513Text`: the text screen through an ADV7513 HDMI transmitter, the eleven I2C writes, the DE10-Nano example (2026-11-05, not yet on the board) |
 | [ps2-keyboard.md](ps2-keyboard.md) | `myKeyPS2`: a PS/2 keyboard read with `cade_sync`, the decisions and what was measured (v9.0) |
 | [ip-protection.md](ip-protection.md) | handing SAPHO to Quartus or Vivado without showing its source: IEEE 1735, vendor schemes, a service (notes, parked until a partnership) |
-| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design; the first step, `BOT` from the data memory, implemented 2026-12-17, #242; the burst in, `BIN`, on the same controller, 2026-12-25, #260) |
+| [burst.md](burst.md) | a whole array through a port, one word per clock, stopping while the FIFO is full (design; the first step, `BOT` from the data memory, implemented 2026-12-17, #242; the burst in, `BIN`, on the same controller, 2026-12-25, #260; the link bursts, `TMB` and `CDB`, 2026-12-25, #262) |
 | [array-unit.md](array-unit.md) | a dual-port memory for arrays, a controller and a MAC (`DOT`): decisions, a prototype measured (parked 2026-10-26, its controller taken up 2026-12-17) |
 | [dirac-expressions.md](dirac-expressions.md) | the Dirac notation as expressions with shapes, computed in loops, and loops with pointers and `RPT`: decisions, the parser, the loops in software measured (step b, 2026-10-30) and a prototype with pointers |
 | [asm-names.md](asm-names.md) | user names that collide in the assembly |

@@ -26,6 +26,8 @@ call (`log` 6, `exp` 1), with the same results.
 | `fout(p, x)` | | converts the float `x` to an int (truncating) and writes it to output port `p` |
 | `out(p, a)` | | writes the whole int array `a` (named with no index) to output port `p`, a word a clock (`BOT`, #242) |
 | `in(p, a)` | | fills the whole int array `a` from input port `p`, a word a clock (`BIN`, #260); a statement, not a value |
+| `toma(k, a)`, `toma_sync(k, a)` | | hands the whole int or float array `a` over link `k` (`TMB`, #262); with `_sync` a word a clock after the first, only to a `cade_sync(k, a)` |
+| `cade(k, a)`, `cade_sync(k, a)` | | fills the int or float array `a` from link `k`, until it is full or the writer's block ends (`CDB`, #262); a statement, not a value |
 
 `p` is an integer literal, below `#NUIOIN` or `#NUIOOU`.
 

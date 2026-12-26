@@ -26,11 +26,10 @@ All input ports share `in`: the top level puts on it the word of the port
 whose `req_in` bit is 1. All output ports share `out`: a port's word is
 valid when its `out_en` bit is 1.
 
-The word on `out` (and on `toma_dado`, below) comes straight from the
-processor's ALU: a block that only stores it when `out_en` is 1 adds
-nothing to the clock, but a block that decodes or computes on it before a
-register makes the processor's longest path longer. Register it first
-(GitHub issue #7 weighs a register inside the processor).
+The word on `out` (and on `toma_dado`, below) comes from a register of the
+processor, the accumulator or the word a burst read from the data memory
+(GitHub issue #7), so a block may decode or compute on it without making
+the processor's longest path longer.
 
 ### The warnings Quartus and Vivado give
 
@@ -71,10 +70,14 @@ Per link, the processor gets these pins:
 | `toma(k, ...)` | out `toma_k`, in `valeu_k` |
 | `cade(k)` / `fcade(k)` | out `cade_k`, in `taqui_k`, in `cade_dado_k` (`#NUBITS`) |
 | any `toma` | out `toma_dado` (`#NUBITS`), the word offered, shared by all links |
+| any `toma(k, a)` with an array | out `toma_vld`, out `toma_fim`, shared by all links |
+| `cade(k, a)` with an array | in `cade_vld_k`, in `cade_fim_k` |
 
 Wiring sender A's link `i` to receiver B's link `j` takes three
 connections: `A.toma_i -> B.taqui_j`, `B.cade_j -> A.valeu_i`,
-`A.toma_dado -> B.cade_dado_j`. A chain of three processors, A and B on one
+`A.toma_dado -> B.cade_dado_j`, and with a whole array two more,
+`A.toma_vld -> B.cade_vld_j` and `A.toma_fim -> B.cade_fim_j`
+([design/burst.md](design/burst.md) section 11). A chain of three processors, A and B on one
 clock and C on another, as in the regress (`Compilers/CMMComp/Tests/LINK3`):
 
 ```c

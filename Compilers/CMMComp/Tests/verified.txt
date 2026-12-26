@@ -53,6 +53,9 @@ cmm_pipe4         | the values worked out in its header
 cmm_mulh          | the values in its header, worked out in Python apart from YANC
 cmm_burst         | the values worked out in its header
 cmm_burst_in      | the values worked out in its header
+lkb_w             | project pass LINKB: the sequences its comments say, checked by regress.sh
+lkb_rs            | project pass LINKB: the sequence its comments say, checked by regress.sh
+lkb_ra            | project pass LINKB: the sequence its comments say, checked by regress.sh
 cmm_int_reassoc   | the values worked out in its header
 sapho_min         | the value worked out in its header
 cmm_unread        | the values worked out in its header

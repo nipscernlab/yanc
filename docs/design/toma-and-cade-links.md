@@ -274,3 +274,32 @@ one shared `toma_dado`); the `.sdc` of section 10 when the clocks differ; the pl
 forms only when the partner runs on the same clock (and save 4 cycles a
 value); a deadlock, and an interrupt during a wait, are the
 program's responsibility.
+
+## 12. The word from a register on every link, and on `out` (2026-12-25, #7)
+
+Luciano asked on 2026-12-25 to close #7 with the link bursts (#262). Before,
+on a link where every `TOM` was `_sync`, `toma_dado` was `ula_out`, and the
+`out` pins' word was `ula_out` too: the path through the SAPHO's ALU went on
+into whatever the partner or block did with the word (#6 found it with
+myVGAText).
+
+**Now** (`SAPHO/core.v`, `toma_reg` and the bursts' block):
+- `toma_dado` is a register on every link. Without `#ITRAD` it is the
+  accumulator, as on a synchronized link since #171: `racc` loads the same
+  `ula_out` on the edge T flips, and `TOM` keeps it while it waits. With
+  `#ITRAD`, or with `TMB` (burst.md section 11), it is `rD`, loaded on that
+  edge.
+- The `out` pins' word is the accumulator too, or a burst's word read from
+  the data memory. **Deduced, then checked in simulation:** in the cycle
+  `out_en` is up, `OUT`'s operation passes the accumulator, so `ula_out`
+  equals `racc` and no cycle is lost.
+
+**Checked** (Icarus): `LINK3` (the chains on both kinds of link, fan-out,
+fan-in, float), `LINKB`, and the tests that write `out` most, `sapho_all`,
+`sapho_min`, `cmm_comp_mix`, `multiparam`, `cmm_tan`, `dirac_shapes`,
+`cmm_cov_ops2` and the `cmm_burst` and `cmm_pipe` tests, all as before.
+**Cost:** no flip-flop without `#ITRAD` or `TMB`; `NUBITS` flip-flops with
+either (deduced from the code, not counted by a synthesis yet). **Not yet
+measured:** the Fmax of `sapho_all` and of the keyboard and screen projects
+against `main`, which #7 asks before its decision is final, and whether
+myVGAText's own input register (#6) is still worth its cycle.
