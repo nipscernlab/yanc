@@ -74,8 +74,15 @@ tags consumed by Aurora.
   through the SAPHO's ALU. No cycle changes: the register loads on the edge
   T flips, and in `out_en`'s cycle `OUT` passes the accumulator. No
   flip-flop is added without `#ITRAD` or `TMB` (the accumulator is the
-  register). The Fmax against before is not measured yet
+  register). Measured on Cyclone V, three seeds: a 32-bit C++ SAPHO with
+  the keyboard and the screen on `_sync` links, the screen without an input
+  register, from 39.1 to 44.5 MHz; `sapho_all` alone, 38.4 against 38.2 MHz,
+  within the seeds' spread
   ([toma-and-cade-links.md](docs/design/toma-and-cade-links.md) section 12).
+- **`myVGAText` decodes the `toma` word as it comes** (Luciano, 2026-12-26,
+  #7). Its input register (#6) no longer changed the clock with #7 and cost
+  a cycle a word and `NUBITS` + 1 flip-flops; it left. A SAPHO from before
+  #7 on a `toma_sync` link to the screen would bring the long path back.
 - **`myADV7513Text` gives the ADV7513's own pins** (Dênis Magno's critique,
   2026-12-20). The outputs were `myVGAText`'s, `hs`, `vs`, `ativo` and
   `pixel`, and the board's top mapped them to the chip in five lines. They
@@ -85,6 +92,14 @@ tags consumed by Aurora.
   (`Boards/DE10-Nano/hdmi_text/de10nano_hdmi.v` did). A program does not.
   `myVGAText` is unchanged. `Scripts/hw/tb_adv7513text.v` checks the five
   outputs against `myVGAText`'s every cycle and the clock at both edges.
+
+### Fixed
+- **Verilator on MSYS2 needs `mingw-w64-ucrt-x86_64-libatomic`.** MSYS2's
+  gcc 16.2.0-9 (2026-12-24) ships libatomic in a package of its own, which
+  it only lists as optional, and Verilator's `--binary` link stopped at
+  `cannot find -latomic`. The CI's Windows job, the manual's package list
+  and `Scripts/setup.sh` now install it, and `setup.sh` offers it where
+  Verilator is installed and the library is not.
 
 ## [v10.0] – 2026-12-20
 

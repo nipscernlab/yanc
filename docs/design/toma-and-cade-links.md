@@ -299,7 +299,27 @@ fan-in, float), `LINKB`, and the tests that write `out` most, `sapho_all`,
 `sapho_min`, `cmm_comp_mix`, `multiparam`, `cmm_tan`, `dirac_shapes`,
 `cmm_cov_ops2` and the `cmm_burst` and `cmm_pipe` tests, all as before.
 **Cost:** no flip-flop without `#ITRAD` or `TMB`; `NUBITS` flip-flops with
-either (deduced from the code, not counted by a synthesis yet). **Not yet
-measured:** the Fmax of `sapho_all` and of the keyboard and screen projects
-against `main`, which #7 asks before its decision is final, and whether
-myVGAText's own input register (#6) is still worth its cycle.
+either (deduced from the code).
+
+**Measured** (2026-12-26, Quartus Prime Lite 25.1, Cyclone V 5CSEMA5F31C6,
+a 10 ns clock asked, `HIGH PERFORMANCE EFFORT`, seeds 1, 2 and 3; the
+copy "before" is `SAPHO/` of this change with the two places of #7 put
+back):
+
+| design | before #7 | with #7 |
+|---|---|---|
+| a 32-bit C++ SAPHO (`vga_io`, `<iostream>`) with myKeyPS2 and myVGAText on one clock (`_sync` links), the screen without its input register | 38.15 / 38.78 / 40.22 MHz, mean 39.05 | 44.92 / 42.56 / 45.95 MHz, mean 44.48 |
+| the same, the screen with its input register (#6) | | 44.08 / 44.43 / 44.67 MHz, mean 44.39 |
+| `sapho_all` alone | 39.71 / 38.50 / 36.96 MHz, mean 38.39; 2,628 ALMs, 973 registers | 36.98 / 39.52 / 38.12 MHz, mean 38.21; 2,638 ALMs, 964 registers |
+
+Before #7 the worst path of the screen system went from the SAPHO's data
+memory, through its ALU, into the screen's decode (`fpos`, `waddr`); with
+#7 the worst path stays in the SAPHO (data memory to the stack or the
+accumulator) and the path into the screen keeps 0.8 ns of slack at 10 ns
+(seed 1). On `sapho_all`, whose `out` and `toma` words go to pins, the
+change is within the spread of the seeds.
+
+**Decided** (Luciano, 2026-12-26): myVGAText decodes the word as it comes,
+without its input register. With #7 the register made no difference to the
+clock and cost a cycle a word and 32 registers. A SAPHO from before #7 on a
+`toma_sync` link to the screen would bring the long path of #6 back.

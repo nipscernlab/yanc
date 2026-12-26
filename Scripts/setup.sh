@@ -68,11 +68,12 @@ if [ -n "$PKG" ]; then echo "package manager: $PKG"; else echo "package manager:
 pkg_name() {
     if [ "$PKG" = msys2 ]; then
         case "$1" in
-            gcc|iverilog|python|lz4)       echo "$MINGW_PACKAGE_PREFIX-$1" ;;
+            gcc|iverilog|python|lz4|libatomic) echo "$MINGW_PACKAGE_PREFIX-$1" ;;
             # MSYS2's Verilator does not depend on lz4, but its FST writer
             # (--trace-fst, multi_proc) includes lz4.h; and --binary builds
-            # the C++ it writes with make and g++, through a Python script
-            verilator) echo "$MINGW_PACKAGE_PREFIX-verilator $MINGW_PACKAGE_PREFIX-lz4 make $MINGW_PACKAGE_PREFIX-gcc $MINGW_PACKAGE_PREFIX-python" ;;
+            # the C++ it writes with make and g++, through a Python script, and
+            # links it with -latomic, a package of its own since gcc 16.2.0-9
+            verilator) echo "$MINGW_PACKAGE_PREFIX-verilator $MINGW_PACKAGE_PREFIX-lz4 $MINGW_PACKAGE_PREFIX-libatomic make $MINGW_PACKAGE_PREFIX-gcc $MINGW_PACKAGE_PREFIX-python" ;;
             gtkwave)   echo "$MINGW_PACKAGE_PREFIX-gtkwave" ;;
             make|bison|flex|diffutils|unzip) echo "$1" ;;
         esac
@@ -284,6 +285,17 @@ if [ "$PKG" = msys2 ] && command -v verilator >/dev/null 2>&1 && [ ! -f "${MINGW
     read -r -p "        Install '$(pkg_name lz4)' via $PKG now? [y/N] " ans
     case "$ans" in
         y|Y) eval "$PKG_INSTALL $(pkg_name lz4)" || echo "        install failed." ;;
+    esac
+fi
+# MSYS2's gcc ships libatomic apart since 16.2.0-9, and an update of gcc
+# takes it away: Verilator's --binary link stops at "cannot find -latomic".
+if [ "$PKG" = msys2 ] && command -v verilator >/dev/null 2>&1 && [ ! -f "${MINGW_PREFIX:-/ucrt64}/lib/libatomic.dll.a" ]; then
+    echo
+    echo "[setup] libatomic not found (Verilator links its simulator with -latomic)."
+    ans=""
+    read -r -p "        Install '$(pkg_name libatomic)' via $PKG now? [y/N] " ans
+    case "$ans" in
+        y|Y) eval "$PKG_INSTALL $(pkg_name libatomic)" || echo "        install failed." ;;
     esac
 fi
 want gtkwave   gtkwave   optional "needed to view the waveform" || true

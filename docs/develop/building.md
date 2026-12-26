@@ -159,7 +159,7 @@ Requirements (Windows + [MSYS2](https://www.msys2.org/)):
   (`YANC_VL_CFLAGS`, set in `Scripts\env.bat`; see
   [Installing YANC](../install.md#to-simulate)):
   * [Icarus Verilog](http://iverilog.icarus.com/) (`iverilog` + `vvp`) — `pacman -S mingw-w64-ucrt-x86_64-iverilog`, and/or
-  * [Verilator](https://verilator.org/) **5.x** — `pacman -S mingw-w64-ucrt-x86_64-verilator mingw-w64-ucrt-x86_64-lz4`. Its `--binary` mode drives the `g++`, `python3` and `make` of the same MSYS2; the FST trace of `multi_proc` includes `lz4.h`, which the Verilator package does not pull in.
+  * [Verilator](https://verilator.org/) **5.x** — `pacman -S mingw-w64-ucrt-x86_64-verilator mingw-w64-ucrt-x86_64-lz4 mingw-w64-ucrt-x86_64-libatomic`. Its `--binary` mode drives the `g++`, `python3` and `make` of the same MSYS2; the FST trace of `multi_proc` includes `lz4.h`, which the Verilator package does not pull in, and the link asks for `-latomic`, which MSYS2's gcc ships in its own package since 16.2.0-9.
   * GTKWave, to view the waveform — `pacman -S mingw-w64-ucrt-x86_64-gtkwave`.
 
 The actual compile commands live in a single top-level **`Makefile`** (the

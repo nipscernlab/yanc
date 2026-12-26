@@ -222,8 +222,7 @@ line up and the last line comes out blank. The block takes a word only when
 it can carry it out, and answers the `toma` only when it is done: one cycle
 for a character, one line of columns for a scroll (80 at 640 x 480), the
 whole memory for a clear (2,400 cycles at 640 x 480 without history), one
-a line for the line of -127, and one more for the register the word comes
-in through. The program never
+a line for the line of -127. The program never
 waits on a port of its own, and no character is lost while the screen
 clears.
 
@@ -342,17 +341,18 @@ made the scan step its memory address a line at a time instead of
 multiplying the line by 80. The block alone after #232, on the DE10-Nano's
 Cyclone V (Quartus 23.1, `NUBITS` 32): 207 ALMs and 174.8 MHz at 640 x 480,
 273 ALMs and 152.1 MHz at 1280 x 960 with 30 lines of history
-([design/vga-text.md](design/vga-text.md), section 6).
+([design/vga-text.md](design/vga-text.md), section 6). All these sizes
+include the input register that left on 2026-12-26 (`NUBITS` + 1
+flip-flops, below); the block was not measured alone again.
 
-**Why the word goes through a register.** The SAPHO used to put the
-`toma` word straight out of its ALU. Decoded in the same cycle, the SAPHO's
-longest path (data memory, float adder, normaliser) and the block's decode
-were one path: that 32-bit system ran at 26.2 to 26.6 MHz, 1.8 ns of margin
-at 25 MHz. The register cuts it there, at one cycle more per word. Since
-#7 (2026-12-25) the SAPHO itself puts the `toma` and `out` words out of a
-register, so a block of your own may decode them as they come; whether the
-screen's own register is still worth its cycle waits for the fits #7
-asks for.
+**The word is decoded as it comes.** Since #7 (2026-12-25) the SAPHO puts
+the `toma` and `out` words out of a register, so a block may decode them in
+the cycle they arrive without lengthening the SAPHO's path. Before #7 the
+word of a `toma_sync` link came straight out of the ALU, and the screen read
+it through a register of its own (#6). With #7 that register no longer
+changed the clock (44.4 against 44.5 MHz, a 32-bit system on Cyclone V) and
+cost a cycle a word, so it left on 2026-12-26
+([design/toma-and-cade-links.md](design/toma-and-cade-links.md), section 12).
 
 **Reset** clears the screen (the whole memory: 2,400 cycles at 640 x 480). A word the program offers
 meanwhile waits and is carried out after it. On reset the block's C bit

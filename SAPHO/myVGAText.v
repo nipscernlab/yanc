@@ -629,13 +629,16 @@ reg          fword;                         // FILL: a word asked for it (not th
 
 assign valeu = c;
 
-// The link is read through a register: the SAPHO's word comes straight out
-// of its ALU, so decoding it in the same cycle made the SAPHO's longest path
-// (data memory, float adder, normaliser) and this block's 32-bit decode one
-// path. A 32-bit C++ SAPHO on the DE2-115 went from 26.3 to 27.9 MHz (mean
-// of three seeds, Quartus 24.1, Cyclone IV E; GitHub issue #6). T and the
-// word are sampled together; the SAPHO holds its word while it waits, so a
-// word costs one cycle more.
+// The word is decoded as it comes, with no register of its own: the SAPHO
+// offers it from a register loaded on the edge T flips (core.v, toma_reg,
+// GitHub issue #7), so the decode starts a path of its own. Until #7 the word
+// of a toma_sync link came straight out of the SAPHO's ALU, and this block
+// read it through a register (#6). With #7 that register made no difference
+// to the clock and cost a cycle a word: a 32-bit C++ SAPHO with this block
+// and myKeyPS2 on one clock, Cyclone V, Quartus 25.1, mean of three seeds,
+// 44.5 MHz without it and 44.4 MHz with it; without it on a SAPHO from
+// before #7, 39.1 MHz (docs/design/toma-and-cade-links.md). A SAPHO from
+// before #7 on a toma_sync link would bring the long path back.
 wire              t_in;                     // the program's T, on this block's clock
 generate if (LINK_SYNC) begin : tsync
 	assign t_in = toma;
@@ -645,19 +648,12 @@ end else begin : tsync
 	assign t_in = s2;
 end endgenerate
 
-reg               tq;                       // the program's T, one cycle late
-reg  [NUBITS-1:0] wq;                       // its word, one cycle late
-always @ (posedge clk) begin
-	tq <= t_in;
-	wq <= dado;
-end
-
-wire [NUBITS-1:0] w = wq;
+wire [NUBITS-1:0] w = dado;                 // the program's word
 localparam [NUBITS-1:0] CLEAR  = -128,      // the commands, sign-extended to the word
                         CURSOR = -127,
                         BACK   = -126,
                         FORTH  = -125;
-wire              new_word = (tq != c);
+wire              new_word = (t_in != c);
 
 // where the cursor goes after a character or a jump, scrolling on the last line
 reg [AW-1:0] nline;                         // the address of the line after the cursor's

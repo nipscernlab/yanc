@@ -152,6 +152,10 @@ everything you suggested"; what was left for later is in GitHub issue #4):
     the new register, level with the SAPHO's own path to its accumulator.
     One cycle more per word; the SAPHO holds its word while it waits
     (checked by the regress pass `VGATEXT`, three real SAPHOs).
+    **Undone on 2026-12-26** (Luciano, #7): the SAPHO now offers the word
+    from a register, and the block's register no longer changed the clock
+    (docs/design/toma-and-cade-links.md, section 12); the block decodes
+    the word as it comes.
 18. **The codes are an int of 8 bits, -128 to 127** (Luciano, 2026-10-28,
     refines decision 12: "quem tem que mudar é o periférico"). 128 does
     not fit the int of an 8-bit SAPHO, and C± is to stop on a literal past
@@ -213,7 +217,7 @@ by one (mod 30) and the line it frees is cleared (80 cycles).
 5. Cursor: an underline in the bottom two pixel rows of its cell, blinking
    with a frame counter (decision 9).
 6. Link: when T != C and the block is idle, it takes `dado`, carries the
-   word out (after the cycle of its input register: one cycle for a
+   word out (one cycle for a
    character; 80 for a scroll; 2,400 for a
    clear) and only then flips C, so the SAPHO waits in `toma` meanwhile.
    A command with arguments (-127) takes three words; the block remembers
@@ -327,11 +331,10 @@ three files elaborate in Icarus at the five modes with no warning (checked
   a generate on the outputs.
 - His `MAX_MEM` limit (written as a value to be rethought) is gone; the
   memory per mode and per line of history is in docs/peripherals.md.
-- Not done: decoding the word before the input register, item 4 of the
-  plan. With `LINK_SYNC` = 1 the word comes straight from the SAPHO's ALU
-  (`toma_dado` is `ula_out` when the links are LKSYNC only), so the decode
-  would join the SAPHO's longest path again, which section 4 and GitHub
-  issue #6 took it out of.
+- Decoding the word before the input register, item 4 of the plan, was
+  left while the word of a `LINK_SYNC` = 1 link came straight from the
+  SAPHO's ALU. Since #7 it comes from a register, and on 2026-12-26 the
+  input register left (decision 17).
 
 **What was checked (fact, 2026-12-15).**
 
