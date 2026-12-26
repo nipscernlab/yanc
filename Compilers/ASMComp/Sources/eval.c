@@ -247,7 +247,8 @@ static int link_num(const char *what, const char *va)
 void instr_link(char *va)
 {
     int k = link_num(opc_name, va);
-    if (strcmp(opc_name, "TOM") == 0) l_tom[k] = 1; else l_cad[k] = 1;
+    // TMB and CDB (#262) use the link's T and C as TOM and CAD do
+    if (strcmp(opc_name, "TOM") == 0 || strcmp(opc_name, "TMB") == 0) l_tom[k] = 1; else l_cad[k] = 1;
     if (k + 1 > n_link) n_link = k + 1;
 
     // write the new instruction

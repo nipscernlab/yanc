@@ -321,6 +321,10 @@ module processor
 	parameter    BOT   = 0,
 	parameter    BIN   = 0,
 
+	// the link bursts: an array to a partner (TMB) and from one (CDB) (#262)
+	parameter    TMB   = 0,
+	parameter    CDB   = 0,
+
 	// special operations
 	parameter  F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
 	parameter  F_SU1   = 0,    // floating-point subtraction at input 1
@@ -343,7 +347,11 @@ module processor
 	output [NLINK       -1:0] toma, cade,   // the links to partner processors, one bit per link
 	input  [NLINK       -1:0] valeu, taqui, // (docs/design/toma-and-cade-links.md)
 	input  [NLINK*NUBITS-1:0] cade_dado,    // link k at bits k*NUBITS
-	output [NUBITS      -1:0] toma_dado     // my offered value, the same for every link
+	output [NUBITS      -1:0] toma_dado,    // my offered value, the same for every link
+	output                    toma_vld,     // the link bursts (#262): a stream word on toma_dado (_sync links)
+	output                    toma_fim,     // the word offered is a block's last
+	input  [NLINK       -1:0] cade_vld,     // the partners' toma_vld, one per link
+	input  [NLINK       -1:0] cade_fim      // the partners' toma_fim, one per link
 
 `ifdef YANC_SIM_VIS // --------------------------------------------------------
 
@@ -502,6 +510,8 @@ core #(.NBOPCO ( NBOPCO ),
 	   .S_MLH  ( S_MLH  ),
 	     .BOT  (   BOT  ),
 	     .BIN  (   BIN  ),
+	     .TMB  (   TMB  ),
+	     .CDB  (   CDB  ),
 	   .F_ROT  ( F_ROT  ),
 	   .F_SU1  ( F_SU1  ),
 	   .F_SU2  ( F_SU2  ),
@@ -514,7 +524,8 @@ core #(.NBOPCO ( NBOPCO ),
                                 instr, instr_addr,
                                 mem_wr, mem_addr_rd, mem_addr_wr, mem_data_rd, mem_data_wr,
                                 io_in, addr_in, addr_out, req_in, out_en, core_io_out, itr, cheguei,
-                                toma, cade, valeu, taqui, cade_dado, toma_dado
+                                toma, cade, valeu, taqui, cade_dado, toma_dado,
+                                toma_vld, toma_fim, cade_vld, cade_fim
 
 `ifdef YANC_SIM_VIS // --------------------------------------------------------
 

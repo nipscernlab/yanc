@@ -54,6 +54,23 @@ lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'mux_norm'*"
 // the bursts (#242, #260): the prefetch's "go on" is used only with BOT or
 // BIN (linted with each burst added to sapho_all)
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'burst_go'*"
+// the link bursts (#262): the controller's flips of T and C, and its take of a word,
+// are read only with a link of the kind, the word TMB offers only with TMB
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_cflip'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_tflip'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_ctk'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_word'*"
+// the burst's link (its handshake, valid and last-word bits, and whether it
+// is _sync) is read only with TMB or CDB, the stream's word and last bit
+// only with TMB
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_ack'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_tne'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_vld'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_fim'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_lsw'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_lsr'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_olast'*"
+lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'b_str'*"
 // the top asmcomp writes declares every link and the addresses of the I/O
 // ports, whether the program uses them or not
 lint_off -rule UNUSEDSIGNAL -file "*sapho_all.v" -match "*'lk_*"

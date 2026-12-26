@@ -204,6 +204,8 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
  "S_MLH"   p1_opcode( 0); // MLH with stack (#241)
    "BOT"   p1_opcode(21); // burst out: mem[acc .. acc + N - 1] to the port, N popped (#242)
    "BIN"   p1_opcode(20); // burst in: the words of the port to mem[acc .. acc + N - 1], N popped (#260)
+   "TMB"   p1_opcode(20); // burst toma: mem[acc .. acc + N - 1] to link <operand> (a number), N popped (#262)
+   "CDB"   p1_opcode(20); // burst cade: the words of link <operand> to mem[acc ..], N popped (#262)
 
    "LOD_V" p1_opcode(22); //   LOD with constant offset
  "P_LOD_V" p1_opcode(22); // P_LOD with constant offset

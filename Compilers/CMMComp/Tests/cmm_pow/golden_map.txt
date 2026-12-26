@@ -20,7 +20,7 @@ Info: ULA resource -> float-point sign computation (standard library)
 Info: ULA resource -> float scale by a power of two (2^k)
 Info: ULA resource -> base-2 exponent extraction of float
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 18% of the Assembly Instruction Set
+Info: using 17% of the Assembly Instruction Set
 Info: using 30% of the ULA operations
 Processor cmm_pow
   word          32 bits

@@ -12,7 +12,7 @@ Info: ULA resource -> integer adder
 Info: ULA resource -> integer negative operation
 Info: ULA resource -> & operator
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 6% of the Assembly Instruction Set
+Info: using 5% of the Assembly Instruction Set
 Info: using 8% of the ULA operations
 Processor cmm_ilit
   word          32 bits

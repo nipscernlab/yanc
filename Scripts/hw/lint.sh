@@ -39,10 +39,14 @@ burst_copy() {   # burst_copy <folder> <lines to add>
 burst_copy p3 "out(0, ia);"
 burst_copy p4 "in(0, ia);"
 burst_copy p5 "in(0, ia); out(0, ia);"
+# and the link bursts (#262): all four bursts sharing the block, a link on my
+# clock (p6) and a synchronized one (p7)
+burst_copy p6 "in(0, ia); out(0, ia); toma_sync(0, ia); cade_sync(0, ia);"
+burst_copy p7 "in(0, ia); out(0, ia); toma(0, ia); cade(0, ia);"
 H=SAPHO
 rc=0
 for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm" \
-           "$TMP/p4/sapho_all.cmm" "$TMP/p5/sapho_all.cmm"; do
+           "$TMP/p4/sapho_all.cmm" "$TMP/p5/sapho_all.cmm" "$TMP/p6/sapho_all.cmm" "$TMP/p7/sapho_all.cmm"; do
     out="$TMP/out_$(basename "$(dirname "$src")")"
     top=$(basename "$src" .cmm)
     if ! bin/yanc -o "$out" "$src" >"$TMP/yanc.log" 2>&1; then
@@ -55,5 +59,5 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, and with each burst and both, Verilator -Wall, Scripts/hw/lint.vlt)"
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, with each port burst, both, and the four with a link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc

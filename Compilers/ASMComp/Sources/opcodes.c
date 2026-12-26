@@ -18,7 +18,7 @@
 // the totals the usage report divides by; Scripts/check_isa.py holds them to
 // the code (rule 9), so adding an opcode or an ALU block without updating them
 // fails the regress instead of printing a wrong percentage
-#define ISA_PARAMS 115  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
+#define ISA_PARAMS 117  // distinct opcode parameters in ASMComp.l (eval_opcode's last argument)
 #define ULA_BLOCKS  36   // distinct ALU blocks opc_add can instantiate (its MSG_INFO_*; u_count++ lines)
 
 int  u_count = 0;	      // ALU operations counter
@@ -209,6 +209,17 @@ void opc_add(char *mne)
 		if (strcmp(mne, "CAD") == 0)
 		{
 			printf(MSG_INFO_CADE);
+		}
+
+		// the link bursts (#262)
+		if (strcmp(mne, "TMB") == 0)
+		{
+			printf(MSG_INFO_TMB);
+		}
+
+		if (strcmp(mne, "CDB") == 0)
+		{
+			printf(MSG_INFO_CDB);
 		}
 
 		if (strcmp(mne, "ADD") == 0)
@@ -1068,7 +1079,9 @@ int opc_inn() {return (find_opc("INN") != -1) | (find_opc("P_INN") != -1) | (fin
                     | (find_opc("BIN") != -1);}   // BIN (#260) uses the input ports too
 // checks whether the OUT instruction is present
 int opc_out() {return  find_opc("OUT") != -1 || find_opc("BOT") != -1;}   // BOT (#242) uses the output ports too
-int opc_tom() {return  find_opc("TOM") != -1;}
+int opc_tom() {return  find_opc("TOM") != -1 || find_opc("TMB") != -1;}   // TMB (#262) offers on toma_dado too
+int opc_tmb() {return  find_opc("TMB") != -1;}
+int opc_cdb() {return  find_opc("CDB") != -1;}
 // checks whether the CAL instruction is present
 int opc_cal() {return  find_opc("CAL") != -1;}
 

@@ -176,6 +176,8 @@ MLH	114	data	rw	-	r	-	-	acc = the high word of the signed product of acc and mem
 S_MLH	115	none	rw	pop	-	-	-	MLH with stack
 BOT	116	out	r	pop	-	-	out	burst out: mem[acc], ..., mem[acc + N - 1] to the port, a word a clock, N popped from the stack; the acc keeps the address (#242)
 BIN	117	in	rw	pop	-	-	in	burst in: the port's words to mem[acc], ..., mem[acc + N - 1], a word a clock, N popped from the stack; the acc ends with the last word (#260)
+TMB	118	link	r	pop	-	-	-	burst toma: mem[acc], ..., mem[acc + N - 1] to the partner on link <operand>, N popped; on a _sync link a word a clock after the first, on another a word per handshake; the acc keeps the address (#262)
+CDB	119	link	rw	pop	-	-	-	burst cade: the partner's words on link <operand> to mem[acc], ..., up to N of them or the partner's last word, N popped; the acc ends with the last word (#262)
 LEA	1	lea	w	-	addr	-	-	load-effective-address: acc = &var (pseudo, expands to LOD <const>)
 P_LEA	2	lea	rw	push	addr	-	-	PUSH + LEA (pseudo, expands to P_LOD <const>, #242)
 LOD_V	1	offset	w	-	r	-	-	LOD with constant offset

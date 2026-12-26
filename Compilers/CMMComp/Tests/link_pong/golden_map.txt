@@ -7,7 +7,7 @@ Info: adding cade (CAD), which takes a value from the partner processor
 Info: ULA resource -> integer adder
 Info: adding toma (TOM), which hands a value to the partner processor
 Info: stack depths from the program: SDEPTH 1, NDSTAC 1
-Info: using 6% of the Assembly Instruction Set
+Info: using 5% of the Assembly Instruction Set
 Info: using 5% of the ULA operations
 Processor link_pong
   word          32 bits
