@@ -124,8 +124,15 @@ generate if ((CAD) != 0) begin : cad_sel assign wCAD = (opcode == OP_CAD) & ~cad
 // the bursts (#242, #260, #262, docs/design/burst.md sections 8, 10 and 11)
 // wait in place the same way, until their controller (core) says the burst
 // ends; each opcode is compared only with its instruction in the program
-wire wBRS = (((BOT) != 0 && opcode == OP_BOT) || ((BIN) != 0 && opcode == OP_BIN) ||
-             ((TMB) != 0 && opcode == OP_TMB) || ((CDB) != 0 && opcode == OP_CDB)) & ~burst_go;
+// (a generate, not the expression alone: without a burst Yosys left one
+// LUT4 of the folded expression in sapho_min, Tests/sapho_min/cells.txt)
+wire wBRS;
+generate if ((BOT) != 0 || (BIN) != 0 || (TMB) != 0 || (CDB) != 0) begin : brs_sel
+	assign wBRS = (((BOT) != 0 && opcode == OP_BOT) || ((BIN) != 0 && opcode == OP_BIN) ||
+	               ((TMB) != 0 && opcode == OP_TMB) || ((CDB) != 0 && opcode == OP_CDB)) & ~burst_go;
+end else begin : brs_sel
+	assign wBRS = 1'b0;
+end endgenerate
 
 assign pc_self = wTOM | wCAD | wBRS;
 assign wJMP    = wJMPZ | pc_self;
