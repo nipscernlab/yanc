@@ -93,6 +93,14 @@ tags consumed by Aurora.
   `myVGAText` is unchanged. `Scripts/hw/tb_adv7513text.v` checks the five
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
+### Fixed
+- **Verilator on MSYS2 needs `mingw-w64-ucrt-x86_64-libatomic`.** MSYS2's
+  gcc 16.2.0-9 (2026-12-24) ships libatomic in a package of its own, which
+  it only lists as optional, and Verilator's `--binary` link stopped at
+  `cannot find -latomic`. The CI's Windows job, the manual's package list
+  and `Scripts/setup.sh` now install it, and `setup.sh` offers it where
+  Verilator is installed and the library is not.
+
 ## [v10.0] – 2026-12-20
 
 A major version because what was built with v9.2 must be built again:

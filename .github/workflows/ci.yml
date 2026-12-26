@@ -206,6 +206,7 @@ jobs:
             mingw-w64-ucrt-x86_64-iverilog
             mingw-w64-ucrt-x86_64-verilator
             mingw-w64-ucrt-x86_64-lz4
+            mingw-w64-ucrt-x86_64-libatomic
 
       - name: Stage the release package and run its install.sh
         shell: msys2 {0}
