@@ -1,0 +1,10 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#262): toma(k, a) passes a whole int or float array, a
+// word an element; a comp array is two words an element.
+comp c[4];
+void main()
+{
+    toma(0, c);
+}

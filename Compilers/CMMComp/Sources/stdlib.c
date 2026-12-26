@@ -158,6 +158,34 @@ void builtin_in_array(int id, int arr)
     acc_live = 0;   // the acc holds the last word, which nothing reads
 }
 
+// toma(k, a) and cade(k, a), or their _sync forms, with a whole array: the
+// link bursts (TMB and CDB, #262, docs/design/burst.md section 11). The
+// operands are BOT's: N on the stack, a's address in the acc, the link
+// number as the operand; both pop N. On a _sync link the words after the
+// first go a word a clock, on another a word per handshake. The words go
+// as they are, as toma's: an int or a float array, not a comp one (two words
+// an element). CDB stops at its N or at the partner's last word; the acc
+// ends with the last word it took
+static void link_array(int k, int arr, const char *mn)
+{
+    if (v_table[arr].type == TY_NONE) fatal(MSG_ERR_DECL_FIRST, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
+    if (v_table[arr].type > TY_FLOAT || v_table[arr].dims == AR_NONE)
+        fatal(MSG_ERR_LINK_ARRAY_TYPE, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
+
+    v_table[arr].used = 1;
+    int n = (v_table[arr].dims == AR_2D) ? v_table[arr].size * v_table[arr].cols : v_table[arr].size;
+
+    // a statement starts with acc free
+    add_instr("LOD %d\n", n);
+    add_instr("P_LEA %s\n", v_table[arr].name);
+    add_instr("%s %d\n", mn, k);
+
+    acc_live = 0;   // TMB keeps the address, CDB ends with the last word: nothing reads either
+}
+
+void builtin_toma_array(int k, int arr) {link_array(k, arr, "TMB");}
+void builtin_cade_array(int k, int arr) {link_array(k, arr, "CDB");}
+
 // ----------------------------------------------------------------------------
 // the link to a partner processor (docs/design/toma-and-cade.md) --------------------
 // ----------------------------------------------------------------------------

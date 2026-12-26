@@ -1,0 +1,22 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+#NBMANT 23
+#NBEXPO 8
+#NUGAIN 128
+
+// link bursts fixture, project pass LINKB (#262): the reader on lkb_w's
+// link 1, on another clock (synchronized: a word per handshake).
+void main()
+{
+    int r[8];
+    int a[5];
+    int b[3];
+
+    cade(0, r); out(0, r);                              // E: 40 .. 47
+    cade(0, a); cade(0, b); out(0, a); out(0, b);       // F: 40 .. 44, 45 46 47
+    cade(0, r); out(0, r[0]); out(0, r[1]); out(0, r[2]);   // G: 30 31 32
+    cade(0, b); out(0, b);                              // H: 5 6 7
+    out(0, cade(0)); out(0, cade(0)); out(0, cade(0));  // I: 30 31 32
+    out(0, cade(0));                                    // 77
+}

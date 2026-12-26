@@ -257,6 +257,7 @@ typedef enum {
     STMT_TOMA,          // toma(k, exp);  hands exp over link k (id = k)
     STMT_COPY,          // copy(exp, dst_id);
     STMT_IN_ARRAY,      // in(port, a);  the burst in, a port into a whole int array (id = port, id2 = a, #260)
+    STMT_CADE_ARRAY,    // cade(k, a);  the link burst, the partner's words into a whole array (id = k, id2 = a, #262)
     STMT_DIRAC,         // dst # exp;  a Dirac expression into an array (id = dst, rhs)
     STMT_DIRAC_SHIFT,   // dst # c -> |dst⟩;  shift register (id = dst, id2 = the ket, rhs = c)
     STMT_VOID_CALL,     // f(args);  user-defined void function call statement
@@ -365,6 +366,7 @@ stmt_node *stmt_toma(int k, struct expr_node *rhs);
 // copy(rhs, dst_id);   no AST node for the destination, just its var id.
 stmt_node *stmt_copy(struct expr_node *rhs, int dst_id);
 stmt_node *stmt_in_array(int port, int arr);
+stmt_node *stmt_cade_array(int k, int arr);
 
 
 // statement-form user void call: f(args);  inner is the EXPR_FUNC_CALL with

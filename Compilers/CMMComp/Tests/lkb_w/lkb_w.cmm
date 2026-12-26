@@ -1,0 +1,37 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+#NBMANT 23
+#NBEXPO 8
+#NUGAIN 128
+
+// link bursts fixture, project pass LINKB (#262, docs/design/burst.md section
+// 11): the writer. Link 0 goes to lkb_rs on the same clock (_sync forms: the
+// words after the first a word a clock), link 1 to lkb_ra on another clock
+// (synchronized: a word per handshake).
+void main()
+{
+    int w[8];
+    int s[3];
+    int n;
+
+    // link 0, _sync
+    for (n = 0; n < 8; n++) w[n] = 10 + n;
+    toma_sync(0, w);                  // A: 8 words
+    for (n = 0; n < 8; n++) w[n] = 20 + n;
+    toma_sync(0, w);                  // B: 8 words
+    s[0] = 30; s[1] = 31; s[2] = 32;
+    toma_sync(0, s);                  // C: 3 words, the reader stops at the last
+    toma_sync(0, w);                  // D: 8 words, the reader takes 4, the rest is lost
+    toma_sync(0, 99);                 // a word: T and C still in step
+
+    // link 1, synchronized
+    for (n = 0; n < 8; n++) w[n] = 40 + n;
+    toma(1, w);                       // E: 8 words
+    toma(1, w);                       // F: 8 words, read as 5 and then 3
+    toma(1, s);                       // G: 3 words, the reader stops at the last
+    toma(1, 5); toma(1, 6); toma(1, 7);   // H: words, read as a block of 3
+    toma(1, s);                       // I: a block, read a word at a time
+    toma(1, 77);                      // a word
+    out(0, 1);                        // done
+}
