@@ -1,0 +1,23 @@
+#NUBITS 16
+#NUIOIN 1
+#NUIOOU 1
+// An 8-tap integer FIR, a sample a turn: the fixture of the circular buffer
+// (#266, docs/design/lean-circuit.md). The first loop of the while shifts x
+// whole by one word, which is the loop leancomp replaces by a base that
+// moves. Scripts/lean/lean_fir.sh checks the dedicated circuit against
+// Scripts/lean/fir8/ref.py, which computes the filter apart from YANC.
+int h[8] "h.txt";
+int x[8];
+void main()
+{
+    int k; int s;
+    for (k = 0; k < 8; k++) x[k] = 0;
+    while (1)
+    {
+        for (k = 7; k > 0; k = k - 1) x[k] = x[k-1];
+        x[0] = in(0);
+        s = 0;
+        for (k = 0; k < 8; k++) s = s + h[k] * x[k];
+        out(0, s >>> 7);
+    }
+}

@@ -76,6 +76,17 @@
 #      files (Scripts/iss/iss_files.sh, #226): the outputs must be the
 #      simulation's goldens; under --no-sim too.
 #
+#   3f. The dedicated circuit (leancomp, #266): for the programs listed in
+#      Scripts/lean/regress_list.txt, the circuit with no processor and the
+#      instruction-set simulator must write the same outputs
+#      (Scripts/lean/lean_all.sh), and the LINKB project gives the same
+#      outputs with any of its processors replaced by its circuit
+#      (Scripts/lean/lean_linkb.sh), and an FIR whose delay line becomes a
+#      circular buffer gives what a Python reference computes
+#      (Scripts/lean/lean_fir.sh); and the processor in one file
+#      (yanc --single) writes its processor's outputs, for the same programs
+#      (lean_all.sh -s); skipped by --no-sim.
+#
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
 #      malformed program with a clean non-zero exit and the expected diagnostic
@@ -399,6 +410,11 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
 
     rm -f "$YANC"
     gcc -O2 -Wall -Werror -o "$YANC" "$ROOT/Compilers/Driver/yanc.c" \
+        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
+        "$ROOT/Compilers/common/xstr.c" $UTF8RES
+
+    # leancomp, the dedicated circuit (#266): yanc --lean runs it
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" \
         "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
         "$ROOT/Compilers/common/xstr.c" $UTF8RES
 
@@ -1937,6 +1953,55 @@ else
     fail=$((fail + 1)); failed_names+=("iss_files")
 fi
 
+# ---- 4a0k. the dedicated circuit of a dozen programs -------------------------
+# Scripts/lean/lean_all.sh (#266): each program of Scripts/lean/regress_list.txt
+# is built with yanc, leancomp writes its circuit with no processor, and that
+# circuit under Icarus must write the output_N.txt the instruction-set
+# simulator writes. About a minute; the whole suite the same way is
+# `bash Scripts/lean/lean_all.sh`, about 20 minutes, for a change to leancomp.
+echo ""
+echo "==> the dedicated circuit (leancomp) against the instruction-set simulator"
+if [ "$NO_SIM" -eq 1 ]; then
+    echo "SKIP (lean): --no-sim, the circuit runs under Icarus"
+elif l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1) \
+     && ! printf '%s\n' "$l_out" | tail -1 | grep -q 'not cover [1-9]'; then
+    echo "PASS (lean): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^lean_all: //')"
+    pass=$((pass + 1))
+else
+    echo "FAIL (lean):"
+    printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
+    fail=$((fail + 1)); failed_names+=("lean")
+fi
+# the link bursts, which the simulator does not have: the LINKB project with
+# each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
+if [ "$NO_SIM" -eq 0 ]; then
+    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
+        echo "$(printf '%s\n' "$l_out" | tail -1)"
+        pass=$((pass + 1))
+    else
+        printf '%s\n' "$l_out" | tail -6
+        fail=$((fail + 1)); failed_names+=("lean_linkb")
+    fi
+    # the processor in one file (yanc --single): the same programs, the same outputs
+    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1); then
+        echo "PASS (single): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^lean_all: //')"
+        pass=$((pass + 1))
+    else
+        echo "FAIL (single):"
+        printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
+        fail=$((fail + 1)); failed_names+=("single")
+    fi
+    # the circular buffer: an FIR whose delay line the circuit does not move,
+    # against a reference computed apart from YANC (Scripts/lean/lean_fir.sh)
+    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_fir.sh" 2>&1); then
+        echo "$(printf '%s\n' "$l_out" | tail -1)"
+        pass=$((pass + 1))
+    else
+        printf '%s\n' "$l_out" | tail -6
+        fail=$((fail + 1)); failed_names+=("lean_fir")
+    fi
+fi
+
 # ---- 4a. every SAPHO block ---------------------------------------------------
 # sapho_all is a program written to instantiate every optional block of the
 # processor. Its sim golden ran in the CMM phase; here: (1) the generated .v
@@ -2321,7 +2386,24 @@ printf 'NOP\n#NUBITS 32\n#NUIOIN 1\n#NUIOOU 1\n@main INN 0\nDIV 2\nNOP\nOUT 0\n@
     && cmp -s "$dead/dead.asm" "$dead/orig.txt" \
     && [ ! -e "$dead/dead_reach.asm" ] && [ ! -e "$dead/bad_reach.asm" ]
 r7=$?
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm"; do
+# --lean writes the dedicated circuit beside the processor, in one file that
+# names no other; with -S, which stops before the processor, it is an error (#266)
+cp -r "$CMM_ROOT/Tests/proc_sim" "$drv/lean"
+( cd "$drv/lean" && "$YANC" --lean --no-measure proc_sim.cmm > lean.out 2>&1 && ! "$YANC" --lean -S proc_sim.cmm >/dev/null 2>&1 ) \
+    && [ -s "$drv/lean/proc_sim.v" ] && grep -q '^module proc_sim_lean ' "$drv/lean/proc_sim_lean.v" \
+    && grep -q '^module proc_sim_lean_ula$' "$drv/lean/proc_sim_lean.v" \
+    && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.v" \
+    && grep -q '^Processor or dedicated circuit' "$drv/lean/lean.out" && grep -qE '^(Verdict|Guess)' "$drv/lean/lean.out"
+r8=$?
+# --single writes the processor in one file: its modules renamed, the memories
+# in it, no file read, nothing of the waveform's
+( cd "$drv/lean" && "$YANC" --single proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --single -S proc_sim.cmm >/dev/null 2>&1 ) \
+    && grep -q '^module proc_sim_single ' "$drv/lean/proc_sim_single.v" \
+    && grep -q '^module proc_sim_single_processor$' "$drv/lean/proc_sim_single.v" \
+    && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
+    && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
+r9=$?
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi
