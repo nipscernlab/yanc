@@ -35,6 +35,9 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-f <MHz>` | the testbench clock (default 100) |
 | `-c <n>` | how many clocks the testbench simulates (default 10000) |
 | `--wave-arrays` | every array element as its own waveform signal (C±) |
+| `--lean` | also write `<name>_lean.v`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
+| `--no-measure` | with `--lean`: do not synthesize the two with Yosys for the comparison |
+| `--single` | also write `<name>_single.v`, the processor itself in one file that needs no other (see below) |
 | `-v` | show each tool's command line before it runs |
 | `--lang=en\|pt` | the language of the messages (default English) |
 | `-h`, `-V` | help, version |
@@ -95,10 +98,13 @@ writes `filtro/filtro.v`. For `my_program.cpp`:
 | `my_program.asm` | cppcomp / cmmcomp | the program in SAPHO assembly |
 | `prog_log.txt`, `pc_my_program_mem.txt`, `src_lines.txt` | cppcomp / cmmcomp | the variables, the line of source each instruction came from, the source text: what the waveform shows (and where the source is) |
 | `app_log.txt`, `trad_opcode.txt` | asmcomp | the address of every label, the sizes, the instruction names for the waveform |
+| `data_map.txt` | asmcomp | where each array is in the data memory, which instructions use a pointer, which words have their address taken: what `leancomp` needs and the memories do not say |
+| `my_program_lean.v`, `my_program_lean_tb.v` | leancomp (`--lean`) | the dedicated circuit, in one file that needs no other, and a testbench for it |
+| `my_program_single.v`, `my_program_single_tb.v` | leancomp (`--single`) | the processor in one file that needs no other, and a testbench for it |
 | `output_N.txt`, `toma_k.txt`, `my_program_tb.fst` | the simulation | what the program wrote, and the waveform |
 
-`prog_log.txt`, `src_lines.txt`, `app_log.txt`, `trad_opcode.txt` and
-`output_N.txt` do not carry the program's name, so two programs in one
+`prog_log.txt`, `src_lines.txt`, `app_log.txt`, `trad_opcode.txt`,
+`data_map.txt` and `output_N.txt` do not carry the program's name, so two programs in one
 folder overwrite each other's: keep one program per folder, or give each its
 own with `-o`.
 
@@ -111,6 +117,115 @@ to the output folder, where the simulation runs (see
 [Simulation](simulation.md)). The folder and its source can move together,
 and names with accents or spaces are fine on every system.
 
+## The dedicated circuit, `--lean`
+
+SAPHO is a processor sized for the program. With `--lean`, `yanc` also
+writes `<name>_lean.v`: a circuit that is not a processor, a state machine
+with the registers, the memories and the operators the program needs. It
+has the ports of `<name>.v` (`clk`, `rst`, `in`, `out`, `req_in`, `out_en`,
+and the pins of its links) and puts the same values on them in the same
+order, so it takes the processor's place in a project, a link's partner
+included; what changes is the
+number of clocks between them, which goes down. The processor is still
+written: the circuit is made from it.
+
+```
+yanc --lean filtro.cmm     filtro.v and its files, then filtro_lean.v and filtro_lean_tb.v
+```
+
+`<name>_lean.v` is the only file the circuit needs: the initial contents of
+the arrays and the variables are inside it, and a program with float or a
+division carries its own copy of SAPHO's arithmetic unit, with the modules
+renamed `<name>_lean_...`, so the file can sit in a project beside a SAPHO
+processor. Float results are the processor's bit for bit.
+
+`yanc --lean` ends by putting the two side by side, so that you can choose:
+
+```
+Processor or dedicated circuit? (fir8)
+                 processor                    dedicated circuit
+  program        41 instructions in memory     7 states in logic
+  data           22 words in memory            23 register bits, 2 memories (256 bits)
+  arithmetic     one unit, one operation a clock    10 operations, each with its own operator
+  clocks         1 an instruction              about 12.4 times fewer (estimated: a loop counts as 10 turns)
+  logic (Yosys)  296 LUTs, 84 flip-flops          122 LUTs, 164 flip-flops: 0.4 times the processor's
+  blocks         2 of memory, 1 multipliers        0 of memory, 1 multipliers
+Verdict: worth it. The dedicated circuit is no larger than the processor and should be about 12.4 times faster.
+```
+
+The clocks are an estimate: nobody knows there how many turns a loop takes,
+so each loop counts as ten. The logic is measured when
+[Yosys](https://yosyshq.net/yosys/) is on the PATH: `leancomp` synthesizes
+the processor and the circuit for Cyclone V cells and counts them, which
+takes from a few seconds to a minute (`--no-measure` skips it). Without
+Yosys the line says so and the verdict is a guess from the size of the
+circuit. The verdict is one of: worth it (no larger, and faster), it trades
+area for speed (larger, and faster by at least as much), little to gain, not
+worth it. They are estimates either way: the counts of Yosys and of your
+synthesis tool differ, so compare the two there before choosing.
+
+Three things to know:
+
+- **It is not always smaller.** A short program whose time goes in a loop
+  over an array comes out smaller and faster than its processor; a long
+  one comes out faster and larger, because what the processor keeps in its
+  memories becomes registers and multiplexers here. Measured on four
+  programs, from half the processor's logic to six times it
+  ([the design note](design/lean-circuit.md)). Compare the two in your
+  synthesis tool before choosing.
+
+- **An array index has to stay inside its array, and a pointer inside the
+  object it points to.** In the processor all the data is one memory, and
+  an index past the end of an array reaches the next variable. In the
+  dedicated circuit each array is a memory of its own, and what pointers
+  reach (C++ objects, references, the stack of a recursive function) is
+  another.
+- **Not every program has one yet.** `leancomp` stops with a message on a
+  program with the interrupt (`#PRACA`) or with `#PIPELN`. The processor,
+  already written, is not affected.
+
+`<name>_lean_tb.v` reads `input_N.txt` and `cade_k.txt` and writes
+`output_N.txt` and `toma_k.txt` in the folder it runs in, as the
+processor's testbench does (its links move a word at a time: a burst on a
+link needs the partner beside it); `+cycles=<n>` sets
+how many clocks it runs (10000 by default). It shows no source line and no
+variable in the waveform: for that, simulate the processor.
+
+`leancomp --chain <n>` sets how much logic may sit in one clock, on a rough
+scale in adders of the word (6 by default; less gives a faster clock and
+more states), `--async <n>` up to how many words an array is read with
+no register (32 by default; `--async 0` puts every array in a block of
+memory, which takes fewer registers and a clock more for each read),
+`--no-narrow` gives every variable the whole word (without it, a variable
+that only holds 0 to 255 gets 8 bits), and `--no-rotate` keeps a delay line as the
+program has it: without it, an array the program shifts whole by one word
+in a loop (`x[k] = x[k-1]`) and then writes at the free end is not moved;
+a base moves and the loop takes one clock.
+
+## The processor in one file, `--single`
+
+A SAPHO processor is `<name>.v`, its two `.mif` files and five files of the
+`SAPHO/` folder. With `--single`, `yanc` also writes `<name>_single.v`, the
+same processor in one file that needs no other, to drop into any project:
+
+```
+yanc --single filtro.cmm     filtro.v and its files, then filtro_single.v and filtro_single_tb.v
+```
+
+It is the processor of `<name>.v`, the same circuit: nothing is optimized.
+The modules of `SAPHO/` are in it, renamed `<name>_single_<module>`, so two
+such files, or one and a SAPHO processor, can sit in one project with no
+module of the same name; the two memories have their contents written in
+them, in place of the `.mif`; the module to instantiate is `<name>_single`,
+with the ports of `<name>`. What the waveform shows of a simulation (the
+source line, the instruction, the variables) is not in it, because that
+reads files of the simulation: to look at a program running, simulate
+`<name>.v`. `<name>_single_tb.v` runs it on `input_N.txt` and writes
+`output_N.txt`, as the dedicated circuit's testbench does.
+
+It is what to use when the dedicated circuit is not worth it and one file
+is still wanted. `--lean` and `--single` can be given together.
+
 ## The tools under `yanc`
 
 Each can be run alone; the source file is the argument without an option,
@@ -120,11 +235,14 @@ and `-h` lists the options.
 cmmcomp [-o <dir>] [--wave-arrays] <file.cmm>         the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] <file.cpp>      the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] <file.asm>           the Verilog, memories and testbench beside the .asm
+leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
+leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)
 gen_gtkw --vcd <in.fst>                                 the whole FST as text VCD, on stdout
 ```
 
-`--lang`, `-h`/`--help` and `-V`/`--version` work in the three compilers;
+`--lang`, `-h`/`--help` and `-V`/`--version` work in the three compilers
+and in `leancomp`;
 `gen_gtkw` takes `-h` and `--lang`. In
 `cmmcomp`, `cppcomp` and `asmcomp`, `-o`, `-f` and `-c` also have the long
 forms `--output`, `--freq`, `--clocks`.

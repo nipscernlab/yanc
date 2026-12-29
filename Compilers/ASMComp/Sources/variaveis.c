@@ -20,6 +20,7 @@ int          v_count = 0;
 static int   v_cap   = 0;
 static char **v_name = NULL;   // names of any length (NULL: an array's later words)
 static int  *v_val         = NULL;
+static int  *v_len         = NULL;   // words of the array that starts here (0: not an array)
 
 // ----------------------------------------------------------------------------
 // helpers --------------------------------------------------------------------
@@ -33,8 +34,10 @@ static void var_grow(int needed)
 
     v_name = xrealloc(v_name, (size_t)new_cap * sizeof(*v_name));
     v_val  = xrealloc(v_val , (size_t)new_cap * sizeof(*v_val ));
+    v_len  = xrealloc(v_len , (size_t)new_cap * sizeof(*v_len ));
     memset(v_name + v_cap, 0, (size_t)(new_cap - v_cap) * sizeof(*v_name));
     memset(v_val  + v_cap, 0, (size_t)(new_cap - v_cap) * sizeof(*v_val ));
+    memset(v_len  + v_cap, 0, (size_t)(new_cap - v_cap) * sizeof(*v_len ));
     v_cap = new_cap;
 }
 
@@ -98,7 +101,22 @@ int var_find(char *val)
 	return ind;
 }
 
-void var_inc (int   val){var_grow(v_count + val); v_count += val;} // increments the memory size (for arrays)
+// increments the memory size (for arrays): the name added last is an array
+// of val + 1 words
+void var_inc (int   val)
+{
+    var_grow(v_count + val);
+    if (v_count > 0) v_len[v_count - 1] = val + 1;
+    v_count += val;
+}
+
+// one line per array, "array <first word> <words> <name>": what the data memory
+// does not say, where each array starts and ends (leancomp reads it, #266)
+void var_map(FILE *f)
+{
+    for (int i = 0; i < v_count; i++)
+        if (v_name[i] && v_len[i] > 0) fprintf(f, "array %d %d %s\n", i, v_len[i], v_name[i]);
+}
 int  var_val (char *var){return v_val[var_find(var)];}             // returns the variable's value
 int  var_cnt (         ){return v_count             ;}             // returns the number of variables
 

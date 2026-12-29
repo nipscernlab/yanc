@@ -1,0 +1,69 @@
+#!/bin/bash
+# The dedicated circuit of the test programs against their processors (#266).
+#
+# Usage:  bash Scripts/lean/lean_all.sh [-q] [-s] [test ...]
+#
+# Each test named (a folder of Compilers/CMMComp/Tests or
+# Compilers/CPPComp/Tests with <test>.cmm or <test>.cpp; with none, every
+# one) is built with yanc in .smoke/lean_all/<test> and goes through
+# Scripts/lean/lean_check.sh: the circuit leancomp writes and the
+# instruction-set simulator, on the test's own input files, must put the
+# same values on each output port. A program leancomp does not cover is
+# counted apart, not a failure.
+#
+#   -q   print only the failures and the summary
+#   -s   check <test>_single.v, the processor in one file (yanc --single), in
+#        place of the dedicated circuit
+#
+# The tools come from BIN (default: bin/, what `make` builds); the
+# simulator is built here. The whole suite takes about 20 minutes on the lab
+# machine, a dozen tests about one: Scripts/regress.sh runs the list in
+# Scripts/lean/regress_list.txt, and the whole suite is for a change to
+# leancomp or to what asmcomp writes for it. Exit status 1 on any failure.
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT" || exit 1
+QUIET=0; SINGLE=
+while [ "$1" = "-q" ] || [ "$1" = "-s" ]; do
+    [ "$1" = "-q" ] && QUIET=1
+    [ "$1" = "-s" ] && SINGLE=--single
+    shift
+done
+if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+BIN=${BIN:-$ROOT/bin}
+OUT="$ROOT/.smoke/lean_all"
+rm -rf "$OUT"; mkdir -p "$OUT/bin"
+if ! gcc -O2 -Wall -Werror -o "$OUT/bin/sapho_iss$EXE" Scripts/iss/sapho_iss.c -lm 2>"$OUT/gcc.log"; then
+    echo "lean_all: sapho_iss.c does not build"; cat "$OUT/gcc.log"; exit 1
+fi
+[ -x "$BIN/leancomp$EXE" ] || { echo "lean_all: no $BIN/leancomp$EXE (run make, or set BIN)"; exit 1; }
+
+if [ $# -eq 0 ]; then
+    set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
+                 t=$(basename "$d"); [ -f "$d$t.cmm" ] || [ -f "$d$t.cpp" ] && echo "$t"; done)
+fi
+
+pass=0; skip=0; fail=0; failed=()
+for t in "$@"; do
+    d=$(ls -d "Compilers/CMMComp/Tests/$t/" "Compilers/CPPComp/Tests/$t/" 2>/dev/null | head -1)
+    src=$(ls "$d$t.cmm" "$d$t.cpp" 2>/dev/null | head -1)
+    if [ -z "$src" ]; then echo "FAIL (lean:$t): no such test"; fail=$((fail + 1)); failed+=("$t"); continue; fi
+    w="$OUT/$t"; mkdir -p "$w"; cp "$d"* "$w/" 2>/dev/null
+    if ! "$BIN/yanc$EXE" "$w/$(basename "$src")" > "$w/yanc.log" 2>&1; then
+        echo "FAIL (lean:$t): yanc did not build it"; fail=$((fail + 1)); failed+=("$t"); continue
+    fi
+    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$OUT/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$w/$t.v" $SINGLE 2>&1 | tail -1)
+    case "$r" in
+        PASS*) pass=$((pass + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;
+        SKIP*) skip=$((skip + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;
+        *)     fail=$((fail + 1)); failed+=("$t"); echo "$r" ;;
+    esac
+done
+
+if [ $fail -eq 0 ]; then
+    rm -rf "$OUT"
+    if [ -n "$SINGLE" ]; then echo "lean_all: $pass single files give their processors' outputs; $skip programs are not checked this way"
+    else echo "lean_all: $pass circuits give their processors' outputs; leancomp does not cover $skip programs"; fi
+    exit 0
+fi
+echo "lean_all: $fail of $((pass + fail)) circuits differ: ${failed[*]} (their runs are in .smoke/lean_all/)"
+exit 1

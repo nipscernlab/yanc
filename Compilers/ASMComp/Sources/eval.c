@@ -67,6 +67,8 @@ FILE *f_data, *f_instr; // .mif of the data and instruction memories
 int  state =   0 ;      // tracks the compiler state
 char opc_name[64];      // stores the current opcode name (a mnemonic of the ISA)
 static char *off_base;  // the name a constant offset is added to (LOD_V x 4: x)
+static int *lea_addr;   // the data words whose address the program takes (LEA)
+static int  n_lea;
 int  opc_idx;           // stores the current opcode index
 int  arr_typ;           // stores the array type
 int  arr_tam;           // stores the array size
@@ -338,6 +340,10 @@ void instr_lea(char *va)
         else          fprintf(f_data, "%s\n", itob(0, nubits));                 // int
         addr = var_find(va);
     }
+    // a pointer may reach this word (or the array that starts here): data_map.txt says so (#266)
+    lea_addr = xrealloc(lea_addr, (size_t)(n_lea + 1) * sizeof(*lea_addr));
+    lea_addr[n_lea++] = addr;
+
     // materialise &va as a constant cell named "__addr_<va>". using a name
     // distinct from any plain integer literal avoids the dedup collision
     // that the literal "<addr>" would have with a later LOD <addr>, which
@@ -355,6 +361,13 @@ void instr_lea(char *va)
     sim_add(opc_name, va); // log "LEA va" in the trace
 }
 
+static int *ptr_ins;    // the instructions that reach the memory through a raw base
+static int  n_ptr;
+static int *oft_ins;    // the instructions with a constant offset (LDI_V x 3), and x's address
+static int *oft_base;
+static int  n_oft;
+extern int  sim_n_opc;  // instructions so far (simulacao.c)
+
 // LDI / ILI / STI / ISI <name | number>: a name is an array base, resolved like
 // any data operand; a number is the raw base address itself, written straight
 // into the operand field with no data word behind it. The hardware adds the
@@ -365,6 +378,11 @@ void instr_ind(char *va, int is_const)
     if (is_const == 0) { instr_ula(va, 0); return; }
     if (is_const != 1) fatal(MSG_ERR_IND_BASE_INT, opc_name, va);
 
+    // the instruction memory does not say that this base is a number and not
+    // an array's address: data_map.txt does (#266)
+    ptr_ins = xrealloc(ptr_ins, (size_t)(n_ptr + 1) * sizeof(*ptr_ins));
+    ptr_ins[n_ptr++] = sim_n_opc;
+
     fprintf(f_instr, "%s%s\n", itob(opc_idx, NBITS_OPC), itob(atoi(va), nbopr));
     sim_add(opc_name, va);
 }
@@ -372,6 +390,12 @@ void instr_ind(char *va, int is_const)
 // generates an instruction with address off_base + va (pseudo instruction)
 void instr_oft(char *va)
 {
+    // the operand is x's address plus the offset, which may be past x's last
+    // word (LDI_V x 3 with an index from -3 up): data_map.txt keeps x (#266)
+    oft_ins  = xrealloc(oft_ins , (size_t)(n_oft + 1) * sizeof(*oft_ins ));
+    oft_base = xrealloc(oft_base, (size_t)(n_oft + 1) * sizeof(*oft_base));
+    oft_ins[n_oft] = sim_n_opc; oft_base[n_oft] = var_find(off_base); n_oft++;
+
     // write the new instruction
     fprintf(f_instr, "%s%s\n" , itob(opc_idx,NBITS_OPC), itob(var_find(off_base)+atoi(va),nbopr));
     // SET_V / STI_V <array> k: an #arrayo's mirror follows the stores into it (hdl.c)
@@ -690,6 +714,22 @@ void eval_finish()
 
     fclose(f_instr);
     fclose(f_data );
+
+    // what the two memories do not say, for leancomp (#266): where each array
+    // is, which instructions reach the memory through a pointer, which array
+    // an instruction with a constant offset names, and the words whose
+    // address the program takes
+    {
+        char *path = xasprintf("%s/data_map.txt", temp_dir);
+        FILE *f_map = fopen(path, "w");
+        if (f_map == NULL) fatal(MSG_ERR_CANT_OPEN_FILE, path);
+        var_map(f_map);
+        for (int i = 0; i < n_ptr; i++) fprintf(f_map, "pointer %d\n", ptr_ins[i]);
+        for (int i = 0; i < n_oft; i++) fprintf(f_map, "base %d %d\n", oft_ins[i], oft_base[i]);
+        for (int i = 0; i < n_lea; i++) fprintf(f_map, "taken %d\n", lea_addr[i]);
+        if (fclose(f_map) != 0) fatal(MSG_ERR_CANT_OPEN_FILE, path);
+        free(path);
+    }
 
     // check floating-point consistency ---------------------------------------
 

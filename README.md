@@ -32,6 +32,12 @@ soft-core processor for FPGAs whose hardware fits the program it runs: only
 the instructions and ALU operators the program uses are synthesized. Its
 Verilog is the [`SAPHO/`](SAPHO/) folder of this repository.
 
+With `--lean`, `yanc` also writes the program's dedicated circuit: one
+Verilog file with no processor, a state machine that puts the same values on
+the same ports in fewer clocks, and says how it compares with the
+processor; with `--single`, the processor itself in one file that needs no
+other (see [The command line](docs/command-line.md#the-dedicated-circuit-lean)).
+
 ## Quick start
 
 **1. Install.** YANC runs with the same commands on Windows and on Linux.

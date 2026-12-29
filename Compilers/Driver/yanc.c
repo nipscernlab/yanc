@@ -7,6 +7,8 @@
 //   yanc prog.cpp        cppcomp, then asmcomp
 //   yanc -S prog.cmm     the compiler only      -> prog/prog.asm
 //   yanc prog/prog.asm   asmcomp only           -> prog/prog.v
+//   yanc --lean prog.cmm the same, then leancomp -> prog/prog_lean.v (#266)
+//   yanc --single prog.cmm the same, then the processor in one file -> prog/prog_single.v
 //
 // It stops at the Verilog (no simulation) and at the first tool that fails,
 // returning that tool's exit code. -v shows each command before it runs.
@@ -52,6 +54,11 @@ static void usage(FILE *f)
         "  -f <MHz>         clock do testbench (padrão: 100)\n"
         "  -c <n>           clocks que o testbench simula (padrão: 10000)\n"
         "  --wave-arrays    cada elemento de vetor vira um sinal na forma de onda (C±)\n"
+        "  --lean           gera também <nome>_lean.v, o circuito dedicado do programa,\n"
+        "                   sem processador (leancomp), e compara os dois\n"
+        "  --no-measure     com --lean: não sintetiza os dois com o Yosys para comparar\n"
+        "  --single         gera também <nome>_single.v: o processador num arquivo só,\n"
+        "                   que não precisa de SAPHO/ nem dos .mif\n"
         "  -v               mostra cada comando antes de rodar\n"
         "  --lang=en|pt     idioma das mensagens (padrão: en, ou YANC_LANG)\n"
         "  -h, --help       mostra esta ajuda e sai\n"
@@ -72,6 +79,11 @@ static void usage(FILE *f)
         "  -f <MHz>         testbench clock (default: 100)\n"
         "  -c <n>           clocks the testbench simulates (default: 10000)\n"
         "  --wave-arrays    each array element as its own waveform signal (C±)\n"
+        "  --lean           also write <name>_lean.v, the program's dedicated circuit,\n"
+        "                   with no processor (leancomp), and compare the two\n"
+        "  --no-measure     with --lean: do not synthesize the two with Yosys to compare\n"
+        "  --single         also write <name>_single.v: the processor in one file,\n"
+        "                   which needs neither SAPHO/ nor the .mif\n"
         "  -v               show each command before it runs\n"
         "  --lang=en|pt     message language (default: en, or YANC_LANG)\n"
         "  -h, --help       show this help and exit\n"
@@ -175,7 +187,7 @@ int main(int argc, char **argv)
 
     const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL;
     const char *inc[MAX_ARGS / 4]; int ninc = 0;
-    int only_asm = 0, wave = 0;
+    int only_asm = 0, wave = 0, lean = 0, single = 0, no_measure = 0;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -186,6 +198,9 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "-c") && has)               clocks = argv[++i];
         else if (!strcmp(a, "-S"))                      only_asm = 1;
         else if (!strcmp(a, "--wave-arrays"))           wave = 1;
+        else if (!strcmp(a, "--lean"))                  lean = 1;
+        else if (!strcmp(a, "--single"))                single = 1;
+        else if (!strcmp(a, "--no-measure"))            no_measure = 1;
         else if (!strcmp(a, "-v"))                      verbose = 1;
         else if (!strcmp(a, "-h") || !strcmp(a, "--help"))    { usage(stdout); return 0; }
         else if (!strcmp(a, "-V") || !strcmp(a, "--version")) { printf("yanc %s\n", YANC_VERSION); return 0; }
@@ -202,6 +217,9 @@ int main(int argc, char **argv)
     if (wave && !is_cmm) fail("--wave-arrays é só para C± (%s)", "--wave-arrays is for C± only (%s)", in);
     if (is_asm && out)   fail("um .asm é montado na pasta dele, sem -o (%s)", "a .asm is assembled in its own folder, no -o (%s)", in);
     if (is_asm && only_asm) fail("-S num .asm não tem o que fazer (%s)", "-S on a .asm has nothing to do (%s)", in);
+    if (lean && only_asm)   fail("--lean precisa do processador, e -S para no assembly (%s)", "--lean needs the processor, and -S stops at the assembly (%s)", in);
+    if (single && only_asm) fail("--single precisa do processador, e -S para no assembly (%s)", "--single needs the processor, and -S stops at the assembly (%s)", in);
+    if (no_measure && !lean) fail("--no-measure é do --lean (%s)", "--no-measure goes with --lean (%s)", in);
 
     char *name = path_stem(in);
     char  dir[4096], asm_file[2 * 4096 + 8];
@@ -242,5 +260,25 @@ int main(int argc, char **argv)
 
     if (!strcmp(dir, ".")) printf(M("Processador SAPHO pronto: %s.v\n", "SAPHO processor ready: %s.v\n"), name);
     else                   printf(M("Processador SAPHO pronto: %s/%s.v\n", "SAPHO processor ready: %s/%s.v\n"), dir, name);
+
+    // the dedicated circuit, from the processor just built (#266)
+    static char top[2 * 4096 + 8];
+    snprintf(top, sizeof(top), "%s/%s.v", dir, name);
+    // the processor in one file
+    if (single) {
+        tool("leancomp");
+        arg("--single"); arg(lang); arg(top);
+        run();
+        if (!strcmp(dir, ".")) printf(M("Processador num arquivo só: %s_single.v\n", "Processor in one file: %s_single.v\n"), name);
+        else                   printf(M("Processador num arquivo só: %s/%s_single.v\n", "Processor in one file: %s/%s_single.v\n"), dir, name);
+    }
+    if (lean) {
+        tool("leancomp");
+        if (no_measure) arg("--no-measure");
+        arg(lang); arg(top);
+        run();
+        if (!strcmp(dir, ".")) printf(M("Circuito dedicado pronto: %s_lean.v\n", "Dedicated circuit ready: %s_lean.v\n"), name);
+        else                   printf(M("Circuito dedicado pronto: %s/%s_lean.v\n", "Dedicated circuit ready: %s/%s_lean.v\n"), dir, name);
+    }
     return 0;
 }

@@ -22,8 +22,8 @@ administrator rights:
 It puts the tools on your PATH: on Windows a file `/etc/profile.d/yanc.sh`
 puts the package's `bin/` on the PATH of every new MSYS2 terminal, on Linux
 a launcher per tool goes in `~/.local/bin` (`PREFIX=... ./install.sh` for
-another place). Then it checks for Icarus Verilog, GTKWave and Verilator
-and says how to get the missing ones; on Windows it installs them with
+another place). Then it checks for Icarus Verilog, GTKWave, Verilator
+and Yosys, and says how to get the missing ones; on Windows it installs them with
 `pacman` if you answer `y`. Open a new terminal: `yanc -h` answers.
 `./install.sh --uninstall` undoes it.
 
@@ -34,7 +34,7 @@ it off). The package holds:
 
 | folder | contents |
 |---|---|
-| `bin/` | `yanc` and the tools under it (`cmmcomp`, `cppcomp`, `asmcomp`), and the waveform helpers `gen_gtkw` and `comp2gtkw` |
+| `bin/` | `yanc` and the tools under it (`cmmcomp`, `cppcomp`, `asmcomp`, `leancomp`), and the waveform helpers `gen_gtkw` and `comp2gtkw` |
 | `SAPHO/` | the SAPHO processor in Verilog, which a simulator or a synthesizer reads with the generated `.v` |
 | `Macros/` | the assembly routines of the C± library |
 | `Header/` | the C++ headers |
@@ -55,6 +55,7 @@ are:
 | Icarus Verilog | `mingw-w64-ucrt-x86_64-iverilog` | `iverilog` | simulating the generated Verilog |
 | GTKWave | `mingw-w64-ucrt-x86_64-gtkwave` | `gtkwave` | looking at the waveform |
 | Verilator 5 | `mingw-w64-ucrt-x86_64-verilator`, with `make`, `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-python`, `mingw-w64-ucrt-x86_64-lz4` and `mingw-w64-ucrt-x86_64-libatomic` | `verilator`, with `make`, `g++` and `python3` | faster simulation, for long runs: Verilator turns the Verilog into C++ and builds it with `make` and `g++`; its FST trace (`multi_proc --sim verilator`) needs `lz4.h`, which MSYS2's Verilator does not pull in, and the simulator it links needs `libatomic`, which MSYS2's gcc ships apart since 16.2.0-9 |
+| Yosys (optional) | `mingw-w64-ucrt-x86_64-yosys` | `yosys` | with it, `yanc --lean` synthesizes the processor and the dedicated circuit and says how much logic each takes ([The command line](command-line.md)) |
 
 On Windows, MSYS2 ships Icarus and Verilator only for UCRT64: it no longer
 does for MINGW64. Everything, in the UCRT64 terminal:

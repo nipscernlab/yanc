@@ -27,12 +27,14 @@ yanc/
 | `cmmcomp` | `Compilers/CMMComp/` | Flex, Bison, GCC | C± to assembly |
 | `cppcomp` | `Compilers/CPPComp/` | Flex, Bison, GCC | C++ to assembly (with its own preprocessor) |
 | `asmcomp` | `Compilers/ASMComp/` | Flex, GCC | assembly to Verilog, memories and testbench, in two passes |
+| `leancomp` | `Compilers/LeanComp/` | GCC | the processor `asmcomp` wrote to the program's dedicated circuit, one Verilog file with no processor (`yanc --lean`) |
 | `gen_gtkw` | `Scripts/gen_gtkw.c` | GCC | a formatted GTKWave view from a dump's header |
 | `comp2gtkw` | `Scripts/comp2gtkw.c` | GCC | the filter GTKWave runs on complex signals |
 
 `Compilers/CMMComp/Includes/` becomes the package's `Macros/`,
 `Compilers/CPPComp/Includes/` its `Header/`. `Compilers/yanc_version.h` is
-the version `yanc`, `cmmcomp`, `cppcomp` and `asmcomp` print with `-V`.
+the version `yanc`, `cmmcomp`, `cppcomp`, `asmcomp` and `leancomp` print
+with `-V`.
 
 ## Dependencies for building
 

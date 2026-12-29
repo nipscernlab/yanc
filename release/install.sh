@@ -2,7 +2,8 @@
 # Puts the tools of this package on your PATH, so that a terminal finds yanc,
 # cmmcomp, cppcomp, asmcomp, ... by name, and the tools keep finding SAPHO/,
 # Macros/ and Header/ next to bin/. Then checks what simulating and looking at
-# the waveform take, and says how to get what is missing.
+# the waveform take, and Yosys, with which yanc --lean compares the processor
+# and the dedicated circuit, and says how to get what is missing.
 #
 #   On Linux: one small launcher per tool in ~/.local/bin (or $PREFIX/bin),
 #   each running the real one here.
@@ -38,7 +39,7 @@ if [ "$MSYS2" = 1 ]; then
 else
     DEST=${PREFIX:-$HOME/.local}/bin
     mkdir -p "$DEST"
-    for t in yanc cmmcomp cppcomp asmcomp gen_gtkw comp2gtkw; do
+    for t in yanc cmmcomp cppcomp asmcomp leancomp gen_gtkw comp2gtkw; do
         if [ "${1:-}" = "--uninstall" ]; then
             rm -f "$DEST/$t"
         else
@@ -71,6 +72,10 @@ if [ "$MSYS2" = 1 ] && [ ! -f "${MINGW_PREFIX:-/ucrt64}/include/lz4.h" ]; then
     vl_missing="$vl_missing lz4"
 fi
 [ -z "$vl_missing" ] && echo "[found]   verilator: $(command -v verilator)"
+# Yosys (optional): with it, yanc --lean synthesizes the processor and the
+# dedicated circuit and says how much logic each takes
+ys_missing=""
+if command -v yosys >/dev/null 2>&1; then echo "[found]   yosys: $(command -v yosys)"; else ys_missing=1; fi
 
 if [ "$MSYS2" = 1 ]; then
     if [ "${MSYSTEM:-}" != UCRT64 ]; then
@@ -95,10 +100,17 @@ if [ "$MSYS2" = 1 ]; then
         ans=""; read -r ans || ans=""
         case "$ans" in y|Y) pacman -S --needed --noconfirm $vk ;; esac
     fi
+    if [ -n "$ys_missing" ]; then
+        echo "Yosys (optional) is missing: with it, yanc --lean compares the logic of the processor and of the dedicated circuit."
+        printf "install it now with  pacman -S %s ? [y/N] " "$P-yosys"
+        ans=""; read -r ans || ans=""
+        case "$ans" in y|Y) pacman -S --needed --noconfirm "$P-yosys" ;; esac
+    fi
     echo "Open a NEW UCRT64 terminal and type: yanc -h"
 else
     [ -n "$missing" ] && echo "missing:$missing  (install iverilog and gtkwave with your package manager, e.g. sudo apt install iverilog gtkwave)"
     [ -n "$vl_missing" ] && echo "Verilator, the faster simulator (optional), lacks:$vl_missing  (e.g. sudo apt install verilator make g++ python3)"
+    [ -n "$ys_missing" ] && echo "Yosys (optional) is missing: with it, yanc --lean compares the logic of the processor and of the dedicated circuit  (e.g. sudo apt install yosys)"
     case ":$PATH:" in
         *":$DEST:"*) echo "try: yanc -h" ;;
     esac
