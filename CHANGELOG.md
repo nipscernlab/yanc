@@ -9,6 +9,53 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The dedicated circuit of a program, `yanc --lean` (#266).** After the
+  processor, `yanc --lean` writes `<name>_lean.v`: a state machine with the
+  registers, the memories and the operators the program needs, and no
+  processor. It has the processor's ports and puts the same values on them
+  in the same order, in fewer clocks. The file needs no other: the initial
+  contents are in it, and a program with float or a division carries a copy
+  of SAPHO's arithmetic unit with its modules renamed, so float results are
+  the processor's bit for bit. A new tool, `leancomp`, writes it from the
+  processor `asmcomp` generated, and `asmcomp` writes `data_map.txt` beside
+  the memories (the arrays, the instructions that use a pointer or a
+  constant offset, the words whose address is taken). Covered: integers,
+  float, divisions, arrays, calls, recursion, pointers, the links and the
+  bursts, so the circuit takes its processor's place beside a link's
+  partner. Refused with a message: the interrupt and `#PIPELN`. An array a
+  loop shifts whole by one word becomes a circular buffer: a base moves
+  instead of the words (`fir8`: 161 clocks a sample on the processor, 12 in
+  the circuit). A variable
+  gets the bits its range needs, worked out by interval analysis. An array index
+  has to stay inside its array and a pointer inside its object: each array
+  is a memory of its own. Checked against the instruction-set simulator on
+  the program's own files (`Scripts/lean/lean_check.sh`): of the 258 test
+  programs, 246 circuits write their processor's outputs, none differs,
+  and 12 are not checked that way (the interrupt, `#PIPELN`, and the three
+  with a link burst, which the simulator does not have; 2026-12-28). Those
+  three are the LINKB project, which gives the processors' outputs with any
+  of them replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
+  regression runs sixteen programs, that project, and the FIR against a
+  reference in Python (`Scripts/lean/lean_fir.sh`). Fitted
+  (Quartus 25.1, Cyclone V): a small program around a loop comes out
+  smaller and faster than its processor (`fir8`: 96 ALMs against 197, 20
+  times the samples a second), a float filter the processor's size and
+  twice as fast, and a longer program LARGER than its processor
+  (`cmm_cov_misc` 2.4 times the ALMs, `test89` 6.2 times, for 2.1 and 6.8
+  times the speed): the stacks are registers and every operand a mux
+  ([lean-circuit.md](docs/design/lean-circuit.md)).
+- **The processor in one file, `yanc --single`.** `<name>_single.v` is the
+  processor of `<name>.v`, the same circuit, in a file that needs neither
+  `SAPHO/` nor the `.mif`: SAPHO's modules are in it, renamed
+  `<name>_single_<module>`, and the two memories have their contents written
+  in them. What only the waveform needs is left out. Written by
+  `leancomp --single`; checked against the instruction-set simulator
+  (`Scripts/lean/lean_all.sh -s`).
+- **`yanc --lean` says whether it was worth it.** It ends with the processor
+  and the dedicated circuit side by side (program, data, arithmetic, an
+  estimate of the clocks) and a verdict; with Yosys on the PATH it
+  synthesizes both and gives the logic of each (`--no-measure` skips it).
+  `install.sh` offers Yosys with the other optional programs.
 - **The link bursts, `toma(k, a)` and `cade(k, a)` (#262).** A whole int or
   float array between two SAPHOs: `TMB k` (118) and `CDB k` (119), in
   `BOT`'s form, on the controller of `BOT` and `BIN`, which a program builds
