@@ -447,6 +447,34 @@ value. What the common ones mean and how to get past them is in
 - Bad format!
 - Sweet: the processor is good to go.
 
+## leancomp (the dedicated circuit, yanc --lean)
+
+### Errors
+
+- Error: leancomp did not understand '<name>'.
+- Error: leancomp takes the <name>.v asmcomp generated, and got '<name>'.
+- Error: could not open <name>.
+- Error: could not write <name>.
+- Error: SAPHO/ does not have what was expected of module <name>; are leancomp and the SAPHO/ folder of different versions?
+- Error: instruction <n> has opcode <n>, which does not exist.
+- Error: the dedicated circuit does not cover <name> yet (instruction <n>). The processor in <name> still stands.
+- Error: the dedicated circuit does not cover <name> yet. The processor in <name> still stands.
+- Error: instruction <n> (<name> <n>) reaches the memory through an address that belongs to no array (a pointer). The dedicated circuit does not cover that yet.
+
+### Other
+
+- Processor <name> in one file memories      <n> instructions and <n> data words, written in the file modules       those of SAPHO/, renamed <name>\_single\_<module>
+- Dedicated circuit <name> states        <n> (the program has <n> instructions) registers     <n> bits in variables, <n> in temporaries memories      <n> arrays, <n> bits multiplier    <name>
+- Processor or dedicated circuit? (<name>) processor                    dedicated circuit
+- Verdict: worth it. The dedicated circuit is no larger than the processor and should be about <x> times faster.
+- Verdict: little to gain. The dedicated circuit has <x> times the processor's logic and should be only <x> times faster.
+- Verdict: it trades area for speed. The dedicated circuit has <x> times the processor's logic and should be about <x> times faster.
+- Verdict: not worth it. The dedicated circuit has <x> times the processor's logic to be about <x> times faster. For the processor in one file, yanc --single.
+- Guess (the logic was not measured): it should be worth it. The circuit is small, and should be about <x> times faster.
+- Guess (the logic was not measured): it should be larger than the processor, and about <x> times faster. Circuits with many states or many operations came out larger in the programs measured.
+- The program reads inputs or a link inside a loop: if its time is the wait for that data, the extra speed does not show.
+- These are estimates: compare the two in your synthesis tool before choosing.
+
 ## The passes the three share (asm_share.c)
 
 ### Errors

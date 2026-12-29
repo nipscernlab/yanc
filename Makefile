@@ -7,7 +7,7 @@
 # Windows_NT, which switches the output suffix to .exe).
 #
 #   make                build every binary into bin/
-#   make <name>         build one: yanc cmmcomp asmcomp cppcomp
+#   make <name>         build one: yanc cmmcomp asmcomp cppcomp leancomp
 #                       comp2gtkw gen_gtkw
 #   make clean          remove bin/ and the flex/bison generated files
 #   make install DESTDIR=<dir>   copy the binaries into <dir>/bin
@@ -89,11 +89,11 @@ CPPCOMP_COMMON := xstr.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_l
 CMM_WARN := -Wmissing-prototypes -Wstrict-prototypes -Wwrite-strings
 
 BINARIES := $(BIN)/yanc$(EXE) $(BIN)/cmmcomp$(EXE) $(BIN)/asmcomp$(EXE) \
-            $(BIN)/cppcomp$(EXE) \
+            $(BIN)/cppcomp$(EXE) $(BIN)/leancomp$(EXE) \
             $(BIN)/comp2gtkw$(EXE) $(BIN)/gen_gtkw$(EXE)
 
 .PHONY: all clean install stage print-% \
-        yanc cmmcomp asmcomp cppcomp comp2gtkw gen_gtkw
+        yanc cmmcomp asmcomp cppcomp leancomp comp2gtkw gen_gtkw
 
 all: $(BINARIES)
 
@@ -121,6 +121,7 @@ stage:
 cmmcomp:   $(BIN)/cmmcomp$(EXE)
 asmcomp:   $(BIN)/asmcomp$(EXE)
 cppcomp:   $(BIN)/cppcomp$(EXE)
+leancomp:  $(BIN)/leancomp$(EXE)
 yanc:      $(BIN)/yanc$(EXE)
 comp2gtkw: $(BIN)/comp2gtkw$(EXE)
 gen_gtkw:  $(BIN)/gen_gtkw$(EXE)
@@ -154,6 +155,11 @@ $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
 	cd $(CPP) && $(BISON) -y -d CPPComp.y && $(FLEX) CPPComp.l
 	$(CC) $(CFLAGS) -Wall -o $@ $(addprefix $(CPP)/,$(CPPCOMP_C)) \
 	      $(CPP)/lex.yy.c $(CPP)/y.tab.c $(addprefix $(COMMON)/,$(CPPCOMP_COMMON)) $(UTF8) $(LDLIBS)
+
+# --- leancomp (the dedicated circuit of a program, #266) ----------------------
+LEAN := Compilers/LeanComp
+$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
 
 # --- GTKWave helpers --------------------------------------------------------
 # gen_gtkw reads FST with GTKWave's libfst (Scripts/libfst/, kept as it came:
