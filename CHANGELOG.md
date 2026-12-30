@@ -15,7 +15,9 @@ tags consumed by Aurora.
   constraint is written inside `<name>.v`, where Quartus reads it. Without the
   directive the circuit is the one before. `#pragma yanc ckstep n` in C++.
   `yanc --lean` takes it too: the dedicated circuit steps once every `n`
-  clocks, with the same modules at its pins and the same constraint.
+  clocks, with the same modules at its pins and the same constraint, and no
+  state has the arithmetic unit between an array read and a jump, the path
+  that kept a circuit from 480 MHz on an Agilex 5.
 - **`yanc --lean` takes a program with `#PIPELN`.** The directive is the
   processor's: the circuit is made from the program without it.
 - **`sapho_all` builds the whole SAPHO.** The test program that instantiates

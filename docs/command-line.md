@@ -196,8 +196,8 @@ how many clocks it runs (10000 by default). It shows no source line and no
 variable in the waveform: for that, simulate the processor.
 
 `leancomp --chain <n>` sets how much logic may sit in one clock, on a rough
-scale in adders of the word (6 by default; less gives a faster clock and
-more states), `--async <n>` up to how many words an array is read with
+scale in adders of the word (6 by default, 5 with `#CKSTEP`; less gives a
+faster clock and more states), `--async <n>` up to how many words an array is read with
 no register (32 by default; `--async 0` puts every array in a block of
 memory, which takes fewer registers and a clock more for each read),
 `--no-narrow` gives every variable the whole word (without it, a variable
