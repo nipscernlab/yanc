@@ -37,11 +37,10 @@ tags consumed by Aurora.
   has to stay inside its array and a pointer inside its object: each array
   is a memory of its own. Checked against the instruction-set simulator on
   the program's own files (`Scripts/lean/lean_check.sh`): of the 258 test
-  programs, 246 circuits write their processor's outputs, none differs,
-  and 12 are not checked that way (the interrupt, `#PIPELN`, and the three
-  with a link burst, which the simulator does not have; 2026-12-28). Those
-  three are the LINKB project, which gives the processors' outputs with any
-  of them replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
+  programs, 249 circuits write their processor's outputs, none differs,
+  and 9 are not checked that way (the interrupt and `#PIPELN`; 2026-12-30).
+  The LINKB project gives the processors' outputs with any of its three
+  replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
   regression runs seventeen programs, that project, and the FIR against a
   reference in Python (`Scripts/lean/lean_fir.sh`). Fitted
   (Quartus 25.1, Cyclone V): a small program around a loop comes out
