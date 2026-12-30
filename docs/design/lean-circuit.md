@@ -203,6 +203,9 @@ With a message: the interrupt (`#ITRAD`, `#PRACA`), `#PIPELN`, a division
 whose result is read in another block than the one that starts it, and a
 burst whose array address is not a constant.
 
+`#CKSTEP` it takes: the circuit steps once every `n` clocks, as the processor
+does ([counted-step.md](counted-step.md), section 3).
+
 ## The check
 
 `Scripts/lean/lean_check.sh <folder>/<name>.v` builds the circuit and runs

@@ -103,7 +103,6 @@ extern int lang_en;
 
 #define MSG_LEAN_WORD_ITR      M("a interrupção (#ITRAD, #PRACA)", "the interrupt (#ITRAD, #PRACA)")
 #define MSG_LEAN_WORD_PIPELN   M("#PIPELN", "#PIPELN")
-#define MSG_LEAN_WORD_CKSTEP   M("#CKSTEP", "#CKSTEP")
 
 #define MSG_LEAN_DONE \
     M("Circuito dedicado %s\n" \
@@ -142,8 +141,8 @@ extern int lang_en;
       "  arithmetic     one unit, one operation a clock    %d operations, each with its own operator\n")
 
 #define MSG_LEAN_CMP_CLOCKS \
-    M("  clocks         1 por instrução               cerca de %.1f vezes menos (estimado: um laço conta 10 voltas)\n", \
-      "  clocks         1 an instruction              about %.1f times fewer (estimated: a loop counts as 10 turns)\n")
+    M("  clocks         %d por instrução               cerca de %.1f vezes menos (estimado: um laço conta 10 voltas)\n", \
+      "  clocks         %d an instruction              about %.1f times fewer (estimated: a loop counts as 10 turns)\n")
 
 #define MSG_LEAN_CMP_LOGIC \
     M("  lógica (Yosys) %ld LUTs, %ld flip-flops          %ld LUTs, %ld flip-flops: %.1f vezes a do processador\n", \

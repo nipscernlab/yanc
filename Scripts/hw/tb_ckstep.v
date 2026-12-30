@@ -5,6 +5,8 @@
 // clock of out_en or of the stream's valid bit is one word; the stream that
 // comes in brings a word every STEP clocks; the reset and the #PRACA pulse
 // last one clock. The words are checked against the arithmetic done here.
+// With LEAN defined it is the dedicated circuit of the same program (#266),
+// which has no #PRACA and no #TOAQUI: its rounds follow one another.
 `timescale 1ns/1ps
 module tb;
 parameter STEP = 5;
@@ -19,7 +21,12 @@ wire cheguei, cade_0, toma_1, toma_vld, toma_fim;
 reg  taqui_0 = 0, valeu_1 = 0, vld = 0, fim = 0;
 reg  signed [31:0] dado = 0;
 
+`ifdef LEAN
+assign cheguei = 1'b0;
+ckstep_lean dut(.clk(clk), .rst(rst), .in(in), .out(out), .req_in(req_in), .out_en(out_en),
+`else
 ckstep dut(.clk(clk), .rst(rst), .in(in), .out(out), .req_in(req_in), .out_en(out_en), .itr(itr), .cheguei(cheguei),
+`endif
            .cade_0(cade_0), .taqui_0(taqui_0), .cade_dado_0(dado), .toma_1(toma_1), .valeu_1(valeu_1),
            .toma_dado(toma_dado), .toma_vld(toma_vld), .toma_fim(toma_fim), .cade_vld_0(vld), .cade_fim_0(fim));
 
@@ -99,11 +106,16 @@ initial begin
 	@(posedge clk); rst <= 1;
 	@(posedge clk); if (STEP == 1) @(posedge clk);
 	rst <= 0;
+`ifdef LEAN
+	wait (r_o0 == 12);
+	chg = 6;
+`else
 	for (i = 1; i <= 6; i = i + 1) begin
 		wait (chg == i);
 		repeat (4*STEP + $unsigned($random(seed)) % 7) @(posedge clk);
 		if (i < 6) begin itr <= 1; @(posedge clk); itr <= 0; end
 	end
+`endif
 	repeat (20*STEP) @(posedge clk);
 	if (chg != 6 || r_o0 != 12 || r_o1 != 48 || r_t != 54 || n0 != 48 || n1 != 6) begin
 		errs = errs + 1; $display("FAIL: %0d rounds, %0d and %0d words out, %0d on the link, %0d and %0d read", chg, r_o0, r_o1, r_t, n0, n1);

@@ -1977,13 +1977,15 @@ fi
 # the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then
-    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
-        echo "$(printf '%s\n' "$l_out" | tail -1)"
-        pass=$((pass + 1))
-    else
-        printf '%s\n' "$l_out" | tail -6
-        fail=$((fail + 1)); failed_names+=("lean_linkb")
-    fi
+    for n in 1 5; do      # and with the counted step (#CKSTEP 5, #270)
+        if l_out=$(CKSTEP=$n BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
+            echo "$(printf '%s\n' "$l_out" | tail -1)"
+            pass=$((pass + 1))
+        else
+            printf '%s\n' "$l_out" | tail -6
+            fail=$((fail + 1)); failed_names+=("lean_linkb_$n")
+        fi
+    done
     # the processor in one file (yanc --single): the same programs and sapho_all,
     # which the circuit refuses (#PRACA), the same outputs
     if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); then

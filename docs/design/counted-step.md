@@ -42,7 +42,8 @@ The paths have `n` clocks only if the timing analyser is told so. In October
 the paused pipeline was refused a constraint of this kind ("a fit's Fmax must
 stay the global truth, with no constraint file a user can leave out", Luciano,
 2026-10-04, [pipeln-and-division.md](pipeln-and-division.md) section 2). Here
-nobody can leave it out: asmcomp writes it inside `<name>.v`, as an
+nobody can leave it out: asmcomp writes it inside `<name>.v` (and leancomp
+inside `<name>_lean.v`, both from `Compilers/common/ck_step.c`), as an
 `altera_attribute` with `SDC_STATEMENT`, with the clocks of the directive.
 And where it is not read, the mistake is on the safe side: every path is
 checked against one clock and the fit reports a processor that does not close.
@@ -52,13 +53,39 @@ the constraint would forgive wrongly. `Scripts/hw/lint.sh` refuses any clocked
 block of the core, the ALU, the decoder or the memories that does not start
 with `if (ce)`.
 
-## 3. What was checked
+## 3. The dedicated circuit
+
+`yanc --lean` takes the directive too. The circuit that has no processor
+([lean-circuit.md](lean-circuit.md)) becomes a module of its own,
+`<name>_lean_core`, with `ce` in each of its registers, memories and in its
+copy of the ALU, between copies of the four modules above; outside,
+`<name>_lean` keeps its name and its pins. A step of the circuit is a state of
+its machine, so it does in fewer clocks what the processor does in more, at the
+same `n`.
+
+One thing in the schedule depends on the step. The word of an input port is in
+a register for the last clock of the step alone, so it goes straight into
+another register, and the arithmetic on it starts in the next state.
+
+The path of a state is not the processor's: leancomp chains operations up to
+`--chain`. **The dedicated circuit was not fitted with the step**, so the `n`
+that closes 480 MHz with it is not known; the constraint is there for the fit
+to tell.
+
+## 4. What was checked
 
 - `Scripts/hw/tb_ckstep.sh`: a processor with a port of each kind read and
   written by word and by burst, a `_sync` link each way, `#PRACA` and
   `#TOAQUI`, against logic that runs every clock, with noise on `in` and on
   `cade_dado` outside the clocks that count and one clock of `rst` and `itr`.
-  At 1, 3, 4, 5, 8 and 16 clocks a step every word is right.
+  At 1, 3, 4, 5, 8 and 16 clocks a step every word is right. The dedicated
+  circuit of the same program, with the rounds in a loop instead of `#PRACA`,
+  goes through the same bench at the same steps; the script also refuses a
+  clocked block of it that has no enable.
+- The dedicated circuits of the programs of `Scripts/lean/regress_list.txt` at
+  3 and 5 give the processor's words, and `Scripts/lean/lean_linkb.sh` with the
+  three programs at 3 and at 5 gives the same words in the 8 mixes of
+  processors and circuits.
 - `sapho_all` at 5 gives, on its two ports and two links, the words it gives
   at 1; `cmm_pipe4`, `cmm_exp`, `cmm_pow` and `cmm_return` at 3 and 5 too.
 - The waveform: `cmm_ckstep` is `cmm_pipe2` with the step, and
