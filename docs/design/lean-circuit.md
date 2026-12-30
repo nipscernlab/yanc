@@ -230,8 +230,9 @@ minutes on the lab machine, so `Scripts/regress.sh` runs the twelve programs
 of `Scripts/lean/regress_list.txt`, and the whole suite is for a change to
 `leancomp` or to `data_map.txt`.
 
-The simulator has no `TMB` and no `CDB`, so the link bursts are checked
-against the processors themselves: `Scripts/lean/lean_linkb.sh` runs the
+When this was written the simulator had no `TMB` and no `CDB` (it has them
+since 2026-12-30, with a partner that offers a word per handshake), so the
+link bursts are checked against the processors themselves: `Scripts/lean/lean_linkb.sh` runs the
 LINKB project (`lkb_w` writes to `lkb_rs` on its clock and to `lkb_ra` on
 another) eight times under Icarus, with each of the three as SAPHO or as
 its dedicated circuit, and the two output files must be the all-SAPHO

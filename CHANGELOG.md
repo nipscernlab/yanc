@@ -68,7 +68,8 @@ tags consumed by Aurora.
   on a `_sync` writer ends the block there. New pins `toma_vld`, `toma_fim`,
   `cade_vld_k` and `cade_fim_k`; new project pass `LINKB` (`lkb_w`,
   `lkb_rs`, `lkb_ra`) and negative fixtures `link_arr_comp` and
-  `link_arr_scalar`. The ISS does not model them yet. The instruction set
+  `link_arr_scalar`. The instruction-set
+  simulator runs them with `-d` (2026-12-30). The instruction set
   has 117 opcode parameters, so the share of it a program uses, in
   asmcomp's messages, can drop a point ([burst.md](docs/design/burst.md)
   section 11).
