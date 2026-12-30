@@ -360,7 +360,8 @@ static char *v_written;  // by data address: a scalar some instruction writes
 static char *v_read;     // ... some instruction reads
 
 static int ASYNC_MAX = 32;
-static double CHAIN = 6.0;
+static double CHAIN = 0;         // --chain; 0: 6, or 5 with #CKSTEP
+static double unit_cost;         // with #CKSTEP, the slowest operation of the arithmetic unit (0: each its own)
 
 static int *ptr_ins, n_ptr;     // the instructions that reach the memory through a pointer
 static int *base_of;            // by instruction: the data address its constant offset is added to (-1: none)
@@ -1499,7 +1500,7 @@ static void sch_node(int n)
     }
     s = nodes[N->a].step;
     if (N->b >= 0 && nodes[N->b].step > s) s = nodes[N->b].step;
-    c = op_cost(N->op);
+    c = (unit_cost > 0 && ula_code(N->op, NULL, NULL)) ? unit_cost : op_cost(N->op);
     t = arg_t(N->a, s);
     if (arg_t(N->b, s) > t) t = arg_t(N->b, s);
     if (t > 0 && t + c > CHAIN) { s++; t = 0; }
@@ -1610,7 +1611,9 @@ static void schedule(int b)
             if (!stable(n) && nodes[n].step > top) top = nodes[n].step;
         }
     }
-    if (CKSTEP > 1 && B->cond >= 0 && nodes[B->cond].k == K_IN && nodes[B->cond].step == L) L++;   // a jump that tests a port's word too
+    // with #CKSTEP the test of a jump counts as an operation: a word of a port, or
+    // a result with no room left in its step, is tested in the next one
+    if (CKSTEP > 1 && B->cond >= 0 && nodes[B->cond].step == L && nodes[B->cond].t + 1.0 > CHAIN) L++;
     B->nsteps = L + 1;
 
     // the step each live variable takes its new value: when the value is
@@ -2797,7 +2800,7 @@ int main(int argc, char **argv)
         else vfile = argv[i];
     }
     if (!vfile) { fprintf(stderr, MSG_LEAN_HELP, YANC_VERSION); return EXIT_FAILURE; }
-    if (CHAIN < 1.0) CHAIN = 1.0;
+    if (CHAIN != 0 && CHAIN < 1.0) CHAIN = 1.0;
 
     // <folder>/<name>.v
     n = (int)strlen(vfile);
@@ -2890,6 +2893,14 @@ int main(int argc, char **argv)
     }
     find_bits();
     n_states = 0;
+    // The states share one arithmetic unit, and a synthesis tool times the path
+    // from the operands of one through the operation of another to the jump of a
+    // third. With #CKSTEP every path has the same clocks, so each operation of
+    // the unit is given the time of the slowest.
+    if (CHAIN == 0) CHAIN = (CKSTEP > 1) ? 5.0 : 6.0;
+    if (CKSTEP > 1)
+        for (i = 0; i < nnode; i++)
+            if (nodes[i].need && ula_code(nodes[i].op, NULL, NULL) && op_cost(nodes[i].op) > unit_cost) unit_cost = op_cost(nodes[i].op);
     for (b = 0; b < nblk; b++) {
         if (!blks[b].reach) continue;
         schedule(b);

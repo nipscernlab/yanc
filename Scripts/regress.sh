@@ -2085,11 +2085,13 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fail=$((fail + 1)); failed_names+=("sapho_min-cells")
     else
         # Yosys is a native Windows build there: it gets relative names only
+        # flattened first: a module's register optimized before its enable is
+        # known to be 1 (`ce` with no #CKSTEP) cost a LUT that is not there
         sm_dir="$TMP_DIR/sapho_min_cells"; mkdir -p "$sm_dir"
         cp "$sm_v" "$HDL"/{processor,core,ula,addr_dec,instr_dec}.v "$sm_dir/"
         printf '%s\n' "read_verilog -sv sapho_min.v processor.v core.v ula.v addr_dec.v instr_dec.v" \
             "blackbox mem_instr mem_data" "hierarchy -top sapho_min" \
-            "synth -top sapho_min -flatten -noshare -lut 4" "stat" > "$sm_dir/cells.ys"
+            "flatten" "synth -top sapho_min -noshare -lut 4" "stat" > "$sm_dir/cells.ys"
         ( cd "$sm_dir" && yosys -q -l cells.log cells.ys >/dev/null 2>&1 )
         # the last statistics block; Yosys 0.56 prints "<cell> <count>", 0.66
         # "<count> <cell>": the number is taken from whichever side it is on
