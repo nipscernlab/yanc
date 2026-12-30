@@ -41,10 +41,14 @@ less_copy p5 "$L0|$L1"                        # the two port bursts
 less_copy p6 "$L1"                            # the four, one link, on my clock
 less_copy p7 "$L0"                            # the four, one link, synchronized
 sed -i -E 's/\b(toma|cade)\(1/\1(0/' "$TMP/p7/sapho_all.cmm"   # as link 0: no unused link 0 beside it
+# and with the counted step (#CKSTEP, #270), whose modules nothing else builds
+mkdir -p "$TMP/p8"
+cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p8/" 2>/dev/null
+{ echo "#CKSTEP 5"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p8/sapho_all.cmm"
 H=SAPHO
 rc=0
 for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm" \
-           "$TMP/p4/sapho_all.cmm" "$TMP/p5/sapho_all.cmm" "$TMP/p6/sapho_all.cmm" "$TMP/p7/sapho_all.cmm"; do
+           "$TMP/p4/sapho_all.cmm" "$TMP/p5/sapho_all.cmm" "$TMP/p6/sapho_all.cmm" "$TMP/p7/sapho_all.cmm" "$TMP/p8/sapho_all.cmm"; do
     out="$TMP/out_$(basename "$(dirname "$src")")"
     top=$(basename "$src" .cmm)
     if ! bin/yanc -o "$out" "$src" >"$TMP/yanc.log" 2>&1; then
@@ -57,5 +61,12 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
+# A register of the core without the step's enable would move N times a step
+# and break the timing constraint asmcomp writes: outside the step_* modules,
+# every clocked block starts with it
+if grep -n "posedge clk" $H/core.v $H/ula.v $H/instr_dec.v | grep -v "@ (posedge clk) if (ce)" ||
+   sed -n '1,/^module step_fast/p;/^module processor/,$p' $H/processor.v | grep -n "posedge clk" | grep -v "@ (posedge clk) if (ce)"; then
+    echo "lint: the clocked blocks above do not take the step's enable, ce (#CKSTEP)"; rc=1
+fi
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, at #CKSTEP 5, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc

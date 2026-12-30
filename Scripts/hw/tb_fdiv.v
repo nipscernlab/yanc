@@ -16,9 +16,9 @@ reg  [MAN+EXP:0] a, b;
 wire [MAN+EXP+2:0] o0, o1;          // levels 0/1: {s, e[EXP+1:0], m[MAN-1:0]}
 wire [MAN+EXP+5:0] o2;              // level 2:    {s, e[EXP+1:0], m[MAN+2:0]}
 
-ula_fdiv #(MAN,EXP,0,0) d0 (a, b, o0, clk);
-ula_fdiv #(MAN,EXP,1,0) d1 (a, b, o1, clk);
-ula_fdiv #(MAN,EXP,2,3) d2 (a, b, o2, clk);
+ula_fdiv #(MAN,EXP,0,0) d0 (a, b, o0, clk, 1'b1);
+ula_fdiv #(MAN,EXP,1,0) d1 (a, b, o1, clk, 1'b1);
+ula_fdiv #(MAN,EXP,2,3) d2 (a, b, o2, clk, 1'b1);
 
 integer n, errs, k;
 reg [MAN-1:0] m1, m2;

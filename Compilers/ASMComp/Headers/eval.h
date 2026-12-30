@@ -27,6 +27,7 @@ extern int  nugain;            // division constant
 extern int  fftsiz;            // FFT size (bits)
 extern int  fround;            // float rounding level (0 legacy, 1 truncation + saturation, 2 nearest even)
 extern int  pipe_opts;         // pipeline options (#PIPELN, #237, #240)
+extern int  ck_step;           // clocks a step (#CKSTEP, #270)
 
 // global functions -----------------------------------------------------------
 

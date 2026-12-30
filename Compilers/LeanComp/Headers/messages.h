@@ -103,6 +103,7 @@ extern int lang_en;
 
 #define MSG_LEAN_WORD_ITR      M("a interrupção (#ITRAD, #PRACA)", "the interrupt (#ITRAD, #PRACA)")
 #define MSG_LEAN_WORD_PIPELN   M("#PIPELN", "#PIPELN")
+#define MSG_LEAN_WORD_CKSTEP   M("#CKSTEP", "#CKSTEP")
 
 #define MSG_LEAN_DONE \
     M("Circuito dedicado %s\n" \

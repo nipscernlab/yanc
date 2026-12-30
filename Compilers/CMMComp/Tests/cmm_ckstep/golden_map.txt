@@ -1,0 +1,191 @@
+## messages
+Info: 108 assembly instructions generated
+Info: 2 variables written and never read removed (5 instructions)
+Info: 1 increments made one INC each
+Info: 7 variables share 5 data words (2 saved)
+Info: 2 slots after an MLT or a normalised float operation take the instruction before them, 8 NOP added (#PIPELN 7)
+Heads up: variable 'x' in function 'main' is never read, so it's out of the program and the waveform (#WAVE x, in the function, keeps it).
+Heads up: variable 't' in function 'main' is never read, so it's out of the program and the waveform (#WAVE t, in the function, keeps it).
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 3 NOP inserted before a JIZ/JNZ/LDI/ILI whose operand is not ready yet (#PIPELN 7)
+Info: 112 instructions and 27 variables were found
+Info: adding array handling
+Info: ULA resource -> integer adder
+Info: ULA resource -> < operator for int
+Info: adding data output handling
+Info: ULA resource -> & operator
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> >> operator
+Info: ULA resource -> > operator for float
+Info: adding data input handling
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 14% of the Assembly Instruction Set
+Info: using 16% of the ULA operations
+Processor cmm_ckstep
+  word          32 bits
+  float         23 mantissa and 8 exponent bits
+  multiplier    int; divider no
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      112 instructions, 27 data words
+Sweet: the processor is good to go.
+## variables
+main g 1
+main k 1
+main s 1
+main a 1
+main b 1
+main x 1
+main t 1
+main u 1
+main f 2
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 37: int s = 0;
+1 LOD 0
+2 SET main_s
+// 38: int a = 3;
+3 LOD 3
+4 SET main_a
+// 39: int b = 4;
+5 LOD 4
+6 SET main_b
+// 43: float f = 1.5;
+7 LOD 1.5
+8 SET main_f
+// 44: for (k = 0; k < 8; k++) s = s + v[k];
+9 LOD 0
+10 SET main_k
+11 LOD main_k
+12 LDI v
+13 ADD main_s
+14 SET main_s
+15 INC main_k
+16 LES 7
+17 JIZ __Lwh1
+// 45: out(0, s);
+18 LOD main_s
+19 OUT 0
+// 46: x = a - 3;
+20 LOD main_a
+21 ADD -3
+// 47: if (x) out(0, 1); else out(0, 2);
+22 NOP
+23 JIZ __Lif1else
+24 LOD 1
+25 OUT 0
+26 JMP __Lif1end
+27 LOD 2
+28 OUT 0
+// 48: if (a & b) out(0, 3); else out(0, 4);
+29 LOD main_b
+30 AND main_a
+31 NOP
+32 JIZ __Lif2else
+33 LOD 3
+34 OUT 0
+35 JMP __Lif2end
+36 LOD 4
+37 OUT 0
+// 49: if (a * b) out(0, 5); else out(0, 6);
+38 LOD main_a
+39 MLT main_b
+40 NOP
+41 NOP
+42 JIZ __Lif3else
+43 LOD 5
+44 OUT 0
+45 JMP __Lif3end
+46 LOD 6
+47 OUT 0
+// 50: out(0, v[a + 1]);
+48 LOD main_a
+49 ADD 1
+50 LDI v
+51 OUT 0
+// 51: out(0, v[b >> 1]);
+52 LOD 1
+53 SHR main_b
+54 NOP
+55 LDI v
+56 OUT 0
+// 52: out(0, v[a * 2]);
+57 LOD main_a
+58 MLT 2
+59 NOP
+60 NOP
+61 LDI v
+62 OUT 0
+// 53: u = a;
+63 LOD main_a
+// 54: t = a * b;
+64 MLT main_b
+// 53: u = a;
+65 SET main_u
+// 55: out(0, u + t);
+66 ADD main_u
+67 OUT 0
+// 56: t = (a + 1) * (b + 2);
+68 LOD main_a
+69 ADD 1
+70 P_LOD main_b
+71 ADD 2
+72 S_MLT
+73 NOP
+// 57: out(0, t);
+74 OUT 0
+// 58: if (f < 2.5) out(0, 7); else out(0, 8);
+75 LOD main_f
+76 F_GRE 2.5
+77 JIZ __Lif4else
+78 LOD 7
+79 OUT 0
+80 JMP __Lif4end
+81 LOD 8
+82 OUT 0
+// 59: u = a;
+83 LOD main_a
+// 60: t = a * b * 3;
+84 MLT main_b
+// 59: u = a;
+85 SET main_u
+// 60: t = a * b * 3;
+86 MLT 3
+87 NOP
+// 61: out(0, u + t);
+88 ADD main_u
+89 OUT 0
+// 62: out(0, b);
+90 LOD main_b
+91 OUT 0
+// 63: t = b * a;
+92 MLT main_a
+93 NOP
+// 64: out(0, t);
+94 OUT 0
+// 65: out(0, v);
+95 LOD 8
+96 P_LEA v
+97 BOT 0
+// 66: g = 2000000000;
+98 LOD 2000000000
+99 SET main_g
+// 67: out(0, mulh(g, g));
+100 MLH main_g
+101 NOP
+102 OUT 0
+// 68: in(0, v);
+103 LOD 8
+104 P_LEA v
+105 BIN 0
+// 69: out(0, v[7]);
+106 LOD_V v 7
+107 OUT 0
+// 70: out(0, v);
+108 LOD 8
+109 P_LEA v
+110 BOT 0
+// -3: END
+111 JMP fim

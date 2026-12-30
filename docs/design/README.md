@@ -40,6 +40,7 @@ code), what was measured and what was deduced, and most end with a section
 | [inc-in-place.md](inc-in-place.md) | `INC k`, k = k + 1 in one word on the ADD's adder, its write a cycle late: the rule after it, the cycles and the fits measured (2026-11-12) |
 | [pipeln-and-division.md](pipeln-and-division.md) | the slow dividers: the pipeline tried and dropped, the register cuts kept (5 and 4 stages since 2026-10-16, section 4.4) |
 | [pipeline.md](pipeline.md) | `#PIPELN`: a deeper pipeline where the program's time goes down, the cuts measured on F43's EMB_2 and why option 1 is a short test per producer (#237, 2026-12-17) |
+| [counted-step.md](counted-step.md) | `#CKSTEP`: the processor on a clock faster than its logic, one step every N clocks (#270, 2026-12-30) |
 | [lean-circuit.md](lean-circuit.md) | `leancomp`: a circuit with no processor that does on the ports what the program does, generated from the processor; the hand-made experiment measured, the decisions, what is open (#266, 2026-12-28) |
 | [iss.md](iss.md) | an instruction-set simulator written from the instruction table, and random programs run on it and on the RTL, compared cycle by cycle (#32, 2026-11-23) |
 | [normalisation-survey.md](normalisation-survey.md) | the known ways to normalise a float on an FPGA: eight built, two fitted, none faster; finished, `pnorm` kept |

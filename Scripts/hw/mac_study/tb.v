@@ -12,9 +12,9 @@ reg  [NB-1:0] a, b, acc;
 wire [NB-1:0] prod, sum, of1, of2;
 reg clk = 0;
 ula #(.NUBITS(NB), .NBMANT(NM), .NBEXPO(NE), .NUGAIN(128), .FROUND(FR), .F_MLT(1)) mul
-    (.op(6'd5), .in1(b), .in2(a), .out(prod), .out_fast(of1), .clk(clk));
+    (.op(6'd5), .in1(b), .in2(a), .out(prod), .out_fast(of1), .clk(clk), .ce(1'b1));
 ula #(.NUBITS(NB), .NBMANT(NM), .NBEXPO(NE), .NUGAIN(128), .FROUND(FR), .F_ADD(1)) add
-    (.op(6'd3), .in1(acc), .in2(prod), .out(sum), .out_fast(of2), .clk(clk));
+    (.op(6'd3), .in1(acc), .in2(prod), .out(sum), .out_fast(of2), .clk(clk), .ce(1'b1));
 integer fi, fo, nv, v, n, k, r;
 reg [8*16-1:0] name;
 initial begin

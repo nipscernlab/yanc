@@ -102,7 +102,7 @@ void  yyerror(char const *s);
 // tokens with no assignment --------------------------------------------------
 
 %token PRNAME NUBITS NBMANT NBEXPO NDSTAC SDEPTH                       // directives
-%token NUIOIN NUIOOU NUGAIN FFTSIZ FROUND ITRADD TOAQUI WAVE PIPELN    // directives
+%token NUIOIN NUIOOU NUGAIN FFTSIZ FROUND ITRADD TOAQUI WAVE PIPELN CKSTEP    // directives
 %token INN FIN OUT FOUT                                                // stdlib (I/O)
 %token TOMA CADE FCADE TOMAS CADES FCADES                                    // the links to partner processors (_S: the _sync forms)
 %token NRM PST ABS SGN MULH COPY                                           // stdlib (special functions)
@@ -195,6 +195,7 @@ direct : PRNAME   ID   {fatal(MSG_ERR_PRNAME_GONE, pctx.line_num+1);} // the nam
        | FFTSIZ unum   {directive_exec("#FFTSIZ",$2,DIR_FFTSIZ);} // FFT size (2^FFTSIZ)
        | FROUND unum   {directive_exec("#FROUND",$2,DIR_FROUND);} // float rounding level: 0 legacy, 1 exact truncation + saturation, 2 nearest even
        | PIPELN unum   {directive_exec("#PIPELN",$2,DIR_PIPELN);} // pipeline options, added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser (#237, #240)
+       | CKSTEP unum   {directive_exec("#CKSTEP",$2,DIR_CKSTEP);} // clocks a step: 1, or 3 to 16 (#270)
        | WAVE wave_list                             // globals kept for the waveform even if never read
 
 // Behavioral directives ------------------------------------------------------

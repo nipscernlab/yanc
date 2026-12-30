@@ -83,7 +83,7 @@ static void *xgrow(void *p, size_t n)
 // ----------------------------------------------------------------------------
 
 static int NU = 32, NBOPER = 9, MDATAS = 64, MINSTS = 64, SDEPTH = 8, DDEPTH = 8;
-static int FFTSIZ = 3, ITRADD = 0, PIPELN = 0, NLINK = 0, NBMANT = 23, NBEXPO = 8, FROUND = 0;
+static int FFTSIZ = 3, ITRADD = 0, PIPELN = 0, CKSTEP = 1, NLINK = 0, NBMANT = 23, NBEXPO = 8, FROUND = 0;
 static i64 NUGAIN = 128;
 static u64 TOMS = 0, CADS = 0, LSYNC = 0;      // the links (bit k: link k), from the top
 #define BIT(m, k) ((int)(((m) >> (k)) & 1))
@@ -2186,7 +2186,7 @@ static void emit(void)
         P("wire [5:0] fpu_op;\nwire [%d:0] fpu_a;\nwire [%d:0] fpu_b;\nwire [%d:0] fpu_y;\n", NU - 1, NU - 1, NU - 1);
         P("%s_lean_ula #(.NUBITS(%d), .NBMANT(%d), .NBEXPO(%d), .NUGAIN(1), .FROUND(%d)", prname, NU, NBMANT, NBEXPO, FROUND);
         for (i = 0; i < NOPCODES + 8; i++) if (ula_has[i]) P(", .%s(1)", ula_param(i));
-        P(")\n    fpu (.op(fpu_op), .in1(fpu_a), .in2(fpu_b), .out(fpu_y), .out_fast(), .fj_ok(), .fj_nz(), .fi_ok(), .fi_idx(), .clk(clk), .inc(1'b0));\n\n");
+        P(")\n    fpu (.op(fpu_op), .in1(fpu_a), .in2(fpu_b), .out(fpu_y), .out_fast(), .fj_ok(), .fj_nz(), .fi_ok(), .fi_idx(), .clk(clk), .ce(1'b1), .inc(1'b0));\n\n");
     }
 
     // the operations -------------------------------------------------------
@@ -2710,6 +2710,7 @@ int main(int argc, char **argv)
     if (vparam(t, "DDEPTH", &v)) DDEPTH = (int)v;
     if (vparam(t, "FFTSIZ", &v)) FFTSIZ = (int)v;
     if (vparam(t, "PIPELN", &v)) PIPELN = (int)v;
+    if (vparam(t, "CKSTEP", &v)) CKSTEP = (int)v;
     if (vparam(t, "ITRADD", &v)) ITRADD = (int)v;
     if (vparam(t, "NLINK",  &v)) NLINK = (int)v;
     TOMS = vbits(t, "TOMS"); CADS = vbits(t, "CADS"); LSYNC = vbits(t, "LSYNC");
@@ -2747,6 +2748,7 @@ int main(int argc, char **argv)
     snprintf(path, sizeof path, "%s/%s.v", prdir, prname);
     if (ITRADD > 0) fatal(MSG_LEAN_ERR_FEATURE, MSG_LEAN_WORD_ITR, path);
     if (PIPELN != 0) fatal(MSG_LEAN_ERR_FEATURE, MSG_LEAN_WORD_PIPELN, path);
+    if (CKSTEP != 1) fatal(MSG_LEAN_ERR_FEATURE, MSG_LEAN_WORD_CKSTEP, path);
 
     snprintf(path, sizeof path, "%s/%s_inst.mif", prdir, prname); imem = read_mif(path, &ni);
     snprintf(path, sizeof path, "%s/%s_data.mif", prdir, prname); dmem = read_mif(path, &nd);

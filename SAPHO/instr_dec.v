@@ -156,7 +156,7 @@ module instr_dec
     parameter TMB      = 0,
     parameter CDB      = 0
 )(
-    input                   clk, rst,
+    input                   clk, ce, rst,
     input      [NBOPCO-1:0] opcode,
 
     output                  push, pop,
@@ -348,6 +348,6 @@ end endgenerate
 
 // the ALU operation is registered; a synchronous reset to 0 = pass-acc is a
 // harmless NOP for the ALU while the rest of the pipeline is being reset
-always @ (posedge clk) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8];
+always @ (posedge clk) if (ce) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8];
 
 endmodule

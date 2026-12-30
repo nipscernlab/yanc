@@ -15,6 +15,7 @@
 #include "../Headers/symbols.h"
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
+#include "../../common/ck_step.h"
 
 // ----------------------------------------------------------------------------
 // global variable definitions ------------------------------------------------
@@ -72,6 +73,7 @@ void directive_exec(const char *dir, int id, dir_code t)
         case DIR_FROUND: if (ival < 0 || ival > 2) fatal(MSG_ERR_FROUND_RANGE, pctx.line_num+1); cfg.fround = ival; break; // #FROUND level
         case DIR_NUGAIN: if (ival <= 0 || (ival & (ival - 1)) != 0) fatal(MSG_ERR_NUGAIN_POW2, pctx.line_num+1, ival); break;
         case DIR_PIPELN: if (ival < 0 || ival > 7) fatal(MSG_ERR_PIPELN_RANGE, pctx.line_num+1, ival); break;   // #237, #240
+        case DIR_CKSTEP: if (!ck_step_ok(ival)) fatal(MSG_ERR_CKSTEP_RANGE, pctx.line_num+1, ival); break;   // #270
         default: fatal(MSG_ERR_INTERNAL, "directive_exec", pctx.line_num+1);
     }
 

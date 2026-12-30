@@ -131,6 +131,7 @@ design/local-arrays
 design/inc-in-place
 design/pipeln-and-division
 design/pipeline
+design/counted-step
 design/lean-circuit
 design/iss
 design/normalisation-survey

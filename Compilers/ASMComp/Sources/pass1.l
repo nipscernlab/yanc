@@ -37,6 +37,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
 "#LKSYNC"  p1_direct(36); // #LKSYNC k: idem (link k on the processor clock)
 "#FROUND"  p1_direct(25); // float rounding level (asmcomp needs it before encoding constants)
 "#PIPELN"  p1_direct(36); // pipeline options: the second pass reads them (#237)
+"#CKSTEP"  p1_direct(36); // clocks a step: the second pass reads it (#270)
 
 "#array"   p1_direct(11); // regular array
 "#arrays"  p1_direct(14); // array with initialization file

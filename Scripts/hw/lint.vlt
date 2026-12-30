@@ -46,6 +46,7 @@ lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fj_nz'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_ok'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'fi_idx'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'clk'*"
+lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'ce'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.v" -match "*'ula_fast'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlt'*"
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Signal is not used: 'mlh'*"
@@ -92,3 +93,7 @@ lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Bits of signal are not used:
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*'zer'*"
 // F_ROT's final exponent is computed at EXP+2 bits and always fits EXP (#159)
 lint_off -rule UNUSEDSIGNAL -file "*ula.v" -match "*Bits of signal are not used: 'e_fin'*"
+// the counted step (#CKSTEP, #270): a link with no stream to catch leaves its
+// bits of the valid and last-word pins unread
+lint_off -rule UNUSEDSIGNAL -file "*processor.v" -match "*Bits of signal are not used: 'vld'*"
+lint_off -rule UNUSEDSIGNAL -file "*processor.v" -match "*Bits of signal are not used: 'fim'*"

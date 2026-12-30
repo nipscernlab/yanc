@@ -413,9 +413,21 @@ def app_log(prog):
     return got
 
 
+def out_lag(prog):
+    """clocks from an OUT on the instruction track to its word on the port's
+    signal: one, or a whole step more with #CKSTEP n (the register step_out of
+    SAPHO/processor.v, #270)"""
+    for ln in lines(os.path.join(prog.d, prog.name + ".asm")):
+        p = ln.split()
+        if len(p) > 1 and p[0] == "#CKSTEP" and int(p[1]) > 1:
+            return int(p[1]) + 1
+    return 1
+
+
 def check_vcd(prog, path):
     """Part 3: the tracks, the writes and the outputs of a simulation."""
     w = app_log(prog)
+    lag = out_lag(prog)
     n, nm, ne = w["nubits"], w["nbmant"], w["nbexpo"]
 
     def signed(v, bits):
@@ -551,7 +563,7 @@ def check_vcd(prog, path):
                 port, sig, trunc = outs[a]
                 if port in outsig and sig in val:
                     x = val[sig] if mirror[sig][1] else signed(val[sig], n)
-                    pending.append((t + period, port, sig, x, trunc, a))
+                    pending.append((t + lag * period, port, sig, x, trunc, a))
             # at the end of the file (now is infinite) an output due after the
             # last time recorded is not on the waveform: the simulation
             # stopped before the port put it out

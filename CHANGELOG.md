@@ -9,6 +9,11 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`#CKSTEP n`: the processor on a clock faster than its logic (#270).** An
+  instruction takes `n` clocks (3 to 16), and the pins, the ports, the links
+  and the bursts do on the fast clock what they do without it. The multicycle
+  constraint is written inside `<name>.v`, where Quartus reads it. Without the
+  directive the circuit is the one before. `#pragma yanc ckstep n` in C++.
 - **`sapho_all` builds the whole SAPHO.** The test program that instantiates
   every block now has the four bursts (`BOT`, `BIN`, `TMB`, `CDB`), `TOM`,
   `CAD` and `P_INC`: 114 of the 116 opcode blocks, the other two (`SF_SCL`,

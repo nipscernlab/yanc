@@ -23,6 +23,7 @@
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
 #include "../../common/exe_dir.h"
+#include "../../common/ck_step.h"
 #include "../../common/asm_share.h"
 #include "../../common/xstr.h"
 
@@ -56,6 +57,7 @@ int  nugain    = 128;   // division constant (norm(); a power of two, checked in
 int  fftsiz    =  3;    // FFT size (bits)
 int  fround    =  0;    // float rounding level (0 legacy, 1 truncation + saturation, 2 nearest even)
 int  pipe_opts =  0;    // pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser
+int  ck_step   =  1;    // clocks a step (#CKSTEP, #270): 1, or 3 to 16
 
 // ----------------------------------------------------------------------------
 // local variables ------------------------------------------------------------
@@ -627,6 +629,7 @@ void eval_opernd(char *va, int is_const)
         case 24: instr_lea     (va);                    state =  0; break; // load-effective-address pseudo (LEA -> LOD <const>, P_LEA -> P_LOD <const>)
         case 25: fround =  atoi(va);                    state =  0; break; // float rounding level
         case 42: pipe_opts = atoi(va);                  state =  0; break; // pipeline options (#237, #240)
+        case 43: ck_step   = atoi(va);                  state =  0; break; // clocks a step (#270)
         case 26: keep_name(&sh_var, va);                state = 27; break; // #SHARE: the name
         case 27: var_share(sh_var, va);                 state =  0; break; // #SHARE: the home it uses
         case 28: instr_ind     (va,is_const);           state =  0; break; // indirect load/store: array name or raw base
@@ -738,6 +741,7 @@ void eval_finish()
     if (opc_float()) eval_fp_check();
     if (fround < 0 || fround > 2)  fatal(MSG_ERR_FROUND_RANGE  );
     if (pipe_opts < 0 || pipe_opts > 7) fatal(MSG_ERR_PIPELN_RANGE, pipe_opts);
+    if (!ck_step_ok(ck_step)) fatal(MSG_ERR_CKSTEP_RANGE, ck_step);
 
     // the narrowest mantissas the float multiplier and divider are built for
     // (#191): ula_fmlt at #FROUND 2 selects mult[NBMANT-4:0] for its sticky

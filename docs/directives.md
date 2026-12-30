@@ -24,7 +24,8 @@ writes only what it changes. A C++ program says the same with
 | `#FROUND n` | 0 (C++: 2) | how float operations round: 0, 1 or 2 (see [Floating point](floating-point.md)) | always 2 |
 | `#NUGAIN n` | 128 | the divisor of `norm(x)`; a power of two | (no effect) |
 | `#FFTSIZ n` | 3 | how many low bits of the index `v[k)` reverses: 1 to 30, and no more than the data memory's address bits (an FFT array of 2^n words has to fit) | (C± only) |
-| `#PIPELN n` | 0 | the pipeline options, added up: 1, 2, 4 (below) | `pipe` |
+| `#PIPELN n` | 0 | the pipeline options, added up: 1, 2, 4 (below) | `pipeln` |
+| `#CKSTEP n` | 1 | the clocks a step takes: 1, or 3 to 16 (below) | `ckstep` |
 | `#NDSTAC n` | worked out | the data stack depth | `ndstac` |
 | `#SDEPTH n` | worked out | the call stack depth | `sdepth` |
 
@@ -94,6 +95,28 @@ writes only what it changes. A C++ program says the same with
   proves it. The waveform shows the inserted `NOP`s on the source line of
   the instruction they wait for, and an instruction moved into a slot on
   its own line.
+- **`#CKSTEP` puts the processor on a clock too fast for it** (GitHub issue
+  #270). With `#CKSTEP n` an instruction takes `n` clocks, so the logic inside
+  has `n` clocks to settle, and the program, its results and its order stay
+  the same. On a 480 MHz clock `#CKSTEP 5` runs 96 million instructions a
+  second. It is for a design whose clock is fixed by something else; when the
+  processor can have a clock of its own, that is simpler.
+  - **The pins do on the fast clock what they do without it**: `req_in`,
+    `out_en`, `toma_vld` and `cheguei` last one clock, `in` is read on the
+    edge that ends the clock its `req_in` is up, and one clock of `rst` or of
+    `itr` is enough. The other side sees the same protocol, with at least `n`
+    clocks from one word to the next.
+  - **A stream into `cade_sync(k, a)` brings a word every `n` clocks at
+    most**, since the processor takes one a step. A partner that offers each
+    word by `taqui` and waits for `cade` needs no care. In simulation a word
+    that comes too soon is lost with a warning.
+  - **The timing constraint goes inside `<name>.v`**, as an attribute Quartus
+    reads; there is no file to add. A tool that does not read it checks every
+    path against one clock, and says that the processor does not close.
+    `#PIPELN` works together with it.
+  - `yanc -c` counts clocks: a simulation needs `n` times as many. In the
+    waveform each instruction lasts `n` clocks, and the word of an `out` is on
+    the port one step after the instruction.
 - **The processor's name** is the source file's: there is no directive for
   it (`#PRNAME` is an error since v7.1).
 

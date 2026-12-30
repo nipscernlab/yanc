@@ -181,8 +181,8 @@ Three things to know:
   reach (C++ objects, references, the stack of a recursive function) is
   another.
 - **Not every program has one yet.** `leancomp` stops with a message on a
-  program with the interrupt (`#PRACA`) or with `#PIPELN`. The processor,
-  already written, is not affected.
+  program with the interrupt (`#PRACA`), with `#PIPELN` or with `#CKSTEP`.
+  The processor, already written, is not affected.
 
 `<name>_lean_tb.v` reads `input_N.txt` and `cade_k.txt` and writes
 `output_N.txt` and `toma_k.txt` in the folder it runs in, as the

@@ -62,6 +62,10 @@ void parse_lang_flag(int *argc, char **argv);
     M("Erro na linha %d: #PIPELN %d está fora da faixa: o #PIPELN soma as opções 1, 2 e 4, de 0 a 7.\n", \
       "Error on line %d: #PIPELN %d is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.\n")
 
+#define MSG_ERR_CKSTEP_RANGE \
+    M("Erro na linha %d: #CKSTEP %d está fora da faixa: um passo leva 1 clock, ou de 3 a 16.\n", \
+      "Error on line %d: #CKSTEP %d is out of range: a step takes 1 clock, or 3 to 16.\n")
+
 #define MSG_ERR_FROUND_RANGE \
     M("Erro na linha %d: #FROUND só aceita 0 (legado), 1 (truncamento + saturação) ou 2 (arredondamento ao par).\n", \
       "Error on line %d: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).\n")

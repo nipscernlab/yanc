@@ -78,7 +78,7 @@ wire signed [NUBITS-1:0] dq, dr;
 // cycle, the results come out four cycles later -- as QUO / REM read them
 localparam DLAT = 4;                                       // ula_idiv's STG - 1
 reg clk = 0; always #5 clk = ~clk;
-ula_idiv #(NUBITS) dut_idiv (d1, d2, dq, dr, clk);
+ula_idiv #(NUBITS) dut_idiv (d1, d2, dq, dr, clk, 1'b1);
 reg signed [NUBITS-1:0] hq [0:DLAT-1], hr [0:DLAT-1], h1 [0:DLAT-1], h2 [0:DLAT-1];   // expected, oldest first
 integer kd;
 

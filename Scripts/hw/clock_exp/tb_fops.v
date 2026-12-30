@@ -17,7 +17,7 @@ reg               clk = 0;
 reg               isint = 0;                    // an integer sample (I2F only)
 ula #(.NUBITS(NUBITS), .NBMANT(MAN), .NBEXPO(EXP), .FROUND(FROUND),
       .F_ADD(1), .F_SU1(1), .F_SU2(1), .F_MLT(1), .F_DIV(1), .I2F(1), .I2F_M(1), .F_ROT(1))
-    dut (.op(op), .in1(a), .in2(b), .out(out), .jz_nz(jz_nz), .out_fast(out_fast), .clk(clk));
+    dut (.op(op), .in1(a), .in2(b), .out(out), .jz_nz(jz_nz), .out_fast(out_fast), .clk(clk), .ce(1'b1));
 
 integer seed, k, i, t, de;
 reg [5:0] ops [0:7];
