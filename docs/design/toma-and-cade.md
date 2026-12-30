@@ -180,8 +180,9 @@ link (deduced from the structure; to be measured, section 6).
   `link_cpp_ping` `out(0, cade())`; `fcade()` was checked by hand with real
   floats across the compilers (C+- hands n*1.5, C++ takes `0.5f + fcade()`,
   16 of 16 right). `TOM`
-  and `CAD` are in `sapho_all`'s `blocks_except.txt` (alone they would
-  wait forever). The same pass also runs both scenarios across the
+  and `CAD` were in `sapho_all`'s `blocks_except.txt` (alone they would
+  wait forever) until 2026-12-30, when `sapho_all` got two links of its own,
+  to the testbench's partner. The same pass also runs both scenarios across the
   compilers: the C+- `link_envia` hands to the C++ `link_cpp_recebe`, the
   C++ `link_cpp_ping` talks to the C+- `link_pong` (sources in
   `Tests/LINK/cpp/`, built inside the pass with the CPP phase's commands).
@@ -395,6 +396,14 @@ Fmax and the board check of a linked design measure two full SAPHOs.
   needs several links per processor (TODO item 23, v7.1).
 - What `sapho_all_a`/`_b` add to `sapho_all`: `TOM` on A, `CAD` on B (and
   `LINKAS` when the clocks differ); 936 and 941 instructions against 933.
+- Since 2026-12-30 `sapho_all` has the four bursts and two links of its own
+  (link 0 `_sync`, link 1 synchronized), which it runs once before its loop.
+  The link of the pair is link 2, and each processor has a partner on its
+  links 0 and 1, `Scripts/hw/link_partner.v`, in the testbench, in
+  `linkall_top.v` and on a board: without it `sapho_all` waits for ever. The
+  model's values had already moved since 2026-10-11: A's lines are
+  model(7) = 2, B's model(2) = 0, and the fed-back cycle is 2, 15, 5, 0.
+  1038 and 1042 instructions against 1035.
 
 ### 8.7 For the documentation (issue #40)
 

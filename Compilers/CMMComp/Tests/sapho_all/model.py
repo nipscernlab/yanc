@@ -15,7 +15,10 @@ Written from the operator definitions in SAPHO/ula.v, NOT by running YANC:
     calls them only to instantiate F_ROT / F_SCL / XPO, with arguments whose
     result the library macros produce exactly.
   - ia[y) is the FFT bit-reversed index: FFTSIZ bits of y, reversed.
-Usage: python3 model.py <input value> [--terms]
+  - the bursts and the links add nothing to s (checked in the program).
+Usage: python3 model.py <input value> [--terms | --port1 | --toma0 | --toma1]
+  --port1: the eight words out(1, ia) sends each turn; --toma0, --toma1: the
+  words the program hands over on its two links, once.
 """
 import sys
 from fractions import Fraction as Fr
@@ -151,6 +154,11 @@ def run(inp):
     return u & 15, terms
 
 if __name__ == '__main__':
+    if '--port1' in sys.argv:                # x (0 to 4 taken as 8 to 12), the input six times, -x
+        inp = int(sys.argv[1]); x = wrap(inp + 8) if inp < 5 else inp
+        print('\n'.join(map(str, [x] + [inp] * 6 + [wrap(-x)]))); sys.exit()
+    if '--toma0' in sys.argv: print('\n'.join(str(3 * k + 1) for k in range(8))); sys.exit()
+    if '--toma1' in sys.argv: print('\n'.join(map(str, list(range(1, 9)) + [77]))); sys.exit()
     s, terms = run(int(sys.argv[1]))
     if '--terms' in sys.argv:
         for t in terms: print(t)

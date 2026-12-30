@@ -134,9 +134,9 @@ procBlind  454
 procBlindOpt 454
 ProcDTW    217
 ResetCheck 20
-sapho_all  928
-sapho_all_a 931
-sapho_all_b 935
+sapho_all  1035
+sapho_all_a 1038
+sapho_all_b 1042
 sapho_min  4
 Seno       58
 Sqrt       76

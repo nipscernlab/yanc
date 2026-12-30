@@ -87,9 +87,11 @@
        the run never gets there;
      - the partner of CAD link k offers the next integer of cade_k.txt as
        soon as the last word was taken; when the file ends, a CAD k that
-       waits stops the run (the testbench would wait for ever);
+       waits stops the run (the testbench would wait for ever), and so
+       does a CDB (#262), which takes a word per handshake;
      - the partner of TOM link k takes each word as soon as it sees it, and
-       writes it to toma_k.txt in signed decimal.
+       writes it to toma_k.txt in signed decimal, and each word of a TMB's
+       stream on a #LKSYNC link. TMB and CDB run only this way.
    Not modelled: the peripherals of SAPHO/ (the text screens, the keyboard,
    the FIFOs) and the interrupt pin, which the testbench holds low. */
 
@@ -472,7 +474,7 @@ enum {
     PF_ABS_M, F_PST, F_PST_M, PF_PST_M, F_ROT, XPO, XPO_M, I2F, I2F_M, P_I2F_M, F2I, F2I_M,
     P_F2I_M, AND, S_AND, ORR, S_ORR, XOR, S_XOR, LAN, S_LAN, LOR, S_LOR, LES, S_LES, GRE, S_GRE,
     EQU, S_EQU, F_LES, SF_LES, F_GRE, SF_GRE, SHL, S_SHL, SHR, S_SHR, SRS, S_SRS, INC, P_INC,
-    QUO, REM, F_QUO, MLH, S_MLH, BOT, BIN, NOPCODES
+    QUO, REM, F_QUO, MLH, S_MLH, BOT, BIN, TMB, CDB, NOPCODES
 };
 
 /* an instruction that reads or writes the float format */
@@ -892,6 +894,7 @@ int main(int argc, char **argv)
         static int b_snd = 0;                           /* the burst in (#260): a word asked for this cycle */
         static u32 b_ptr;
         static i64 b_cnt;
+        static struct { int first, wt, rdy, hs, stop, snd, last, out, olast, vld, fim; u32 rd, w; } lb;   /* the link bursts (#262), core.v's registers */
         static u32 mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
@@ -975,6 +978,23 @@ int main(int argc, char **argv)
                 else { fetch = pc_reg - 1; jump = 1; }
             }
             break;
+        case TMB: case CDB:
+            /* the link bursts (#262, core.v): the first cycle takes the pointer
+               and N; the rest is with the links, below. Only with -d: the
+               seeded partner and tb_iss.v do not know the stream */
+            if (!dmode) die("TMB and CDB run only with -d", cyc);
+            k = (int)x;
+            if (!BIT(op == TMB ? TOMS : CADS, k)) die("TMB or CDB on a link the top does not have", cyc);
+            lb.first = !b_run;
+            if (!b_run) {
+                if (dsp <= 0) die("a link burst with the data stack empty", cyc);
+                memset(&lb, 0, sizeof lb);
+                lb.first = 1; b_run = 1; b_ptr = acc; b_cnt = sx(dstk[dsp - 1]);
+                lb.stop = b_cnt < 1;
+                b_cnt &= ((i64)1 << (MDATAW + 1 < NU ? MDATAW + 1 : NU)) - 1;   /* as BOT's */
+                fetch = pc_reg - 1; jump = 1;
+            }
+            break;
         case JMP: fetch = x; jump = 1; break;
         case JIZ: if (acc == 0) { fetch = x; jump = 1; } break;
         case JNZ: if (acc != 0) { fetch = x; jump = 1; } break;
@@ -1049,6 +1069,49 @@ int main(int argc, char **argv)
                 if (!(lk[k].W && cin == lk[k].T)) { fetch = pc_reg - 1; jump = 1; }   /* wait: fetch myself */
                 if (!lk[k].W) { nT[k] = !lk[k].T; nW[k] = 1; lk[k].off = acc0; }
                 else if (cin == lk[k].T) nW[k] = 0;
+            }
+            if (op == TMB && (int)x == k && !lb.first) {
+                int ack = cin == lk[k].T, flip = !lb.hs && !lb.wt && lb.rdy && !lb.stop;
+                int go = lb.stop || (lb.wt && ack && b_cnt == 1) || (lb.hs && lb.vld && lb.fim);
+                int str = lb.out && lb.hs, snd = lb.snd;
+                if (lb.vld) f_line(f_tom[k], lb.w);      /* a word of the stream */
+                lb.vld = str;
+                if (str) { lb.fim = lb.olast; lb.w = lb.rd; }
+                lb.out = snd; lb.olast = snd && lb.last;
+                if (snd) lb.rd = rd(b_ptr);
+                if (!lb.hs) {                            /* a word offered and taken, as TOM's */
+                    if (lb.wt) {
+                        if (ack) {
+                            lb.wt = 0; lb.rdy = 0;
+                            if (BIT(LSYNC, k) && b_cnt != 1) { lb.hs = 1; lb.snd = 1; lb.last = b_cnt == 2; }
+                            b_cnt--; b_ptr++;
+                        }
+                    } else if (flip) { lb.wt = 1; nT[k] = !lk[k].T; lk[k].off = rd(b_ptr); }
+                    else lb.rdy = 1;
+                } else if (snd) { lb.snd = !lb.last; lb.last = b_cnt <= 2; b_ptr++; b_cnt--; }
+                if (go) { b_run = 0; (void)dpop(); }
+                else { fetch = pc_reg - 1; jump = 1; }
+            }
+            if (op == CDB && (int)x == k && !lb.first) {
+                /* this partner, as the testbench's, never streams: a word each
+                   time its T differs from my C, written a cycle later as BIN's */
+                int go = lb.stop, take = !lb.stop && tin != lk[k].C;
+                if (take) {
+                    acc = lk[k].pD; nC[k] = !lk[k].C;
+                    inc_c = cyc + 1; inc_a = b_ptr++; inc_v = acc;
+                    if (b_cnt == 1) lb.stop = 1;
+                    b_cnt--;
+                }
+                if (go) { b_run = 0; (void)dpop(); }
+                else {
+                    fetch = pc_reg - 1; jump = 1;
+                    if (!take && cad_end[k] && lk[k].pT == lk[k].C) {
+                        fprintf(stderr, "sapho_iss: CDB %d waits for ever: %s/cade_%d.txt has no more words (cycle %ld)\n", k, din, k, cyc);
+                        stuck = 1;
+                        cyc++;
+                        goto done;
+                    }
+                }
             }
             if (op == CAD && (int)x == k) {
                 acc = lk[k].pD;              /* every CAD cycle loads the word on the link */

@@ -2,7 +2,7 @@
 #NDSTAC 8
 #SDEPTH 8
 #NUIOIN 1
-#NUIOOU 1
+#NUIOOU 2
 #NBMANT 23
 #NBEXPO 8
 #NUGAIN 128
@@ -15,7 +15,8 @@
 // the instruction stack (CAL/RET, SET_P), bit-reversed FFT addressing
 // (ILI/ISI), the #PRACA interrupt entry and the #TOAQUI pin, with both stacks
 // 8 deep and used to 7: seven nested calls (n1 -> ... -> n7) and seven words
-// waiting on the data stack (a right-nested chain of subtractions). The
+// waiting on the data stack (a right-nested chain of subtractions), the four
+// bursts (BOT, BIN, TMB, CDB) and two links to partners, one of each kind. The
 // depths are declared, 8 each (asmcomp would work out 7, the peak: a
 // #PRACA pulse empties both stacks, #188). It reads one
 // constant from port 0 (the input file repeats it for each read) and folds
@@ -23,8 +24,10 @@
 // nibbles), for a board that shows the result on four LEDs, and sent to the
 // output once per turn of its while (1): every line must be the same value.
 //  - regress.sh checks the generated .v with Scripts/check_blocks.py: every
-//    opcode parameter set except the four in ../blocks_except.txt, which have
-//    no C+- form.
+//    opcode parameter set except the two in blocks_except.txt, which have no
+//    C+- form.
+//  - The links need a partner, or the program waits before its loop: on a
+//    board, Scripts/hw/link_partner.v on each.
 //  - The expected value is NOT blessed from a run: ../model.py computes it
 //    from the operator definitions in SAPHO/ula.v, and regress checks that the
 //    sim golden equals the model's value for the input file's constant.
@@ -36,6 +39,7 @@
 int   ia[8];
 float fa[8];
 int   s;
+int   lerr;                          // not 0: a word of the links came wrong
 
 int twice(int v)
 {
@@ -61,6 +65,23 @@ void main()
 {
     int x; int y; int z; int w; int t;
     float fx; float fy; float fz; float fw;
+
+    // ---- the links, once: the testbench's partner (hdl.c; in LINKALL,
+    // Scripts/hw/link_partner.v) takes every word and offers cade_k.txt's. Link 0
+    // is _sync (the burst out streams a word a clock), link 1 synchronized
+    // (a word per handshake). z is 0 when every word came right; it goes
+    // into s each turn.
+    z = 0;
+    for (t = 0; t < 8; t++) ia[t] = 3 * t + 1;
+    toma_sync(0, ia);                   // TMB: 1 4 7 ... 22
+    cade_sync(0, ia);                   // CDB: 1 2 ... 8
+    for (t = 0; t < 8; t++) if (ia[t] != t + 1) z = 32768;
+    toma(1, ia);                        // TMB: 1 2 ... 8
+    cade(1, ia);                        // CDB: 11 12 ... 18
+    for (t = 0; t < 8; t++) if (ia[t] != t + 11) z = 32768;
+    toma(1, 77);                        // TOM
+    if (cade(1) != 99) z = 32768;       // CAD
+    lerr = z;
 
 #PRACA
     while (1)
@@ -223,6 +244,18 @@ void main()
         // wave_map.py --selftest moves the JNZ there and must notice.
         t = 0;
         do { t = t + 1; } while (t < 3);  if (t != 3) s = s + 8192;
+
+        // ---- the port bursts: a whole array in from port 0 (BIN) and out to
+        // port 1 (BOT). In: checked, not summed, against the port read a word
+        // at a time (it gives the same value all through a turn). Out: x, the
+        // input six times, -x (model.py --port1)
+        in(0, ia);
+        for (y = 0; y < 8; y++) if (ia[y] != in(0)) s = s + 16384;
+        // eight times the input squared, in a Dirac loop (P_INC)
+        t = ⟨ia|ia⟩; y = in(0); if (t != 8 * y * y) s = s + 65536;
+        ia[0] = x; ia[7] = z;
+        out(1, ia);
+        s = s + lerr;                   // the links, above: 0
 
         // fold the 32 bits of s into 4 (four LEDs): XOR of its eight nibbles,
         // so a wrong bit anywhere in s changes what the LEDs show

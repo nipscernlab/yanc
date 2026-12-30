@@ -929,7 +929,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -s linkall_tb -o "$proj_tmp/$proj.vvp" \
                 "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
                 "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
-                "$proj_top/linkall_tb.v" >/dev/null 2>&1; then
+                "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v" >/dev/null 2>&1; then
             echo "FAIL ($proj): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
         fi
@@ -1972,7 +1972,7 @@ else
     printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
     fail=$((fail + 1)); failed_names+=("lean")
 fi
-# the link bursts, which the simulator does not have: the LINKB project with
+# the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then
     if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
@@ -1982,8 +1982,9 @@ if [ "$NO_SIM" -eq 0 ]; then
         printf '%s\n' "$l_out" | tail -6
         fail=$((fail + 1)); failed_names+=("lean_linkb")
     fi
-    # the processor in one file (yanc --single): the same programs, the same outputs
-    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1); then
+    # the processor in one file (yanc --single): the same programs and sapho_all,
+    # which the circuit refuses (#PRACA), the same outputs
+    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); then
         echo "PASS (single): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^lean_all: //')"
         pass=$((pass + 1))
     else
@@ -2008,7 +2009,8 @@ fi
 # really sets every opcode parameter (bar the listed exceptions) plus FFT,
 # #PRACA and #TOAQUI, and (2) the sim golden is the value Tests/sapho_all/
 # model.py computes from the ULA's operator definitions, so it cannot be
-# re-blessed from a wrong run.
+# re-blessed from a wrong run; the block it sends to port 1 each turn and the
+# words it hands over on its two links are checked against the model too.
 if [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
     echo ""
     echo "==> SAPHO blocks (sapho_all)"
@@ -2038,6 +2040,24 @@ if [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
     else
         echo "FAIL (sapho_all-model): $sa_other of $sa_lines golden lines differ from model.py($sa_in) = $sa_want"
         fail=$((fail + 1)); failed_names+=("sapho_all-model")
+    fi
+    # the bursts: port 1 (BOT) is the model's block of eight, over and over
+    # (the run may stop inside one); the links' words (TMB, TOM) are in the
+    # simulation's toma_k.txt, which the ISS writes the same
+    python3 "$sa/model.py" "$sa_in" --port1 | tr -d '\r' > "$TMP_DIR/sa_port1.txt"
+    sa_bad=$(tr -d '\r' < "$sa/golden_sim/output_1.txt" | awk 'NR==FNR {w[NR-1]=$0; n=NR; next} $0 != w[(FNR-1)%n] {b++} END {print b+0; if (!FNR) print "no words"}' "$TMP_DIR/sa_port1.txt" -)
+    if [ "$NO_SIM" -eq 0 ]; then
+        for k in 0 1; do
+            python3 "$sa/model.py" "$sa_in" --toma$k | tr -d '\r' > "$TMP_DIR/sa_toma$k.txt"
+            same "$TMP_DIR/sa_toma$k.txt" "$WORK_DIR/sapho_all/sapho_all/toma_$k.txt" || sa_bad="$sa_bad toma_$k"
+        done
+    fi
+    if [ "$sa_bad" = 0 ]; then
+        echo "PASS (sapho_all-bursts): the words of the port and link bursts = model.py"
+        pass=$((pass + 1))
+    else
+        echo "FAIL (sapho_all-bursts): the words of the bursts differ from model.py ($sa_bad)"
+        fail=$((fail + 1)); failed_names+=("sapho_all-bursts")
     fi
 fi
 

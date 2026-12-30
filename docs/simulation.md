@@ -126,7 +126,7 @@ gcc -O2 -o "$YANC/bin/sapho_iss" "$YANC/Scripts/iss/sapho_iss.c" -lm
   them.
 - The run lasts the testbench's cycles (it reads `<prname>_tb.v`, beside the
   `.v`), or ends at the halt, `JMP` to itself, as the testbench does; `-n`
-  gives another count. A `CAD` that waits after `cade_k.txt` ends stops the
+  gives another count. A `CAD` or a `CDB` that waits after `cade_k.txt` ends stops the
   run with status 3, where the testbench would wait for ever.
 - `-q` leaves out the trace it prints on stdout otherwise, one line per
   event and cycle (the fetch address, each memory write, input read and

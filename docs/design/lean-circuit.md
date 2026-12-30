@@ -214,24 +214,26 @@ Each output file must agree line by line as far as the shorter goes, and
 the circuit's must not be the shorter one unless it halted.
 
 `Scripts/lean/lean_all.sh` does it for every test program, or for the ones
-named. Measured on 2026-12-28, on the 258 programs of
+named. Measured on 2026-12-30, on the 258 programs of
 `Compilers/CMMComp/Tests` and `Compilers/CPPComp/Tests` that have a source of
-their name: 246 circuits write their processor's outputs, none differs, and
-12 are left out: 6 with the interrupt (`cmm_itr`, `ProcDTW`, `ZeroCross`,
-`sapho_all`, `sapho_all_a`, `sapho_all_b`), 3 with `#PIPELN` (`cmm_pipe1`,
-`cmm_pipe2`, `cmm_pipe4`) and the three programs of the LINKB project,
-whose link bursts the simulator does not run. Some of the 246 write nothing
+their name: 249 circuits write their processor's outputs, none differs, and
+9 are left out: 6 with the interrupt (`cmm_itr`, `ProcDTW`, `ZeroCross`,
+`sapho_all`, `sapho_all_a`, `sapho_all_b`) and 3 with `#PIPELN` (`cmm_pipe1`,
+`cmm_pipe2`, `cmm_pipe4`). The count of 2026-12-28 (246) took an empty output
+file for an equal one and left out the three programs of LINKB, whose link
+bursts the simulator did not run then. Some of the 249 write nothing
 on a port (`Sqrt`, `test50`), and a reader of a link has no `cade_k.txt` in
 its folder: for those the check says nothing. None of the 258 has a loop
 that shifts an array, so the circular buffer is exercised by
 `Scripts/lean/fir8` alone; what the suite shows of it is that it takes
 nothing it should not. The whole suite takes about 20
-minutes on the lab machine, so `Scripts/regress.sh` runs the twelve programs
+minutes on the lab machine, so `Scripts/regress.sh` runs the seventeen programs
 of `Scripts/lean/regress_list.txt`, and the whole suite is for a change to
 `leancomp` or to `data_map.txt`.
 
-The simulator has no `TMB` and no `CDB`, so the link bursts are checked
-against the processors themselves: `Scripts/lean/lean_linkb.sh` runs the
+When this was written the simulator had no `TMB` and no `CDB` (it has them
+since 2026-12-30, with a partner that offers a word per handshake), so the
+link bursts are checked against the processors themselves: `Scripts/lean/lean_linkb.sh` runs the
 LINKB project (`lkb_w` writes to `lkb_rs` on its clock and to `lkb_ra` on
 another) eight times under Icarus, with each of the three as SAPHO or as
 its dedicated circuit, and the two output files must be the all-SAPHO
@@ -350,8 +352,7 @@ circuit with float carries its copy of `ula.v` the same way.
 
 Checked as the dedicated circuit is (`lean_check.sh --single`,
 `lean_all.sh -s`), and since it is the same processor the two sides must
-write the same number of lines: the sixteen programs of the regression
-list do (2026-12-28).
+write the same number of lines: the 258 test programs do (2026-12-30).
 
 ## A real program: the 85 classes (LASP, 2026-12-28)
 

@@ -224,6 +224,9 @@ testbench asmcomp writes (`hdl.c`) runs it:
   each word at once and writes it to `toma_k.txt`, which is what the
   testbench's partners do; a `CAD` that waits after the file ends stops the
   run with status 3, where the testbench waits until its time is up;
+- the link bursts, `TMB` and `CDB` (#262), run only this way (2026-12-30):
+  the same partners take the stream's words, one a clock, and offer a `CDB`
+  a word per handshake; the seeded partner and `tb_iss.v` do not know them;
 - the run lasts what the testbench beside the `.v` lasts. It runs N clocks
   in ten slices of N/10 periods; a word an `OUT` puts out in cycle N-3 or
   before reaches `output_N.txt`, one of cycle N-2 does not. This was

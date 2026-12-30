@@ -363,7 +363,8 @@ analysis of the arrays' lifetimes (`arrlife.c`) counts the `P_LEA` before a
 `BIN` as a write of the whole array, not a read: a local array filled by
 `in()` may then share words with one that is dead by then. The ISS models
 it cycle by cycle, `rand_asm.py` draws it for `iss_diff.sh`, and
-`lint.sh` lints `sapho_all` with each burst and with both.
+`lint.sh` lints `sapho_all` with each burst and with both (since
+2026-12-30 `sapho_all` has them, and `lint.sh` takes lines out instead).
 
 Left out of this step: an empty FIFO (no `in_ok` pin: the source must have
 a word every clock), float and `comp` arrays, C++, and `in(p, a, n)`.
@@ -461,6 +462,11 @@ programs say. A `#PRACA` pulse on a `_sync` writer in the middle of a block
 of 40 (a scratch test, not in the regression): the reader got the first 13
 words and stopped, and the block sent after the restart arrived whole.
 `lint.sh` lints `sapho_all` with the four bursts on a link of each kind;
-`LINK3` passes with `toma_dado` registered. Not yet: the ISS and
-`iss_diff` do not model `TMB` and `CDB`, `fmax.sh` and `area.sh`, a Yosys
+`LINK3` passes with `toma_dado` registered. Since 2026-12-30 `sapho_all`
+has the four bursts itself, on two links, one of each kind, and the ISS runs
+`TMB` and `CDB` with `-d`, beside the testbench's partner: on `sapho_all` it
+writes the simulation's `output_N.txt` and `toma_k.txt`, as many lines as it
+in the same cycles. That partner takes the stream and offers a word per
+handshake, so a stream into `CDB` is checked by `LINKB` alone. Not yet:
+`iss_diff` does not draw `TMB` and `CDB`, `fmax.sh` and `area.sh`, a Yosys
 equivalence against `main` for programs without the link bursts.

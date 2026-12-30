@@ -9,6 +9,13 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`sapho_all` builds the whole SAPHO.** The test program that instantiates
+  every block now has the four bursts (`BOT`, `BIN`, `TMB`, `CDB`), `TOM`,
+  `CAD` and `P_INC`: 114 of the 116 opcode blocks, the other two (`SF_SCL`,
+  `XPO`) having no form in C±. It has a second output port and two links, one
+  of each kind, that it runs once before its loop, so on a board it needs
+  `Scripts/hw/link_partner.v` on each. `Scripts/hw/fmax.sh` numbers of
+  `sapho_all` from before are of a smaller processor.
 - **The dedicated circuit of a program, `yanc --lean` (#266).** After the
   processor, `yanc --lean` writes `<name>_lean.v`: a state machine with the
   registers, the memories and the operators the program needs, and no
@@ -30,12 +37,11 @@ tags consumed by Aurora.
   has to stay inside its array and a pointer inside its object: each array
   is a memory of its own. Checked against the instruction-set simulator on
   the program's own files (`Scripts/lean/lean_check.sh`): of the 258 test
-  programs, 246 circuits write their processor's outputs, none differs,
-  and 12 are not checked that way (the interrupt, `#PIPELN`, and the three
-  with a link burst, which the simulator does not have; 2026-12-28). Those
-  three are the LINKB project, which gives the processors' outputs with any
-  of them replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
-  regression runs sixteen programs, that project, and the FIR against a
+  programs, 249 circuits write their processor's outputs, none differs,
+  and 9 are not checked that way (the interrupt and `#PIPELN`; 2026-12-30).
+  The LINKB project gives the processors' outputs with any of its three
+  replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
+  regression runs seventeen programs, that project, and the FIR against a
   reference in Python (`Scripts/lean/lean_fir.sh`). Fitted
   (Quartus 25.1, Cyclone V): a small program around a loop comes out
   smaller and faster than its processor (`fir8`: 96 ALMs against 197, 20
@@ -68,7 +74,8 @@ tags consumed by Aurora.
   on a `_sync` writer ends the block there. New pins `toma_vld`, `toma_fim`,
   `cade_vld_k` and `cade_fim_k`; new project pass `LINKB` (`lkb_w`,
   `lkb_rs`, `lkb_ra`) and negative fixtures `link_arr_comp` and
-  `link_arr_scalar`. The ISS does not model them yet. The instruction set
+  `link_arr_scalar`. The instruction-set
+  simulator runs them with `-d` (2026-12-30). The instruction set
   has 117 opcode parameters, so the share of it a program uses, in
   asmcomp's messages, can drop a point ([burst.md](docs/design/burst.md)
   section 11).
@@ -141,6 +148,11 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **The testbench `yanc --lean` and `--single` write** left out of
+  `toma_k.txt` the words of a burst on a `_sync` link after the first, and
+  left the `itr` pin of a program with `#PRACA` open, so its single file wrote
+  nothing. `Scripts/lean/lean_check.sh` took an empty file for an equal one,
+  and so passed those programs.
 - **Verilator on MSYS2 needs `mingw-w64-ucrt-x86_64-libatomic`.** MSYS2's
   gcc 16.2.0-9 (2026-12-24) ships libatomic in a package of its own, which
   it only lists as optional, and Verilator's `--binary` link stopped at

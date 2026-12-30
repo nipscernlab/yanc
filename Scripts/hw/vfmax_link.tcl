@@ -7,7 +7,7 @@ set dir  [lindex $argv 0]
 set hdl  [lindex $argv 1]
 set part [lindex $argv 2]
 
-foreach f {linkall_top.v sapho_all_a.v sapho_all_b.v} { read_verilog [file join $dir $f] }
+foreach f {linkall_top.v link_partner.v sapho_all_a.v sapho_all_b.v} { read_verilog [file join $dir $f] }
 foreach f {processor.v core.v ula.v instr_dec.v addr_dec.v} { read_verilog [file join $hdl $f] }
 synth_design -top linkall_top -part $part -mode out_of_context
 create_clock -period 10.000 -name clk_a [get_ports clk_a]
