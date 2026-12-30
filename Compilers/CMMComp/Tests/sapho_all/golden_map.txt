@@ -1,53 +1,53 @@
 ## messages
-Info: interruption directive found at line 65
-Heads up on line 153: variable 't' is int, but getting a float.
-Heads up on line 154: variable 't' is int, but getting a float.
-Heads up on line 155: variable 't' is int, but getting a float.
-Heads up on line 156: variable 't' is int, but getting a float.
-Heads up on line 157: variable 't' is int, but getting a float.
-Heads up on line 158: variable 't' is int, but getting a float.
-Heads up on line 159: variable 't' is int, but getting a float.
-Heads up on line 160: variable 't' is int, but getting a float.
-Heads up on line 161: variable 't' is int, but getting a float.
-Heads up on line 162: variable 't' is int, but getting a float.
-Heads up on line 163: variable 't' is int, but getting a float.
-Heads up on line 170: variable 't' is int, but getting a float.
-Heads up on line 171: variable 't' is int, but getting a float.
-Heads up on line 172: variable 't' is int, but getting a float.
-Heads up on line 173: variable 't' is int, but getting a float.
+Info: interruption directive found at line 86
 Heads up on line 174: variable 't' is int, but getting a float.
 Heads up on line 175: variable 't' is int, but getting a float.
 Heads up on line 176: variable 't' is int, but getting a float.
 Heads up on line 177: variable 't' is int, but getting a float.
 Heads up on line 178: variable 't' is int, but getting a float.
-Heads up on line 181: variable 'fw' is float, but getting an int.
+Heads up on line 179: variable 't' is int, but getting a float.
+Heads up on line 180: variable 't' is int, but getting a float.
 Heads up on line 181: variable 't' is int, but getting a float.
-Heads up on line 182: variable 'fw' is float, but getting an int.
 Heads up on line 182: variable 't' is int, but getting a float.
 Heads up on line 183: variable 't' is int, but getting a float.
 Heads up on line 184: variable 't' is int, but getting a float.
-Heads up on line 185: variable 't' is int, but getting a float.
-Heads up on line 186: variable 't' is int, but getting a float.
-Heads up on line 187: variable 't' is int, but getting a float.
-Heads up on line 189: array index is coming out float. Gonna generate a ton of code to truncate it!
-Heads up on line 189: array index is coming out float. Gonna generate a ton of code to truncate it!
+Heads up on line 191: variable 't' is int, but getting a float.
+Heads up on line 192: variable 't' is int, but getting a float.
 Heads up on line 193: variable 't' is int, but getting a float.
-Heads up on line 200: variable 't' is int, but getting a float.
-Heads up on line 205: a complex array index? Seriously?! Gonna truncate the real part.
+Heads up on line 194: variable 't' is int, but getting a float.
+Heads up on line 195: variable 't' is int, but getting a float.
+Heads up on line 196: variable 't' is int, but getting a float.
+Heads up on line 197: variable 't' is int, but getting a float.
+Heads up on line 198: variable 't' is int, but getting a float.
+Heads up on line 199: variable 't' is int, but getting a float.
+Heads up on line 202: variable 'fw' is float, but getting an int.
+Heads up on line 202: variable 't' is int, but getting a float.
+Heads up on line 203: variable 'fw' is float, but getting an int.
+Heads up on line 203: variable 't' is int, but getting a float.
+Heads up on line 204: variable 't' is int, but getting a float.
+Heads up on line 205: variable 't' is int, but getting a float.
 Heads up on line 206: variable 't' is int, but getting a float.
 Heads up on line 207: variable 't' is int, but getting a float.
 Heads up on line 208: variable 't' is int, but getting a float.
-Info on line 233: #TOAQUI marker registered (drives the cheguei pin)
-Info: 945 assembly instructions generated
+Heads up on line 210: array index is coming out float. Gonna generate a ton of code to truncate it!
+Heads up on line 210: array index is coming out float. Gonna generate a ton of code to truncate it!
+Heads up on line 214: variable 't' is int, but getting a float.
+Heads up on line 221: variable 't' is int, but getting a float.
+Heads up on line 226: a complex array index? Seriously?! Gonna truncate the real part.
+Heads up on line 227: variable 't' is int, but getting a float.
+Heads up on line 228: variable 't' is int, but getting a float.
+Heads up on line 229: variable 't' is int, but getting a float.
+Info on line 266: #TOAQUI marker registered (drives the cheguei pin)
+Info: 1063 assembly instructions generated
 Info: adding assembly macro for root square computation
 Info: adding assembly macro for exponential computation
 Info: adding assembly macro for natural-logarithm computation
 Info: 11 divisions, 5 words each for DIV/MOD and 5 for F_DIV (44 added)
 Info: 8 variables written and never read removed (36 instructions)
-Info: 1 JIZ + JMP pairs made one JNZ each
-Info: 2 increments made one INC each
+Info: 2 JIZ + JMP pairs made one JNZ each
+Info: 7 increments made one INC each
 Info: 4 divisions take one word less: the SET or PSH before each runs in its first slot
-Info: 28 variables share 9 data words (19 saved)
+Info: 30 variables share 10 data words (20 saved)
 Heads up: global variable 'fa' is never read, so it's out of the program and the waveform (#WAVE fa keeps it).
 Heads up: variable 'v' in function 'n7' is never read, so it's out of the program and the waveform (#WAVE v, in the function, keeps it).
 Heads up: variable 'v' in function 'n6' is never read, so it's out of the program and the waveform (#WAVE v, in the function, keeps it).
@@ -59,28 +59,33 @@ Heads up: variable 'v' in function 'n1' is never read, so it's out of the progra
 Heads up: variable 'fw' in function 'main' is never read, so it's out of the program and the waveform (#WAVE fw, in the function, keeps it).
 Sweet: it compiled! Now you just gotta figure out why it doesn't work.
 Info: implementing interruption handling
-Info: 1023 instructions and 71 variables were found
+Info: 1130 instructions and 79 variables were found
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> integer adder
+Info: adding array handling
+Info: ULA resource -> < operator for int
+Info: adding the burst toma (TMB), which hands a whole array to the partner processor
+Info: adding the burst cade (CDB), which takes a whole array from the partner processor
+Info: ULA resource -> ^ operator
+Info: adding toma (TOM), which hands a value to the partner processor
+Info: adding cade (CAD), which takes a value from the partner processor
 Info: adding data input handling
 Info: ULA resource -> int to float converter
 Info: ULA resource -> > operator for int
-Info: ULA resource -> integer adder
 Info: ULA resource -> > operator for float
 Info: ULA resource -> float-point adder
 Info: ULA resource -> integer negative operation
 Info: ULA resource -> float-point multiplier
-Info: ULA resource -> integer multiplier
 Info: ULA resource -> integer divider (not recomended for high frequency opperation)
 Info: ULA resource -> modulo computation (not recomended for high frequency opperation)
 Info: ULA resource -> & operator
 Info: ULA resource -> | operator
-Info: ULA resource -> ^ operator
 Info: ULA resource -> && operator
 Info: ULA resource -> || operator
 Info: ULA resource -> << operator
 Info: ULA resource -> >> operator
 Info: ULA resource -> >>> operator
 Info: ULA resource -> integer sign computation (standard library)
-Info: ULA resource -> < operator for int
 Info: ULA resource -> == operator
 Info: ULA resource -> integer absolute operation
 Info: ULA resource -> integer pset computation (standard library)
@@ -94,14 +99,13 @@ Info: ULA resource -> < operator for float
 Info: ULA resource -> float-point negative operation
 Info: ULA resource -> float-point absolute operation
 Info: ULA resource -> float-point pset computation (standard library)
-Info: adding array handling
 Info: adding bit-reverse array index (FFT)
 Info: adding stack memory for function calls
 Info: adding data output handling
 Info: ULA resource -> root-square approximation for float
 Info: ULA resource -> float scale by a power of two (2^k)
 Info: ULA resource -> base-2 exponent extraction of float
-Info: using 92% of the Assembly Instruction Set
+Info: using 98% of the Assembly Instruction Set
 Info: using 100% of the ULA operations
 Processor sapho_all
   word          32 bits
@@ -109,10 +113,11 @@ Processor sapho_all
   multiplier    int and float; divider int and float
   data stack    8 words (set by #NDSTAC)
   call stack    8 words (set by #SDEPTH)
-  memories      1023 instructions, 71 data words
+  memories      1130 instructions, 79 data words
 Sweet: the processor is good to go.
 ## variables
 global s 1
+global lerr 1
 twice v 1
 diff a 1
 diff b 1
@@ -136,1161 +141,1285 @@ lang C+-
 ## listing
 // -1: INTERNAL
 0 NOP
-// 68: s = 0; w = 0;
+// 74: z = 0;
 1 LOD 0
-2 SET s
-3 SET main_w
-// 69: ia[3] = 0;                      // the POP line below reads ia[3], which only inputs 7
-4 SET_V ia 3
-// 71: x = in(0);                      // INN
-5 INN 0
-6 SET main_x
-// 72: fx = fin(0);                    // F_INN
-7 F_INN 0
-8 SET main_fx
-// 76: if (x < 5) x = x + 8;
-9 LOD main_x
-10 GRE 5
-11 JIZ __Lif1else
-12 LOD main_x
-13 ADD 8
-14 SET main_x
-// 77: if (fx < 5.0) fx = fx + 8.0;
-15 LOD main_fx
-16 F_GRE 5.0
-17 JIZ __Lif2else
-18 LOD main_fx
-19 F_ADD 8.0
-20 SET main_fx
-// 78: y = x - 4;                      // 3
-21 LOD main_x
-22 ADD -4
-23 SET main_y
-// 79: z = 0 - x;                      // -7
-24 NEG_M main_x
-25 SET main_z
-// 80: fy = fx * 0.5;                  // 3.5
-26 LOD main_fx
-27 F_MLT 0.5
-28 SET main_fy
-// 81: fz = fx - 10.0;                 // -3.0
-29 LOD main_fx
-30 F_SU1 10.0
-31 SET main_fz
-// 84: t = x + y;       s = s + t;
-32 LOD main_x
-33 ADD main_y
-34 SET main_t
-35 ADD s
-36 SET s
-// 85: t = x * y;       s = s + t;
-37 LOD main_x
-38 MLT main_y
-39 SET main_t
-40 ADD s
-41 SET s
-// 86: t = z / y;       s = s + t;
-42 LOD main_y
-43 DIV main_z
-44 NOP
-45 NOP
-46 NOP
-47 QUO
-48 SET main_t
-49 ADD s
-50 SET s
-// 87: t = z % y;       s = s + t;
-51 LOD main_y
-52 MOD main_z
-53 NOP
-54 NOP
-55 NOP
-56 REM
-57 SET main_t
-58 ADD s
-59 SET s
-// 88: t = x & y;       s = s + t;
-60 LOD main_y
-61 AND main_x
-62 SET main_t
-63 ADD s
-64 SET s
-// 89: t = x | y;       s = s + t;
-65 LOD main_y
-66 ORR main_x
-67 SET main_t
-68 ADD s
-69 SET s
-// 90: t = x ^ y;       s = s + t;
-70 LOD main_y
-71 XOR main_x
-72 SET main_t
-73 ADD s
-74 SET s
-// 91: t = x && y;      s = s + t;
-75 LOD main_y
-76 LAN main_x
-77 SET main_t
-78 ADD s
-79 SET s
-// 92: t = x || w;      s = s + t;
-80 LOD main_w
-81 LOR main_x
-82 SET main_t
-83 ADD s
-84 SET s
-// 93: t = x << y;      s = s + t;
-85 LOD main_y
-86 SHL main_x
-87 SET main_t
-88 ADD s
-89 SET s
-// 94: t = z >> y;      s = s + t;
-90 LOD main_y
-91 SHR main_z
+2 SET main_z
+// 75: for (t = 0; t < 8; t++) ia[t] = 3 * t + 1;
+3 SET main_t
+4 LOD main_t
+5 P_LOD 3
+6 MLT main_t
+7 ADD 1
+8 STI ia
+9 INC main_t
+10 LES 7
+11 JIZ __Lwh1
+// 76: toma_sync(0, ia);                   // TMB: 1 4 7 ... 22
+12 LOD 8
+13 P_LEA ia
+14 TMB 0
+// 77: cade_sync(0, ia);                   // CDB: 1 2 ... 8
+15 LOD 8
+16 P_LEA ia
+17 CDB 0
+// 78: for (t = 0; t < 8; t++) if (ia[t] != t + 1) z = 32768;
+18 LOD 0
+19 SET main_t
+20 LOD main_t
+21 LDI ia
+22 P_LOD main_t
+23 ADD 1
+24 S_XOR
+25 JIZ __Lif1else
+26 LOD 32768
+27 SET main_z
+28 INC main_t
+29 LES 7
+30 JIZ __Lwh2
+// 79: toma(1, ia);                        // TMB: 1 2 ... 8
+31 LOD 8
+32 P_LEA ia
+33 TMB 1
+// 80: cade(1, ia);                        // CDB: 11 12 ... 18
+34 LOD 8
+35 P_LEA ia
+36 CDB 1
+// 81: for (t = 0; t < 8; t++) if (ia[t] != t + 11) z = 32768;
+37 LOD 0
+38 SET main_t
+39 LOD main_t
+40 LDI ia
+41 P_LOD main_t
+42 ADD 11
+43 S_XOR
+44 JIZ __Lif2else
+45 LOD 32768
+46 SET main_z
+47 INC main_t
+48 LES 7
+49 JIZ __Lwh3
+// 82: toma(1, 77);                        // TOM
+50 LOD 77
+51 TOM 1
+// 83: if (cade(1) != 99) z = 32768;       // CAD
+52 CAD 1
+53 XOR 99
+54 JIZ __Lif3else
+55 LOD 32768
+56 SET main_z
+// 84: lerr = z;
+57 LOD main_z
+58 SET lerr
+// 89: s = 0; w = 0;
+59 LOD 0
+60 SET s
+61 SET main_w
+// 90: ia[3] = 0;                      // the POP line below reads ia[3], which only inputs 7
+62 SET_V ia 3
+// 92: x = in(0);                      // INN
+63 INN 0
+64 SET main_x
+// 93: fx = fin(0);                    // F_INN
+65 F_INN 0
+66 SET main_fx
+// 97: if (x < 5) x = x + 8;
+67 LOD main_x
+68 GRE 5
+69 JIZ __Lif4else
+70 LOD main_x
+71 ADD 8
+72 SET main_x
+// 98: if (fx < 5.0) fx = fx + 8.0;
+73 LOD main_fx
+74 F_GRE 5.0
+75 JIZ __Lif5else
+76 LOD main_fx
+77 F_ADD 8.0
+78 SET main_fx
+// 99: y = x - 4;                      // 3
+79 LOD main_x
+80 ADD -4
+81 SET main_y
+// 100: z = 0 - x;                      // -7
+82 NEG_M main_x
+83 SET main_z
+// 101: fy = fx * 0.5;                  // 3.5
+84 LOD main_fx
+85 F_MLT 0.5
+86 SET main_fy
+// 102: fz = fx - 10.0;                 // -3.0
+87 LOD main_fx
+88 F_SU1 10.0
+89 SET main_fz
+// 105: t = x + y;       s = s + t;
+90 LOD main_x
+91 ADD main_y
 92 SET main_t
 93 ADD s
 94 SET s
-// 95: t = z >>> y;     s = s + t;
-95 LOD main_y
-96 SRS main_z
+// 106: t = x * y;       s = s + t;
+95 LOD main_x
+96 MLT main_y
 97 SET main_t
 98 ADD s
 99 SET s
-// 96: t = sign(y, z);  s = s + t;
-100 LOD main_z
-101 SGN main_y
-102 SET main_t
-103 ADD s
-104 SET s
-// 97: t = mulh(z, y);  s = s + t;
-105 LOD main_y
-106 MLH main_z
-107 SET main_t
-108 ADD s
-109 SET s
-// 98: if (x < y) s = s + 1;
-110 LOD main_y
-111 LES main_x
-112 JIZ __Lif3else
-113 INC s
-// 99: if (x > y) s = s + 2;
-114 LOD main_y
-115 GRE main_x
-116 JIZ __Lif4else
-117 LOD s
-118 ADD 2
-119 SET s
-// 100: if (x == y) s = s + 4;
-120 LOD main_y
-121 EQU main_x
-122 JIZ __Lif5else
-123 LOD s
-124 ADD 4
-125 SET s
-// 103: t = (x + 1) + (y * 2);    s = s + t;
-126 LOD main_y
-127 MLT 2
-128 ADD main_x
-129 ADD 1
+// 107: t = z / y;       s = s + t;
+100 LOD main_y
+101 DIV main_z
+102 NOP
+103 NOP
+104 NOP
+105 QUO
+106 SET main_t
+107 ADD s
+108 SET s
+// 108: t = z % y;       s = s + t;
+109 LOD main_y
+110 MOD main_z
+111 NOP
+112 NOP
+113 NOP
+114 REM
+115 SET main_t
+116 ADD s
+117 SET s
+// 109: t = x & y;       s = s + t;
+118 LOD main_y
+119 AND main_x
+120 SET main_t
+121 ADD s
+122 SET s
+// 110: t = x | y;       s = s + t;
+123 LOD main_y
+124 ORR main_x
+125 SET main_t
+126 ADD s
+127 SET s
+// 111: t = x ^ y;       s = s + t;
+128 LOD main_y
+129 XOR main_x
 130 SET main_t
 131 ADD s
 132 SET s
-// 104: t = (x + 1) * (y + 2);    s = s + t;
-133 LOD main_x
-134 ADD 1
-135 P_LOD main_y
-136 ADD 2
-137 S_MLT
-138 SET main_t
-139 ADD s
-140 SET s
-// 105: t = (z - 1) / (y + 1);    s = s + t;
-141 LOD main_z
-142 ADD -1
-143 P_LOD main_y
-144 ADD 1
-145 S_DIV
-146 NOP
-147 NOP
-148 NOP
-149 QUO
+// 112: t = x && y;      s = s + t;
+133 LOD main_y
+134 LAN main_x
+135 SET main_t
+136 ADD s
+137 SET s
+// 113: t = x || w;      s = s + t;
+138 LOD main_w
+139 LOR main_x
+140 SET main_t
+141 ADD s
+142 SET s
+// 114: t = x << y;      s = s + t;
+143 LOD main_y
+144 SHL main_x
+145 SET main_t
+146 ADD s
+147 SET s
+// 115: t = z >> y;      s = s + t;
+148 LOD main_y
+149 SHR main_z
 150 SET main_t
 151 ADD s
 152 SET s
-// 106: t = (z - 1) % (y + 1);    s = s + t;
-153 LOD main_z
-154 ADD -1
-155 P_LOD main_y
-156 ADD 1
-157 S_MOD
-158 NOP
-159 NOP
-160 NOP
-161 REM
-162 SET main_t
-163 ADD s
-164 SET s
-// 107: t = (x + 1) & (y + 2);    s = s + t;
-165 LOD main_x
-166 ADD 1
-167 P_LOD main_y
-168 ADD 2
-169 S_AND
-170 SET main_t
-171 ADD s
-172 SET s
-// 108: t = (x + 1) | (y + 2);    s = s + t;
-173 LOD main_x
-174 ADD 1
-175 P_LOD main_y
+// 116: t = z >>> y;     s = s + t;
+153 LOD main_y
+154 SRS main_z
+155 SET main_t
+156 ADD s
+157 SET s
+// 117: t = sign(y, z);  s = s + t;
+158 LOD main_z
+159 SGN main_y
+160 SET main_t
+161 ADD s
+162 SET s
+// 118: t = mulh(z, y);  s = s + t;
+163 LOD main_y
+164 MLH main_z
+165 SET main_t
+166 ADD s
+167 SET s
+// 119: if (x < y) s = s + 1;
+168 LOD main_y
+169 LES main_x
+170 JIZ __Lif6else
+171 INC s
+// 120: if (x > y) s = s + 2;
+172 LOD main_y
+173 GRE main_x
+174 JIZ __Lif7else
+175 LOD s
 176 ADD 2
-177 S_ORR
-178 SET main_t
-179 ADD s
-180 SET s
-// 109: t = (x + 1) ^ (y + 2);    s = s + t;
-181 LOD main_x
-182 ADD 1
-183 P_LOD main_y
-184 ADD 2
-185 S_XOR
-186 SET main_t
-187 ADD s
-188 SET s
-// 110: t = (x + 1) && (y - 3);   s = s + t;
-189 LOD main_x
-190 ADD 1
-191 P_LOD main_y
-192 ADD -3
-193 S_LAN
-194 SET main_t
-195 ADD s
-196 SET s
-// 111: t = (x - 7) || (y + 2);   s = s + t;
-197 LOD main_x
-198 ADD -7
-199 P_LOD main_y
-200 ADD 2
-201 S_LOR
-202 SET main_t
-203 ADD s
-204 SET s
-// 112: t = (x + 1) << (y - 1);   s = s + t;
-205 LOD main_x
-206 ADD 1
-207 P_LOD main_y
-208 ADD -1
-209 S_SHL
-210 SET main_t
-211 ADD s
-212 SET s
-// 113: t = (z - 1) >> (y - 1);   s = s + t;
-213 LOD main_z
-214 ADD -1
-215 P_LOD main_y
-216 ADD -1
-217 S_SHR
-218 SET main_t
-219 ADD s
-220 SET s
-// 114: t = (z - 1) >>> (y - 1);  s = s + t;
-221 LOD main_z
-222 ADD -1
-223 P_LOD main_y
-224 ADD -1
-225 S_SRS
-226 SET main_t
-227 ADD s
-228 SET s
-// 115: t = sign((y + 1), (z - 1));   s = s + t;
-229 LOD main_y
-230 ADD 1
-231 P_LOD main_z
-232 ADD -1
-233 S_SGN
-234 SET main_t
-235 ADD s
-236 SET s
-// 116: t = mulh((z - 1), (y + 2));   s = s + t;
-237 LOD main_z
-238 ADD -1
-239 P_LOD main_y
-240 ADD 2
-241 S_MLH
-242 SET main_t
-243 ADD s
-244 SET s
-// 117: if ((x + 1) < (y + 2)) s = s + 8;
-245 LOD main_x
-246 ADD 1
-247 P_LOD main_y
-248 ADD 2
-249 S_LES
-250 JIZ __Lif6else
-251 LOD s
-252 ADD 8
-253 SET s
-// 118: if ((x + 1) > (y + 2)) s = s + 16;
-254 LOD main_x
-255 ADD 1
-256 P_LOD main_y
-257 ADD 2
-258 S_GRE
-259 JIZ __Lif7else
-260 LOD s
-261 ADD 16
+177 SET s
+// 121: if (x == y) s = s + 4;
+178 LOD main_y
+179 EQU main_x
+180 JIZ __Lif8else
+181 LOD s
+182 ADD 4
+183 SET s
+// 124: t = (x + 1) + (y * 2);    s = s + t;
+184 LOD main_y
+185 MLT 2
+186 ADD main_x
+187 ADD 1
+188 SET main_t
+189 ADD s
+190 SET s
+// 125: t = (x + 1) * (y + 2);    s = s + t;
+191 LOD main_x
+192 ADD 1
+193 P_LOD main_y
+194 ADD 2
+195 S_MLT
+196 SET main_t
+197 ADD s
+198 SET s
+// 126: t = (z - 1) / (y + 1);    s = s + t;
+199 LOD main_z
+200 ADD -1
+201 P_LOD main_y
+202 ADD 1
+203 S_DIV
+204 NOP
+205 NOP
+206 NOP
+207 QUO
+208 SET main_t
+209 ADD s
+210 SET s
+// 127: t = (z - 1) % (y + 1);    s = s + t;
+211 LOD main_z
+212 ADD -1
+213 P_LOD main_y
+214 ADD 1
+215 S_MOD
+216 NOP
+217 NOP
+218 NOP
+219 REM
+220 SET main_t
+221 ADD s
+222 SET s
+// 128: t = (x + 1) & (y + 2);    s = s + t;
+223 LOD main_x
+224 ADD 1
+225 P_LOD main_y
+226 ADD 2
+227 S_AND
+228 SET main_t
+229 ADD s
+230 SET s
+// 129: t = (x + 1) | (y + 2);    s = s + t;
+231 LOD main_x
+232 ADD 1
+233 P_LOD main_y
+234 ADD 2
+235 S_ORR
+236 SET main_t
+237 ADD s
+238 SET s
+// 130: t = (x + 1) ^ (y + 2);    s = s + t;
+239 LOD main_x
+240 ADD 1
+241 P_LOD main_y
+242 ADD 2
+243 S_XOR
+244 SET main_t
+245 ADD s
+246 SET s
+// 131: t = (x + 1) && (y - 3);   s = s + t;
+247 LOD main_x
+248 ADD 1
+249 P_LOD main_y
+250 ADD -3
+251 S_LAN
+252 SET main_t
+253 ADD s
+254 SET s
+// 132: t = (x - 7) || (y + 2);   s = s + t;
+255 LOD main_x
+256 ADD -7
+257 P_LOD main_y
+258 ADD 2
+259 S_LOR
+260 SET main_t
+261 ADD s
 262 SET s
-// 119: if ((x + 1) == (y + 5)) s = s + 32;
+// 133: t = (x + 1) << (y - 1);   s = s + t;
 263 LOD main_x
 264 ADD 1
 265 P_LOD main_y
-266 ADD 5
-267 S_EQU
-268 JIZ __Lif8else
-269 LOD s
-270 ADD 32
-271 SET s
-// 122: t = -(x + y);          s = s + t;
-272 LOD main_x
-273 ADD main_y
-274 NEG
-275 SET main_t
-276 ADD s
-277 SET s
-// 123: t = -x;                s = s + t;
-278 NEG_M main_x
-279 SET main_t
-280 ADD s
-281 SET s
-// 124: t = (y + 1) - -x;      s = s + t;
-282 NEG_M main_x
-283 NEG
-284 ADD main_y
-285 ADD 1
-286 SET main_t
-287 ADD s
-288 SET s
-// 125: t = abs(z - 1);        s = s + t;
-289 LOD main_z
+266 ADD -1
+267 S_SHL
+268 SET main_t
+269 ADD s
+270 SET s
+// 134: t = (z - 1) >> (y - 1);   s = s + t;
+271 LOD main_z
+272 ADD -1
+273 P_LOD main_y
+274 ADD -1
+275 S_SHR
+276 SET main_t
+277 ADD s
+278 SET s
+// 135: t = (z - 1) >>> (y - 1);  s = s + t;
+279 LOD main_z
+280 ADD -1
+281 P_LOD main_y
+282 ADD -1
+283 S_SRS
+284 SET main_t
+285 ADD s
+286 SET s
+// 136: t = sign((y + 1), (z - 1));   s = s + t;
+287 LOD main_y
+288 ADD 1
+289 P_LOD main_z
 290 ADD -1
-291 ABS
+291 S_SGN
 292 SET main_t
 293 ADD s
 294 SET s
-// 126: t = abs(z);            s = s + t;
-295 ABS_M main_z
-296 SET main_t
-297 ADD s
-298 SET s
-// 127: t = (y + 1) - abs(z);  s = s + t;
-299 ABS_M main_z
-300 NEG
-301 ADD main_y
-302 ADD 1
-303 SET main_t
-304 ADD s
-305 SET s
-// 128: t = pset(z - 1);        s = s + t;
-306 LOD main_z
-307 ADD -1
-308 PST
-309 SET main_t
-310 ADD s
+// 137: t = mulh((z - 1), (y + 2));   s = s + t;
+295 LOD main_z
+296 ADD -1
+297 P_LOD main_y
+298 ADD 2
+299 S_MLH
+300 SET main_t
+301 ADD s
+302 SET s
+// 138: if ((x + 1) < (y + 2)) s = s + 8;
+303 LOD main_x
+304 ADD 1
+305 P_LOD main_y
+306 ADD 2
+307 S_LES
+308 JIZ __Lif9else
+309 LOD s
+310 ADD 8
 311 SET s
-// 129: t = pset(x);            s = s + t;
-312 PST_M main_x
-313 SET main_t
-314 ADD s
-315 SET s
-// 130: t = (y + 1) - pset(z); s = s + t;
-316 PST_M main_z
-317 NEG
-318 ADD main_y
-319 ADD 1
-320 SET main_t
-321 ADD s
-322 SET s
-// 131: t = norm(x * 1000);    s = s + t;
-323 LOD main_x
-324 MLT 1000
-325 NRM
-326 SET main_t
-327 ADD s
-328 SET s
-// 132: t = norm(z);           s = s + t;
-329 NRM_M main_z
-330 SET main_t
-331 ADD s
-332 SET s
-// 133: t = (y + 1) - norm(x); s = s + t;
-333 NRM_M main_x
-334 NEG
-335 ADD main_y
-336 ADD 1
+// 139: if ((x + 1) > (y + 2)) s = s + 16;
+312 LOD main_x
+313 ADD 1
+314 P_LOD main_y
+315 ADD 2
+316 S_GRE
+317 JIZ __Lif10else
+318 LOD s
+319 ADD 16
+320 SET s
+// 140: if ((x + 1) == (y + 5)) s = s + 32;
+321 LOD main_x
+322 ADD 1
+323 P_LOD main_y
+324 ADD 5
+325 S_EQU
+326 JIZ __Lif11else
+327 LOD s
+328 ADD 32
+329 SET s
+// 143: t = -(x + y);          s = s + t;
+330 LOD main_x
+331 ADD main_y
+332 NEG
+333 SET main_t
+334 ADD s
+335 SET s
+// 144: t = -x;                s = s + t;
+336 NEG_M main_x
 337 SET main_t
 338 ADD s
 339 SET s
-// 134: t = ~(x + y);          s = s + t;
-340 LOD main_x
-341 ADD main_y
-342 INV
-343 SET main_t
-344 ADD s
-345 SET s
-// 135: t = ~x;                s = s + t;
-346 INV_M main_x
-347 SET main_t
-348 ADD s
-349 SET s
-// 136: t = (y + 1) - ~x;      s = s + t;
-350 INV_M main_x
-351 NEG
-352 ADD main_y
-353 ADD 1
+// 145: t = (y + 1) - -x;      s = s + t;
+340 NEG_M main_x
+341 NEG
+342 ADD main_y
+343 ADD 1
+344 SET main_t
+345 ADD s
+346 SET s
+// 146: t = abs(z - 1);        s = s + t;
+347 LOD main_z
+348 ADD -1
+349 ABS
+350 SET main_t
+351 ADD s
+352 SET s
+// 147: t = abs(z);            s = s + t;
+353 ABS_M main_z
 354 SET main_t
 355 ADD s
 356 SET s
-// 137: t = !(x - 7);          s = s + t;
-357 LOD main_x
-358 ADD -7
-359 LIN
-360 SET main_t
-361 ADD s
-362 SET s
-// 138: t = !x;                s = s + t;
-363 LIN_M main_x
-364 SET main_t
-365 ADD s
-366 SET s
-// 139: t = (y + 1) - !x;      s = s + t;
-367 LIN_M main_x
-368 NEG
-369 ADD main_y
-370 ADD 1
+// 148: t = (y + 1) - abs(z);  s = s + t;
+357 ABS_M main_z
+358 NEG
+359 ADD main_y
+360 ADD 1
+361 SET main_t
+362 ADD s
+363 SET s
+// 149: t = pset(z - 1);        s = s + t;
+364 LOD main_z
+365 ADD -1
+366 PST
+367 SET main_t
+368 ADD s
+369 SET s
+// 150: t = pset(x);            s = s + t;
+370 PST_M main_x
 371 SET main_t
 372 ADD s
 373 SET s
-// 145: t = (y * 2) - -x;      if (t + -x != y + y) s = s + 4096;
-374 LOD main_y
-375 MLT 2
-376 P_NEG_M main_x
-377 NEG
-378 S_ADD
-379 SET main_t
-380 NEG_M main_x
-381 ADD main_t
-382 P_LOD main_y
-383 ADD main_y
-384 S_XOR
-385 JIZ __Lif9else
-386 LOD s
-387 ADD 4096
-388 SET s
-// 146: t = (y * 2) - abs(z);  if (t + abs(z) != y + y) s = s + 4096;
-389 LOD main_y
-390 MLT 2
-391 P_ABS_M main_z
+// 151: t = (y + 1) - pset(z); s = s + t;
+374 PST_M main_z
+375 NEG
+376 ADD main_y
+377 ADD 1
+378 SET main_t
+379 ADD s
+380 SET s
+// 152: t = norm(x * 1000);    s = s + t;
+381 LOD main_x
+382 MLT 1000
+383 NRM
+384 SET main_t
+385 ADD s
+386 SET s
+// 153: t = norm(z);           s = s + t;
+387 NRM_M main_z
+388 SET main_t
+389 ADD s
+390 SET s
+// 154: t = (y + 1) - norm(x); s = s + t;
+391 NRM_M main_x
 392 NEG
-393 S_ADD
-394 SET main_t
-395 ABS_M main_z
-396 ADD main_t
-397 P_LOD main_y
-398 ADD main_y
-399 S_XOR
-400 JIZ __Lif10else
-401 LOD s
-402 ADD 4096
+393 ADD main_y
+394 ADD 1
+395 SET main_t
+396 ADD s
+397 SET s
+// 155: t = ~(x + y);          s = s + t;
+398 LOD main_x
+399 ADD main_y
+400 INV
+401 SET main_t
+402 ADD s
 403 SET s
-// 147: t = (y * 2) - pset(z); if (t + pset(z) != y + y) s = s + 4096;
-404 LOD main_y
-405 MLT 2
-406 P_PST_M main_z
-407 NEG
-408 S_ADD
-409 SET main_t
-410 PST_M main_z
-411 ADD main_t
-412 P_LOD main_y
-413 ADD main_y
-414 S_XOR
-415 JIZ __Lif11else
-416 LOD s
-417 ADD 4096
-418 SET s
-// 148: t = (y * 2) - norm(x); if (t + norm(x) != y + y) s = s + 4096;
-419 LOD main_y
-420 MLT 2
-421 P_NRM_M main_x
-422 NEG
-423 S_ADD
-424 SET main_t
-425 NRM_M main_x
-426 ADD main_t
-427 P_LOD main_y
-428 ADD main_y
-429 S_XOR
-430 JIZ __Lif12else
-431 LOD s
-432 ADD 4096
-433 SET s
-// 149: t = (y * 2) - ~x;      if (t + ~x != y + y) s = s + 4096;
-434 LOD main_y
-435 MLT 2
-436 P_INV_M main_x
-437 NEG
-438 S_ADD
-439 SET main_t
-440 INV_M main_x
-441 ADD main_t
-442 P_LOD main_y
-443 ADD main_y
-444 S_XOR
-445 JIZ __Lif13else
-446 LOD s
-447 ADD 4096
-448 SET s
-// 150: t = (y * 2) - !x;      if (t + !x != y + y) s = s + 4096;
-449 LOD main_y
-450 MLT 2
-451 P_LIN_M main_x
-452 NEG
-453 S_ADD
-454 SET main_t
-455 LIN_M main_x
-456 ADD main_t
-457 P_LOD main_y
-458 ADD main_y
-459 S_XOR
-460 JIZ __Lif14else
-461 LOD s
-462 ADD 4096
-463 SET s
-// 153: fw = fx + fy;     t = fw * 4194304.0;  s = s + t;
-464 LOD main_fx
-465 F_ADD main_fy
-466 F_MLT 4194304.0
-467 F2I
-468 SET main_t
-469 ADD s
-470 SET s
-// 154: fw = fx * fy;     t = fw * 4194304.0;  s = s + t;
-471 LOD main_fx
-472 F_MLT main_fy
-473 F_MLT 4194304.0
-474 F2I
-475 SET main_t
-476 ADD s
-477 SET s
-// 155: fw = fx / fy;     t = fw * 4194304.0;  s = s + t;
-478 LOD main_fy
-479 F_DIV main_fx
-480 NOP
-481 NOP
-482 NOP
-483 F_QUO
-484 F_MLT 4194304.0
-485 F2I
-486 SET main_t
-487 ADD s
-488 SET s
-// 156: fw = fx - fy;     t = fw * 4194304.0;  s = s + t;
-489 LOD main_fx
-490 F_SU1 main_fy
-491 F_MLT 4194304.0
-492 F2I
-493 SET main_t
-494 ADD s
-495 SET s
-// 157: fw = sign(fy, fz);    t = fw * 4194304.0;  s = s + t;
-496 LOD main_fz
-497 F_SGN main_fy
-498 F_MLT 4194304.0
-499 F2I
-500 SET main_t
-501 ADD s
-502 SET s
-// 158: fw = (fx + 1.0) + (fy * 2.0);   t = fw * 4194304.0;  s = s + t;
-503 LOD main_fx
-504 F_ADD 1.0
-505 P_LOD main_fy
-506 F_MLT 2.0
-507 SF_ADD
-508 F_MLT 4194304.0
-509 F2I
-510 SET main_t
-511 ADD s
-512 SET s
-// 159: fw = (fx + 1.0) * (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
-513 LOD main_fx
-514 F_ADD 1.0
-515 P_LOD main_fy
-516 F_ADD 2.0
-517 SF_MLT
-518 F_MLT 4194304.0
-519 F2I
-520 SET main_t
-521 ADD s
-522 SET s
-// 160: fw = (fx + 1.0) / (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
-523 LOD main_fx
-524 F_ADD 1.0
-525 P_LOD main_fy
-526 F_ADD 2.0
-527 SF_DIV
-528 NOP
-529 NOP
-530 NOP
-531 F_QUO
-532 F_MLT 4194304.0
-533 F2I
-534 SET main_t
-535 ADD s
-536 SET s
-// 161: fw = (fx + 1.0) - (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
-537 LOD main_fx
-538 F_ADD 1.0
-539 P_LOD main_fy
-540 F_ADD 2.0
-541 SF_SU2
+// 156: t = ~x;                s = s + t;
+404 INV_M main_x
+405 SET main_t
+406 ADD s
+407 SET s
+// 157: t = (y + 1) - ~x;      s = s + t;
+408 INV_M main_x
+409 NEG
+410 ADD main_y
+411 ADD 1
+412 SET main_t
+413 ADD s
+414 SET s
+// 158: t = !(x - 7);          s = s + t;
+415 LOD main_x
+416 ADD -7
+417 LIN
+418 SET main_t
+419 ADD s
+420 SET s
+// 159: t = !x;                s = s + t;
+421 LIN_M main_x
+422 SET main_t
+423 ADD s
+424 SET s
+// 160: t = (y + 1) - !x;      s = s + t;
+425 LIN_M main_x
+426 NEG
+427 ADD main_y
+428 ADD 1
+429 SET main_t
+430 ADD s
+431 SET s
+// 166: t = (y * 2) - -x;      if (t + -x != y + y) s = s + 4096;
+432 LOD main_y
+433 MLT 2
+434 P_NEG_M main_x
+435 NEG
+436 S_ADD
+437 SET main_t
+438 NEG_M main_x
+439 ADD main_t
+440 P_LOD main_y
+441 ADD main_y
+442 S_XOR
+443 JIZ __Lif12else
+444 LOD s
+445 ADD 4096
+446 SET s
+// 167: t = (y * 2) - abs(z);  if (t + abs(z) != y + y) s = s + 4096;
+447 LOD main_y
+448 MLT 2
+449 P_ABS_M main_z
+450 NEG
+451 S_ADD
+452 SET main_t
+453 ABS_M main_z
+454 ADD main_t
+455 P_LOD main_y
+456 ADD main_y
+457 S_XOR
+458 JIZ __Lif13else
+459 LOD s
+460 ADD 4096
+461 SET s
+// 168: t = (y * 2) - pset(z); if (t + pset(z) != y + y) s = s + 4096;
+462 LOD main_y
+463 MLT 2
+464 P_PST_M main_z
+465 NEG
+466 S_ADD
+467 SET main_t
+468 PST_M main_z
+469 ADD main_t
+470 P_LOD main_y
+471 ADD main_y
+472 S_XOR
+473 JIZ __Lif14else
+474 LOD s
+475 ADD 4096
+476 SET s
+// 169: t = (y * 2) - norm(x); if (t + norm(x) != y + y) s = s + 4096;
+477 LOD main_y
+478 MLT 2
+479 P_NRM_M main_x
+480 NEG
+481 S_ADD
+482 SET main_t
+483 NRM_M main_x
+484 ADD main_t
+485 P_LOD main_y
+486 ADD main_y
+487 S_XOR
+488 JIZ __Lif15else
+489 LOD s
+490 ADD 4096
+491 SET s
+// 170: t = (y * 2) - ~x;      if (t + ~x != y + y) s = s + 4096;
+492 LOD main_y
+493 MLT 2
+494 P_INV_M main_x
+495 NEG
+496 S_ADD
+497 SET main_t
+498 INV_M main_x
+499 ADD main_t
+500 P_LOD main_y
+501 ADD main_y
+502 S_XOR
+503 JIZ __Lif16else
+504 LOD s
+505 ADD 4096
+506 SET s
+// 171: t = (y * 2) - !x;      if (t + !x != y + y) s = s + 4096;
+507 LOD main_y
+508 MLT 2
+509 P_LIN_M main_x
+510 NEG
+511 S_ADD
+512 SET main_t
+513 LIN_M main_x
+514 ADD main_t
+515 P_LOD main_y
+516 ADD main_y
+517 S_XOR
+518 JIZ __Lif17else
+519 LOD s
+520 ADD 4096
+521 SET s
+// 174: fw = fx + fy;     t = fw * 4194304.0;  s = s + t;
+522 LOD main_fx
+523 F_ADD main_fy
+524 F_MLT 4194304.0
+525 F2I
+526 SET main_t
+527 ADD s
+528 SET s
+// 175: fw = fx * fy;     t = fw * 4194304.0;  s = s + t;
+529 LOD main_fx
+530 F_MLT main_fy
+531 F_MLT 4194304.0
+532 F2I
+533 SET main_t
+534 ADD s
+535 SET s
+// 176: fw = fx / fy;     t = fw * 4194304.0;  s = s + t;
+536 LOD main_fy
+537 F_DIV main_fx
+538 NOP
+539 NOP
+540 NOP
+541 F_QUO
 542 F_MLT 4194304.0
 543 F2I
 544 SET main_t
 545 ADD s
 546 SET s
-// 162: fw = fy - (fx * 2.0);           t = fw * 4194304.0;  s = s + t;
+// 177: fw = fx - fy;     t = fw * 4194304.0;  s = s + t;
 547 LOD main_fx
-548 F_MLT 2.0
-549 F_SU2 main_fy
-550 F_MLT 4194304.0
-551 F2I
-552 SET main_t
-553 ADD s
-554 SET s
-// 163: fw = sign((fy + 1.0), (fz - 1.0));   t = fw * 4194304.0;  s = s + t;
-555 LOD main_fy
-556 F_ADD 1.0
-557 P_LOD main_fz
-558 F_SU1 1.0
-559 SF_SGN
-560 F_MLT 4194304.0
-561 F2I
-562 SET main_t
-563 ADD s
-564 SET s
-// 164: if (fx < fy) s = s + 64;
-565 LOD main_fx
-566 F_GRE main_fy
-567 JIZ __Lif15else
-568 LOD s
-569 ADD 64
+548 F_SU1 main_fy
+549 F_MLT 4194304.0
+550 F2I
+551 SET main_t
+552 ADD s
+553 SET s
+// 178: fw = sign(fy, fz);    t = fw * 4194304.0;  s = s + t;
+554 LOD main_fz
+555 F_SGN main_fy
+556 F_MLT 4194304.0
+557 F2I
+558 SET main_t
+559 ADD s
+560 SET s
+// 179: fw = (fx + 1.0) + (fy * 2.0);   t = fw * 4194304.0;  s = s + t;
+561 LOD main_fx
+562 F_ADD 1.0
+563 P_LOD main_fy
+564 F_MLT 2.0
+565 SF_ADD
+566 F_MLT 4194304.0
+567 F2I
+568 SET main_t
+569 ADD s
 570 SET s
-// 165: if (fx > fy) s = s + 128;
+// 180: fw = (fx + 1.0) * (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
 571 LOD main_fx
-572 F_LES main_fy
-573 JIZ __Lif16else
-574 LOD s
-575 ADD 128
-576 SET s
-// 166: if ((fx + 1.0) < (fy + 2.0)) s = s + 256;
-577 LOD main_fx
-578 F_ADD 1.0
-579 P_LOD main_fy
-580 F_ADD 2.0
-581 SF_LES
-582 JIZ __Lif17else
-583 LOD s
-584 ADD 256
-585 SET s
-// 167: if ((fx + 1.0) > (fy + 2.0)) s = s + 512;
-586 LOD main_fx
-587 F_ADD 1.0
-588 P_LOD main_fy
-589 F_ADD 2.0
-590 SF_GRE
-591 JIZ __Lif18else
-592 LOD s
-593 ADD 512
+572 F_ADD 1.0
+573 P_LOD main_fy
+574 F_ADD 2.0
+575 SF_MLT
+576 F_MLT 4194304.0
+577 F2I
+578 SET main_t
+579 ADD s
+580 SET s
+// 181: fw = (fx + 1.0) / (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
+581 LOD main_fx
+582 F_ADD 1.0
+583 P_LOD main_fy
+584 F_ADD 2.0
+585 SF_DIV
+586 NOP
+587 NOP
+588 NOP
+589 F_QUO
+590 F_MLT 4194304.0
+591 F2I
+592 SET main_t
+593 ADD s
 594 SET s
-// 170: fw = -(fx + fy);   t = fw * 4194304.0;  s = s + t;
+// 182: fw = (fx + 1.0) - (fy + 2.0);   t = fw * 4194304.0;  s = s + t;
 595 LOD main_fx
-596 F_ADD main_fy
-597 F_NEG
-598 F_MLT 4194304.0
-599 F2I
-600 SET main_t
-601 ADD s
-602 SET s
-// 171: fw = -fx;          t = fw * 4194304.0;  s = s + t;
-603 F_NEG_M main_fx
-604 F_MLT 4194304.0
-605 F2I
-606 SET main_t
-607 ADD s
-608 SET s
-// 172: fw = (fy + 1.0) - -fx;     t = fw * 4194304.0;  s = s + t;
-609 LOD main_fy
-610 F_ADD 1.0
-611 PF_NEG_M main_fx
-612 SF_SU2
-613 F_MLT 4194304.0
-614 F2I
-615 SET main_t
-616 ADD s
-617 SET s
-// 173: fw = abs(fz - 1.0);   t = fw * 4194304.0;  s = s + t;
-618 LOD main_fz
-619 F_SU1 1.0
-620 F_ABS
-621 F_MLT 4194304.0
-622 F2I
-623 SET main_t
-624 ADD s
-625 SET s
-// 174: fw = abs(fz);         t = fw * 4194304.0;  s = s + t;
-626 F_ABS_M main_fz
-627 F_MLT 4194304.0
-628 F2I
-629 SET main_t
-630 ADD s
-631 SET s
-// 175: fw = (fy + 1.0) - abs(fz); t = fw * 4194304.0;  s = s + t;
-632 LOD main_fy
-633 F_ADD 1.0
-634 PF_ABS_M main_fz
-635 SF_SU2
-636 F_MLT 4194304.0
-637 F2I
-638 SET main_t
-639 ADD s
-640 SET s
-// 176: fw = pset(fz - 1.0);   t = fw * 4194304.0;  s = s + t;
-641 LOD main_fz
-642 F_SU1 1.0
-643 F_PST
-644 F_MLT 4194304.0
-645 F2I
-646 SET main_t
-647 ADD s
-648 SET s
-// 177: fw = pset(fx);         t = fw * 4194304.0;  s = s + t;
-649 F_PST_M main_fx
-650 F_MLT 4194304.0
-651 F2I
-652 SET main_t
-653 ADD s
-654 SET s
-// 178: fw = (fy + 1.0) - pset(fz); t = fw * 4194304.0;  s = s + t;
-655 LOD main_fy
-656 F_ADD 1.0
-657 PF_PST_M main_fz
-658 SF_SU2
-659 F_MLT 4194304.0
-660 F2I
-661 SET main_t
-662 ADD s
-663 SET s
-// 181: fw = x + y;        t = fw * 4194304.0;  s = s + t;     // I2F (acc)
-664 LOD main_x
-665 ADD main_y
-666 I2F
-667 F_MLT 4194304.0
-668 F2I
-669 SET main_t
-670 ADD s
-671 SET s
-// 182: fw = x;            t = fw * 4194304.0;  s = s + t;     // I2F_M
-672 I2F_M main_x
-673 F_MLT 4194304.0
-674 F2I
-675 SET main_t
-676 ADD s
-677 SET s
-// 183: fw = (fy + 1.0) - x;  t = fw * 4194304.0;  s = s + t;  // P_I2F_M
-678 LOD main_fy
-679 F_ADD 1.0
-680 P_I2F_M main_x
-681 SF_SU2
-682 F_MLT 4194304.0
-683 F2I
-684 SET main_t
-685 ADD s
-686 SET s
-// 184: fw = x - (fy + 1.0);  t = fw * 4194304.0;  s = s + t;  // SF_SU1
-687 LOD main_fy
-688 F_ADD 1.0
-689 P_I2F_M main_x
-690 SF_SU1
-691 F_MLT 4194304.0
-692 F2I
-693 SET main_t
-694 ADD s
-695 SET s
-// 185: t = fx + fy;       s = s + t;                       // F2I (acc)
-696 LOD main_fx
-697 F_ADD main_fy
-698 F2I
-699 SET main_t
-700 ADD s
-701 SET s
-// 186: t = fy;            s = s + t;                       // F2I_M
-702 F2I_M main_fy
-703 SET main_t
-704 ADD s
-705 SET s
-// 187: t = (y + 1) - fy;  s = s + t;                       // int - float
-706 LOD main_y
-707 ADD 1
-708 I2F
-709 F_SU1 main_fy
-710 F2I
-711 SET main_t
-712 ADD s
-713 SET s
-// 188: t = (y + 1) - !fy; s = s + t;                       // ! of a float (its mantissa: P_LOD, AND, LIN)
-714 LOD main_fy
-715 AND 8388607
-716 LIN
-717 NEG
-718 ADD main_y
-719 ADD 1
-720 SET main_t
-721 ADD s
-722 SET s
-// 189: t = ia[fy] - ia[fy];  s = s + t;                    // P_F2I_M (a float index, live accumulator; adds 0)
-723 F2I_M main_fy
-724 LDI ia
-725 P_F2I_M main_fy
-726 LDI ia
-727 NEG
-728 S_ADD
-729 SET main_t
-730 ADD s
-731 SET s
-// 192: t = (y + 1) - in(0);        s = s + t;              // P_INN
-732 LOD main_y
-733 ADD 1
-734 P_INN 0
-735 NEG
-736 S_ADD
-737 SET main_t
-738 ADD s
-739 SET s
-// 193: fw = (fy + 1.0) - fin(0);  t = fw * 4194304.0;  s = s + t;   // PF_INN
-740 LOD main_fy
-741 F_ADD 1.0
-742 PF_INN 0
-743 SF_SU2
-744 F_MLT 4194304.0
-745 F2I
-746 SET main_t
-747 ADD s
-748 SET s
-// 198: ia[y & 7] = x;     t = ia[y & 7];   s = s + t;          // STI / LDI
-749 LOD 7
-750 AND main_y
-751 P_LOD main_x
-752 STI ia
-753 SET main_t
-754 ADD s
-755 SET s
-// 199: ia[y & 7) = z;     t = ia[y & 7);   s = s + t;          // ISI / ILI
-756 LOD 7
-757 AND main_y
-758 P_LOD main_z
-759 ISI ia
-760 LOD 7
-761 AND main_y
-762 ILI ia
-763 SET main_t
-764 ADD s
-765 SET s
-// 200: fa[y & 7] = fx;    fw = fa[y & 7];  t = fw * 4194304.0;  s = s + t;
-766 LOD 7
-767 AND main_y
-768 P_LOD main_fx
-769 STI fa
-770 F_MLT 4194304.0
-771 F2I
-772 SET main_t
-773 ADD s
-774 SET s
-// 203: t = twice(x);      s = s + t;                       // CAL / RET
-775 LOD main_x
-776 CAL twice
-777 SET main_t
-778 ADD s
-779 SET s
-// 204: t = diff(x, y);    s = s + t;                       // SET_P
-780 LOD main_x
-781 P_LOD main_y
-782 CAL diff
-783 SET main_t
-784 ADD s
-785 SET s
-// 205: t = ia[complex(2.0, 1.0) + complex(1.0, 0.0)];   s = s + t;   // POP (comp index)
-786 LOD 2.0
-787 P_LOD 1.0
-788 P_LOD 1.0
-789 P_LOD 0.0
-790 SET_P __aux_var
-791 SET_P __aux_var1
-792 SET_P __aux_var2
-793 F_ADD __aux_var1
-794 P_LOD __aux_var2
-795 F_ADD __aux_var
-796 POP
-797 F2I
-798 LDI ia
-799 SET main_t
-800 ADD s
-801 SET s
-// 206: fw = sqrt(4.0);    t = fw * 4194304.0;  s = s + t;     // F_ROT
-802 LOD 4.0
-803 CAL __float_sqrt
-804 F_MLT 4194304.0
-805 F2I
-806 SET main_t
-807 ADD s
-808 SET s
-// 207: fw = exp(0.0);     t = fw * 4194304.0;  s = s + t;     // F_SCL
-809 LOD 0.0
-810 CAL __float_exp
-811 F_MLT 4194304.0
-812 F2I
-813 SET main_t
-814 ADD s
-815 SET s
-// 208: fw = log(1.0);     t = fw * 4194304.0;  s = s + t;     // XPO
-816 LOD 1.0
-817 CAL __float_log
-818 F_MLT 4194304.0
-819 F2I
-820 SET main_t
-821 ADD s
-822 SET s
-// 215: t = n1(x);
-823 LOD main_x
-824 CAL n1
-825 SET main_t
-// 216: if (t != x + 7) s = s + 1024;
-826 LOD main_x
-827 ADD 7
-828 XOR main_t
-829 JIZ __Lif19else
-830 LOD s
-831 ADD 1024
+596 F_ADD 1.0
+597 P_LOD main_fy
+598 F_ADD 2.0
+599 SF_SU2
+600 F_MLT 4194304.0
+601 F2I
+602 SET main_t
+603 ADD s
+604 SET s
+// 183: fw = fy - (fx * 2.0);           t = fw * 4194304.0;  s = s + t;
+605 LOD main_fx
+606 F_MLT 2.0
+607 F_SU2 main_fy
+608 F_MLT 4194304.0
+609 F2I
+610 SET main_t
+611 ADD s
+612 SET s
+// 184: fw = sign((fy + 1.0), (fz - 1.0));   t = fw * 4194304.0;  s = s + t;
+613 LOD main_fy
+614 F_ADD 1.0
+615 P_LOD main_fz
+616 F_SU1 1.0
+617 SF_SGN
+618 F_MLT 4194304.0
+619 F2I
+620 SET main_t
+621 ADD s
+622 SET s
+// 185: if (fx < fy) s = s + 64;
+623 LOD main_fx
+624 F_GRE main_fy
+625 JIZ __Lif18else
+626 LOD s
+627 ADD 64
+628 SET s
+// 186: if (fx > fy) s = s + 128;
+629 LOD main_fx
+630 F_LES main_fy
+631 JIZ __Lif19else
+632 LOD s
+633 ADD 128
+634 SET s
+// 187: if ((fx + 1.0) < (fy + 2.0)) s = s + 256;
+635 LOD main_fx
+636 F_ADD 1.0
+637 P_LOD main_fy
+638 F_ADD 2.0
+639 SF_LES
+640 JIZ __Lif20else
+641 LOD s
+642 ADD 256
+643 SET s
+// 188: if ((fx + 1.0) > (fy + 2.0)) s = s + 512;
+644 LOD main_fx
+645 F_ADD 1.0
+646 P_LOD main_fy
+647 F_ADD 2.0
+648 SF_GRE
+649 JIZ __Lif21else
+650 LOD s
+651 ADD 512
+652 SET s
+// 191: fw = -(fx + fy);   t = fw * 4194304.0;  s = s + t;
+653 LOD main_fx
+654 F_ADD main_fy
+655 F_NEG
+656 F_MLT 4194304.0
+657 F2I
+658 SET main_t
+659 ADD s
+660 SET s
+// 192: fw = -fx;          t = fw * 4194304.0;  s = s + t;
+661 F_NEG_M main_fx
+662 F_MLT 4194304.0
+663 F2I
+664 SET main_t
+665 ADD s
+666 SET s
+// 193: fw = (fy + 1.0) - -fx;     t = fw * 4194304.0;  s = s + t;
+667 LOD main_fy
+668 F_ADD 1.0
+669 PF_NEG_M main_fx
+670 SF_SU2
+671 F_MLT 4194304.0
+672 F2I
+673 SET main_t
+674 ADD s
+675 SET s
+// 194: fw = abs(fz - 1.0);   t = fw * 4194304.0;  s = s + t;
+676 LOD main_fz
+677 F_SU1 1.0
+678 F_ABS
+679 F_MLT 4194304.0
+680 F2I
+681 SET main_t
+682 ADD s
+683 SET s
+// 195: fw = abs(fz);         t = fw * 4194304.0;  s = s + t;
+684 F_ABS_M main_fz
+685 F_MLT 4194304.0
+686 F2I
+687 SET main_t
+688 ADD s
+689 SET s
+// 196: fw = (fy + 1.0) - abs(fz); t = fw * 4194304.0;  s = s + t;
+690 LOD main_fy
+691 F_ADD 1.0
+692 PF_ABS_M main_fz
+693 SF_SU2
+694 F_MLT 4194304.0
+695 F2I
+696 SET main_t
+697 ADD s
+698 SET s
+// 197: fw = pset(fz - 1.0);   t = fw * 4194304.0;  s = s + t;
+699 LOD main_fz
+700 F_SU1 1.0
+701 F_PST
+702 F_MLT 4194304.0
+703 F2I
+704 SET main_t
+705 ADD s
+706 SET s
+// 198: fw = pset(fx);         t = fw * 4194304.0;  s = s + t;
+707 F_PST_M main_fx
+708 F_MLT 4194304.0
+709 F2I
+710 SET main_t
+711 ADD s
+712 SET s
+// 199: fw = (fy + 1.0) - pset(fz); t = fw * 4194304.0;  s = s + t;
+713 LOD main_fy
+714 F_ADD 1.0
+715 PF_PST_M main_fz
+716 SF_SU2
+717 F_MLT 4194304.0
+718 F2I
+719 SET main_t
+720 ADD s
+721 SET s
+// 202: fw = x + y;        t = fw * 4194304.0;  s = s + t;     // I2F (acc)
+722 LOD main_x
+723 ADD main_y
+724 I2F
+725 F_MLT 4194304.0
+726 F2I
+727 SET main_t
+728 ADD s
+729 SET s
+// 203: fw = x;            t = fw * 4194304.0;  s = s + t;     // I2F_M
+730 I2F_M main_x
+731 F_MLT 4194304.0
+732 F2I
+733 SET main_t
+734 ADD s
+735 SET s
+// 204: fw = (fy + 1.0) - x;  t = fw * 4194304.0;  s = s + t;  // P_I2F_M
+736 LOD main_fy
+737 F_ADD 1.0
+738 P_I2F_M main_x
+739 SF_SU2
+740 F_MLT 4194304.0
+741 F2I
+742 SET main_t
+743 ADD s
+744 SET s
+// 205: fw = x - (fy + 1.0);  t = fw * 4194304.0;  s = s + t;  // SF_SU1
+745 LOD main_fy
+746 F_ADD 1.0
+747 P_I2F_M main_x
+748 SF_SU1
+749 F_MLT 4194304.0
+750 F2I
+751 SET main_t
+752 ADD s
+753 SET s
+// 206: t = fx + fy;       s = s + t;                       // F2I (acc)
+754 LOD main_fx
+755 F_ADD main_fy
+756 F2I
+757 SET main_t
+758 ADD s
+759 SET s
+// 207: t = fy;            s = s + t;                       // F2I_M
+760 F2I_M main_fy
+761 SET main_t
+762 ADD s
+763 SET s
+// 208: t = (y + 1) - fy;  s = s + t;                       // int - float
+764 LOD main_y
+765 ADD 1
+766 I2F
+767 F_SU1 main_fy
+768 F2I
+769 SET main_t
+770 ADD s
+771 SET s
+// 209: t = (y + 1) - !fy; s = s + t;                       // ! of a float (its mantissa: P_LOD, AND, LIN)
+772 LOD main_fy
+773 AND 8388607
+774 LIN
+775 NEG
+776 ADD main_y
+777 ADD 1
+778 SET main_t
+779 ADD s
+780 SET s
+// 210: t = ia[fy] - ia[fy];  s = s + t;                    // P_F2I_M (a float index, live accumulator; adds 0)
+781 F2I_M main_fy
+782 LDI ia
+783 P_F2I_M main_fy
+784 LDI ia
+785 NEG
+786 S_ADD
+787 SET main_t
+788 ADD s
+789 SET s
+// 213: t = (y + 1) - in(0);        s = s + t;              // P_INN
+790 LOD main_y
+791 ADD 1
+792 P_INN 0
+793 NEG
+794 S_ADD
+795 SET main_t
+796 ADD s
+797 SET s
+// 214: fw = (fy + 1.0) - fin(0);  t = fw * 4194304.0;  s = s + t;   // PF_INN
+798 LOD main_fy
+799 F_ADD 1.0
+800 PF_INN 0
+801 SF_SU2
+802 F_MLT 4194304.0
+803 F2I
+804 SET main_t
+805 ADD s
+806 SET s
+// 219: ia[y & 7] = x;     t = ia[y & 7];   s = s + t;          // STI / LDI
+807 LOD 7
+808 AND main_y
+809 P_LOD main_x
+810 STI ia
+811 SET main_t
+812 ADD s
+813 SET s
+// 220: ia[y & 7) = z;     t = ia[y & 7);   s = s + t;          // ISI / ILI
+814 LOD 7
+815 AND main_y
+816 P_LOD main_z
+817 ISI ia
+818 LOD 7
+819 AND main_y
+820 ILI ia
+821 SET main_t
+822 ADD s
+823 SET s
+// 221: fa[y & 7] = fx;    fw = fa[y & 7];  t = fw * 4194304.0;  s = s + t;
+824 LOD 7
+825 AND main_y
+826 P_LOD main_fx
+827 STI fa
+828 F_MLT 4194304.0
+829 F2I
+830 SET main_t
+831 ADD s
 832 SET s
-// 217: t = (x * 2) - ((y * 2) - ((x * 3) - ((y * 3) - ((x * 4) - ((y * 4) - ((x * 5) - (y * 5)))))));
+// 224: t = twice(x);      s = s + t;                       // CAL / RET
 833 LOD main_x
-834 MLT 2
-835 P_LOD main_y
-836 MLT 2
-837 P_LOD main_x
-838 MLT 3
+834 CAL twice
+835 SET main_t
+836 ADD s
+837 SET s
+// 225: t = diff(x, y);    s = s + t;                       // SET_P
+838 LOD main_x
 839 P_LOD main_y
-840 MLT 3
-841 P_LOD main_x
-842 MLT 4
-843 P_LOD main_y
-844 MLT 4
-845 P_LOD main_x
-846 MLT 5
-847 P_LOD main_y
-848 MLT 5
-849 NEG
-850 S_ADD
-851 NEG
-852 S_ADD
-853 NEG
-854 S_ADD
-855 NEG
-856 S_ADD
-857 NEG
-858 S_ADD
-859 NEG
-860 S_ADD
-861 NEG
-862 S_ADD
-863 SET main_t
-// 218: if (t != 14 * (x - y)) s = s + 2048;
-864 NEG_M main_y
-865 ADD main_x
-866 MLT 14
-867 XOR main_t
-868 JIZ __Lif20else
-869 LOD s
-870 ADD 2048
-871 SET s
-// 224: t = 0;
-872 LOD 0
-873 SET main_t
-// 225: do { t = t + 1; } while (t < 3);  if (t != 3) s = s + 8192;
-874 INC main_t
-875 GRE 3
-876 JNZ __Lwh2
-877 LOD 3
-878 XOR main_t
-879 JIZ __Lif21else
-880 LOD s
-881 ADD 8192
-882 SET s
-// 229: t = s ^ (s >> 16);
-883 LOD 16
-884 SHR s
-885 XOR s
-886 SET main_t
-// 230: t = t ^ (t >> 8);
-887 LOD 8
-888 SHR main_t
-889 XOR main_t
-890 SET main_t
-// 231: t = t ^ (t >> 4);
-891 LOD 4
-892 SHR main_t
-893 XOR main_t
-894 SET main_t
-// 232: out(0, t & 15);
-895 LOD 15
-896 AND main_t
-897 OUT 0
-// 66: while (1)
-898 JMP __Lwh1
+840 CAL diff
+841 SET main_t
+842 ADD s
+843 SET s
+// 226: t = ia[complex(2.0, 1.0) + complex(1.0, 0.0)];   s = s + t;   // POP (comp index)
+844 LOD 2.0
+845 P_LOD 1.0
+846 P_LOD 1.0
+847 P_LOD 0.0
+848 SET_P __aux_var
+849 SET_P __aux_var1
+850 SET_P __aux_var2
+851 F_ADD __aux_var1
+852 P_LOD __aux_var2
+853 F_ADD __aux_var
+854 POP
+855 F2I
+856 LDI ia
+857 SET main_t
+858 ADD s
+859 SET s
+// 227: fw = sqrt(4.0);    t = fw * 4194304.0;  s = s + t;     // F_ROT
+860 LOD 4.0
+861 CAL __float_sqrt
+862 F_MLT 4194304.0
+863 F2I
+864 SET main_t
+865 ADD s
+866 SET s
+// 228: fw = exp(0.0);     t = fw * 4194304.0;  s = s + t;     // F_SCL
+867 LOD 0.0
+868 CAL __float_exp
+869 F_MLT 4194304.0
+870 F2I
+871 SET main_t
+872 ADD s
+873 SET s
+// 229: fw = log(1.0);     t = fw * 4194304.0;  s = s + t;     // XPO
+874 LOD 1.0
+875 CAL __float_log
+876 F_MLT 4194304.0
+877 F2I
+878 SET main_t
+879 ADD s
+880 SET s
+// 236: t = n1(x);
+881 LOD main_x
+882 CAL n1
+883 SET main_t
+// 237: if (t != x + 7) s = s + 1024;
+884 LOD main_x
+885 ADD 7
+886 XOR main_t
+887 JIZ __Lif22else
+888 LOD s
+889 ADD 1024
+890 SET s
+// 238: t = (x * 2) - ((y * 2) - ((x * 3) - ((y * 3) - ((x * 4) - ((y * 4) - ((x * 5) - (y * 5)))))));
+891 LOD main_x
+892 MLT 2
+893 P_LOD main_y
+894 MLT 2
+895 P_LOD main_x
+896 MLT 3
+897 P_LOD main_y
+898 MLT 3
+899 P_LOD main_x
+900 MLT 4
+901 P_LOD main_y
+902 MLT 4
+903 P_LOD main_x
+904 MLT 5
+905 P_LOD main_y
+906 MLT 5
+907 NEG
+908 S_ADD
+909 NEG
+910 S_ADD
+911 NEG
+912 S_ADD
+913 NEG
+914 S_ADD
+915 NEG
+916 S_ADD
+917 NEG
+918 S_ADD
+919 NEG
+920 S_ADD
+921 SET main_t
+// 239: if (t != 14 * (x - y)) s = s + 2048;
+922 NEG_M main_y
+923 ADD main_x
+924 MLT 14
+925 XOR main_t
+926 JIZ __Lif23else
+927 LOD s
+928 ADD 2048
+929 SET s
+// 245: t = 0;
+930 LOD 0
+931 SET main_t
+// 246: do { t = t + 1; } while (t < 3);  if (t != 3) s = s + 8192;
+932 INC main_t
+933 GRE 3
+934 JNZ __Lwh5
+935 LOD 3
+936 XOR main_t
+937 JIZ __Lif24else
+938 LOD s
+939 ADD 8192
+940 SET s
+// 252: in(0, ia);
+941 LOD 8
+942 P_LEA ia
+943 BIN 0
+// 253: for (y = 0; y < 8; y++) if (ia[y] != in(0)) s = s + 16384;
+944 LOD 0
+945 SET main_y
+946 LOD main_y
+947 LDI ia
+948 P_INN 0
+949 S_XOR
+950 JIZ __Lif25else
+951 LOD s
+952 ADD 16384
+953 SET s
+954 INC main_y
+955 LES 7
+956 JIZ __Lwh6
+// 255: t = <ia|ia>; y = in(0); if (t != 8 * y * y) s = s + 65536;
+957 LOD ia
+958 MLT ia
+959 P_LOD -7
+960 SET __dk0_main
+961 LDI_V ia 8
+962 P_LOD __dk0_main
+963 LDI_V ia 8
+964 S_MLT
+965 S_ADD
+966 P_INC __dk0_main
+967 JNZ __Ld0
+968 POP
+969 SET main_t
+970 INN 0
+971 SET main_y
+972 LOD 8
+973 MLT main_y
+974 MLT main_y
+975 XOR main_t
+976 JIZ __Lif26else
+977 LOD s
+978 ADD 65536
+979 SET s
+// 256: ia[0] = x; ia[7] = z;
+980 LOD main_x
+981 SET_V ia 0
+982 LOD main_z
+983 SET_V ia 7
+// 257: out(1, ia);
+984 LOD 8
+985 P_LEA ia
+986 BOT 1
+// 258: s = s + lerr;                   // the links, above: 0
+987 LOD s
+988 ADD lerr
+989 SET s
+// 262: t = s ^ (s >> 16);
+990 LOD 16
+991 SHR s
+992 XOR s
+993 SET main_t
+// 263: t = t ^ (t >> 8);
+994 LOD 8
+995 SHR main_t
+996 XOR main_t
+997 SET main_t
+// 264: t = t ^ (t >> 4);
+998 LOD 4
+999 SHR main_t
+1000 XOR main_t
+1001 SET main_t
+// 265: out(0, t & 15);
+1002 LOD 15
+1003 AND main_t
+1004 OUT 0
+// 87: while (1)
+1005 JMP __Lwh4
 // -3: END
-899 JMP fim
-// 40: int twice(int v)
-900 SET twice_v
-// 42: return v + v;
-901 ADD twice_v
-902 RET
-// 45: int diff(int a, int b)              // a second parameter: SET_P
-903 SET_P diff_b
-904 SET diff_a
-// 47: return a - b;
-905 NEG_M diff_b
-906 ADD diff_a
-907 RET
-// 52: int n7(int v) { return v + 1; }
-908 ADD 1
-909 RET
-// 53: int n6(int v) { return n7(v) + 1; }
-910 CAL n7
-911 ADD 1
-912 RET
-// 54: int n5(int v) { return n6(v) + 1; }
-913 CAL n6
-914 ADD 1
-915 RET
-// 55: int n4(int v) { return n5(v) + 1; }
-916 CAL n5
-917 ADD 1
-918 RET
-// 56: int n3(int v) { return n4(v) + 1; }
-919 CAL n4
-920 ADD 1
-921 RET
-// 57: int n2(int v) { return n3(v) + 1; }
-922 CAL n3
-923 ADD 1
-924 RET
-// 58: int n1(int v) { return n2(v) + 1; }
-925 CAL n2
-926 ADD 1
-927 RET
-// library macros, no source line
-928 SET __sqrt_num
-929 F_ROT
-930 F_DIV __sqrt_num
-931 PSH
-932 NOP
-933 NOP
-934 F_QUO
-935 SF_ADD
-936 F_MLT 0.5
-937 F_DIV __sqrt_num
-938 PSH
-939 NOP
-940 NOP
-941 F_QUO
-942 SF_ADD
-943 F_MLT 0.5
-944 F_DIV __sqrt_num
-945 PSH
-946 NOP
-947 NOP
-948 F_QUO
-949 SF_ADD
-950 F_MLT 0.5
-951 F_DIV __sqrt_num
-952 PSH
-953 NOP
-954 NOP
-955 F_QUO
-956 SF_ADD
-957 F_MLT 0.5
-958 RET
-959 SET __exp_x
-960 F_MLT 1.4426950409
-961 SET __exp_q
-962 LOD 0.5
-963 F_SGN __exp_q
-964 F_ADD __exp_q
-965 F2I
-966 SET __exp_n
-967 I2F
-968 F_MLT 0.6931471806
-969 F_SU2 __exp_x
-970 SET __exp_r
-971 F_MLT 0.0013888889
-972 F_ADD 0.0083333333
-973 F_MLT __exp_r
-974 F_ADD 0.0416666667
-975 F_MLT __exp_r
-976 F_ADD 0.1666666667
-977 F_MLT __exp_r
-978 F_ADD 0.5
-979 F_MLT __exp_r
-980 F_ADD 1.0
-981 F_MLT __exp_r
-982 F_ADD 1.0
-983 F_SCL __exp_n
-984 RET
-985 SET __log_x
-986 F_LES 0.0
-987 JIZ __L_log_zero
-988 XPO_M __log_x
-989 SET __log_e
-990 NEG
-991 SET __log_ne
-992 LOD __log_x
-993 F_SCL __log_ne
-994 SET __log_m
-995 F_ADD -1.0
-996 SET __log_t1
-997 LOD __log_m
-998 F_ADD 1.0
-999 F_DIV __log_t1
-1000 NOP
-1001 NOP
-1002 NOP
-1003 F_QUO
-1004 SET __log_u
-1005 F_MLT __log_u
-1006 SET __log_w
-1007 F_MLT 0.2222222222
-1008 F_ADD 0.2857142858
-1009 F_MLT __log_w
-1010 F_ADD 0.4
-1011 F_MLT __log_w
-1012 F_ADD 0.6666666666
-1013 F_MLT __log_w
-1014 F_ADD 2.0
-1015 F_MLT __log_u
-1016 SET __log_lm
-1017 I2F_M __log_e
-1018 F_MLT 0.6931471806
-1019 F_ADD __log_lm
-1020 RET
-1021 LOD 0.0
+1006 JMP fim
+// 44: int twice(int v)
+1007 SET twice_v
+// 46: return v + v;
+1008 ADD twice_v
+1009 RET
+// 49: int diff(int a, int b)              // a second parameter: SET_P
+1010 SET_P diff_b
+1011 SET diff_a
+// 51: return a - b;
+1012 NEG_M diff_b
+1013 ADD diff_a
+1014 RET
+// 56: int n7(int v) { return v + 1; }
+1015 ADD 1
+1016 RET
+// 57: int n6(int v) { return n7(v) + 1; }
+1017 CAL n7
+1018 ADD 1
+1019 RET
+// 58: int n5(int v) { return n6(v) + 1; }
+1020 CAL n6
+1021 ADD 1
 1022 RET
+// 59: int n4(int v) { return n5(v) + 1; }
+1023 CAL n5
+1024 ADD 1
+1025 RET
+// 60: int n3(int v) { return n4(v) + 1; }
+1026 CAL n4
+1027 ADD 1
+1028 RET
+// 61: int n2(int v) { return n3(v) + 1; }
+1029 CAL n3
+1030 ADD 1
+1031 RET
+// 62: int n1(int v) { return n2(v) + 1; }
+1032 CAL n2
+1033 ADD 1
+1034 RET
+// library macros, no source line
+1035 SET __sqrt_num
+1036 F_ROT
+1037 F_DIV __sqrt_num
+1038 PSH
+1039 NOP
+1040 NOP
+1041 F_QUO
+1042 SF_ADD
+1043 F_MLT 0.5
+1044 F_DIV __sqrt_num
+1045 PSH
+1046 NOP
+1047 NOP
+1048 F_QUO
+1049 SF_ADD
+1050 F_MLT 0.5
+1051 F_DIV __sqrt_num
+1052 PSH
+1053 NOP
+1054 NOP
+1055 F_QUO
+1056 SF_ADD
+1057 F_MLT 0.5
+1058 F_DIV __sqrt_num
+1059 PSH
+1060 NOP
+1061 NOP
+1062 F_QUO
+1063 SF_ADD
+1064 F_MLT 0.5
+1065 RET
+1066 SET __exp_x
+1067 F_MLT 1.4426950409
+1068 SET __exp_q
+1069 LOD 0.5
+1070 F_SGN __exp_q
+1071 F_ADD __exp_q
+1072 F2I
+1073 SET __exp_n
+1074 I2F
+1075 F_MLT 0.6931471806
+1076 F_SU2 __exp_x
+1077 SET __exp_r
+1078 F_MLT 0.0013888889
+1079 F_ADD 0.0083333333
+1080 F_MLT __exp_r
+1081 F_ADD 0.0416666667
+1082 F_MLT __exp_r
+1083 F_ADD 0.1666666667
+1084 F_MLT __exp_r
+1085 F_ADD 0.5
+1086 F_MLT __exp_r
+1087 F_ADD 1.0
+1088 F_MLT __exp_r
+1089 F_ADD 1.0
+1090 F_SCL __exp_n
+1091 RET
+1092 SET __log_x
+1093 F_LES 0.0
+1094 JIZ __L_log_zero
+1095 XPO_M __log_x
+1096 SET __log_e
+1097 NEG
+1098 SET __log_ne
+1099 LOD __log_x
+1100 F_SCL __log_ne
+1101 SET __log_m
+1102 F_ADD -1.0
+1103 SET __log_t1
+1104 LOD __log_m
+1105 F_ADD 1.0
+1106 F_DIV __log_t1
+1107 NOP
+1108 NOP
+1109 NOP
+1110 F_QUO
+1111 SET __log_u
+1112 F_MLT __log_u
+1113 SET __log_w
+1114 F_MLT 0.2222222222
+1115 F_ADD 0.2857142858
+1116 F_MLT __log_w
+1117 F_ADD 0.4
+1118 F_MLT __log_w
+1119 F_ADD 0.6666666666
+1120 F_MLT __log_w
+1121 F_ADD 2.0
+1122 F_MLT __log_u
+1123 SET __log_lm
+1124 I2F_M __log_e
+1125 F_MLT 0.6931471806
+1126 F_ADD __log_lm
+1127 RET
+1128 LOD 0.0
+1129 RET

@@ -31,7 +31,7 @@ done
 
 rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
 cp "$ROOT/.smoke/work/sapho_all_a/sapho_all_a/sapho_all_a.v" "$ROOT/.smoke/work/sapho_all_b/sapho_all_b/sapho_all_b.v" .
-cp "$ROOT/Scripts/hw/linkall_top.v" .
+cp "$ROOT/Scripts/hw/linkall_top.v" "$ROOT/Scripts/hw/link_partner.v" .
 HDLW=$(cygpath -m "$ROOT/SAPHO" 2>/dev/null || echo "$ROOT/SAPHO")
 
 cat > clk.sdc <<'EOF'
@@ -49,6 +49,7 @@ set_global_assignment -name FAMILY "$FAM"
 set_global_assignment -name DEVICE $DEV
 set_global_assignment -name TOP_LEVEL_ENTITY $TOP
 set_global_assignment -name VERILOG_FILE $TOP.v
+set_global_assignment -name VERILOG_FILE link_partner.v
 set_global_assignment -name VERILOG_FILE sapho_all_a.v
 set_global_assignment -name VERILOG_FILE sapho_all_b.v
 set_global_assignment -name VERILOG_FILE $HDLW/processor.v

@@ -25,24 +25,22 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/p2"
 cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/p2/" 2>/dev/null
 { echo "#PIPELN 7"; cat Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm; } > "$TMP/p2/sapho_all.cmm"
-# and three more times with the bursts (#242, #260), which sapho_all cannot
-# run (its blocks_except.txt): the same program with out(0, ia), in(0, ia)
-# or both after its own output, so that each branch of the bursts' block is
-# built (BOT alone, BIN alone, the two sharing it); linted only, never
-# simulated
-burst_copy() {   # burst_copy <folder> <lines to add>
+# and five more times with fewer bursts (#242, #260, #262), so that each
+# branch of the bursts' block is built, and each of the links' logic for one
+# link of a kind (sapho_all has the four bursts and a link of each kind): the
+# same program without the lines a pattern picks; linted only, never simulated
+less_copy() {   # less_copy <folder> <lines to take out>
     mkdir -p "$TMP/$1"
     cp Compilers/CMMComp/Tests/sapho_all/* "$TMP/$1/" 2>/dev/null
-    sed "s/^\( *\)out(0, t \& 15);/&\n\1$2/" Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm > "$TMP/$1/sapho_all.cmm"
-    grep -qF "$2" "$TMP/$1/sapho_all.cmm" || { echo "lint: the burst line did not go into sapho_all ($1)"; exit 2; }
+    grep -vE "$2" Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm > "$TMP/$1/sapho_all.cmm"
 }
-burst_copy p3 "out(0, ia);"
-burst_copy p4 "in(0, ia);"
-burst_copy p5 "in(0, ia); out(0, ia);"
-# and the link bursts (#262): all four bursts sharing the block, a link on my
-# clock (p6) and a synchronized one (p7)
-burst_copy p6 "in(0, ia); out(0, ia); toma_sync(0, ia); cade_sync(0, ia);"
-burst_copy p7 "in(0, ia); out(0, ia); toma(0, ia); cade(0, ia);"
+L0='(toma|cade)_sync\(0, ia\);'; L1='^ *((toma|cade)\(1, |if \(cade\(1\))'
+less_copy p3 "$L0|$L1|^ *in\(0, ia\);"       # BOT alone
+less_copy p4 "$L0|$L1|^ *out\(1, ia\);"      # BIN alone
+less_copy p5 "$L0|$L1"                        # the two port bursts
+less_copy p6 "$L1"                            # the four, one link, on my clock
+less_copy p7 "$L0"                            # the four, one link, synchronized
+sed -i -E 's/\b(toma|cade)\(1/\1(0/' "$TMP/p7/sapho_all.cmm"   # as link 0: no unused link 0 beside it
 H=SAPHO
 rc=0
 for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cmm" "$TMP/p3/sapho_all.cmm" \
@@ -59,5 +57,5 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         rc=1
     fi
 done
-[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, with each port burst, both, and the four with a link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
+[ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
 exit $rc

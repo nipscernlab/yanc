@@ -9,6 +9,13 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **`sapho_all` builds the whole SAPHO.** The test program that instantiates
+  every block now has the four bursts (`BOT`, `BIN`, `TMB`, `CDB`), `TOM`,
+  `CAD` and `P_INC`: 114 of the 116 opcode blocks, the other two (`SF_SCL`,
+  `XPO`) having no form in C±. It has a second output port and two links, one
+  of each kind, that it runs once before its loop, so on a board it needs
+  `Scripts/hw/link_partner.v` on each. `Scripts/hw/fmax.sh` numbers of
+  `sapho_all` from before are of a smaller processor.
 - **The dedicated circuit of a program, `yanc --lean` (#266).** After the
   processor, `yanc --lean` writes `<name>_lean.v`: a state machine with the
   registers, the memories and the operators the program needs, and no
@@ -142,6 +149,11 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **The testbench `yanc --lean` and `--single` write** left out of
+  `toma_k.txt` the words of a burst on a `_sync` link after the first, and
+  left the `itr` pin of a program with `#PRACA` open, so its single file wrote
+  nothing. `Scripts/lean/lean_check.sh` took an empty file for an equal one,
+  and so passed those programs.
 - **Verilator on MSYS2 needs `mingw-w64-ucrt-x86_64-libatomic`.** MSYS2's
   gcc 16.2.0-9 (2026-12-24) ships libatomic in a package of its own, which
   it only lists as optional, and Verilator's `--binary` link stopped at
@@ -149,11 +161,6 @@ tags consumed by Aurora.
   and `Scripts/setup.sh` now install it, and `setup.sh` offers it where
   Verilator is installed and the library is not.
 
-- **The testbench `yanc --lean` and `--single` write** left out of
-  `toma_k.txt` the words of a burst on a `_sync` link after the first, and
-  left the `itr` pin of a program with `#PRACA` open, so its single file wrote
-  nothing. `Scripts/lean/lean_check.sh` took an empty file for an equal one,
-  and so passed those programs.
 ## [v10.0] – 2026-12-20
 
 A major version because what was built with v9.2 must be built again:

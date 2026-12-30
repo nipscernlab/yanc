@@ -4,7 +4,7 @@ NOP
 #NDSTAC 8
 #SDEPTH 8
 #NUIOIN 1
-#NUIOOU 1
+#NUIOOU 2
 #NBMANT 23
 #NBEXPO 8
 #NUGAIN 128
@@ -12,55 +12,114 @@ NOP
 #FROUND 2
 #array ia 1 8
 #array fa 2 8
-@main #ITRAD
-#SHARE main_y main_k
+#SHARE main_k main_z
 #SHARE __aux_var main_w
-#SHARE __aux_var1 main_fx
-#SHARE __aux_var2 main_z
+#SHARE __aux_var1 main_t
+#SHARE __aux_var2 main_fx
+#SHARE __dk0_main main_y
 #SHARE twice_v main_w
 #SHARE diff_b main_w
-#SHARE diff_a main_fx
+#SHARE diff_a main_t
 #SHARE __sqrt_num main_w
 #SHARE __exp_x main_w
-#SHARE __exp_q main_fx
-#SHARE __exp_n main_fx
+#SHARE __exp_q main_t
+#SHARE __exp_n main_t
 #SHARE __exp_r main_w
-#SHARE __log_x main_fx
+#SHARE __log_x main_t
 #SHARE __log_e main_w
-#SHARE __log_ne main_z
-#SHARE __log_m main_fx
-#SHARE __log_t1 main_z
-#SHARE __log_u main_fx
-#SHARE __log_w main_z
-#SHARE __log_lm main_fx
-@__Lwh1 LOD 0
+#SHARE __log_ne main_fx
+#SHARE __log_m main_t
+#SHARE __log_t1 main_fx
+#SHARE __log_u main_t
+#SHARE __log_w main_fx
+#SHARE __log_lm main_t
+@main LOD 0
+SET main_z
+SET main_t
+@__Lwh1 LOD main_t
+P_LOD 3
+MLT main_t
+ADD 1
+STI ia
+INC main_t
+LES 7
+JIZ __Lwh1
+@__Lwh1end LOD 8
+P_LEA ia
+TMB 0
+LOD 8
+P_LEA ia
+CDB 0
+LOD 0
+SET main_t
+@__Lwh2 LOD main_t
+LDI ia
+P_LOD main_t
+ADD 1
+S_XOR
+JIZ __Lif1else
+LOD 32768
+SET main_z
+@__Lif1else INC main_t
+LES 7
+JIZ __Lwh2
+@__Lwh2end LOD 8
+P_LEA ia
+TMB 1
+LOD 8
+P_LEA ia
+CDB 1
+LOD 0
+SET main_t
+@__Lwh3 LOD main_t
+LDI ia
+P_LOD main_t
+ADD 11
+S_XOR
+JIZ __Lif2else
+LOD 32768
+SET main_z
+@__Lif2else INC main_t
+LES 7
+JIZ __Lwh3
+@__Lwh3end LOD 77
+TOM 1
+CAD 1
+XOR 99
+JIZ __Lif3else
+LOD 32768
+SET main_z
+@__Lif3else LOD main_z
+SET lerr
+#ITRAD
+@__Lwh4 LOD 0
 SET s
 SET main_w
 SET_V ia 3
-CAD 0
+CAD 2
 SET main_k
 INN 0
 SET main_x
 XOR main_k
-JIZ __Lif1else
+JIZ __Lif4else
 LOD s
 ADD 4096
 SET s
-@__Lif1else F_INN 0
+@__Lif4else F_INN 0
 SET main_fx
 LOD main_x
 GRE 5
-JIZ __Lif2else
+JIZ __Lif5else
 LOD main_x
 ADD 8
 SET main_x
-@__Lif2else LOD main_fx
+@__Lif5else LOD main_fx
 F_GRE 5.0
-JIZ __Lif3else
+JIZ __Lif6else
 LOD main_fx
 F_ADD 8.0
 SET main_fx
-@__Lif3else LOD main_x
+@__Lif6else LOD main_x
 ADD -4
 SET main_y
 NEG_M main_x
@@ -151,21 +210,21 @@ ADD s
 SET s
 LOD main_y
 LES main_x
-JIZ __Lif4else
+JIZ __Lif7else
 INC s
-@__Lif4else LOD main_y
+@__Lif7else LOD main_y
 GRE main_x
-JIZ __Lif5else
+JIZ __Lif8else
 LOD s
 ADD 2
 SET s
-@__Lif5else LOD main_y
+@__Lif8else LOD main_y
 EQU main_x
-JIZ __Lif6else
+JIZ __Lif9else
 LOD s
 ADD 4
 SET s
-@__Lif6else LOD main_y
+@__Lif9else LOD main_y
 MLT 2
 ADD main_x
 ADD 1
@@ -289,29 +348,29 @@ ADD 1
 P_LOD main_y
 ADD 2
 S_LES
-JIZ __Lif7else
+JIZ __Lif10else
 LOD s
 ADD 8
 SET s
-@__Lif7else LOD main_x
+@__Lif10else LOD main_x
 ADD 1
 P_LOD main_y
 ADD 2
 S_GRE
-JIZ __Lif8else
+JIZ __Lif11else
 LOD s
 ADD 16
 SET s
-@__Lif8else LOD main_x
+@__Lif11else LOD main_x
 ADD 1
 P_LOD main_y
 ADD 5
 S_EQU
-JIZ __Lif9else
+JIZ __Lif12else
 LOD s
 ADD 32
 SET s
-@__Lif9else LOD main_x
+@__Lif12else LOD main_x
 ADD main_y
 NEG
 SET main_t
@@ -424,11 +483,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif10else
+JIZ __Lif13else
 LOD s
 ADD 4096
 SET s
-@__Lif10else LOD main_y
+@__Lif13else LOD main_y
 MLT 2
 P_ABS_M main_z
 NEG
@@ -439,11 +498,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif11else
+JIZ __Lif14else
 LOD s
 ADD 4096
 SET s
-@__Lif11else LOD main_y
+@__Lif14else LOD main_y
 MLT 2
 P_PST_M main_z
 NEG
@@ -454,11 +513,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif12else
+JIZ __Lif15else
 LOD s
 ADD 4096
 SET s
-@__Lif12else LOD main_y
+@__Lif15else LOD main_y
 MLT 2
 P_NRM_M main_x
 NEG
@@ -469,11 +528,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif13else
+JIZ __Lif16else
 LOD s
 ADD 4096
 SET s
-@__Lif13else LOD main_y
+@__Lif16else LOD main_y
 MLT 2
 P_INV_M main_x
 NEG
@@ -484,11 +543,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif14else
+JIZ __Lif17else
 LOD s
 ADD 4096
 SET s
-@__Lif14else LOD main_y
+@__Lif17else LOD main_y
 MLT 2
 P_LIN_M main_x
 NEG
@@ -499,11 +558,11 @@ ADD main_t
 P_LOD main_y
 ADD main_y
 S_XOR
-JIZ __Lif15else
+JIZ __Lif18else
 LOD s
 ADD 4096
 SET s
-@__Lif15else LOD main_fx
+@__Lif18else LOD main_fx
 F_ADD main_fy
 F_MLT 4194304.0
 F2I
@@ -606,35 +665,35 @@ ADD s
 SET s
 LOD main_fx
 F_GRE main_fy
-JIZ __Lif16else
+JIZ __Lif19else
 LOD s
 ADD 64
 SET s
-@__Lif16else LOD main_fx
+@__Lif19else LOD main_fx
 F_LES main_fy
-JIZ __Lif17else
+JIZ __Lif20else
 LOD s
 ADD 128
 SET s
-@__Lif17else LOD main_fx
+@__Lif20else LOD main_fx
 F_ADD 1.0
 P_LOD main_fy
 F_ADD 2.0
 SF_LES
-JIZ __Lif18else
+JIZ __Lif21else
 LOD s
 ADD 256
 SET s
-@__Lif18else LOD main_fx
+@__Lif21else LOD main_fx
 F_ADD 1.0
 P_LOD main_fy
 F_ADD 2.0
 SF_GRE
-JIZ __Lif19else
+JIZ __Lif22else
 LOD s
 ADD 512
 SET s
-@__Lif19else LOD main_fx
+@__Lif22else LOD main_fx
 F_ADD main_fy
 F_NEG
 F_MLT 4194304.0
@@ -868,11 +927,11 @@ SET main_t
 LOD main_x
 ADD 7
 XOR main_t
-JIZ __Lif20else
+JIZ __Lif23else
 LOD s
 ADD 1024
 SET s
-@__Lif20else LOD main_x
+@__Lif23else LOD main_x
 MLT 2
 P_LOD main_y
 MLT 2
@@ -907,22 +966,71 @@ NEG_M main_y
 ADD main_x
 MLT 14
 XOR main_t
-JIZ __Lif21else
+JIZ __Lif24else
 LOD s
 ADD 2048
 SET s
-@__Lif21else LOD 0
+@__Lif24else LOD 0
 SET main_t
-@__Lwh2 INC main_t
+@__Lwh5 INC main_t
 GRE 3
-JNZ __Lwh2
-@__Lwh2end LOD 3
+JNZ __Lwh5
+@__Lwh5end LOD 3
 XOR main_t
-JIZ __Lif22else
+JIZ __Lif25else
 LOD s
 ADD 8192
 SET s
-@__Lif22else LOD 16
+@__Lif25else LOD 8
+P_LEA ia
+BIN 0
+LOD 0
+SET main_y
+@__Lwh6 LOD main_y
+LDI ia
+P_INN 0
+S_XOR
+JIZ __Lif26else
+LOD s
+ADD 16384
+SET s
+@__Lif26else INC main_y
+LES 7
+JIZ __Lwh6
+@__Lwh6end LOD ia
+MLT ia
+P_LOD -7
+SET __dk0_main
+@__Ld0 LDI_V ia 8
+P_LOD __dk0_main
+LDI_V ia 8
+S_MLT
+S_ADD
+P_INC __dk0_main
+JNZ __Ld0
+@__Ld0e POP
+SET main_t
+INN 0
+SET main_y
+LOD 8
+MLT main_y
+MLT main_y
+XOR main_t
+JIZ __Lif27else
+LOD s
+ADD 65536
+SET s
+@__Lif27else LOD main_x
+SET_V ia 0
+LOD main_z
+SET_V ia 7
+LOD 8
+P_LEA ia
+BOT 1
+LOD s
+ADD lerr
+SET s
+LOD 16
 SHR s
 XOR s
 SET main_t
@@ -938,8 +1046,9 @@ LOD 15
 AND main_t
 OUT 0
 #TOAQUI
-JMP __Lwh1
-@__Lwh1end @fim JMP fim
+JMP __Lwh4
+@__Lwh4end @fim JMP fim
+#LKSYNC 0
 @twice SET twice_v
 ADD twice_v
 RET

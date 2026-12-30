@@ -97,7 +97,7 @@ in 56 programs; asmcomp accepts every one.
 - `P_INC` is reached only in a Dirac loop (the acc keeps the sum while the
   counter steps), and sapho_all has none: it is in sapho_all's
   `blocks_except.txt`. proc_rls, dirac_assign, dirac_shapes and cmm_cov_misc
-  run it.
+  run it. (Since 2026-12-30 sapho_all has a Dirac loop, and `P_INC` with it.)
 
 ## Measured cost
 
