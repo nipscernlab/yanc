@@ -95,7 +95,8 @@ What each instruction does is `Scripts/iss/sapho_iss.c`'s reading of
    writes is a constant.
 3. **Steps.** Each operation gets a step of its block. Operations chain in
    one step while their delay, on a rough scale in adders of the word, fits
-   `--chain` (6 by default). An array has one read and one write a step, the
+   `--chain` (6 by default, 5 with `#CKSTEP`: [counted-step.md](counted-step.md),
+   section 3). An array has one read and one write a step, the
    multiplier one product a step, and inputs and outputs keep their order,
    one a step. A value read in a later step gets a register, and those
    registers are shared (each is free after its last reader).
@@ -223,16 +224,17 @@ Each output file must agree line by line as far as the shorter goes, and
 the circuit's must not be the shorter one unless it halted.
 
 `Scripts/lean/lean_all.sh` does it for every test program, or for the ones
-named. Measured on 2026-12-30, on the 258 programs of
+named. Measured on 2026-12-30, on the 259 programs of
 `Compilers/CMMComp/Tests` and `Compilers/CPPComp/Tests` that have a source of
 their name: 249 circuits write their processor's outputs, none differs, and
-9 are left out: 6 with the interrupt (`cmm_itr`, `ProcDTW`, `ZeroCross`,
-`sapho_all`, `sapho_all_a`, `sapho_all_b`) and 3 with `#PIPELN` (`cmm_pipe1`,
-`cmm_pipe2`, `cmm_pipe4`). The count of 2026-12-28 (246) took an empty output
+10 are left out: 6 with the interrupt (`cmm_itr`, `ProcDTW`, `ZeroCross`,
+`sapho_all`, `sapho_all_a`, `sapho_all_b`) and 4 with `#PIPELN` (`cmm_pipe1`,
+`cmm_pipe2`, `cmm_pipe4`, `cmm_ckstep`): the suite gives leancomp the
+processor as it is, and `yanc --lean` takes them. The count of 2026-12-28 (246) took an empty output
 file for an equal one and left out the three programs of LINKB, whose link
 bursts the simulator did not run then. Some of the 249 write nothing
 on a port (`Sqrt`, `test50`), and a reader of a link has no `cade_k.txt` in
-its folder: for those the check says nothing. None of the 258 has a loop
+its folder: for those the check says nothing. None of the 259 has a loop
 that shifts an array, so the circular buffer is exercised by
 `Scripts/lean/fir8` alone; what the suite shows of it is that it takes
 nothing it should not. The whole suite takes about 20
@@ -361,7 +363,7 @@ circuit with float carries its copy of `ula.v` the same way.
 
 Checked as the dedicated circuit is (`lean_check.sh --single`,
 `lean_all.sh -s`), and since it is the same processor the two sides must
-write the same number of lines: the 258 test programs do (2026-12-30).
+write the same number of lines: the 259 test programs do (2026-12-30).
 
 ## A real program: the 85 classes (LASP, 2026-12-28)
 

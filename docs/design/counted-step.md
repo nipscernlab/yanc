@@ -63,14 +63,24 @@ copy of the ALU, between copies of the four modules above; outside,
 its machine, so it does in fewer clocks what the processor does in more, at the
 same `n`.
 
-One thing in the schedule depends on the step. The word of an input port is in
-a register for the last clock of the step alone, so it goes straight into
-another register, and the arithmetic on it starts in the next state.
+Three things in the schedule depend on the step:
 
-The path of a state is not the processor's: leancomp chains operations up to
-`--chain`. **The dedicated circuit was not fitted with the step**, so the `n`
-that closes 480 MHz with it is not known; the constraint is there for the fit
-to tell.
+- The word of an input port is in a register for the last clock of the step
+  alone, so it goes straight into another register, and the arithmetic on it
+  starts in the next state.
+- The states share one arithmetic unit, and a fitter times the path from the
+  operands of one state, through the slowest operation of the unit, to the jump
+  of a third, a path no state takes. In the first circuit fitted at 480 MHz
+  that path had an array read, a float addition and the choice of the next
+  state, and was 0.96 ns too long. With the step, every operation of the unit
+  counts as the slowest one the program uses, and the test of a jump counts as
+  an operation.
+- `--chain` is 5 when it is not given, 6 without the step. A float operation
+  then has nothing before it nor after it in its state.
+
+A program without `#CKSTEP` gets the circuit it had. The new states cost
+clocks: 1.5% in the program of the fit below, 9% in an earlier and longer
+version of it.
 
 ## 4. What was checked
 
@@ -97,15 +107,25 @@ to tell.
   words.
 - **The fit.** `sapho_all` with `#CKSTEP 5` and `#PIPELN 7` closes at the
   480 MHz asked, on the `A5ED065AB32AE1VR0` (the fastest speed grade), Quartus
-  Prime Pro 26.3, seed 1: Fmax 480.08 MHz, 2,689 ALMs, 1,222 registers, 3
+  Prime Pro 26.3, seed 1: Fmax 473.04 MHz, 2,665 ALMs, 1,223 registers, 3
   M20K, 3 DSP; without the step, 2,673 ALMs and 104.26 MHz. The worst path is
-  the divider's, 10.42 ns in the 10.42 that five clocks give (slack 0.002 ns);
-  the enable's, one clock long, has 0.319 ns to spare. Quartus read the
-  constraint from `sapho_all.v`. No minimum pulse width fails, memories
-  included. The fit is from before the last-word bit of a block reached a link
-  that is not `_sync` (a wire that was missing, found in simulation); it was
-  not repeated.
-- **Not checked:** other seeds, and the slower speed grades, where the logic
+  the divider's, 0.158 ns too long for the five clocks it has; the enable's,
+  one clock long, has 0.447 ns to spare. Quartus read the constraint from
+  `sapho_all.v`. No minimum pulse width fails, memories included. The fit
+  before it closed with 0.002 ns (480.08 MHz), on a Verilog where the last-word
+  bit of a block did not reach a link that is not `_sync` (a wire that was
+  missing, found in simulation): with the divider, five clocks are at the
+  limit. A program that divides at 480 MHz is safer with `#CKSTEP 6`, which was
+  not fitted.
+- **The fit of the dedicated circuit**, same device, clock, Quartus and seed,
+  `#CKSTEP 5`. `proc_sim` closes with 0.642 ns to spare: 599 ALMs, 397
+  registers, 1 M20K, 1 DSP. A program of 204 instructions with 20-bit floats
+  (13 + 6), a burst link and no division closes with 0.608 ns: 1,070 ALMs, 387
+  registers, 3 M20K, 1 DSP. Its processor (`#PIPELN 7`, `#FROUND 2`), fitted
+  by the program's authors with memories in LUTs, has 986 to 992 ALMs, no M20K,
+  1 DSP and 0.853 to 0.944 ns to spare in three seeds. The circuit takes
+  21,175 clocks where the processor takes 78,015.
+- **Not checked:** other seeds of the fits made here, and the slower speed grades, where the logic
   needs more clocks a step and a memory in LUTs may not take a 480 MHz clock.
 - Without the directive, Yosys builds `sapho_all` with the cells it built
   before, the same number of each type (28,325).
