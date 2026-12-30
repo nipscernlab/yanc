@@ -20,6 +20,8 @@ typedef enum {
     DIR_FROUND, DIR_NUGAIN, DIR_NUBITS, DIR_FFTSIZ, DIR_PIPELN, DIR_CKSTEP
 } dir_code;
 
+extern int no_pipeln;   // --no-pipeln: #PIPELN is checked and left out (yanc --lean, #266)
+
 void directive_exec (const char *dir, int id, dir_code t);
 
 #endif // CMM_DIRECTIVES_H

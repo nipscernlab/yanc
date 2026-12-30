@@ -52,6 +52,8 @@ long long mant_pow2(void)
 // reads these cfg fields to make decisions before the AST walker runs), then
 // appends a STMT_DIRECTIVE to the open stmt_list so the emit fires from
 // the global walker at `fim`.
+int no_pipeln = 0;
+
 void directive_exec(const char *dir, int id, dir_code t)
 {
     int ival = atoi(v_table[id].name);
@@ -77,5 +79,6 @@ void directive_exec(const char *dir, int id, dir_code t)
         default: fatal(MSG_ERR_INTERNAL, "directive_exec", pctx.line_num+1);
     }
 
+    if (t == DIR_PIPELN && no_pipeln) return;
     stmt_append(stmt_directive(dir, id));
 }

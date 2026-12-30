@@ -100,11 +100,13 @@ int main(int argc, char **argv)
     const char *in_path  = NULL;
     const char *out_dir  = NULL;
     int         only_pp  = 0;
+    int         no_pipeln = 0;           // yanc --lean: the dedicated circuit takes no #PIPELN (#266)
 
     for (int i = 1; i < argc; i++) {
         if      ((!strcmp(argv[i], "-o") || !strcmp(argv[i], "--output"  )) && i+1 < argc) out_dir  = argv[++i];
         else if ( !strcmp(argv[i], "-I") && i+1 < argc) pp_add_incdir(argv[++i]);
         else if ( !strcmp(argv[i], "-E")) only_pp = 1;
+        else if ( !strcmp(argv[i], "--no-pipeln")) no_pipeln = 1;
         else if ( !strcmp(argv[i], "-h") || !strcmp(argv[i], "--help"    )) usage(0);
         else if ( !strcmp(argv[i], "-V") || !strcmp(argv[i], "--version" )) {
             printf("cppcomp %s\n", YANC_VERSION);
@@ -142,6 +144,7 @@ int main(int argc, char **argv)
     // bison's "memory exhausted" too), so the parse returns only on success
     if (yyparse() != 0) msg_internal("the parser failed without a message");
 
+    if (no_pipeln) g_unit->pipeln = -1;
     g_unit->prname = derive_name(in_path, "");   // the source file's name
 
     /* Output: everything in one folder, -o or the source's own (#199;

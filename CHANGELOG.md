@@ -16,6 +16,8 @@ tags consumed by Aurora.
   directive the circuit is the one before. `#pragma yanc ckstep n` in C++.
   `yanc --lean` takes it too: the dedicated circuit steps once every `n`
   clocks, with the same modules at its pins and the same constraint.
+- **`yanc --lean` takes a program with `#PIPELN`.** The directive is the
+  processor's: the circuit is made from the program without it.
 - **`sapho_all` builds the whole SAPHO.** The test program that instantiates
   every block now has the four bursts (`BOT`, `BIN`, `TMB`, `CDB`), `TOM`,
   `CAD` and `P_INC`: 114 of the 116 opcode blocks, the other two (`SF_SCL`,

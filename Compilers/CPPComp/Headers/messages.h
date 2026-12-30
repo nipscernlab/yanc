@@ -634,6 +634,7 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "  -I <pasta>              acrescenta uma pasta de #include (pode repetir); a\n" \
       "                          pasta do fonte vem primeiro, a Header ao lado de bin/ por último\n" \
       "  -E                      imprime o fonte pré-processado e para\n" \
+      "  --no-pipeln             ignora o pipeln do programa (o yanc --lean usa)\n" \
       "  --lang=en|pt            a língua das mensagens (também YANC_LANG); padrão en\n" \
       "  -h, --help              esta ajuda\n" \
       "  -V, --version           mostra a versão e sai\n", \
@@ -645,6 +646,7 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "  -I <dir>                add an #include folder (repeatable); the source's\n" \
       "                          folder comes first, the Header folder next to bin/ last\n" \
       "  -E                      print the preprocessed source and stop\n" \
+      "  --no-pipeln             ignore the program's pipeln (yanc --lean uses it)\n" \
       "  --lang=en|pt            the language of the messages (also YANC_LANG); default en\n" \
       "  -h, --help              this help\n" \
       "  -V, --version           show version and exit\n")

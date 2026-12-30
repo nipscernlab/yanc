@@ -18,13 +18,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <fcntl.h>
+
 #ifdef _WIN32
+#include <io.h>
 #include <process.h>
 #define EXE ".exe"
+#define NULL_DEV "NUL"
 #else
 #include <unistd.h>
 #include <sys/wait.h>
 #define EXE ""
+#define NULL_DEV "/dev/null"
 #endif
 
 #include "../yanc_version.h"
@@ -143,7 +148,8 @@ static char *quote(const char *s)
 }
 #endif
 
-static void run(void)
+// runs the tool and returns its exit code
+static int run_rc(void)
 {
     if (verbose) {
         for (int i = 0; i < ncmd; i++)
@@ -166,7 +172,25 @@ static void run(void)
     if (waitpid(pid, &st, 0) < 0) fail("não deu pra esperar %s", "can't wait for %s", cmd[0]);
     rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128;
 #endif
+    return rc;
+}
+
+static void run(void)
+{
+    int rc = run_rc();
     if (rc != 0) exit(rc);
+}
+
+// the same with nothing printed: a step the user has already seen the messages of
+static int run_quiet(void)
+{
+    fflush(stdout); fflush(stderr);
+    int o = dup(1), e = dup(2), n = open(NULL_DEV, O_WRONLY), rc;
+    if (o < 0 || e < 0 || n < 0) fail("não abri %s", "can't open %s", NULL_DEV);
+    dup2(n, 1); dup2(n, 2); close(n);
+    rc = run_rc();
+    dup2(o, 1); dup2(e, 2); close(o); close(e);
+    return rc;
 }
 
 // ---- main ------------------------------------------------------------------
@@ -177,6 +201,37 @@ static const char *ext_of(const char *path)
     for (const char *c = path; *c; c++) if (*c == '/' || *c == '\\') b = c + 1;
     const char *d = strrchr(b, '.');
     return d ? d : "";
+}
+
+// the command line of the front end, and of asmcomp
+static void front_cmd(int is_cmm, const char *dir, int wave, int ninc, const char *const *inc, const char *lang, const char *in, int no_pipeln)
+{
+    tool(is_cmm ? "cmmcomp" : "cppcomp"); arg("-o"); arg(dir);
+    if (wave) arg("--wave-arrays");
+    for (int i = 0; i < ninc; i++) { arg("-I"); arg(inc[i]); }
+    if (no_pipeln) arg("--no-pipeln");
+    arg(lang); arg(in);
+}
+
+static void asm_cmd(const char *freq, const char *clocks, const char *lang, const char *asm_file)
+{
+    tool("asmcomp");
+    if (freq)   { arg("-f"); arg(freq);   }
+    if (clocks) { arg("-c"); arg(clocks); }
+    arg(lang); arg(asm_file);
+}
+
+// 1 when the processor in the file has pipeline options (asmcomp writes the
+// parameter only then)
+static int has_pipeln(const char *v)
+{
+    char line[4096];
+    int hit = 0;
+    FILE *f = fopen(v, "r");
+    if (!f) fail("não abri %s", "can't open %s", v);
+    while (!hit && fgets(line, sizeof line, f)) hit = !strncmp(line, ".PIPELN(", 8) && line[8] != '0';
+    fclose(f);
+    return hit;
 }
 
 int main(int argc, char **argv)
@@ -237,14 +292,7 @@ int main(int argc, char **argv)
         free(src_dir);
         snprintf(asm_file, sizeof(asm_file), "%s/%s.asm", dir, name);
 
-        if (is_cmm) {
-            tool("cmmcomp"); arg("-o"); arg(dir);
-            if (wave) arg("--wave-arrays");
-        } else {
-            tool("cppcomp"); arg("-o"); arg(dir);
-            for (int i = 0; i < ninc; i++) { arg("-I"); arg(inc[i]); }
-        }
-        arg(lang); arg(in);
+        front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 0);
         run();
         if (only_asm) {
             printf(M("Assembly pronto: %s\n", "Assembly ready: %s\n"), asm_file);
@@ -252,10 +300,7 @@ int main(int argc, char **argv)
         }
     }
 
-    tool("asmcomp");
-    if (freq)   { arg("-f"); arg(freq);   }
-    if (clocks) { arg("-c"); arg(clocks); }
-    arg(lang); arg(asm_file);
+    asm_cmd(freq, clocks, lang, asm_file);
     run();
 
     if (!strcmp(dir, ".")) printf(M("Processador SAPHO pronto: %s.v\n", "SAPHO processor ready: %s.v\n"), name);
@@ -273,10 +318,31 @@ int main(int argc, char **argv)
         else                   printf(M("Processador num arquivo só: %s/%s_single.v\n", "Processor in one file: %s/%s_single.v\n"), dir, name);
     }
     if (lean) {
+        // #PIPELN cuts the processor's paths and fills the program with slots,
+        // and the circuit has neither: it is made from the program compiled
+        // without the directive, in the same folder, and then the processor
+        // is written again as it was asked for. An .asm has its slots already:
+        // leancomp says so.
+        int again = !is_asm && has_pipeln(top), rc;
+        if (again) {
+            printf(M("O circuito dedicado não usa o #PIPELN: ele sai do programa sem a diretiva, e a comparação é com o processador sem ela.\n",
+                     "The dedicated circuit does not use #PIPELN: it is made from the program without the directive, and compared with the processor without it.\n"));
+            front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 1);
+            rc = run_quiet();
+            if (rc == 0) { asm_cmd(freq, clocks, lang, asm_file); rc = run_quiet(); }
+            if (rc != 0) fail("não compilei %s sem o #PIPELN", "can't compile %s without #PIPELN", in);
+        }
         tool("leancomp");
         if (no_measure) arg("--no-measure");
         arg(lang); arg(top);
-        run();
+        rc = run_rc();
+        if (again) {
+            front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 0);
+            int back = run_quiet();
+            if (back == 0) { asm_cmd(freq, clocks, lang, asm_file); back = run_quiet(); }
+            if (back != 0) fail("não escrevi de novo o processador de %s", "can't write the processor of %s again", in);
+        }
+        if (rc != 0) exit(rc);
         if (!strcmp(dir, ".")) printf(M("Circuito dedicado pronto: %s_lean.v\n", "Dedicated circuit ready: %s_lean.v\n"), name);
         else                   printf(M("Circuito dedicado pronto: %s/%s_lean.v\n", "Dedicated circuit ready: %s/%s_lean.v\n"), dir, name);
     }

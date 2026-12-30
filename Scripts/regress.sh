@@ -2420,6 +2420,18 @@ cp -r "$CMM_ROOT/Tests/proc_sim" "$drv/lean"
     && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.v" \
     && grep -q '^Processor or dedicated circuit' "$drv/lean/lean.out" && grep -qE '^(Verdict|Guess)' "$drv/lean/lean.out"
 r8=$?
+# with #PIPELN the circuit is the one of the program without it, and the
+# processor is left as asked for, byte by byte
+mkdir -p "$drv/leanp/a" "$drv/leanp/b" "$drv/leanp/c"
+printf '#PIPELN 7\n' | cat - "$CMM_ROOT/Tests/cmm_exp/cmm_exp.cmm" > "$drv/leanp/a/cmm_exp.cmm"
+cp "$drv/leanp/a/cmm_exp.cmm" "$drv/leanp/b/"
+printf '#PIPELN 0\n' | cat - "$CMM_ROOT/Tests/cmm_exp/cmm_exp.cmm" > "$drv/leanp/c/cmm_exp.cmm"
+( cd "$drv/leanp" && "$YANC" --lean --no-measure a/cmm_exp.cmm > a.out 2>&1 && "$YANC" b/cmm_exp.cmm >/dev/null 2>&1 \
+    && "$YANC" --lean --no-measure c/cmm_exp.cmm >/dev/null 2>&1 ) \
+    && cmp -s "$drv/leanp/a/cmm_exp_lean.v" "$drv/leanp/c/cmm_exp_lean.v" && grep -q '^\.PIPELN(7)' "$drv/leanp/a/cmm_exp.v" \
+    && cmp -s "$drv/leanp/a/cmm_exp.v" "$drv/leanp/b/cmm_exp.v" && cmp -s "$drv/leanp/a/cmm_exp_inst.mif" "$drv/leanp/b/cmm_exp_inst.mif" \
+    && cmp -s "$drv/leanp/a/cmm_exp.asm" "$drv/leanp/b/cmm_exp.asm" && cmp -s "$drv/leanp/a/data_map.txt" "$drv/leanp/b/data_map.txt"
+r10=$?
 # --single writes the processor in one file: its modules renamed, the memories
 # in it, no file read, nothing of the waveform's
 ( cd "$drv/lean" && "$YANC" --single proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --single -S proc_sim.cmm >/dev/null 2>&1 ) \
@@ -2428,7 +2440,7 @@ r8=$?
     && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
     && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
 r9=$?
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file"; do
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi
