@@ -35,7 +35,7 @@ tags consumed by Aurora.
   with a link burst, which the simulator does not have; 2026-12-28). Those
   three are the LINKB project, which gives the processors' outputs with any
   of them replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
-  regression runs sixteen programs, that project, and the FIR against a
+  regression runs seventeen programs, that project, and the FIR against a
   reference in Python (`Scripts/lean/lean_fir.sh`). Fitted
   (Quartus 25.1, Cyclone V): a small program around a loop comes out
   smaller and faster than its processor (`fir8`: 96 ALMs against 197, 20
@@ -149,6 +149,11 @@ tags consumed by Aurora.
   and `Scripts/setup.sh` now install it, and `setup.sh` offers it where
   Verilator is installed and the library is not.
 
+- **The testbench `yanc --lean` and `--single` write** left out of
+  `toma_k.txt` the words of a burst on a `_sync` link after the first, and
+  left the `itr` pin of a program with `#PRACA` open, so its single file wrote
+  nothing. `Scripts/lean/lean_check.sh` took an empty file for an equal one,
+  and so passed those programs.
 ## [v10.0] – 2026-12-20
 
 A major version because what was built with v9.2 must be built again:

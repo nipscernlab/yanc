@@ -44,7 +44,6 @@ states=$(echo "$msg" | awk '/states|estados/ {print $2; exit}')
 circ=""; echo "$msg" | grep -qE '^  circular' && circ=", a circular buffer"
 
 cyc=$("$ISS" "$DIR/$NAME.v" "$DIR/${NAME}_inst.mif" "$DIR/${NAME}_data.mif" -d "$DIR" -o "$W/iss" -q 2>&1 | awk '/^cycles/ {print $2}')
-# the simulator has no link burst (TMB, CDB): those go through the LINKB project (Scripts/lean/lean_linkb.sh)
 [ -n "$cyc" ] || { echo "SKIP ($S:$NAME): the instruction-set simulator does not run this program"; rm -rf "$W"; exit 2; }
 
 cp "$DIR"/input_*.txt "$DIR"/cade_*.txt "$W/lean/" 2>/dev/null
@@ -57,7 +56,7 @@ bad=""; total_i=0; total_l=0
 for f in "$W"/iss/output_*.txt "$W"/iss/toma_*.txt; do
     [ -f "$f" ] || continue
     p=$(basename "$f"); g="$W/lean/$p"
-    ni=$(grep -c '' "$f"); nl=$(grep -c '' "$g" 2>/dev/null || echo 0)
+    ni=$(grep -c "" "$f"); nl=$(grep -c "" "$g" 2>/dev/null); nl=${nl:-0}   # an empty file: grep prints 0 and fails
     total_i=$((total_i + ni)); total_l=$((total_l + nl))
     n=$((ni < nl ? ni : nl))
     if ! cmp -s <(head -n $n "$f" | tr -d '\r') <(head -n $n "$g" | tr -d '\r'); then

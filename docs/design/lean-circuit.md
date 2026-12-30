@@ -222,11 +222,13 @@ their name: 246 circuits write their processor's outputs, none differs, and
 `cmm_pipe2`, `cmm_pipe4`) and the three programs of the LINKB project,
 whose link bursts the simulator does not run. Some of the 246 write nothing
 on a port (`Sqrt`, `test50`), and a reader of a link has no `cade_k.txt` in
-its folder: for those the check says nothing. None of the 258 has a loop
+its folder: for those the check says nothing. That count took an empty output
+file for an equal one (`lean_check.sh`, corrected on 2026-12-30), and the
+simulator has run link bursts since that day: the suite is to be run again. None of the 258 has a loop
 that shifts an array, so the circular buffer is exercised by
 `Scripts/lean/fir8` alone; what the suite shows of it is that it takes
 nothing it should not. The whole suite takes about 20
-minutes on the lab machine, so `Scripts/regress.sh` runs the twelve programs
+minutes on the lab machine, so `Scripts/regress.sh` runs the seventeen programs
 of `Scripts/lean/regress_list.txt`, and the whole suite is for a change to
 `leancomp` or to `data_map.txt`.
 

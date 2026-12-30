@@ -1972,7 +1972,7 @@ else
     printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
     fail=$((fail + 1)); failed_names+=("lean")
 fi
-# the link bursts, which the simulator does not have: the LINKB project with
+# the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then
     if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
@@ -1982,8 +1982,9 @@ if [ "$NO_SIM" -eq 0 ]; then
         printf '%s\n' "$l_out" | tail -6
         fail=$((fail + 1)); failed_names+=("lean_linkb")
     fi
-    # the processor in one file (yanc --single): the same programs, the same outputs
-    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1); then
+    # the processor in one file (yanc --single): the same programs and sapho_all,
+    # which the circuit refuses (#PRACA), the same outputs
+    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); then
         echo "PASS (single): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^lean_all: //')"
         pass=$((pass + 1))
     else

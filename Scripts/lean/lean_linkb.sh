@@ -3,8 +3,9 @@
 #
 # Usage:  bash Scripts/lean/lean_linkb.sh [leancomp options]
 #
-# The instruction-set simulator has no TMB and no CDB, so a circuit with
-# toma(k, a) or cade(k, a) is checked against the processors themselves:
+# The partner of the instruction-set simulator offers a word per handshake,
+# never the stream of a _sync link, so a circuit with toma(k, a) or
+# cade(k, a) is also checked against the processors themselves:
 # the project of Compilers/CMMComp/Tests/LINKB (lkb_w writes to lkb_rs on its
 # clock and to lkb_ra on another) runs under Icarus eight times, with each of
 # the three processors as SAPHO or as its dedicated circuit, and

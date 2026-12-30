@@ -2467,6 +2467,7 @@ static void emit_tb(const char *path)
         if (BIT(CADS, i)) fprintf(f, "wire cade_%d;\nreg  taqui_%d = 0;\nreg signed [%d:0] cade_dado_%d = 0;\nreg signed [%d:0] cw_%d = 0;\ninteger fcad_%d;\nreg cad_end_%d = 0;\n", i, i, NU - 1, i, NU - 1, i, i, i);
     }
     if (TOMS) fprintf(f, "wire signed [%d:0] toma_dado;\n", NU - 1);
+    if (PIN_TMB) fprintf(f, "wire toma_vld;\ninteger toma_lnk = 0;\n");
     fprintf(f, "\n%s_%s dut (.clk(clk), .rst(rst)%s, .out(io_out)%s%s", prname, SUF,
             NIN > 0 ? ", .in(io_in)" : "", NIN > 0 ? ", .req_in(req_in)" : "", NOUT > 0 ? ", .out_en(out_en)" : "");
     for (i = 0; i < 64; i++) {
@@ -2474,8 +2475,10 @@ static void emit_tb(const char *path)
         if (BIT(CADS, i)) fprintf(f, ", .cade_%d(cade_%d), .taqui_%d(taqui_%d), .cade_dado_%d(cade_dado_%d)", i, i, i, i, i, i);
     }
     if (TOMS) fprintf(f, ", .toma_dado(toma_dado)");
-    // the link bursts' bits: this testbench's partners move a word at a time
-    if (PIN_TMB) fprintf(f, ", .toma_vld(), .toma_fim()");
+    if (ITRADD > 0) fprintf(f, ", .itr(1'b0)");      // --single only: the circuit refuses #PRACA
+    // the link bursts' bits: a word of the stream comes with toma_vld, on the
+    // link whose T flipped last; the partner that offers words sends one at a time
+    if (PIN_TMB) fprintf(f, ", .toma_vld(toma_vld), .toma_fim()");
     if (PIN_CDB) for (i = 0; i < 64; i++) if (BIT(CADS, i)) fprintf(f, ", .cade_vld_%d(1'b0), .cade_fim_%d(1'b0)", i, i);
     fprintf(f, ");\n\n");
     fprintf(f, "integer cycles, cyc = 0, halted = 0, r;\n");
@@ -2492,7 +2495,10 @@ static void emit_tb(const char *path)
     if (TOMS || CADS) {
         fprintf(f, "always @(posedge clk) if (!rst) begin\n");
         for (i = 0; i < 64; i++) {
-            if (BIT(TOMS, i)) fprintf(f, "    if (toma_%d != valeu_%d) begin $fdisplay(ftom_%d, \"%%0d\", toma_dado); valeu_%d <= toma_%d; end\n", i, i, i, i, i);
+            if (BIT(TOMS, i)) fprintf(f, "    if (toma_%d != valeu_%d) begin $fdisplay(ftom_%d, \"%%0d\", toma_dado); valeu_%d <= toma_%d;", i, i, i, i, i);
+            if (BIT(TOMS, i) && PIN_TMB) fprintf(f, " toma_lnk <= %d;", i);
+            if (BIT(TOMS, i)) fprintf(f, " end\n");
+            if (BIT(TOMS, i) && PIN_TMB) fprintf(f, "    if (toma_vld && toma_lnk == %d) $fdisplay(ftom_%d, \"%%0d\", toma_dado);\n", i, i);
             if (BIT(CADS, i)) fprintf(f, "    if (cade_%d == taqui_%d && fcad_%d != 0 && !cad_end_%d) begin\n        r = $fscanf(fcad_%d, \"%%d\", cw_%d);\n        if (r == 1) begin cade_dado_%d <= cw_%d; taqui_%d <= ~taqui_%d; end else cad_end_%d <= 1;\n    end\n", i, i, i, i, i, i, i, i, i, i, i);
         }
         fprintf(f, "end\n\n");
