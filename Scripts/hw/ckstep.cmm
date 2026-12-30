@@ -1,0 +1,28 @@
+#NUIOIN 2
+#NUIOOU 2
+#CKSTEP 5
+// The program of Scripts/hw/tb_ckstep.v (#270): every pin a processor has,
+// against logic that runs every clock. A round reads and writes one word and
+// bursts of 8, at the ports and at two _sync links; a #PRACA pulse starts the
+// next. tb_ckstep.sh compiles it for each number of clocks a step.
+int a[8], b[8], c[8];
+
+void main()
+{
+    int n = 0, k, s;
+#PRACA
+    n = n + 1;
+    s = in(1);
+    out(0, s + n);
+    in(0, a);
+    cade_sync(0, b);
+    k = 0;
+    while (k < 8) { c[k] = a[k] * b[k] + n; k++; }
+    out(1, c);
+    toma_sync(1, c);
+    toma_sync(1, 1000 / n);
+    out(0, cade_sync(0));
+#TOAQUI
+    k = 0;                      // the loop is not the point marked: cheguei once a round
+    while (1) {}
+}

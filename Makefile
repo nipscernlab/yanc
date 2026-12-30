@@ -80,8 +80,8 @@ CPPCOMP_C := main.c messages.c types.c symtab.c ast.c codegen.c cpppp.c
 # ... and the Compilers/common .c each one links. Scripts/regress.sh and
 # Scripts/cmm_cov.sh build with their own flags but read these lists
 # (make -s print-CMMCOMP_C, ...): this is the only place they are written.
-CMMCOMP_COMMON := yanc_num.c xstr.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
-ASMCOMP_COMMON := yanc_num.c xstr.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
+CMMCOMP_COMMON := yanc_num.c xstr.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
+ASMCOMP_COMMON := yanc_num.c xstr.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 CPPCOMP_COMMON := xstr.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 # cmmcomp's headers declare every function another file uses (each .c includes
 # its own .h, the rest is static), and a string literal is never passed where
@@ -135,13 +135,13 @@ $(BIN):
 # uses on purpose (the generated parser is the same with or without it)
 $(BIN)/cmmcomp$(EXE): $(addprefix $(CMM)/,$(CMMCOMP_C)) \
                       $(CMM)/CMMComp.l $(CMM)/CMMComp.y \
-                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
                       $(wildcard Compilers/CMMComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(CMM) && $(BISON) -y -d -Wno-yacc CMMComp.y && $(FLEX) CMMComp.l
 	$(CC) $(CFLAGS) $(CMM_WARN) -o $@ $(addprefix $(CMM)/,$(CMMCOMP_C)) $(CMM)/lex.yy.c $(CMM)/y.tab.c $(addprefix $(COMMON)/,$(CMMCOMP_COMMON)) $(UTF8) $(CMM_STACK) $(LDLIBS)
 
 # --- asmcomp (flex: pass1.l is the first pass, ASMComp.l the second) --------
-$(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/pass1.l $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+$(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/pass1.l $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
                       $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/proc_name.c $(COMMON)/proc_name.h \
                       $(wildcard Compilers/ASMComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(ASM) && $(FLEX) -o ASMComp.c ASMComp.l && $(FLEX) -o pass1_lex.c pass1.l
@@ -158,8 +158,8 @@ $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
 
 # --- leancomp (the dedicated circuit of a program, #266) ----------------------
 LEAN := Compilers/LeanComp
-$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
+$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(COMMON)/ck_step.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
 
 # --- GTKWave helpers --------------------------------------------------------
 # gen_gtkw reads FST with GTKWave's libfst (Scripts/libfst/, kept as it came:

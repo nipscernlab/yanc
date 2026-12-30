@@ -414,7 +414,7 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
         "$ROOT/Compilers/common/xstr.c" $UTF8RES
 
     # leancomp, the dedicated circuit (#266): yanc --lean runs it
-    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" \
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" "$ROOT/Compilers/common/ck_step.c" \
         "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
         "$ROOT/Compilers/common/xstr.c" $UTF8RES
 
@@ -1863,6 +1863,8 @@ fi
 # input and NUGAIN 1 to 64 (#160); Scripts/hw/tb_ret_priority.sh that a RET in decode does not win over
 # a reset or an interrupt (#164, #166); Scripts/hw/tb_praca_restart.sh that a
 # #PRACA pulse empties both stacks, and warns during a TOM wait (#188);
+# Scripts/hw/tb_ckstep.sh the pins of a processor with #CKSTEP against logic
+# that runs every clock (#270);
 # Scripts/hw/tb_toaqui_return.sh that cheguei rises at a #TOAQUI point reached
 # through a RET (#189); Scripts/hw/tb_div_monitor.sh that the rounding-error
 # monitors show a division's real error (#183); Scripts/hw/tb_scl.sh F_SCL at
@@ -1878,7 +1880,7 @@ fi
 if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
     echo ""
     echo "==> unit testbenches (ALU, keyboard, screen)"
-    for t in tb_ula tb_alu tb_nrm tb_dec_reset tb_ret_priority tb_praca_restart tb_toaqui_return tb_div_monitor tb_scl tb_fft_size tb_keyps2 tb_vgatext tb_adv7513text; do
+    for t in tb_ula tb_alu tb_nrm tb_dec_reset tb_ret_priority tb_praca_restart tb_ckstep tb_toaqui_return tb_div_monitor tb_scl tb_fft_size tb_keyps2 tb_vgatext tb_adv7513text; do
         t_arg=""; [ "$t" = tb_vgatext ] && t_arg=8          # one width, three runs (640x480 twice, 800x600 with history)
         [ "$t" = tb_adv7513text ] && t_arg="8:1:11 8:1:11:600"  # 640x480 and 800x600, the short wait
         if t_out=$(bash "$ROOT/Scripts/hw/$t.sh" $t_arg 2>&1); then
@@ -1975,13 +1977,15 @@ fi
 # the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then
-    if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
-        echo "$(printf '%s\n' "$l_out" | tail -1)"
-        pass=$((pass + 1))
-    else
-        printf '%s\n' "$l_out" | tail -6
-        fail=$((fail + 1)); failed_names+=("lean_linkb")
-    fi
+    for n in 1 5; do      # and with the counted step (#CKSTEP 5, #270)
+        if l_out=$(CKSTEP=$n BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_linkb.sh" 2>&1); then
+            echo "$(printf '%s\n' "$l_out" | tail -1)"
+            pass=$((pass + 1))
+        else
+            printf '%s\n' "$l_out" | tail -6
+            fail=$((fail + 1)); failed_names+=("lean_linkb_$n")
+        fi
+    done
     # the processor in one file (yanc --single): the same programs and sapho_all,
     # which the circuit refuses (#PRACA), the same outputs
     if l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); then
@@ -2241,11 +2245,12 @@ fi
 # arrayo_*: an #arrayo whose base is not an array declared before it, that
 # runs past its base's end, or whose name is taken (#234).
 # pipe_range: a #PIPELN past the sum of its options (#237, #240).
+# ckstep_range: a #CKSTEP past the clocks a step may take (#270).
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> float format (asmcomp)"
     neg_work="$SCRATCH/work_neg"
-    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "div_bot|BOT stands between DIV and the read" "div_bin|BIN stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared" "pipe_range|#PIPELN 9 is out of range"; do
+    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "div_bot|BOT stands between DIV and the read" "div_bin|BIN stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared" "pipe_range|#PIPELN 9 is out of range" "ckstep_range|#CKSTEP 17 is out of range"; do
         fixture="${fe%%|*}"; expect="${fe#*|}"; name="asm:$fixture"
         neg_listed+=("$fixture.cmm" "$fixture.asm")
         rm -rf "$neg_work"; mkdir -p "$neg_work/p"
@@ -2415,6 +2420,18 @@ cp -r "$CMM_ROOT/Tests/proc_sim" "$drv/lean"
     && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.v" \
     && grep -q '^Processor or dedicated circuit' "$drv/lean/lean.out" && grep -qE '^(Verdict|Guess)' "$drv/lean/lean.out"
 r8=$?
+# with #PIPELN the circuit is the one of the program without it, and the
+# processor is left as asked for, byte by byte
+mkdir -p "$drv/leanp/a" "$drv/leanp/b" "$drv/leanp/c"
+printf '#PIPELN 7\n' | cat - "$CMM_ROOT/Tests/cmm_exp/cmm_exp.cmm" > "$drv/leanp/a/cmm_exp.cmm"
+cp "$drv/leanp/a/cmm_exp.cmm" "$drv/leanp/b/"
+printf '#PIPELN 0\n' | cat - "$CMM_ROOT/Tests/cmm_exp/cmm_exp.cmm" > "$drv/leanp/c/cmm_exp.cmm"
+( cd "$drv/leanp" && "$YANC" --lean --no-measure a/cmm_exp.cmm > a.out 2>&1 && "$YANC" b/cmm_exp.cmm >/dev/null 2>&1 \
+    && "$YANC" --lean --no-measure c/cmm_exp.cmm >/dev/null 2>&1 ) \
+    && cmp -s "$drv/leanp/a/cmm_exp_lean.v" "$drv/leanp/c/cmm_exp_lean.v" && grep -q '^\.PIPELN(7)' "$drv/leanp/a/cmm_exp.v" \
+    && cmp -s "$drv/leanp/a/cmm_exp.v" "$drv/leanp/b/cmm_exp.v" && cmp -s "$drv/leanp/a/cmm_exp_inst.mif" "$drv/leanp/b/cmm_exp_inst.mif" \
+    && cmp -s "$drv/leanp/a/cmm_exp.asm" "$drv/leanp/b/cmm_exp.asm" && cmp -s "$drv/leanp/a/data_map.txt" "$drv/leanp/b/data_map.txt"
+r10=$?
 # --single writes the processor in one file: its modules renamed, the memories
 # in it, no file read, nothing of the waveform's
 ( cd "$drv/lean" && "$YANC" --single proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --single -S proc_sim.cmm >/dev/null 2>&1 ) \
@@ -2423,7 +2440,7 @@ r8=$?
     && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
     && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
 r9=$?
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file"; do
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

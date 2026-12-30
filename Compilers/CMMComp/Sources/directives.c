@@ -15,6 +15,7 @@
 #include "../Headers/symbols.h"
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
+#include "../../common/ck_step.h"
 
 // ----------------------------------------------------------------------------
 // global variable definitions ------------------------------------------------
@@ -51,6 +52,8 @@ long long mant_pow2(void)
 // reads these cfg fields to make decisions before the AST walker runs), then
 // appends a STMT_DIRECTIVE to the open stmt_list so the emit fires from
 // the global walker at `fim`.
+int no_pipeln = 0;
+
 void directive_exec(const char *dir, int id, dir_code t)
 {
     int ival = atoi(v_table[id].name);
@@ -72,8 +75,10 @@ void directive_exec(const char *dir, int id, dir_code t)
         case DIR_FROUND: if (ival < 0 || ival > 2) fatal(MSG_ERR_FROUND_RANGE, pctx.line_num+1); cfg.fround = ival; break; // #FROUND level
         case DIR_NUGAIN: if (ival <= 0 || (ival & (ival - 1)) != 0) fatal(MSG_ERR_NUGAIN_POW2, pctx.line_num+1, ival); break;
         case DIR_PIPELN: if (ival < 0 || ival > 7) fatal(MSG_ERR_PIPELN_RANGE, pctx.line_num+1, ival); break;   // #237, #240
+        case DIR_CKSTEP: if (!ck_step_ok(ival)) fatal(MSG_ERR_CKSTEP_RANGE, pctx.line_num+1, ival); break;   // #270
         default: fatal(MSG_ERR_INTERNAL, "directive_exec", pctx.line_num+1);
     }
 
+    if (t == DIR_PIPELN && no_pipeln) return;
     stmt_append(stmt_directive(dir, id));
 }

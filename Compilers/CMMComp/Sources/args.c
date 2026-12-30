@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../Headers/args.h"
+#include "../Headers/directives.h"
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
 #include "../../common/xstr.h"
@@ -44,6 +45,8 @@ void cli_parse(int argc, char **argv, cli_args *out)
             out->proc_dir = opt_value(argc, argv, &i, arg);
         else if (!strcmp(arg, "--wave-arrays"))
             out->array_sim = 1;
+        else if (!strcmp(arg, "--no-pipeln"))
+            no_pipeln = 1;
         else if (!strcmp(arg, "-h") || !strcmp(arg, "--help"))
         {
             cli_help(stdout);

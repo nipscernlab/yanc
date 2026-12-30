@@ -46,6 +46,9 @@ circ=""; echo "$msg" | grep -qE '^  circular' && circ=", a circular buffer"
 cyc=$("$ISS" "$DIR/$NAME.v" "$DIR/${NAME}_inst.mif" "$DIR/${NAME}_data.mif" -d "$DIR" -o "$W/iss" -q 2>&1 | awk '/^cycles/ {print $2}')
 [ -n "$cyc" ] || { echo "SKIP ($S:$NAME): the instruction-set simulator does not run this program"; rm -rf "$W"; exit 2; }
 
+# with #CKSTEP the bench counts clocks, the simulator steps
+stp=$(sed -n 's/^\.CKSTEP(\([0-9]*\)),.*/\1/p' "$DIR/$NAME.v"); cyc=$((cyc * ${stp:-1}))
+
 cp "$DIR"/input_*.txt "$DIR"/cade_*.txt "$W/lean/" 2>/dev/null
 ( cd "$W/lean" && iverilog -g2012 -s "${NAME}_${S}_tb" -o lean.vvp "$DIR/${NAME}_${S}_tb.v" "$DIR/${NAME}_${S}.v" 2> iverilog.log ) \
     || { echo "FAIL ($S:$NAME): the circuit does not compile: $(head -2 "$W/lean/iverilog.log" | tr '\n' ' ')"; exit 1; }

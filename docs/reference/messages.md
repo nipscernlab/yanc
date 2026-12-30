@@ -20,6 +20,7 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: #NUBITS <n> is out of range. A SAPHO word has 2 to 32 bits.
 - Error on line <n>: #FFTSIZ <n> is out of range. v[k) reverses 1 to 30 low bits of the index.
 - Error on line <n>: #PIPELN <n> is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.
+- Error on line <n>: #CKSTEP <n> is out of range: a step takes 1 clock, or 3 to 16.
 - Error on line <n>: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).
 - Error on line <n>: the biggest integer this thing can hold is <n>!
 - Error on line <n>: '<name>' starts with 0, so it is octal, and octal has no 8 or 9.
@@ -327,6 +328,7 @@ value. What the common ones mean and how to get past them is in
 - Error in the #arrayo of '<name>': words <n> to <n> run past the end of '<name>', which has <n>.
 - Error in the #arrayo of '<name>': that name was already declared.
 - Error: #PIPELN <n> is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.
+- Error: #CKSTEP <n> is out of range: a step takes 1 clock, or 3 to 16.
 - Error on line <n>: '<name>' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.
 - Error: the constant '<name>' is not a number.
 - Error: the constant <name> does not fit the processor's float (NBMANT <n>, NBEXPO <n>): its exponent is past the maximum.

@@ -124,6 +124,7 @@ static void tr(const char *fmt, ...)
 static int NU = 32, MAN = 23, EXP = 8, NBOPER = 9, MDATAS = 64, MINSTS = 64;
 static int SDEPTH = 8, DDEPTH = 8, FFTSIZ = 3, FROUND = 0, ITRADD = 0;
 static int PIPELN = 0;         /* #PIPELN options (#237, #240): 2 the product of an MLT comes a cycle later, 4 a normalised result */
+static int CKSTEP = 1;         /* clocks a step (#CKSTEP, #270): the result is the same, the run counts steps */
 static i64 NUGAIN = 128;
 static int HAS_DIV = 0;        /* DIV, S_DIV, MOD or S_MOD: F_DIV shares their array */
 static int NLINK = 0;
@@ -196,6 +197,7 @@ static void read_params(const char *vfile)
     if (vparam(t, "FFTSIZ", &v)) FFTSIZ = v;
     if (vparam(t, "FROUND", &v)) FROUND = v;
     if (vparam(t, "PIPELN", &v)) PIPELN = v;
+    if (vparam(t, "CKSTEP", &v)) CKSTEP = v;
     if (vparam(t, "ITRADD", &v)) ITRADD = v;
     HAS_DIV = (vparam(t, "DIV", &v) && v) || (vparam(t, "S_DIV", &v) && v) ||
               (vparam(t, "MOD", &v) && v) || (vparam(t, "S_MOD", &v) && v);
@@ -875,7 +877,7 @@ int main(int argc, char **argv)
             if (is_float_op((int)(imem[i] >> NBOPER))) die("NUBITS is not 1 + NBEXPO + NBMANT", -1);
     if (dmode) {
         files_open();
-        if (ncyc < 0) ncyc = tb_cycles(argv[1]);
+        if (ncyc < 0 && (ncyc = tb_cycles(argv[1])) > 0) ncyc /= CKSTEP;   /* the testbench counts clocks, this loop steps (#CKSTEP, #270) */
     }
     dstk = calloc(DDEPTH + 1, sizeof *dstk);
     istk = calloc(SDEPTH + 1, sizeof *istk);

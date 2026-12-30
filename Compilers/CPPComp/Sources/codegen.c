@@ -4089,6 +4089,7 @@ static void emit_header(unit *u)
     emit("#NUGAIN %d", u->nugain >= 0 ? u->nugain : CFG_NUGAIN);
     emit("#FROUND 2");   // C++ always gets the most precise float datapath (round to nearest even)
     if (u->pipeln >= 0) emit("#PIPELN %d", u->pipeln);   // only when a pragma asks: the pipeline level (#237)
+    if (u->ckstep >= 0) emit("#CKSTEP %d", u->ckstep);   // and the clocks a step (#270)
 }
 
 // ---- constant data in the data memory (#arrayd) -----------------------------

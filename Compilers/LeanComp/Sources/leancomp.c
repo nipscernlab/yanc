@@ -48,6 +48,7 @@
 #include "../../common/yanc_lang.h"
 #include "../../common/console_utf8.h"
 #include "../../common/exe_dir.h"
+#include "../../common/ck_step.h"
 
 typedef uint32_t u32;
 typedef int64_t  i64;
@@ -83,7 +84,7 @@ static void *xgrow(void *p, size_t n)
 // ----------------------------------------------------------------------------
 
 static int NU = 32, NBOPER = 9, MDATAS = 64, MINSTS = 64, SDEPTH = 8, DDEPTH = 8;
-static int FFTSIZ = 3, ITRADD = 0, PIPELN = 0, NLINK = 0, NBMANT = 23, NBEXPO = 8, FROUND = 0;
+static int FFTSIZ = 3, ITRADD = 0, PIPELN = 0, CKSTEP = 1, NLINK = 0, NBMANT = 23, NBEXPO = 8, FROUND = 0;
 static i64 NUGAIN = 128;
 static u64 TOMS = 0, CADS = 0, LSYNC = 0;      // the links (bit k: link k), from the top
 #define BIT(m, k) ((int)(((m) >> (k)) & 1))
@@ -1540,7 +1541,11 @@ static void schedule(int b)
             Eff *E = &effs[e];
             switch (E->k) {
             case E_IN:
-                nodes[E->val].step = last_io + 1; nodes[E->val].t = 0;
+                nodes[E->val].step = last_io + 1;
+                // with #CKSTEP the word of a port is in a register for the
+                // last clock of the step alone: it goes straight into another
+                // here, and the operations on it start in the next step
+                nodes[E->val].t = (CKSTEP > 1) ? CHAIN : 0;
                 while (is_wait(nodes[E->val].step)) nodes[E->val].step++;
                 E->step = last_io = nodes[E->val].step;
                 break;
@@ -1605,6 +1610,7 @@ static void schedule(int b)
             if (!stable(n) && nodes[n].step > top) top = nodes[n].step;
         }
     }
+    if (CKSTEP > 1 && B->cond >= 0 && nodes[B->cond].k == K_IN && nodes[B->cond].step == L) L++;   // a jump that tests a port's word too
     B->nsteps = L + 1;
 
     // the step each live variable takes its new value: when the value is
@@ -2059,6 +2065,116 @@ static void emit_single(void)
     free(top);
 }
 
+// the enable a clocked block takes with #CKSTEP (#270)
+static const char *ce_if(void) { return CKSTEP > 1 ? "if (ce) " : ""; }
+
+// the pins of the circuit, those of the processor's top
+static void emit_ports(void)
+{
+    int i;
+    P("input  clk, rst,\n");
+    if (NIN > 0) P("input  signed [%d:0] in ,\n", NU - 1);
+    P("output signed [%d:0] out", NU - 1);
+    if (NIN > 0)  P(",\noutput [%d:0] req_in", NIN - 1);
+    if (NOUT > 0) P(",\noutput [%d:0] out_en", NOUT - 1);
+    // the links, with the pins of the processor's top (hdl.c)
+    for (i = 0; i < 64; i++) {
+        if (BIT(TOMS, i)) P(",\noutput toma_%d,\ninput  valeu_%d", i, i);
+        if (BIT(CADS, i)) P(",\noutput cade_%d,\ninput  taqui_%d,\ninput  signed [%d:0] cade_dado_%d", i, i, NU - 1, i);
+    }
+    if (TOMS) P(",\noutput signed [%d:0] toma_dado", NU - 1);
+    if (PIN_TMB) P(",\noutput toma_vld,\noutput toma_fim");
+    if (PIN_CDB) for (i = 0; i < 64; i++) if (BIT(CADS, i)) P(",\ninput  cade_vld_%d,\ninput  cade_fim_%d", i, i);
+    P(");\n\n");
+}
+
+// The counted step (#CKSTEP, #270, docs/design/counted-step.md): the circuit on
+// a clock faster than its logic. It steps once every CKSTEP clocks, as the
+// processor does, between the modules the processor has at its pins
+// (SAPHO/processor.v, copied after the circuit). The top holds the timing
+// constraint and one instance, p_<name>, which names the paths for it.
+static void emit_step_top(void)
+{
+    char inst[1100];
+    int nl = NLINK > 0 ? NLINK : 1, i, io = NIN > 0 ? NIN : 1, oo = NOUT > 0 ? NOUT : 1;
+    snprintf(inst, sizeof inst, "p_%s_lean", prname);
+    ck_step_sdc(fo, inst, CKSTEP, NIN > 0);
+    P("module %s_lean (\n\n", prname);
+    emit_ports();
+    P("%s_lean_step %s (.clk(clk), .rst(rst)", prname, inst);
+    if (NIN > 0)  P(", .in(in), .req_in(req_in)");
+    P(", .out(out)");
+    if (NOUT > 0) P(", .out_en(out_en)");
+    for (i = 0; i < 64; i++) {
+        if (BIT(TOMS, i)) P(",\n    .toma_%d(toma_%d), .valeu_%d(valeu_%d)", i, i, i, i);
+        if (BIT(CADS, i)) P(",\n    .cade_%d(cade_%d), .taqui_%d(taqui_%d), .cade_dado_%d(cade_dado_%d)", i, i, i, i, i, i);
+        if (BIT(CADS, i) && PIN_CDB) P(", .cade_vld_%d(cade_vld_%d), .cade_fim_%d(cade_fim_%d)", i, i, i, i);
+    }
+    if (TOMS)    P(",\n    .toma_dado(toma_dado)");
+    if (PIN_TMB) P(", .toma_vld(toma_vld), .toma_fim(toma_fim)");
+    P(");\n\nendmodule\n\n");
+
+    P("module %s_lean_step (\n\n", prname);
+    emit_ports();
+    P("wire ce, first, rq_ce, c_rst, itr_p, itr_s, req, chg_q, oen_q;\n");
+    P("wire [%d:0] c_in, c_out;\nwire [%d:0] c_req, rq_a;\nwire [%d:0] c_oen, oen_a;\n", NU - 1, io - 1, oo - 1);
+    P("wire [%d:0] valeu, taqui, vld, fim, taqui_h, vld_h, fim_h, valeu_s, taqui_s, vld_s, fim_s;\n", nl - 1);
+    P("wire [%d:0] dado, dado_h, dado_s;\n", nl * NU - 1);
+    for (i = 0; i < nl; i++) {
+        P("assign valeu[%d] = ", i); if (BIT(TOMS, i)) P("valeu_%d;\n", i); else P("1'b0;\n");
+        if (BIT(CADS, i)) P("assign taqui[%d] = taqui_%d;\nassign dado[%d:%d] = cade_dado_%d;\n", i, i, (i + 1) * NU - 1, i * NU, i);
+        else              P("assign taqui[%d] = 1'b0;\nassign dado[%d:%d] = 0;\n", i, (i + 1) * NU - 1, i * NU);
+        if (BIT(CADS, i) && PIN_CDB) P("assign vld[%d] = cade_vld_%d;\nassign fim[%d] = cade_fim_%d;\n", i, i, i, i);
+        else                         P("assign vld[%d] = 1'b0;\nassign fim[%d] = 1'b0;\n", i, i);
+    }
+    P("\n%s_lean_step_fast #(.N(%d), .NUBITS(%d), .NLINK(%d), .NCADS(%d'b", prname, CKSTEP, NU, nl, nl);
+    for (i = nl - 1; i >= 0; i--) P("%c", (PIN_CDB && BIT(CADS, i) && BIT(LSYNC, i)) ? '1' : '0');
+    P("))\n    fast(clk, rst, ce, first, rq_ce, req, %s, c_in, 1'b0, itr_p, taqui, dado, vld, fim, taqui_h, dado_h, vld_h, fim_h);\n", NIN > 0 ? "in" : lit(0));
+    P("%s_lean_step_hold #(.NUBITS(%d), .NLINK(%d), .HITR(0), .TOMS(%d'b", prname, NU, nl, nl);
+    for (i = nl - 1; i >= 0; i--) P("%c", BIT(TOMS, i) ? '1' : '0');
+    P("), .CADS(%d'b", nl);
+    for (i = nl - 1; i >= 0; i--) P("%c", BIT(CADS, i) ? '1' : '0');
+    P("), .LSYNC(%d'b", nl);
+    for (i = nl - 1; i >= 0; i--) P("%c", BIT(LSYNC, i) ? '1' : '0');
+    P("))\n    hold(clk, ce, rst, 1'b0, valeu, taqui_h, dado_h, vld_h, fim_h, c_rst, itr_s, valeu_s, taqui_s, dado_s, vld_s, fim_s);\n");
+    if (NIN > 0) P("%s_lean_step_req #(%d) rq(clk, rq_ce, c_rst, |c_req, c_req, req, rq_a);\nassign req_in = rq_a & {%d{req}};\n", prname, io, io);
+    else         P("assign req = 1'b0;\n");
+    P("%s_lean_step_out #(%d, %d) oreg(clk, ce, c_rst, |c_oen, 1'b0, c_out, c_oen, oen_q, chg_q, out, oen_a);\n", prname, NU, oo);
+    if (NOUT > 0) P("assign out_en = oen_a & {%d{oen_q}};\n", oo);
+    else          P("assign c_oen = 1'b0;\n");
+    if (PIN_TMB)  P("wire c_vld;\nassign toma_vld = c_vld & first;\n");
+    P("\n%s_lean_core core(.ce(ce), .clk(clk), .rst(c_rst)", prname);
+    if (NIN > 0)  P(", .in(c_in), .req_in(c_req)");
+    P(", .out(c_out)");
+    if (NOUT > 0) P(", .out_en(c_oen)");
+    for (i = 0; i < 64; i++) {
+        if (BIT(TOMS, i)) P(",\n    .toma_%d(toma_%d), .valeu_%d(valeu_s[%d])", i, i, i, i);
+        if (BIT(CADS, i)) P(",\n    .cade_%d(cade_%d), .taqui_%d(taqui_s[%d]), .cade_dado_%d(dado_s[%d:%d])", i, i, i, i, i, (i + 1) * NU - 1, i * NU);
+        if (BIT(CADS, i) && PIN_CDB) P(", .cade_vld_%d(vld_s[%d]), .cade_fim_%d(fim_s[%d])", i, i, i, i);
+    }
+    if (TOMS)    P(",\n    .toma_dado(toma_dado)");
+    if (PIN_TMB) P(", .toma_vld(c_vld), .toma_fim(toma_fim)");
+    P(");\n\nendmodule\n\n");
+}
+
+// the modules of the counted step, from SAPHO/processor.v
+static void copy_step(void)
+{
+    char *raw = sapho_file("processor.v"), *t = strip_sim(raw), *a, *b;
+    a = strstr(t, "\nmodule step_fast");
+    b = a ? strstr(a, "\nmodule processor") : NULL;
+    if (!b) fatal(MSG_LEAN_ERR_SAPHO, "step_fast");
+    *b = 0;
+    b = strstr(a, "\n// ****");                  // the title of what follows them
+    if (b) *b = 0;
+    mod_names(a + 1);
+    P("\n// ----------------------------------------------------------------------------\n");
+    P("// the counted step's modules (SAPHO/processor.v of YANC %s), renamed --------\n", YANC_VERSION);
+    P("// ----------------------------------------------------------------------------\n");
+    put_renamed(a);
+    free(raw); free(t);
+}
+
 static void emit(void)
 {
     int b, n, e, i, a, s;
@@ -2073,20 +2189,8 @@ static void emit(void)
     P("// It does on the ports what the processor in %s.v does, with no processor:\n", prname);
     P("// the same values in the same order, in fewer cycles. Not to be edited:\n");
     P("// run yanc again.\n\n");
-    P("module %s_lean (\n\ninput  clk, rst,\n", prname);
-    if (NIN > 0) P("input  signed [%d:0] in ,\n", NU - 1);
-    P("output signed [%d:0] out", NU - 1);
-    if (NIN > 0)  P(",\noutput [%d:0] req_in", NIN - 1);
-    if (NOUT > 0) P(",\noutput [%d:0] out_en", NOUT - 1);
-    // the links, with the pins of the processor's top (hdl.c)
-    for (i = 0; i < 64; i++) {
-        if (BIT(TOMS, i)) P(",\noutput toma_%d,\ninput  valeu_%d", i, i);
-        if (BIT(CADS, i)) P(",\noutput cade_%d,\ninput  taqui_%d,\ninput  signed [%d:0] cade_dado_%d", i, i, NU - 1, i);
-    }
-    if (TOMS) P(",\noutput signed [%d:0] toma_dado", NU - 1);
-    if (PIN_TMB) P(",\noutput toma_vld,\noutput toma_fim");
-    if (PIN_CDB) for (i = 0; i < 64; i++) if (BIT(CADS, i)) P(",\ninput  cade_vld_%d,\ninput  cade_fim_%d", i, i);
-    P(");\n\n");
+    if (CKSTEP > 1) { emit_step_top(); P("module %s_lean_core (\n\ninput  ce,\n", prname); emit_ports(); }
+    else            { P("module %s_lean (\n\n", prname); emit_ports(); }
 
     // The links (docs/design/toma-and-cade-links.md): my bit T of a link I
     // write and C of one I read, and the partner's bit as I see it, through
@@ -2096,12 +2200,12 @@ static void emit(void)
         if (BIT(TOMS, i)) {
             P("reg rT%d = 1'b0;\nassign toma_%d = rT%d;\n", i, i, i);
             if (BIT(LSYNC, i)) P("wire pc%d = valeu_%d;\n", i, i);
-            else P("reg pa%d = 1'b0;\nreg pc%d = 1'b0;\nalways @(posedge clk) begin pa%d <= valeu_%d; pc%d <= pa%d; end\n", i, i, i, i, i, i);
+            else P("reg pa%d = 1'b0;\nreg pc%d = 1'b0;\nalways @(posedge clk) %sbegin pa%d <= valeu_%d; pc%d <= pa%d; end\n", i, i, ce_if(), i, i, i, i);
         }
         if (BIT(CADS, i)) {
             P("reg rC%d = 1'b0;\nassign cade_%d = rC%d;\n", i, i, i);
             if (BIT(LSYNC, i)) P("wire pt%d = taqui_%d;\n", i, i);
-            else P("reg pb%d = 1'b0;\nreg pt%d = 1'b0;\nalways @(posedge clk) begin pb%d <= taqui_%d; pt%d <= pb%d; end\n", i, i, i, i, i, i);
+            else P("reg pb%d = 1'b0;\nreg pt%d = 1'b0;\nalways @(posedge clk) %sbegin pb%d <= taqui_%d; pt%d <= pb%d; end\n", i, i, ce_if(), i, i, i, i);
         }
     }
     if (TOMS) P("reg [%d:0] toma_dado_r = 0;\nassign toma_dado = toma_dado_r;\n", NU - 1);
@@ -2166,7 +2270,7 @@ static void emit(void)
         P("reg [%d:0] %s [0:%d];\n", NU - 1, A->name, A->size - 1);
         P("wire [%d:0] %s_ra;\n", aw - 1, A->name);
         if (A->async) P("wire [%d:0] %s_rd = %s[%s_ra];\n", NU - 1, A->name, A->name, A->name);
-        else          P("reg [%d:0] %s_rd = 0;\nalways @(posedge clk) %s_rd <= %s[%s_ra];\n", NU - 1, A->name, A->name, A->name, A->name);
+        else          P("reg [%d:0] %s_rd = 0;\nalways @(posedge clk) %s%s_rd <= %s[%s_ra];\n", NU - 1, A->name, ce_if(), A->name, A->name, A->name);
         for (i = 0; i < A->size; i++) if (dmem[A->base + i] != 0) zero = 0;
         if (zero) P("integer %s_i;\ninitial for (%s_i = 0; %s_i < %d; %s_i = %s_i + 1) %s[%s_i] = %s;\n",
                     A->name, A->name, A->name, A->size, A->name, A->name, A->name, A->name, lit(0));
@@ -2177,7 +2281,7 @@ static void emit(void)
         }
         if (A->written) {
             P("wire %s_we;\nwire [%d:0] %s_wa;\nwire [%d:0] %s_wd;\n", A->name, aw - 1, A->name, NU - 1, A->name);
-            P("always @(posedge clk) if (%s_we) %s[%s_wa] <= %s_wd;\n", A->name, A->name, A->name, A->name);
+            P("always @(posedge clk) %sif (%s_we) %s[%s_wa] <= %s_wd;\n", ce_if(), A->name, A->name, A->name, A->name);
         }
         P("\n");
     }
@@ -2186,7 +2290,7 @@ static void emit(void)
         P("wire [5:0] fpu_op;\nwire [%d:0] fpu_a;\nwire [%d:0] fpu_b;\nwire [%d:0] fpu_y;\n", NU - 1, NU - 1, NU - 1);
         P("%s_lean_ula #(.NUBITS(%d), .NBMANT(%d), .NBEXPO(%d), .NUGAIN(1), .FROUND(%d)", prname, NU, NBMANT, NBEXPO, FROUND);
         for (i = 0; i < NOPCODES + 8; i++) if (ula_has[i]) P(", .%s(1)", ula_param(i));
-        P(")\n    fpu (.op(fpu_op), .in1(fpu_a), .in2(fpu_b), .out(fpu_y), .out_fast(), .fj_ok(), .fj_nz(), .fi_ok(), .fi_idx(), .clk(clk), .inc(1'b0));\n\n");
+        P(")\n    fpu (.op(fpu_op), .in1(fpu_a), .in2(fpu_b), .out(fpu_y), .out_fast(), .fj_ok(), .fj_nz(), .fi_ok(), .fi_idx(), .clk(clk), .ce(%s), .inc(1'b0));\n\n", CKSTEP > 1 ? "ce" : "1'b1");
     }
 
     // the operations -------------------------------------------------------
@@ -2279,6 +2383,7 @@ static void emit(void)
     P("\n");
 
     // the input requests ----------------------------------------------------
+    // none under reset: the first state may read, and the word would be lost
     if (NIN > 0) {
         for (i = 0; i < NIN; i++) {
             ns = 0;
@@ -2288,7 +2393,7 @@ static void emit(void)
                     if (effs[e].k == E_IN && effs[e].at == i) { st[ns].burst = 0; st[ns].blk = b; st[ns].step = effs[e].step; ns++; }
                     else if (effs[e].k == E_BIN && effs[e].at == i) { st[ns].burst = 1; st[ns].blk = b; st[ns].step = effs[e].wstep; ns++; }
             }
-            snprintf(lhs, sizeof lhs, "req_in[%d]", i); mux(lhs, "", 1, st, ns, M_ONE, 0);
+            snprintf(lhs, sizeof lhs, "req_in[%d]", i); mux(lhs, "~rst & ", 1, st, ns, M_ONE, 0);
         }
     }
     P("assign out = out_r;\n");
@@ -2296,7 +2401,7 @@ static void emit(void)
     P("\n");
 
     // the state machine -----------------------------------------------------
-    P("always @(posedge clk) begin\n");
+    P("always @(posedge clk) %sbegin\n", ce_if());
     if (NOUT > 0) P("    out_en_r <= %d'd0;\n", NOUT);
     if (PIN_TMB)  P("    toma_vld_r <= 1'b0;\n");
     P("    if (rst) begin\n        st <= %d'd%d;\n", STW, state_of(0, 0));
@@ -2440,6 +2545,7 @@ static void emit(void)
     P("    default: st <= %d'd%d;\n", STW, state_of(0, 0));
     P("    endcase\nend\n\nendmodule\n");
     if (has_ula) copy_ula();
+    if (CKSTEP > 1) copy_step();
     free(st);
 }
 
@@ -2513,8 +2619,9 @@ static void emit_tb(const char *path)
     fprintf(f, "always @(posedge clk) begin\n");
     for (i = 0; i < NOUT; i++) fprintf(f, "    if (out_en[%d]) $fdisplay(fout_%d, \"%%0d\", io_out);\n", i, i);
     fprintf(f, "    cyc <= cyc + 1;\n");
-    if (halt >= 0) fprintf(f, "    if (dut.st == %d) halted <= halted + 1; else halted <= 0;\n", halt);
-    fprintf(f, "    if (cyc >= cycles || halted >= 4) begin\n        $display(\"lean: %%0d cycles%%s\", cyc, halted >= 4 ? \", halted\" : \"\");\n        $finish;\n    end\nend\n\nendmodule\n");
+    if (halt >= 0 && CKSTEP > 1) fprintf(f, "    if (dut.p_%s_lean.core.st == %d) halted <= halted + 1; else halted <= 0;\n", prname, halt);
+    else if (halt >= 0) fprintf(f, "    if (dut.st == %d) halted <= halted + 1; else halted <= 0;\n", halt);
+    fprintf(f, "    if (cyc >= cycles || halted >= %d) begin\n        $display(\"lean: %%0d cycles%%s\", cyc, halted >= %d ? \", halted\" : \"\");\n        $finish;\n    end\nend\n\nendmodule\n", 4 * CKSTEP, 4 * CKSTEP);
     if (fclose(f) != 0) fatal(MSG_LEAN_ERR_WRITE, path);
 }
 
@@ -2621,7 +2728,7 @@ static void report(void)
     printf(MSG_LEAN_CMP_PROG, MINSTS, n_states);
     printf(MSG_LEAN_CMP_DATA, MDATAS, regbits, n_arr_used, n_arr_bits);
     printf(MSG_LEAN_CMP_ARITH, ops);
-    printf(MSG_LEAN_CMP_CLOCKS, speed);
+    printf(MSG_LEAN_CMP_CLOCKS, CKSTEP, speed);
 
     // the logic, synthesized by Yosys when it is there
     if (MEASURE && system("yosys -V > " NULLDEV " 2>&1") == 0) {
@@ -2710,6 +2817,7 @@ int main(int argc, char **argv)
     if (vparam(t, "DDEPTH", &v)) DDEPTH = (int)v;
     if (vparam(t, "FFTSIZ", &v)) FFTSIZ = (int)v;
     if (vparam(t, "PIPELN", &v)) PIPELN = (int)v;
+    if (vparam(t, "CKSTEP", &v)) CKSTEP = (int)v;
     if (vparam(t, "ITRADD", &v)) ITRADD = (int)v;
     if (vparam(t, "NLINK",  &v)) NLINK = (int)v;
     TOMS = vbits(t, "TOMS"); CADS = vbits(t, "CADS"); LSYNC = vbits(t, "LSYNC");

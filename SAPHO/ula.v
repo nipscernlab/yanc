@@ -436,7 +436,7 @@ module norm_mux
 	parameter I2F_D  =  0,                // 1: I2F arrives aligned and takes the direct path (#155)
 	parameter REG    =  0                 // #PIPELN option 4: the normaliser's inputs registered, its output a cycle later
 )(
-	 input                clk ,
+	 input                clk , ce,
 	 input [         5:0] op  ,
 	 input [NUBITS+G+1:0] fadd,           // operator outputs carry a 2-bit-wider exponent and G extra mantissa bits
 	 input [NUBITS+G+1:0] fmlt,
@@ -484,7 +484,7 @@ wire          n_use;
 generate if (REG) begin : reg_in
 	reg [W2-1:0] r_l, r_d;
 	reg          r_use;
-	always @ (posedge clk) begin r_l <= imux_l; r_d <= imux_d; r_use <= use_d; end
+	always @ (posedge clk) if (ce) begin r_l <= imux_l; r_d <= imux_d; r_use <= use_d; end
 	assign n_l = r_l; assign n_d = r_d; assign n_use = r_use;
 end else begin : reg_in
 	assign n_l = imux_l; assign n_d = imux_d; assign n_use = use_d;
@@ -574,14 +574,14 @@ module ula_mlt
 )(
 	 input signed [NUBITS-1:0] in1, in2,
 	output signed [NUBITS-1:0] out,       // the low word (MLT)
-	 input                     clk,
+	 input                     clk, ce,
 	output signed [NUBITS-1:0] hi         // the high word (MLH)
 );
 
 wire signed [NUBITS-1:0] a, b;
 generate if (REG) begin : reg_in
 	reg signed [NUBITS-1:0] a_r, b_r;
-	always @ (posedge clk) begin a_r <= in1; b_r <= in2; end
+	always @ (posedge clk) if (ce) begin a_r <= in1; b_r <= in2; end
 	assign a = a_r; assign b = b_r;
 end else begin : reg_in
 	assign a = in1; assign b = in2;
@@ -717,7 +717,7 @@ module div_array
 	output [R-1:0] q,                                         // quotient, q[R-1] from row 0
 	output [N  :0] rem,                                       // final remainder (< d)
 	output [S-1:0] side_o,
-	 input         clk
+	 input         clk, ce
 );
 
 // the first row of group s (group 0 starts at row 0), chosen so that every
@@ -780,7 +780,7 @@ generate
 			assign qprev = cut[s-1].qreg; assign dprev = cut[s-1].dreg; assign nbprev = cut[s-1].nbreg; assign sprev = cut[s-1].sreg;
 		end
 		integer k;
-		always @ (posedge clk) begin
+		always @ (posedge clk) if (ce) begin
 			rreg  <= rp[B];
 			dreg  <= dprev;
 			nbreg <= nbprev;
@@ -850,7 +850,7 @@ module ula_idiv
 )(
 	 input signed [NUBITS-1:0] in1, in2,                      // in1 / in2, in1 % in2
 	output signed [NUBITS-1:0] quo, rem,
-	 input                     clk,
+	 input                     clk, ce,
 	 input                     pick_rem                       // BOTH: this cycle reads the remainder (REM)
 );
 
@@ -862,7 +862,7 @@ wire        [1:0] sg;                                     // {quotient negative,
 
 div_array #(NUBITS,NUBITS,2,STG,PRE10,POST10) arr({(NUBITS+1){1'b0}}, a, b,
                                                 {in1[NUBITS-1] ^ in2[NUBITS-1], in1[NUBITS-1]},
-                                                q, r, sg, clk);
+                                                q, r, sg, clk, ce);
 
 idiv_out #(NUBITS,BOTH) outs(q, r[NUBITS-1:0], sg, pick_rem, quo, rem);
 
@@ -917,7 +917,7 @@ module ula_fdiv
 )(
 	 input [MAN+EXP    :0] in1, in2,
 	output [MAN+EXP+G+2:0] out,                               // exponent 2 bits wider (see ula_norm)
-	 input                 clk
+	 input                 clk, ce
 );
 
 
@@ -956,7 +956,7 @@ wire [EXP+3:0] side;
 // the top MAN-1 dividend bits enter as the first remainder, m1[0] in row 0,
 // zeros below it
 div_array #(MAN,R,EXP+4,STG,PRE10,POST10) arr({2'b00, m1[MAN-1:1]}, {m1[0], {(R-1){1'b0}}}, m2,
-                                            {s_in, e_in, dz_in}, q, rem, side, clk);
+                                            {s_in, e_in, dz_in}, q, rem, side, clk, ce);
 
 fdiv_slice #(MAN,EXP,FROUND,G) slice(q, |rem, side, out);   // the sticky: remainder != 0
 
@@ -1048,7 +1048,7 @@ module ula_div_sh
 	 input                        fdiv,                       // this cycle starts an F_DIV
 	output signed [NUBITS-1   :0] quo, rem,
 	output        [MAN+EXP+G+2:0] fout,                       // as ula_fdiv's out
-	 input                        clk,
+	 input                        clk, ce,
 	 input                        pick_rem                    // as ula_idiv
 );
 
@@ -1082,7 +1082,7 @@ wire [NUBITS-1:0] q;
 wire [NUBITS  :0] r;
 wire [EXP+5   :0] side;                                   // {fside, iside}
 
-div_array #(NUBITS,NUBITS,EXP+6,STG,PRE10,POST10) arr(r0, nb, dd, {fside, iside}, q, r, side, clk);
+div_array #(NUBITS,NUBITS,EXP+6,STG,PRE10,POST10) arr(r0, nb, dd, {fside, iside}, q, r, side, clk, ce);
 
 idiv_out   #(NUBITS,BOTH)            ires (q, r[NUBITS-1:0], side[1:0], pick_rem, quo, rem);
 fdiv_slice #(MAN,EXP,FROUND,G)       fres (q[NUBITS-1 -: R], (|q[NUBITS-1-R:0]) | (|r), side[EXP+5:2], fout);
@@ -1871,7 +1871,7 @@ module ula
 	output                     fj_ok, fj_nz,           // #PIPELN option 1: a load or a compare, and its zero test
 	output                     fi_ok,                  // #PIPELN option 1: a load or an add, and the read index it gives
 	output        [NUBITS-1:0] fi_idx,
-	input                      clk,                    // the dividers' register cuts
+	input                      clk, ce,                // the dividers' register cuts; ce: this clock steps (#CKSTEP)
 	input                      inc                     // INC in execution: the adder takes 1 for in2 (only with INC)
 );
 
@@ -1929,7 +1929,7 @@ wire signed [NUBITS-1:0] mlh;                // MLH (#241): the product's high w
 localparam               MLT2 = ((PIPELN & 2) != 0) && ((MLT | MLH) != 0);
 localparam               NORM2 = ((PIPELN & 4) != 0) && HAS_NORM;
 
-generate if ((MLT | MLH) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2, (MLH != 0)) my_mlt(in1, in2, mlt, clk, mlh); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; assign mlh = {NUBITS{1'b0}}; end endgenerate
+generate if ((MLT | MLH) != 0) begin : op_mlt ula_mlt #(NUBITS, MLT2, (MLH != 0)) my_mlt(in1, in2, mlt, clk, ce, mlh); end else begin : op_mlt assign mlt = {NUBITS{1'b0}}; assign mlh = {NUBITS{1'b0}}; end endgenerate
 
 // F_MLT ----------------------------------------------------------------------
 
@@ -1958,14 +1958,14 @@ wire signed [NUBITS+G+1:0] fdiv;
 generate if (DIV_SH) begin : op_div_sh
 	ula_div_sh #(.NUBITS(NUBITS), .MAN(NBMANT), .EXP(NBEXPO), .FROUND(FROUND), .G(G), .STG(IDIV_STG),
 	             .BOTH((DIV != 0) && (MOD != 0)))
-	    my_div(in1, in2, op == 6'd52, div, mod, fdiv, clk, op == 6'd8);   // F_DIV starts it (52); REM reads the remainder (MOD, 8)
+	    my_div(in1, in2, op == 6'd52, div, mod, fdiv, clk, ce, op == 6'd8);   // F_DIV starts it (52); REM reads the remainder (MOD, 8)
 end else begin : op_div_sh
 end endgenerate
 
 generate if (DIV_SH) begin : op_idiv                           // the shared divider above gives div and mod
 end else if ((DIV | MOD) != 0) begin : op_idiv
 	ula_idiv #(.NUBITS(NUBITS), .STG(IDIV_STG), .BOTH((DIV != 0) && (MOD != 0)))
-	    my_idiv(in1, in2, div, mod, clk, op == 6'd8);                // REM reads the remainder (MOD, 8)
+	    my_idiv(in1, in2, div, mod, clk, ce, op == 6'd8);                // REM reads the remainder (MOD, 8)
 end else begin : op_idiv
 	assign div = {NUBITS{1'b0}};
 	assign mod = {NUBITS{1'b0}};
@@ -1978,7 +1978,7 @@ end endgenerate
 generate if (DIV_SH) begin : op_fdiv                           // the shared divider above gives fdiv
 end else if ((F_DIV) != 0) begin : op_fdiv
 	ula_fdiv #(.MAN(NBMANT), .EXP(NBEXPO), .FROUND(FROUND), .G(G), .STG(FDIV_STG))
-	    my_fdiv(in1, in2, fdiv, clk);
+	    my_fdiv(in1, in2, fdiv, clk, ce);
 end else begin : op_fdiv
 	assign fdiv = {NUBITS+G+2{1'b0}};
 end endgenerate
@@ -2319,7 +2319,7 @@ generate if (HAS_NORM) begin : op_smx norm_mux #(NUBITS,NBMANT,NBEXPO,FROUND,G,
 	HAS_FADD || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC: someone needs the leading-zero count
 	(FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0)),                             // DIR: someone takes the direct path
 	F_ADD, F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, I2F_D ? 1 : 0, NORM2 ? 1 : 0)
-	norm_mux(clk, op, fadd, fmlt, fdiv, i2f, i2fm, smx); end else begin : op_smx assign smx = {NUBITS{1'b0}}; end endgenerate
+	norm_mux(clk, ce, op, fadd, fmlt, fdiv, i2f, i2fm, smx); end else begin : op_smx assign smx = {NUBITS{1'b0}}; end endgenerate
 
 // main mux -------------------------------------------------------------------
 
@@ -2372,21 +2372,21 @@ ula_mux #(.NUBITS(NUBITS), .MLT2(MLT2), .NORM2(NORM2), .MLH(MLH),
 wire mlt_d, mlh_d, norm_d;
 generate if (MLT2 && MLT != 0) begin : mlt_slot
 	reg d;
-	always @ (posedge clk) d <= (op == 6'd4);   // MLT
+	always @ (posedge clk) if (ce) d <= (op == 6'd4);   // MLT
 	assign mlt_d = d;
 end else begin : mlt_slot
 	assign mlt_d = 1'b0;
 end endgenerate
 generate if (MLT2 && MLH != 0) begin : mlh_slot
 	reg d;
-	always @ (posedge clk) d <= (op == 6'd53);  // MLH
+	always @ (posedge clk) if (ce) d <= (op == 6'd53);  // MLH
 	assign mlh_d = d;
 end else begin : mlh_slot
 	assign mlh_d = 1'b0;
 end endgenerate
 generate if (NORM2) begin : norm_slot
 	reg d;
-	always @ (posedge clk) d <= mux_norm;
+	always @ (posedge clk) if (ce) d <= mux_norm;
 	assign norm_d = d;
 end else begin : norm_slot
 	assign norm_d = 1'b0;
@@ -2429,7 +2429,7 @@ reg [NUBITS-1:0] h_in1 [1:HIST];
 reg [NUBITS-1:0] h_in2 [1:HIST];
 integer hj;
 initial for (hj = 1; hj <= HIST; hj = hj + 1) begin h_in1[hj] = 0; h_in2[hj] = 0; end
-always @ (posedge clk) begin
+always @ (posedge clk) if (ce) begin
 	h_in1[1] <= in1; h_in2[1] <= in2;
 	for (hj = 2; hj <= HIST; hj = hj + 1) begin
 		h_in1[hj] <= h_in1[hj-1]; h_in2[hj] <= h_in2[hj-1];
@@ -2444,7 +2444,7 @@ wire [NUBITS-1:0] fdv1, fdv2;                                          // F_DIV 
 // operation's own cycle out is the acc it keeps, and the monitor shows 0
 reg [5:0] h_op;
 initial h_op = 6'd0;   // NOP
-always @ (posedge clk) h_op <= op;
+always @ (posedge clk) if (ce) h_op <= op;
 wire              in_slot = mlt_d | mlh_d | norm_d;                     // the cycle that gives the result
 wire              to_slot = (MLT2 && (op == 6'd4 || op == 6'd53)) || (NORM2 && mux_norm); // MLT, MLH or a normalised operation waiting for it
 wire [5:0]        m_op  = (in_slot) ? h_op : (to_slot) ? {6{1'b1}} : op; // all ones: no operation, the monitor shows 0

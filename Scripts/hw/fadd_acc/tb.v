@@ -7,7 +7,7 @@ module tb;
 parameter FR = 1;
 reg [5:0] op = 6'd3; reg [31:0] in1, in2; wire [31:0] out, of; reg clk = 0;
 ula #(.NUBITS(32), .NBMANT(23), .NBEXPO(8), .NUGAIN(128), .FROUND(FR), .F_ADD(1)) dut
-    (.op(op), .in1(in1), .in2(in2), .out(out), .out_fast(of), .clk(clk));
+    (.op(op), .in1(in1), .in2(in2), .out(out), .out_fast(of), .clk(clk), .ce(1'b1));
 integer seed = 7, k, t, f;
 // a normalized float of value in [2^lo, 2^hi), random sign
 function [31:0] rf; input integer lo, hi; reg [22:0] m; integer e; reg [31:0] r;

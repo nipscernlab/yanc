@@ -72,6 +72,10 @@ void fatal(const char *fmt, ...);
     M("Erro: #PIPELN %d está fora da faixa: o #PIPELN soma as opções 1, 2 e 4, de 0 a 7.\n", \
       "Error: #PIPELN %d is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.\n")
 
+#define MSG_ERR_CKSTEP_RANGE \
+    M("Erro: #CKSTEP %d está fora da faixa: um passo leva 1 clock, ou de 3 a 16.\n", \
+      "Error: #CKSTEP %d is out of range: a step takes 1 clock, or 3 to 16.\n")
+
 #define MSG_ERR_UNKNOWN_WORD \
     M("Erro na linha %d: '%s' não é uma instrução do SAPHO, e a instrução antes dela não leva operando (ou já tem o dela). Confira o mnemônico na tabela de instruções.\n", \
       "Error on line %d: '%s' is not a SAPHO instruction, and the instruction before it takes no operand (or already has its own). Check the mnemonic in the instruction table.\n")

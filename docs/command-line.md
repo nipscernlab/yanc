@@ -181,8 +181,12 @@ Three things to know:
   reach (C++ objects, references, the stack of a recursive function) is
   another.
 - **Not every program has one yet.** `leancomp` stops with a message on a
-  program with the interrupt (`#PRACA`) or with `#PIPELN`. The processor,
-  already written, is not affected.
+  program with the interrupt (`#PRACA`). With `#CKSTEP n` the circuit takes a
+  step every `n` clocks, as the processor does. `#PIPELN` is the processor's
+  alone: `yanc --lean` makes the circuit from the program without it, and
+  compares it with the processor without it. An `.asm` with `#PIPELN` has the
+  directive's slots in it already, so `leancomp` stops there too.
+  The processor, already written, is not affected.
 
 `<name>_lean_tb.v` reads `input_N.txt` and `cade_k.txt` and writes
 `output_N.txt` and `toma_k.txt` in the folder it runs in, as the
@@ -232,8 +236,8 @@ Each can be run alone; the source file is the argument without an option,
 and `-h` lists the options.
 
 ```
-cmmcomp [-o <dir>] [--wave-arrays] <file.cmm>         the .asm and the tables into <dir> (default: the source's folder)
-cppcomp [-o <dir>] [-I <dir>]... [-E] <file.cpp>      the same for C++; -E prints the preprocessed source
+cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
+cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] <file.cpp>   the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] <file.asm>           the Verilog, memories and testbench beside the .asm
 leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
 leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it

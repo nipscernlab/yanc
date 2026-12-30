@@ -27,7 +27,7 @@ module mem_instr
 	parameter FNAME  = "instr.mif"
 )
 (
-	input                           clk,
+	input                           clk, ce,
 	input      [$clog2(NADDRE)-1:0] addr,
 	output reg [NBDATA        -1:0] data = 0
 );
@@ -51,7 +51,7 @@ reg [NBDATA-1:0] mem [0:NADDRE-1];
 // altsyncram, with the same area, either way (issue #35).
 wire wr = 0;
 
-always @ (posedge clk) begin
+always @ (posedge clk) if (ce) begin
 	data <= mem[addr];
 	if (wr) mem[addr] <= 0;
 end
@@ -66,7 +66,7 @@ module mem_data
 	parameter NBDATA = 32,
 	parameter FNAME  = "data.mif"
 )(
-	input                                  clk,
+	input                                  clk, ce,
 	input                                  wr,
 	input             [$clog2(NADDRE)-1:0] addr_rd, addr_wr,
 	input      signed [NBDATA        -1:0] data_in,
@@ -81,11 +81,197 @@ reg [NBDATA-1:0] mem [0:NADDRE-1];
 	initial $readmemb(FNAME, mem);
 `endif
 
-always @ (posedge clk) begin
+always @ (posedge clk) if (ce) begin
 	if (wr)     mem[addr_wr] <= data_in;
 	data_out <= mem[addr_rd];
 end
 
+endmodule
+
+// The counted step (#CKSTEP N, #270, docs/design/counted-step.md) --------------
+// The processor takes one step every N clocks: `ce` is 1 in the last clock of
+// each step, and every register of the core and of the memories loads only
+// then, so a path inside has N clocks. Outside, the pins do what they do
+// without it: a pulse lasts one clock, a word is taken on the edge that ends
+// the clock its request is up. These modules make the one from the other:
+//   step_fast   the registers that run every clock: the count, the pulses of the pins
+//   step_hold   what comes in, loaded once a step and still during it
+//   step_req    the request of an input port, taken from the core in mid step
+//   step_out    what goes out to the ports, a register loaded at the end of a step
+// The names of the instances matter: the timing constraint asmcomp writes in
+// <proc>.v gives N clocks to the paths between core, minstr, mdata and hold,
+// and N - 2 to those that end in rq. No register of `fast` is in it.
+
+module step_fast
+#(
+	parameter N      = 5,                // clocks a step, 3 or more
+	parameter NUBITS = 32,
+	parameter NLINK  = 1,
+	parameter NCADS  = 1'b0              // the links whose stream is caught: CDB on a _sync link
+)(
+	input                         clk, rst,
+	output reg                    ce,        // the last clock of the step
+	output reg                    first,     // the first one
+	output reg                    rq_ce,     // the clock the port's request is taken in
+	input                         req,       // the request, up for one clock
+	input      [NUBITS      -1:0] in,
+	output reg [NUBITS      -1:0] in_q,      // the word it brought
+	input                         itr,
+	output reg                    itr_p,     // a pulse that waits for the end of the step
+	// a word of a stream comes in any clock and waits here for the end of the step
+	input      [NLINK       -1:0] taqui,
+	input      [NLINK*NUBITS-1:0] dado,
+	input      [NLINK       -1:0] vld, fim,
+	output     [NLINK       -1:0] taqui_h,
+	output     [NLINK*NUBITS-1:0] dado_h,
+	output     [NLINK       -1:0] vld_h, fim_h
+);
+
+localparam       CW = $clog2(N);
+localparam [CW-1:0] LAST = N - 1;
+reg [CW-1:0] cnt;
+initial begin cnt = 0; ce = 1'b0; first = 1'b0; rq_ce = 1'b0; in_q = 0; itr_p = 1'b0; end
+
+// the reset starts the count again: the core takes the reset itself at the end
+// of the step after it (step_hold), however short the pulse
+always @ (posedge clk) begin
+	if (rst) begin cnt <= 0; ce <= 1'b0; first <= 1'b0; rq_ce <= (N == 3); end
+	else begin
+		cnt   <= (ce) ? {CW{1'b0}} : cnt + 1'b1;
+		ce    <= (cnt == LAST - 1'b1);
+		first <= ce;
+		rq_ce <= (N == 3) ? ce : (cnt + 2'd3 == LAST);
+	end
+	if (req) in_q <= in;
+	itr_p <= ~rst & ~ce & (itr | itr_p);
+end
+
+genvar k;
+generate for (k = 0; k < NLINK; k = k + 1) begin : lk
+	if (NCADS[k]) begin : catch
+		reg              t = 1'b0, v = 1'b0, f = 1'b0;
+		reg [NUBITS-1:0] w = 0;
+		always @ (posedge clk) begin
+			t <= taqui[k];
+			v <= ~rst & (vld[k] | (v & ~ce));
+			if (ce | ~v) begin w <= dado[k*NUBITS +: NUBITS]; f <= fim[k]; end
+`ifdef YANC_SIM_VIS // --------------------------------------------------------
+			if (!rst && v && vld[k] && !ce)
+				$display("Warning: at %0t a word of the stream of link %0d came less than a step after the one before and is lost: at #CKSTEP %0d the partner sends one every %0d clocks at most (#270)", $time, k, N, N);
+`endif // ---------------------------------------------------------------------
+		end
+		assign taqui_h[k] = t;
+		assign vld_h  [k] = v;
+		assign fim_h  [k] = f;
+		assign dado_h [k*NUBITS +: NUBITS] = w;
+	end else begin : catch
+		assign taqui_h[k] = taqui[k];
+		assign vld_h  [k] = 1'b0;
+		assign fim_h  [k] = fim[k];     // a block's last word, on any link: the partner keeps it still
+		assign dado_h [k*NUBITS +: NUBITS] = dado[k*NUBITS +: NUBITS];
+	end
+end endgenerate
+
+endmodule
+
+module step_hold
+#(
+	parameter NUBITS = 32,
+	parameter NLINK  = 1,
+	parameter TOMS   = 1'b0,
+	parameter CADS   = 1'b0,
+	parameter LSYNC  = 1'b0,
+	parameter HITR   = 0
+)(
+	input                         clk, ce, rst, itr,
+	input      [NLINK       -1:0] valeu, taqui,
+	input      [NLINK*NUBITS-1:0] dado,
+	input      [NLINK       -1:0] vld, fim,
+	output reg                    rst_s,
+	output                        itr_s,
+	output     [NLINK       -1:0] valeu_s, taqui_s,
+	output     [NLINK*NUBITS-1:0] dado_s,
+	output     [NLINK       -1:0] vld_s, fim_s
+);
+
+// the reset, kept until a step takes it
+initial rst_s = 1'b1;
+always @ (posedge clk) if (rst) rst_s <= 1'b1; else if (ce) rst_s <= 1'b0;
+
+generate if (HITR != 0) begin : pin_itr
+	reg r = 1'b0;
+	always @ (posedge clk) if (ce) r <= itr;
+	assign itr_s = r;
+end else begin : pin_itr
+	assign itr_s = 1'b0;
+end endgenerate
+
+// A _sync link reads its partner's bit with no register, so it gets one here,
+// and the word that comes with it. The other links have two in the core, and
+// their partner keeps the word still.
+genvar k;
+generate for (k = 0; k < NLINK; k = k + 1) begin : lk
+	if (LSYNC[k] && TOMS[k]) begin : t
+		reg r = 1'b0;
+		always @ (posedge clk) if (ce) r <= valeu[k];
+		assign valeu_s[k] = r;
+	end else begin : t
+		assign valeu_s[k] = valeu[k];
+	end
+	if (LSYNC[k] && CADS[k]) begin : c
+		reg              r = 1'b0, v = 1'b0, f = 1'b0;
+		reg [NUBITS-1:0] w = 0;
+		always @ (posedge clk) if (ce) begin r <= taqui[k]; v <= vld[k]; f <= fim[k]; w <= dado[k*NUBITS +: NUBITS]; end
+		assign taqui_s[k] = r;
+		assign vld_s  [k] = v;
+		assign fim_s  [k] = f;
+		assign dado_s [k*NUBITS +: NUBITS] = w;
+	end else begin : c
+		assign taqui_s[k] = taqui[k];
+		assign vld_s  [k] = vld[k];
+		assign fim_s  [k] = fim[k];
+		assign dado_s [k*NUBITS +: NUBITS] = dado[k*NUBITS +: NUBITS];
+	end
+end endgenerate
+
+endmodule
+
+module step_req
+#(
+	parameter NBIOIN = 1
+)(
+	input                   clk, rq_ce, rst,
+	input                   req,
+	input      [NBIOIN-1:0] addr,
+	output reg              req_q,
+	output reg [NBIOIN-1:0] addr_q
+);
+initial begin req_q = 1'b0; addr_q = 0; end
+always @ (posedge clk) begin
+	req_q <= rq_ce & req & ~rst;
+	if (rq_ce) addr_q <= addr;
+end
+endmodule
+
+module step_out
+#(
+	parameter NUBITS = 32,
+	parameter NBIOOU = 1
+)(
+	input                   clk, ce, rst,
+	input                   en, chg,
+	input      [NUBITS-1:0] word,
+	input      [NBIOOU-1:0] addr,
+	output reg              en_q, chg_q,
+	output reg [NUBITS-1:0] word_q,
+	output reg [NBIOOU-1:0] addr_q
+);
+initial begin en_q = 1'b0; chg_q = 1'b0; word_q = 0; addr_q = 0; end
+always @ (posedge clk) begin
+	en_q  <= ce & en  & ~rst;
+	chg_q <= ce & chg & ~rst;
+	if (ce) begin word_q <= word; addr_q <= addr; end
+end
 endmodule
 
 // ****************************************************************************
@@ -159,6 +345,7 @@ module processor
 	parameter FFTSIZ =  3,              // ILI size for bit reversal
 	parameter FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
 	parameter PIPELN =  0,              // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+	parameter CKSTEP =  1,              // clocks a step (#CKSTEP, #270): 1, or 3 and up
 
 	// -------------------------------------------------------------------------
 	// Resource-allocation parameters ------------------------------------------
@@ -379,7 +566,54 @@ wire        [NUBITS-1:0] mem_data_rd;   // the word the data memory gives
 
 // the output ports' data: the core's (the ALU output, or a burst's word, #242)
 wire        [NUBITS-1:0] core_io_out;
-assign io_out = core_io_out;
+
+// the counted step (#CKSTEP, #270): the core's side of the pins --------------
+
+wire                    ce /* verilator public_flat */;   // this clock ends a step (<proc>.v's mirrors read it)
+wire                    c_rst, c_itr, c_req, c_out_en, c_cheguei, c_vld;
+wire [NUBITS      -1:0] c_in;
+wire [NBIOIN      -1:0] c_addr_in;
+wire [NBIOOU      -1:0] c_addr_out;
+wire [NLINK       -1:0] c_valeu, c_taqui, c_cade_vld, c_cade_fim;
+wire [NLINK*NUBITS-1:0] c_cade_dado;
+
+generate if (CKSTEP > 1) begin : stp
+	wire                    first, rq_ce, itr_p;
+	wire [NLINK       -1:0] taqui_h, vld_h, fim_h;
+	wire [NLINK*NUBITS-1:0] dado_h;
+
+	step_fast #(.N(CKSTEP), .NUBITS(NUBITS), .NLINK(NLINK), .NCADS((CDB != 0) ? (CADS & LSYNC) : {NLINK{1'b0}}))
+		fast(clk, rst, ce, first, rq_ce, req_in, io_in, c_in, itr, itr_p,
+		     taqui, cade_dado, cade_vld, cade_fim, taqui_h, dado_h, vld_h, fim_h);
+
+	step_hold #(.NUBITS(NUBITS), .NLINK(NLINK), .TOMS(TOMS), .CADS(CADS), .LSYNC(LSYNC), .HITR(ITRADD > 0))
+		hold(clk, ce, rst, itr | itr_p, valeu, taqui_h, dado_h, vld_h, fim_h,
+		     c_rst, c_itr, c_valeu, c_taqui, c_cade_dado, c_cade_vld, c_cade_fim);
+
+	step_req #(NBIOIN) rq(clk, rq_ce, c_rst, c_req, c_addr_in, req_in, addr_in);
+
+	step_out #(NUBITS, NBIOOU) oreg(clk, ce, c_rst, c_out_en, c_cheguei, core_io_out, c_addr_out,
+	                                out_en, cheguei, io_out, addr_out);
+
+	assign toma_vld = c_vld & first;     // the word and its bit are registers of the core: one pulse a word
+end else begin : stp
+	assign ce          = 1'b1;
+	assign c_rst       = rst;
+	assign c_itr       = itr;
+	assign c_in        = io_in;
+	assign c_valeu     = valeu;
+	assign c_taqui     = taqui;
+	assign c_cade_dado = cade_dado;
+	assign c_cade_vld  = cade_vld;
+	assign c_cade_fim  = cade_fim;
+	assign req_in      = c_req;
+	assign addr_in     = c_addr_in;
+	assign out_en      = c_out_en;
+	assign addr_out    = c_addr_out;
+	assign io_out      = core_io_out;
+	assign cheguei     = c_cheguei;
+	assign toma_vld    = c_vld;
+end endgenerate
 
 wire [NBOPCO+NBOPER-1:0] instr;
 
@@ -520,12 +754,12 @@ core #(.NBOPCO ( NBOPCO ),
 	   .F_SCL  ( F_SCL  ),
 	   .SF_SCL (SF_SCL  ),
 	   .XPO    (   XPO  ),
-	   .XPO_M  ( XPO_M  )) core(clk, rst,
+	   .XPO_M  ( XPO_M  )) core(clk, ce, c_rst,
                                 instr, instr_addr,
                                 mem_wr, mem_addr_rd, mem_addr_wr, mem_data_rd, mem_data_wr,
-                                io_in, addr_in, addr_out, req_in, out_en, core_io_out, itr, cheguei,
-                                toma, cade, valeu, taqui, cade_dado, toma_dado,
-                                toma_vld, toma_fim, cade_vld, cade_fim
+                                c_in, c_addr_in, c_addr_out, c_req, c_out_en, core_io_out, c_itr, c_cheguei,
+                                toma, cade, c_valeu, c_taqui, c_cade_dado, toma_dado,
+                                c_vld, toma_fim, c_cade_vld, c_cade_fim
 
 `ifdef YANC_SIM_VIS // --------------------------------------------------------
 
@@ -538,12 +772,12 @@ core #(.NBOPCO ( NBOPCO ),
 
 mem_instr # (.NADDRE(MINSTS       ),
              .NBDATA(NBOPCO+NBOPER),
-             .FNAME (IFILE        )) minstr(clk, instr_addr, instr);
+             .FNAME (IFILE        )) minstr(clk, ce, instr_addr, instr);
 
 // data memory ----------------------------------------------------------------
 
 mem_data # (.NADDRE(MDATAS),
             .NBDATA(NUBITS),
-            .FNAME (DFILE )) mdata(clk, mem_wr, mem_addr_rd, mem_addr_wr, mem_data_wr, mem_data_rd);
+            .FNAME (DFILE )) mdata(clk, ce, mem_wr, mem_addr_rd, mem_addr_wr, mem_data_wr, mem_data_rd);
 
 endmodule

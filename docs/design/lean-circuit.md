@@ -199,9 +199,18 @@ to 1,891, where 3 of its 13 variables narrow.
 
 ## What it refuses
 
-With a message: the interrupt (`#ITRAD`, `#PRACA`), `#PIPELN`, a division
+With a message: the interrupt (`#ITRAD`, `#PRACA`), a processor built with
+`#PIPELN` (its program has slots, instructions that run before the result of the
+one ahead of them), a division
 whose result is read in another block than the one that starts it, and a
 burst whose array address is not a constant.
+
+`#CKSTEP` it takes: the circuit steps once every `n` clocks, as the processor
+does ([counted-step.md](counted-step.md), section 3). `#PIPELN` in a C± or C++
+source is no obstacle since 2026-12-30: `yanc --lean` compiles the program
+without it (`--no-pipeln`) for the circuit, and then writes the processor again
+as asked. `lean_all.sh` builds the processor alone, so it still counts the
+programs with `#PIPELN` as left out.
 
 ## The check
 

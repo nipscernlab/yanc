@@ -1,0 +1,111 @@
+# The counted step: `#CKSTEP` (#270)
+
+GitHub issue #270, 2026-12-30. A design whose clock is 480 MHz wants a SAPHO
+on that clock. The processor does not reach it: `sapho_all` with `#PIPELN 7`
+closes at 104 MHz on the fastest Agilex 5 (`A5ED065AB32AE1VR0`, Quartus Prime
+Pro 26.3, seed 1), its slowest path the divider's, 9.59 ns. This note records
+how the processor lives on the fast clock at its own pace. A core whose logic
+runs at 480 MHz is another design, still to be tried.
+
+## 1. The circuit
+
+`#CKSTEP n` gives every register of the core and of the memories one enable,
+`ce`, up in the last clock of each step of `n`. A path that starts and ends
+in those registers has `n` clocks. The program does not know: it is the same
+instruction words, in the same order.
+
+At the pins the two paces meet. Four small modules of `SAPHO/processor.v` turn
+one into the other, and they exist only with the directive:
+
+| module | what it does |
+|---|---|
+| `step_fast` | the registers that run every clock: the count, a `#PRACA` pulse and a word of a stream that wait for the end of the step |
+| `step_hold` | what comes in, loaded once a step, so that it is still while the core reads it; the reset, kept until a step takes it |
+| `step_req` | the request of an input port, taken from the core two clocks before the end of the step |
+| `step_out` | the output ports' word, address and pulse, registers loaded at the end of the step |
+
+An input port answers in the clock of its request, as before, so the request
+has to go out and the word come back before the step ends: the request leaves
+in clock `n - 1` and the word is in a register for clock `n`. That is why `n`
+starts at 3: with 2, the decoder would have no clock at all.
+
+A `_sync` link read its partner's bit with no register. Now it has one, and
+the word that comes with the bit: the protocol already bears the delay, since
+the other links have two. The stream of a `_sync` link goes a word a clock
+between two processors; into a stepped one it goes a word a step, and
+`toma_vld` leaves as a pulse of one clock a word. Two stepped processors with
+the same `n` keep up with each other at any phase.
+
+## 2. The constraint
+
+The paths have `n` clocks only if the timing analyser is told so. In October
+the paused pipeline was refused a constraint of this kind ("a fit's Fmax must
+stay the global truth, with no constraint file a user can leave out", Luciano,
+2026-10-04, [pipeln-and-division.md](pipeln-and-division.md) section 2). Here
+nobody can leave it out: asmcomp writes it inside `<name>.v` (and leancomp
+inside `<name>_lean.v`, both from `Compilers/common/ck_step.c`), as an
+`altera_attribute` with `SDC_STATEMENT`, with the clocks of the directive.
+And where it is not read, the mistake is on the safe side: every path is
+checked against one clock and the fit reports a processor that does not close.
+
+What would be unsafe is a register of the core without the enable, whose path
+the constraint would forgive wrongly. `Scripts/hw/lint.sh` refuses any clocked
+block of the core, the ALU, the decoder or the memories that does not start
+with `if (ce)`.
+
+## 3. The dedicated circuit
+
+`yanc --lean` takes the directive too. The circuit that has no processor
+([lean-circuit.md](lean-circuit.md)) becomes a module of its own,
+`<name>_lean_core`, with `ce` in each of its registers, memories and in its
+copy of the ALU, between copies of the four modules above; outside,
+`<name>_lean` keeps its name and its pins. A step of the circuit is a state of
+its machine, so it does in fewer clocks what the processor does in more, at the
+same `n`.
+
+One thing in the schedule depends on the step. The word of an input port is in
+a register for the last clock of the step alone, so it goes straight into
+another register, and the arithmetic on it starts in the next state.
+
+The path of a state is not the processor's: leancomp chains operations up to
+`--chain`. **The dedicated circuit was not fitted with the step**, so the `n`
+that closes 480 MHz with it is not known; the constraint is there for the fit
+to tell.
+
+## 4. What was checked
+
+- `Scripts/hw/tb_ckstep.sh`: a processor with a port of each kind read and
+  written by word and by burst, a `_sync` link each way, `#PRACA` and
+  `#TOAQUI`, against logic that runs every clock, with noise on `in` and on
+  `cade_dado` outside the clocks that count and one clock of `rst` and `itr`.
+  At 1, 3, 4, 5, 8 and 16 clocks a step every word is right. The dedicated
+  circuit of the same program, with the rounds in a loop instead of `#PRACA`,
+  goes through the same bench at the same steps; the script also refuses a
+  clocked block of it that has no enable.
+- The dedicated circuits of the programs of `Scripts/lean/regress_list.txt` at
+  3 and 5 give the processor's words, and `Scripts/lean/lean_linkb.sh` with the
+  three programs at 3 and at 5 gives the same words in the 8 mixes of
+  processors and circuits.
+- `sapho_all` at 5 gives, on its two ports and two links, the words it gives
+  at 1; `cmm_pipe4`, `cmm_exp`, `cmm_pow` and `cmm_return` at 3 and 5 too.
+- The waveform: `cmm_ckstep` is `cmm_pipe2` with the step, and
+  `Scripts/wave_map.py` holds its tracks and mirrors to the program as it
+  does any other's. One thing moved: the word of an `OUT` is on the port
+  `n + 1` clocks after the instruction, not one, since it leaves by the
+  register of `step_out`.
+- `Scripts/iss/sapho_iss.c` and `yanc --single` give `cmm_ckstep` the same
+  words.
+- **The fit.** `sapho_all` with `#CKSTEP 5` and `#PIPELN 7` closes at the
+  480 MHz asked, on the `A5ED065AB32AE1VR0` (the fastest speed grade), Quartus
+  Prime Pro 26.3, seed 1: Fmax 480.08 MHz, 2,689 ALMs, 1,222 registers, 3
+  M20K, 3 DSP; without the step, 2,673 ALMs and 104.26 MHz. The worst path is
+  the divider's, 10.42 ns in the 10.42 that five clocks give (slack 0.002 ns);
+  the enable's, one clock long, has 0.319 ns to spare. Quartus read the
+  constraint from `sapho_all.v`. No minimum pulse width fails, memories
+  included. The fit is from before the last-word bit of a block reached a link
+  that is not `_sync` (a wire that was missing, found in simulation); it was
+  not repeated.
+- **Not checked:** other seeds, and the slower speed grades, where the logic
+  needs more clocks a step and a memory in LUTs may not take a 480 MHz clock.
+- Without the directive, Yosys builds `sapho_all` with the cells it built
+  before, the same number of each type (28,325).

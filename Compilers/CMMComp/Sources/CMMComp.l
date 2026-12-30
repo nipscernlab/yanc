@@ -91,6 +91,7 @@ COMEN  "//"[^\n]*
 "#FFTSIZ"     return FFTSIZ;
 "#FROUND"     return FROUND;
 "#PIPELN"     return PIPELN;
+"#CKSTEP"     return CKSTEP;
 
 "#PRACA"      return ITRADD;
 "#TOAQUI"     return TOAQUI;

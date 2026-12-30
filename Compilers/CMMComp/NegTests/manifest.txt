@@ -97,6 +97,7 @@ const_dirac.cmm|const array 'v' can't take a Dirac expression
 static_scalar.cmm|static and const go only in front of an array
 # the pipeline options (#237, #240)
 pipe_range.cmm|#PIPELN 8 is out of range
+ckstep_range.cmm|#CKSTEP 2 is out of range
 # the burst out (#242)
 burst_float.cmm|sends a whole int array, a word a clock
 # the burst in (#260)

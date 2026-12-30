@@ -82,6 +82,7 @@ cmm_order_switch 83
 cmm_params 327
 cmm_pipe1  101
 cmm_pipe2  109
+cmm_ckstep  109
 cmm_pipe4  164
 cmm_pow    116
 cmm_pplus  243

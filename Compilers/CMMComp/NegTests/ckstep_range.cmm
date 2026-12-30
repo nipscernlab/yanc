@@ -1,0 +1,9 @@
+#NUBITS 32
+#NUIOIN 1
+#NUIOOU 1
+// Negative fixture (#270): a step takes 1 clock or 3 to 16; in 2 an input port's request has no time to go out and come back.
+#CKSTEP 2
+void main()
+{
+    out(0, 1);
+}

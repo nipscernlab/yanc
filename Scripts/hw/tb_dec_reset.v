@@ -13,7 +13,7 @@ wire       push, pop, mem_wr, req_in, out_en, ldi, sti, fft;
 wire [5:0] ula_op;
 
 instr_dec #(.SET(1), .SET_P(1), .STI(1), .INN(1), .P_INN(1))
-    dut (clk, rst, opcode, push, pop, ula_op, mem_wr, req_in, out_en, ldi, sti, fft);
+    dut (clk, 1'b1, rst, opcode, push, pop, ula_op, mem_wr, req_in, out_en, ldi, sti, fft);
 
 integer errs = 0;
 

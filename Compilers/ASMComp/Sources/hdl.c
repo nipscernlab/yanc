@@ -15,6 +15,7 @@
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
 #include "../../common/xstr.h"
+#include "../../common/ck_step.h"
 
 // ----------------------------------------------------------------------------
 // helper functions -----------------------------------------------------------
@@ -35,6 +36,15 @@ static int imag_of(const char *re, const char *im)
     size_t n = strlen(re);
     if (n < 3 || strlen(im) != n + 2) return 0;
     return strncmp(re, im, n - 3) == 0 && strcmp(im + n - 3, "_i_e_") == 0;
+}
+
+// #CKSTEP (#270): the waveform's mirrors of what the core holds step with it
+static const char *step_en(void)
+{
+    static char en[600];
+    if (ck_step == 1) return "";
+    snprintf(en, sizeof(en), "if (p_%s.ce) ", prname);
+    return en;
 }
 
 // ----------------------------------------------------------------------------
@@ -61,6 +71,11 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     int nbioou = (nuioou > 1) ? (int)ceil(log2(nuioou)) : 1;
 
     // the prologue is fixed ....
+    if (ck_step > 1)
+    {
+        snprintf(tmp, sizeof(tmp), "p_%s", prname);
+        ck_step_sdc(f_veri, tmp, ck_step, opc_inn());
+    }
     fprintf(f_veri, "module %s (\n\n", prname);
     fprintf(f_veri, "input  clk, rst,\n");
 
@@ -208,6 +223,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri,            ".FFTSIZ(%d),\n", fftsiz);
     fprintf(f_veri,            ".FROUND(%d),\n", fround);
     if (pipe_opts) fprintf(f_veri,  ".PIPELN(%d),\n", pipe_opts);   // #237: only when asked, so a program without #PIPELN writes what it wrote
+    if (ck_step > 1) fprintf(f_veri, ".CKSTEP(%d),\n", ck_step);   // #270: as #PIPELN, only when asked
 
     // if there's an interrupt, set its address on the processor
     if (itr_addr != 0) fprintf(f_veri, ".ITRADD(%d),\n", itr_addr);
@@ -408,7 +424,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     }
 
     // begin the always block that registers the variables
-    fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
+    fprintf(f_veri, "\nalways @ (posedge clk) %sbegin\n", step_en());
     // register each variable based on its address. A variable in a #SHARE
     // group shares its word with others, so the address would also catch
     // their writes: it follows the SETs that write IT instead, and the INCs,
@@ -486,7 +502,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     }
 
     // begin the always block that registers the array variables
-    if (sim_cont_arr()>0) fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
+    if (sim_cont_arr()>0) fprintf(f_veri, "\nalways @ (posedge clk) %sbegin\n", step_en());
     // register each element based on its address. An #arrayo's words are
     // other arrays' too (cmmcomp's __ovl, #234), so the address would also
     // catch their writes: it also asks for one of the stores into IT, as a
@@ -568,7 +584,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // initialize the memory from the .txt file
     if (num_ins > 0) fprintf(f_veri, "initial	$readmemb(\"pc_%s_mem.txt\",min);\n\n"  , prname );
     // run the registers
-    fprintf(f_veri, "always @ (posedge clk) begin\n");
+    fprintf(f_veri, "always @ (posedge clk) %sbegin\n", step_en());
     if (num_ins > 0) fprintf(f_veri, "if (pc_sim_val < %d) linetab <= min[pc_sim_val];\n", num_ins);
     fprintf(f_veri, "linetabs <= linetab;   \n");
     // pc_sim_val is the narrow PC; valr1..valr10 are nubits-wide. Zero-extend it

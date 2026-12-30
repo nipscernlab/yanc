@@ -72,7 +72,7 @@ ula #(.NUBITS(NUBITS), .NBMANT(MAN), .NBEXPO(EXP), .NUGAIN(NUGAIN), .FROUND(FROU
       .AND(1), .ORR(1), .XOR(1), .INV(1), .INV_M(1), .LAN(1), .LOR(1), .LIN(1), .LIN_M(1),
       .LES(1), .F_LES(1), .GRE(1), .F_GRE(1), .EQU(1), .SHL(1), .SHR(1), .SRS(1),
       .F_ROT(1), .F_SU1(ADDS), .F_SU2(ADDS), .F_SCL(1), .XPO(1), .XPO_M(1), .MLH(1))
-    dut (.op(op), .in1(in1), .in2(in2), .out(out), .out_fast(out_fast), .clk(clk));
+    dut (.op(op), .in1(in1), .in2(in2), .out(out), .out_fast(out_fast), .clk(clk), .ce(1'b1));
 
 // ------------------------------------------------------------ random ---
 

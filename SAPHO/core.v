@@ -26,7 +26,7 @@ module pc
 #(
 	parameter NBITS = 8
 )(
-	 input                 clk , rst,
+	 input                 clk , ce, rst,
 	 input     [NBITS-1:0] data,       // the address fetched this cycle
 	output reg [NBITS-1:0] addr = 0
 
@@ -45,7 +45,7 @@ wire [NBITS-1:0] um  = 1'b1;   // zero-extended; {{NBITS-1{..}}, ..} was a zero-
 
 // synchronous reset: FPGA-friendly (maps to the FF's dedicated sync clear, no
 // recovery/removal timing on the reset net)
-always @ (posedge clk) begin
+always @ (posedge clk) if (ce) begin
 	if (rst) addr <= 0;
 	else     addr <= data + um;
 end
@@ -191,7 +191,7 @@ module stack
 	parameter NBITS = 8,
 	parameter SYNC  = 0                 // 1: the top comes from a register (#170)
 )(
-	 input             clk , rst,
+	 input             clk , ce, rst,
 	 input             push, pop,
 	 input [NBITS-1:0] in,
 	output [NBITS-1:0] out
@@ -214,7 +214,7 @@ reg  [NADDR-1:0] pointer = 0; // ideal for monitoring
 wire [NADDR-1:0] pmaisum = pointer + um;
 wire [NADDR-1:0] pmenoum = pointer - um;
 
-always @ (posedge clk) begin // synchronous reset (FPGA-friendly)
+always @ (posedge clk) if (ce) begin // synchronous reset (FPGA-friendly)
 	if      (rst ) pointer <= zero;
 	else if (push) pointer <= pmaisum;
 	else if (pop ) pointer <= pmenoum;
@@ -222,7 +222,7 @@ end
 
 // Stack interface
 
-always @ (posedge clk) if (push) mem[pointer] <= in;
+always @ (posedge clk) if (ce) if (push) mem[pointer] <= in;
 
 // The top, mem[pointer - 1]. Without SYNC it is read as the memory holds it,
 // asynchronously, which no block RAM does: on a family without LUT RAM
@@ -249,9 +249,9 @@ always @ (posedge clk) if (push) mem[pointer] <= in;
 generate if (SYNC != 0) begin : top_reg
 	wire [NADDR-1:0] pmenodois = pmenoum - um;
 	wire [NADDR-1:0] raddr     = (push) ? pointer : (pop) ? pmenodois : pmenoum;
-	reg  [NBITS-1:0] rtop;  always @ (posedge clk) rtop <= mem[raddr];
-	reg              byp;   always @ (posedge clk) byp  <= push;
-	reg  [NBITS-1:0] bword; always @ (posedge clk) bword <= in;
+	reg  [NBITS-1:0] rtop;  always @ (posedge clk) if (ce) rtop <= mem[raddr];
+	reg              byp;   always @ (posedge clk) if (ce) byp  <= push;
+	reg  [NBITS-1:0] bword; always @ (posedge clk) if (ce) bword <= in;
 	assign out = (byp) ? bword : rtop;
 end else begin : top_async
 	assign out = mem[pmenoum];
@@ -290,7 +290,7 @@ always @ (*) fl_top   = (fl_cnt == FULL);
 // fl_overflow rises on a real overflow (issue #145). Before, named fl_full,
 // it rose when the stack became full, so asmcomp gave every stack a word
 // more than the program needs to keep a correct program below it.
-always @ (posedge clk) begin
+always @ (posedge clk) if (ce) begin
 	fl_cnt <= fl_nxt;
 	if (!rst && ((push && fl_cnt == FULL) || (!push && pop && fl_cnt == {(NADDR+1){1'b0}}))) fl_overflow <= 1'b1;
 	if (fl_nxt > fl_max) fl_max <= fl_nxt;
@@ -322,7 +322,7 @@ module instr_fetch
 	parameter TMB    = 0,
 	parameter CDB    = 0
 )(
-	input               clk, rst,
+	input               clk, ce, rst,
 	input               itr,
 	output              cheguei,
 	input               tom_go, cad_go,
@@ -347,9 +347,9 @@ wire [MINSTW-1:0] pc_addr;
 // the PC follows the address fetched (addr, below): one choice of the next
 // address, not two (#169)
 `ifdef YANC_SIM_VIS // --------------------------------------------------------
-pc #(MINSTW) pc (clk, rst, addr, pc_addr, pc_sim_val);
+pc #(MINSTW) pc (clk, ce, rst, addr, pc_addr, pc_sim_val);
 `else
-pc #(MINSTW) pc (clk, rst, addr, pc_addr);
+pc #(MINSTW) pc (clk, ce, rst, addr, pc_addr);
 `endif // ---------------------------------------------------------------------
 
 // Instruction prefetch
@@ -367,7 +367,7 @@ wire [MINSTW-1:0] self_addr;
 generate
 	if (TOM != 0 || CAD != 0 || BOT != 0 || BIN != 0 || TMB != 0 || CDB != 0) begin : self_blk
 		reg [MINSTW-1:0] r_self = 0;
-		always @ (posedge clk) r_self <= addr;
+		always @ (posedge clk) if (ce) r_self <= addr;
 		assign self_addr = r_self;
 	end else begin : self_blk
 		assign self_addr = {MINSTW{1'b0}};
@@ -410,7 +410,7 @@ wire [MINSTW-1:0] stack_out;
 
 generate
 	if (CAL) begin : isp_blk
-		stack #((SDEPTH > 1) ? $clog2(SDEPTH) : 1, SDEPTH, MINSTW) isp(clk, stk_clr, pf_isp_push, pf_isp_pop, pc_addr, stack_out);
+		stack #((SDEPTH > 1) ? $clog2(SDEPTH) : 1, SDEPTH, MINSTW) isp(clk, ce, stk_clr, pf_isp_push, pf_isp_pop, pc_addr, stack_out);
 	end
 endgenerate
 
@@ -455,7 +455,7 @@ module ula_in1_ctrl
 #(
 	parameter NUBITS = 8
 )(
-	input               clk, rst, pop,
+	input               clk, ce, rst, pop,
 	input  [NUBITS-1:0] mem, stack,
 	output [NUBITS-1:0] out
 );
@@ -463,8 +463,8 @@ module ula_in1_ctrl
 // stkr has no reset: popr, which picks it, is reset, so its value in and
 // right after a reset is never read; a reset it does not need can keep a
 // tool from packing it (#172)
-reg popr;              always @ (posedge clk) if (rst) popr <= 1'b0; else popr <= pop;
-reg [NUBITS-1:0] stkr; always @ (posedge clk) stkr <= stack;
+reg popr;              always @ (posedge clk) if (ce) if (rst) popr <= 1'b0; else popr <= pop;
+reg [NUBITS-1:0] stkr; always @ (posedge clk) if (ce) stkr <= stack;
 
 assign out = (popr) ? stkr : mem;
 
@@ -476,15 +476,15 @@ module ula_in2_ctrl
 #(
 	parameter NUBITS = 8
 )(
-	input               clk, rst,
+	input               clk, ce, rst,
 	input               req_in,
 	input  [NUBITS-1:0] acc, io_in,
 	output [NUBITS-1:0] out
 );
 
 // ior has no reset, as stkr: req_inr, which picks it, is reset (#172)
-reg               req_inr; always @ (posedge clk) if (rst) req_inr <= 1'b0; else req_inr <= req_in;
-reg  [NUBITS-1:0] ior    ; always @ (posedge clk) ior <= io_in;
+reg               req_inr; always @ (posedge clk) if (ce) if (rst) req_inr <= 1'b0; else req_inr <= req_in;
+reg  [NUBITS-1:0] ior    ; always @ (posedge clk) if (ce) ior <= io_in;
 
 assign out = (req_inr) ? ior : acc;
 
@@ -585,7 +585,7 @@ module io_ctrl
 	parameter PF_INN = 0,
 	parameter    OUT = 0
 )(
-	input                   clk, rst,
+	input                   clk, ce, rst,
 	input                   req_in, out_en,
 	input      [NBOPER-1:0] opnd,
 
@@ -609,8 +609,8 @@ generate if ((INN | F_INN | P_INN | PF_INN) != 0) begin : addr_in_sel assign add
 generate if ((OUT) != 0) begin : out_side
 	reg              en_r   = 1'b0;
 	reg [NBIOOU-1:0] addr_r = 0;
-	always @ (posedge clk) if (rst) en_r   <= 1'b0; else en_r   <= out_en;
-	always @ (posedge clk) if (rst) addr_r <= 0;    else if (out_en) addr_r <= addr[NBIOOU-1:0];
+	always @ (posedge clk) if (ce) if (rst) en_r   <= 1'b0; else en_r   <= out_en;
+	always @ (posedge clk) if (ce) if (rst) addr_r <= 0;    else if (out_en) addr_r <= addr[NBIOOU-1:0];
 	assign en_out   = en_r;
 	assign addr_out = addr_r;
 end else begin : out_side
@@ -850,7 +850,7 @@ module core
 	parameter    XPO   = 0,   // base-2 exponent of float (acc) as int
 	parameter  XPO_M   = 0    // base-2 exponent of float (memory) as int
 )(
-	input               clk, rst,
+	input               clk, ce, rst,
 
 	input  [NBINST-1:0] instr,
 	output [MINSTW-1:0] instr_addr,
@@ -916,7 +916,7 @@ instr_fetch #(
 	.BOT        (BOT        ),
 	.BIN        (BIN        ),
 	.TMB        (TMB        ),
-	.CDB        (CDB        )) instr_fetch (.clk    (clk       ),
+	.CDB        (CDB        )) instr_fetch (.clk    (clk       ), .ce (ce),
 	                                .rst    (rst       ),
 	                                .itr    (itr       ),
 	                                .cheguei(cheguei   ),
@@ -990,14 +990,14 @@ generate for (k = 0; k < NLINK; k = k + 1) begin : lnk
 		if (LSYNC[k]) begin : sync assign c_in = valeu[k]; end
 		else begin : sync
 			reg s1 = 1'b0, s2 = 1'b0;
-			always @ (posedge clk) begin s1 <= valeu[k]; s2 <= s1; end
+			always @ (posedge clk) if (ce) begin s1 <= valeu[k]; s2 <= s1; end
 			assign c_in = s2;
 		end
 		if (N_TOM > 1) begin : sel assign me = (if_opcode == OP_TOM) & (lnum == k); end
 		else           begin : sel assign me = (if_opcode == OP_TOM);                      end
 		wire bf = b_tflip & ((N_TOM > 1) ? (lnum == k) : 1'b1);   // TMB k offers a word
 		assign toffer[k] = me & ~rW;
-		always @ (posedge clk) begin
+		always @ (posedge clk) if (ce) begin
 			if (rst) begin
 				rT <= 1'b0;
 				rW <= 1'b0;
@@ -1023,7 +1023,7 @@ generate for (k = 0; k < NLINK; k = k + 1) begin : lnk
 		// so; an exception code of its own is left to #36.
 		if (ITRADD > 0) begin : itr_warn
 			reg itr_q = 1'b0;
-			always @ (posedge clk) begin
+			always @ (posedge clk) if (ce) begin
 				itr_q <= itr;
 				if (!rst && itr && !itr_q && rW)
 					$display("Warning: a #PRACA pulse at %0t while toma(%0d) waits: the first toma(%0d) after the restart hands over the word offered before the pulse (#188)", $time, k, k);
@@ -1045,13 +1045,13 @@ generate for (k = 0; k < NLINK; k = k + 1) begin : lnk
 		if (LSYNC[k]) begin : sync assign t_in = taqui[k]; end
 		else begin : sync
 			reg s1 = 1'b0, s2 = 1'b0;
-			always @ (posedge clk) begin s1 <= taqui[k]; s2 <= s1; end
+			always @ (posedge clk) if (ce) begin s1 <= taqui[k]; s2 <= s1; end
 			assign t_in = s2;
 		end
 		if (N_CAD > 1) begin : sel assign me = (if_opcode == OP_CAD) & (lnum == k); end
 		else           begin : sel assign me = (if_opcode == OP_CAD);                      end
 		wire bf = b_cflip & ((N_CAD > 1) ? (lnum == k) : 1'b1);   // CDB k takes the word offered
-		always @ (posedge clk) begin
+		always @ (posedge clk) if (ce) begin
 			if      (rst                     ) rC <= 1'b0;
 			else if ((me | bf) && t_in != rC) rC <= ~rC;
 		end
@@ -1221,7 +1221,7 @@ instr_dec #(.NBOPCO  ( NBOPCO ),
 			 .F_SCL  ( F_SCL  ),
 			.SF_SCL  (SF_SCL  ),
 			   .XPO  (   XPO  ),
-			 .XPO_M  ( XPO_M  )) id(clk, rst,
+			 .XPO_M  ( XPO_M  )) id(clk, ce, rst,
                                     id_opcode,
                                     id_dsp_push, id_dsp_pop,
                                     id_ula_op,
@@ -1247,7 +1247,7 @@ endgenerate
 stack #(.NADDR((DDEPTH > 1) ? $clog2(DDEPTH) : 1),   // a 1-word stack still has a 1-bit pointer
         .DEPTH(DDEPTH),
         .NBITS(NUBITS),
-        .SYNC (DDEPTH >= 32)) sp(clk, sp_clr, sp_push, sp_pop, sp_in, sp_data);
+        .SYNC (DDEPTH >= 32)) sp(clk, ce, sp_clr, sp_push, sp_pop, sp_in, sp_data);
 
 // ALU input controls ---------------------------------------------------------
 
@@ -1261,7 +1261,7 @@ wire [NUBITS-1:0] uic_acc;
 reg signed [NUBITS-1:0] racc = 0;
 
 // input in1
-ula_in1_ctrl #(.NUBITS(NUBITS)) uic1 (clk, rst, id_dsp_pop, mem_data_rd, sp_data, ula_data_in1);
+ula_in1_ctrl #(.NUBITS(NUBITS)) uic1 (clk, ce, rst, id_dsp_pop, mem_data_rd, sp_data, ula_data_in1);
 
 // input in2
 // CAD reads the partner's out bus through the same path as INN, but raises no
@@ -1272,11 +1272,11 @@ localparam HAS_CAD = CADX;   // CDB's words come in as CAD's do (#262)
 generate if (HAS_INN && HAS_CAD) begin : uic_in2
 wire              is_cad = (id_opcode == OP_CAD) | b_ctk;
 wire [NUBITS-1:0] in_sel = (is_cad) ? cad_word : io_in;
-ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in | b_req | is_cad, uic_acc, in_sel, ula_data_in2);
+ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, ce, rst, id_req_in | b_req | is_cad, uic_acc, in_sel, ula_data_in2);
 end else if (HAS_CAD) begin : uic_in2   // cade() and no in(): the partner is the only input
-ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, (id_opcode == OP_CAD) | b_ctk, uic_acc, cad_word, ula_data_in2);
+ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, ce, rst, (id_opcode == OP_CAD) | b_ctk, uic_acc, cad_word, ula_data_in2);
 end else if (HAS_INN) begin : uic_in2   // in() only: as before the link existed
-ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, rst, id_req_in | b_req, uic_acc, io_in, ula_data_in2);
+ula_in2_ctrl #(.NUBITS(NUBITS)) uic2 (clk, ce, rst, id_req_in | b_req, uic_acc, io_in, ula_data_in2);
 end else begin : uic_in2 assign ula_data_in2 = racc; end
 endgenerate
 
@@ -1293,7 +1293,7 @@ wire        [NUBITS-1:0] fi_idx;
 // after its decode, as id_ula_op (registered in instr_dec). Only with INC
 wire ex_inc;
 generate if ((INC | P_INC) != 0) begin : inc_ex
-	reg r; always @ (posedge clk) if (rst) r <= 1'b0; else r <= id_inc;
+	reg r; always @ (posedge clk) if (ce) if (rst) r <= 1'b0; else r <= id_inc;
 	assign ex_inc = r;
 end else begin : inc_ex
 	assign ex_inc = 1'b0;
@@ -1356,14 +1356,14 @@ ula #(.NUBITS (NUBITS ),
 	  .F_SCL  (F_SCL   | SF_SCL  ),
 	  .XPO    (XPO              ),
 	  .XPO_M  (XPO_M            ),
-	  .INC    (INC     | P_INC  )) ula (id_ula_op, ula_data_in1, ula_data_in2, ula_out, ula_fast, fj_ok, fj_nz, fi_ok, fi_idx, clk, ex_inc);
+	  .INC    (INC     | P_INC  )) ula (id_ula_op, ula_data_in1, ula_data_in2, ula_out, ula_fast, fj_ok, fj_nz, fi_ok, fi_idx, clk, ce, ex_inc);
 
 assign sp_in = ula_out;
 
 // Accumulator ----------------------------------------------------------------
 // (the racc reg itself is declared earlier, above the uic_in2 generate)
 
-always @ (posedge clk) if (rst) racc <= 0; else racc <= ula_out; // synchronous reset (FPGA-friendly)
+always @ (posedge clk) if (ce) if (rst) racc <= 0; else racc <= ula_out; // synchronous reset (FPGA-friendly)
 
 // toma_dado: the value the partners' CAD reads, one for every link (a writer
 // is inside one TOM at a time and leaves it only once the value was taken).
@@ -1382,7 +1382,7 @@ end else if (TOM != 0 && ITRADD == 0) begin : toma_reg
 	assign toma_dado = racc;
 end else if (TOM != 0) begin : toma_reg
 	reg [NUBITS-1:0] rD = 0;
-	always @ (posedge clk) if (tom_offer) rD <= ula_out;
+	always @ (posedge clk) if (ce) if (tom_offer) rD <= ula_out;
 	assign toma_dado = rD;
 end else begin : toma_reg
 	assign toma_dado = racc;
@@ -1523,14 +1523,14 @@ generate if (B_OUT || B_IN || B_TM || B_CD) begin : burst
 	reg               b_olast = 1'b0;                 // TMB: the word on mem_data_rd is the stream's last
 	if ((B_OUT || B_TM) && (B_IN || B_CD)) begin : mode_in
 		reg b_mode = 1'b0;
-		always @ (posedge clk) if (b_dec & ~b_run) b_mode <= b_isbin | b_iscdb;
+		always @ (posedge clk) if (ce) if (b_dec & ~b_run) b_mode <= b_isbin | b_iscdb;
 		assign b_in = b_mode;
 	end else begin : mode_in
 		assign b_in = B_IN || B_CD;
 	end
 	if ((B_OUT || B_IN) && (B_TM || B_CD)) begin : mode_lk
 		reg b_mlk = 1'b0;
-		always @ (posedge clk) if (b_dec & ~b_run) b_mlk <= b_istmb | b_iscdb;
+		always @ (posedge clk) if (ce) if (b_dec & ~b_run) b_mlk <= b_istmb | b_iscdb;
 		assign b_lk = b_mlk;
 	end else begin : mode_lk
 		assign b_lk = B_TM || B_CD;
@@ -1552,7 +1552,7 @@ generate if (B_OUT || B_IN || B_TM || B_CD) begin : burst
 	wire g_tm   = b_run & (b_stop | (b_wt & b_ack & (b_cnt == 1)) | (b_hs & r_vld & r_fim));
 	wire g_cd   = b_run & (b_stop | c_fnd);
 	wire b_go   = (b_lk) ? ((b_in) ? g_cd : g_tm) : g_port;   // the burst ends this cycle
-	always @ (posedge clk) begin
+	always @ (posedge clk) if (ce) begin
 		// as out_en, which io_ctrl registers whatever comes; BIN's and CDB's
 		// write is dropped by a #PRACA pulse
 		b_out   <= (b_lk) ? (((b_in) ? c_tk : b_snd) & ~sp_clr) : (b_snd & ~(b_in & sp_clr));
@@ -1620,7 +1620,7 @@ generate if (B_OUT || B_IN || B_TM || B_CD) begin : burst
 		reg [NUBITS-1:0] rD   = 0;
 		reg              rVld = 1'b0;
 		reg              rFim = 1'b0;
-		always @ (posedge clk) begin
+		always @ (posedge clk) if (ce) begin
 			if (rst) begin
 				rVld <= 1'b0;
 				rFim <= 1'b0;
@@ -1693,8 +1693,8 @@ end endgenerate
 // write, as it drops the push and pop of the instruction in decode (#188).
 localparam INC_ITR = (ITRADD > 0);
 generate if ((INC | P_INC) != 0) begin : inc_wr
-	reg              inc_w;  always @ (posedge clk) if (rst) inc_w <= 1'b0; else inc_w <= id_inc & ~(INC_ITR & itr);
-	reg [MDATAW-1:0] inc_a;  always @ (posedge clk) inc_a <= if_operand[MDATAW-1:0];
+	reg              inc_w;  always @ (posedge clk) if (ce) if (rst) inc_w <= 1'b0; else inc_w <= id_inc & ~(INC_ITR & itr);
+	reg [MDATAW-1:0] inc_a;  always @ (posedge clk) if (ce) inc_a <= if_operand[MDATAW-1:0];
 	assign mem_wr      = dec_wr | inc_w | b_wr;
 	assign mem_addr_wr = (b_wr) ? b_wa : (inc_w) ? inc_a : dec_addr_wr;
 end else begin : inc_wr
@@ -1712,7 +1712,7 @@ io_ctrl #(.NBOPER(NBOPER),
 		   .F_INN( F_INN),
 		   .P_INN( P_INN),
 		  .PF_INN(PF_INN),
-		     .OUT(   OUT | BOT)) io(clk, rst, id_req_in | b_req, id_out_en | b_send,
+		     .OUT(   OUT | BOT)) io(clk, ce, rst, id_req_in | b_req, id_out_en | b_send,
                               if_operand,
                               req_in, addr_in, out_en, addr_out);
 end else begin : io_ports

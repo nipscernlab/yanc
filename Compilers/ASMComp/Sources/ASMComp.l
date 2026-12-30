@@ -43,6 +43,7 @@ CARES  [-+*()=#;:,\]\[{}<>~!%/&^|]
 "#FFTSIZ"  eval_direct(10);                         // FFT size (bits)
 "#FROUND"  eval_direct(25);                         // float rounding level (0, 1 or 2)
 "#PIPELN"  eval_direct(42);                         // pipeline options, added up (#237, #240)
+"#CKSTEP"  eval_direct(43);                         // clocks a step (#270)
 
 "#array"   eval_direct(11);                         // regular array
 "#arrays"  eval_direct(14);                         // array with initialization file
