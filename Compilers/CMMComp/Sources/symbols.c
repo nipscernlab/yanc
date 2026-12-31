@@ -276,6 +276,7 @@ int find_id(const char *text)
 
 // the value of an int literal in any form C writes it: 42, 052 (octal),
 // 0x2A, 0b101010, with a u/U/l/L suffix (*base, if given, says which)
+void inum_overflow(void);
 static unsigned long long inum_value(const char *text, int *base_out)
 {
     int base = 10; const char *p = text;
@@ -290,11 +291,26 @@ static unsigned long long inum_value(const char *text, int *base_out)
     if (base_out) *base_out = base;
     errno = 0;
     unsigned long long v = strtoull(p, NULL, base);       // stops at the suffix
-    return (errno == ERANGE) ? ULLONG_MAX : v;
+    if (errno == ERANGE) inum_overflow();
+    return v;
 }
 
-// the word width for a bit pattern: #NUBITS, 2..32
-static int word_bits(void) { return cfg.nubits < 2 ? 2 : cfg.nubits > 32 ? 32 : cfg.nubits; }
+// the word width for a bit pattern: #NUBITS, 2..64
+static int word_bits(void) { return cfg.nubits < 2 ? 2 : cfg.nubits > 64 ? 64 : cfg.nubits; }
+
+long long to_word(long long v)
+{
+    int s = 64 - word_bits();
+    return (long long)((unsigned long long)v << s) >> s;
+}
+
+long long lit_val(const char *text) { return (long long)strtoull(text, NULL, 10); }
+
+int lit_int(const char *text)
+{
+    unsigned long long v = strtoull(text, NULL, 10);
+    return v > INT_MAX ? INT_MAX : (int)v;
+}
 
 // what the lexer returns for an int literal: 0 a plain INUM; 1 (NINUM) a hex,
 // octal or binary literal with the word's sign bit set, a negative int as in
@@ -306,7 +322,7 @@ int inum_kind(const char *text)
     int base; unsigned long long v = inum_value(text, &base);
     int w = word_bits();
     if (base == 10) return (v == (1ULL << (w - 1))) ? 3 : 0;
-    if (v < (1ULL << (w - 1)) || v >= (1ULL << w)) return 0;
+    if (v < (1ULL << (w - 1)) || (w < 64 && v >> w)) return 0;
     return (v == (1ULL << (w - 1))) ? 2 : 1;
 }
 
@@ -316,7 +332,7 @@ int lex_inum_neg(const char *text)
 {
     int w = word_bits(); char t[32];
     unsigned long long v = inum_value(text, NULL);
-    unsigned long long m = (inum_kind(text) == 2) ? (1ULL << (w - 1)) - 1 : (1ULL << w) - v;
+    unsigned long long m = (inum_kind(text) == 2) ? (1ULL << (w - 1)) - 1 : (w < 64 ? 1ULL << w : 0) - v;
     snprintf(t, sizeof(t), "%llu", m);
     return lex_inum(t);
 }
@@ -336,13 +352,14 @@ int inum_min_id(void)
 // a decimal int past the word (also a DIMIN anywhere but after a minus)
 void inum_overflow(void)
 {
-    fatal(MSG_ERR_INT_MAX_OVERFLOW, pctx.line_num+1, (int)((1LL << (word_bits() - 1)) - 1));
+    fatal(MSG_ERR_INT_MAX_OVERFLOW, pctx.line_num+1, (long long)((1ULL << (word_bits() - 1)) - 1));
 }
 
 // an int literal used as a value (an expression, a list between braces, a
 // case) must fit the #NUBITS word: 200 at 8 bits is an error, not -56 (issue
 // #14). A size, a port or a directive is no value of the word and is not held
-// to it: the lexer takes every literal up to 2^31 - 1.
+// to it: the lexer takes every literal up to 2^31 - 1, or to the word's own
+// limit past 32 bits.
 int inum_word(int id)
 {
     if (strtoull(v_table[id].name, NULL, 10) > (1ULL << (word_bits() - 1)) - 1) inum_overflow();
@@ -364,13 +381,14 @@ int lex_inum(const char *text)
     // range check ------------------------------------------------------------
     // no negative constants ever reach this function
 
-    // the largest int of a 32-bit word: the literal's own limit. Whether it
+    // the largest int of the word, 32 bits at least: the literal's own limit. Whether it
     // fits #NUBITS depends on where it stands, so the grammar checks that
     // (inum_word)
-    long long max = (1LL << 31) - 1;
+    int w = word_bits() > 32 ? word_bits() : 32;
+    unsigned long long max = (1ULL << (w - 1)) - 1;
     unsigned long long num = inum_value(text, NULL);
 
-    if (num > (unsigned long long)max) inum_overflow();
+    if (num > max) inum_overflow();
 
     // add to the table, in decimal: the .asm reads only that -----------------
 

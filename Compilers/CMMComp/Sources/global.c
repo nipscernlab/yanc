@@ -149,6 +149,7 @@ void parse_init(char *f_name, char *d_proc, char *d_macro, char *d_tmp, const ch
     cmm_src = f_name;
     yyin = fopen(cmm_src, "r");
     if (yyin  == NULL) fatal(MSG_ERR_CANT_OPEN_FILE, cmm_src);
+    diag_source(cmm_src);
 
     fatal_hook(out_remove);       // from here on, an error removes what this run wrote
     xstr_oom_hook(out_remove);    // and so does running out of memory

@@ -32,7 +32,7 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-o <dir>` | the output folder (default: the source's own folder) |
 | `-S` | compile only: stop at `<name>.asm` |
 | `-I <dir>` | an extra `#include` folder (C++; repeatable) |
-| `--sarif <file>` | with `-S`, in C++: also write the errors and warnings to `<file>`, as data (see [Messages](messages.md#errors-and-warnings-as-data)) |
+| `--sarif <file>` | also write the errors and warnings of every step to `<file>`, as data (see [Messages](messages.md#errors-and-warnings-as-data)) |
 | `-f <MHz>` | the testbench clock (default 100) |
 | `-c <n>` | how many clocks the testbench simulates (default 10000) |
 | `--wave-arrays` | every array element as its own waveform signal (C±) |
@@ -43,6 +43,9 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-v` | show each tool's command line before it runs |
 | `--lang=en\|pt` | the language of the messages (default English) |
 | `-h`, `-V` | help, version |
+
+`yanc call`, `yanc serve --stdio` and `yanc manifest` are for another program:
+see [The API](CONTRACT.md).
 
 A `.asm` is only assembled, in its own folder: `yanc -S prog.cmm` and then
 `yanc prog.asm` do in two steps what `yanc prog.cmm` does in one (an
@@ -261,12 +264,12 @@ Each can be run alone; the source file is the argument without an option,
 and `-h` lists the options.
 
 ```
-cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
+cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] [--sarif <file>] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] [--sarif <file>] <file.cpp>   the same for C++; -E prints the preprocessed source
-asmcomp [-f <MHz>] [-c <clocks>] <file.asm>           the Verilog, memories and testbench beside the .asm
-leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
+asmcomp [-f <MHz>] [-c <clocks>] [--sarif <file>] <file.asm>           the Verilog, memories and testbench beside the .asm
+leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
 leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
-vhdlcomp <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
+vhdlcomp [--sarif <file>] <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)
 gen_gtkw --vcd <in.fst>                                 the whole FST as text VCD, on stdout
 ```

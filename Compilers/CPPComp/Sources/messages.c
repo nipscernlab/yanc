@@ -3,6 +3,7 @@
 // ----------------------------------------------------------------------------
 
 #include <stdio.h>
+#include <string.h>
 #include <stdarg.h>
 #include <stdlib.h>
 
@@ -31,6 +32,14 @@ void msg_error(int line, const char *fmt, ...)
     line = pp_where(line, &file);        // back to the file and line written
     va_start(ap, fmt); msg_say(1, file, line, fmt, ap); va_end(ap);
     exit(1);
+}
+
+// whether the line is of the file being compiled, not of an #include
+int msg_in_source(int line)
+{
+    const char *file = g_file;
+    pp_where(line, &file);
+    return strcmp(file, g_file) == 0;
 }
 
 // an error of the run (the command line, a file that cannot be written):

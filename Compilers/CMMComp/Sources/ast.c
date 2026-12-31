@@ -362,14 +362,14 @@ static expr_node *for_bottom_test(stmt_node *n, stmt_node *init)
     if (!var || var->kind != EXPR_VAR || var->id != init->id || !lit || lit->kind != EXPR_LITERAL) return NULL;
     typecheck_expr(init->rhs); typecheck_expr(lit);
     if (init->rhs->type != TY_INT || lit->type != TY_INT) return NULL;
-    long long c0 = atoll(v_table[init->rhs->id].name), c1 = atoll(v_table[lit->id].name);
-    long long max = (1LL << (cfg.nubits - 1)) - 1;               // largest int of the word
+    long long c0 = lit_val(v_table[init->rhs->id].name), c1 = lit_val(v_table[lit->id].name);
+    long long max = (long long)((1ULL << (cfg.nubits - 1)) - 1);   // largest int of the word
     if (c0 > max || c1 > max) return NULL;                   // the word wraps it: holds is not the hardware's
     int holds; long long k2; int op2;
     switch (op) {
         case OP_LT: holds = c0 <  c1; op2 = OP_LT;  k2 = c1 - 1; break;
         case OP_LE: holds = c0 <= c1; op2 = OP_LT;  k2 = c1;     break;
-        case OP_GT: holds = c0 >  c1; op2 = OP_GT;  k2 = c1 + 1; break;
+        case OP_GT: holds = c0 >  c1; op2 = OP_GT;  k2 = to_word(c1 + 1ULL); break;
         case OP_GE: holds = c0 >= c1; op2 = OP_GT;  k2 = c1;     break;
         case OP_NE: holds = c0 != c1; op2 = OP_EQ;  k2 = c1;     break;
         case OP_EQ: holds = c0 == c1; op2 = OP_XOR; k2 = c1;     break;
@@ -478,7 +478,7 @@ static int idx_key(expr_node *ix, char **b)
 
 static int is_const_true(expr_node *n)
 {
-    return n && n->kind == EXPR_LITERAL && n->type == TY_INT && atoll(v_table[n->id].name) != 0;
+    return n && n->kind == EXPR_LITERAL && n->type == TY_INT && lit_val(v_table[n->id].name) != 0;
 }
 
 static int is_const_value(expr_node *n, double want)
@@ -870,12 +870,15 @@ static int const_eval(expr_node *n, long long *val)
     // product or a shift by less than 31 stays defined, and the result is the
     // same where long has 32 bits (64-bit Windows) as where it has 64 (#94 J)
     int       mb  = cfg.nbmant + cfg.nbexpo < 0 ? 0 : cfg.nbmant + cfg.nbexpo > 31 ? 31 : cfg.nbmant + cfg.nbexpo;
-    long long max = (1LL << mb) - 1;
+    // past 32 bits the program is int only and the word itself is the limit;
+    // there a sum, a product or a shift may pass 64 bits, so each is checked
+    if (cfg.nubits > 32) mb = cfg.nubits - 1;
+    long long max = (long long)((1ULL << mb) - 1);
     long long min = -max;
 
     if (n->kind == EXPR_LITERAL && n->type == TY_INT) {
-        *val = atoll(v_table[n->id].name);
-        return 1;
+        *val = lit_val(v_table[n->id].name);
+        return *val >= 0;                                // 2^63, written -2^63, has no positive form
     }
     if (n->kind == EXPR_UNOP && n->op == OP_NEG) {       // -(const)
         long long a;
@@ -889,9 +892,9 @@ static int const_eval(expr_node *n, long long *val)
         long long a, b, r;
         if (!const_eval(n->left, &a) || !const_eval(n->right, &b)) return 0;
         switch (n->op) {
-            case OP_ADD: r = a + b; break;
-            case OP_SUB: r = a - b; break;
-            case OP_MUL: r = a * b; break;
+            case OP_ADD: if (__builtin_add_overflow(a, b, &r)) return 0; break;
+            case OP_SUB: if (__builtin_sub_overflow(a, b, &r)) return 0; break;
+            case OP_MUL: if (__builtin_mul_overflow(a, b, &r)) return 0; break;
             // bitwise only on non-negative operands -- a negative 2's-complement
             // operand's high bits beyond NUBITS would not match the hardware
             case OP_AND: if (a < 0 || b < 0) return 0; r = a & b; break;
@@ -900,7 +903,7 @@ static int const_eval(expr_node *n, long long *val)
             // shifts the same way: a non-negative value, by less than the
             // word, where >> and >>> agree (the range check below stops a <<
             // that would reach the sign bit)
-            case OP_SHL:  if (a < 0 || b < 0 || b >= cfg.nubits - 1) return 0; r = a << b; break;
+            case OP_SHL:  if (a < 0 || b < 0 || b >= cfg.nubits - 1 || a > (max >> b)) return 0; r = a << b; break;
             case OP_SHR:
             case OP_SSHR: if (a < 0 || b < 0 || b >= cfg.nubits) return 0;     r = a >> b; break;
             default: return 0;
@@ -1017,10 +1020,8 @@ static expr ast_emit_expr_impl(expr_node *n)
                 long long cval;
                 if (const_eval(n, &cval)) {
                     char buf[32];
-                    long long m = 1LL << cfg.nubits, w = ((cval % m) + m) % m;
-                    if (w >= m / 2) w -= m;
-                    cval = w;
-                    if (cval == -(m / 2)) return oper_neg(num2exp(inum_min_id(), TY_INT));
+                    cval = to_word(cval);
+                    if (cval == to_word((long long)(1ULL << (cfg.nubits - 1)))) return oper_neg(num2exp(inum_min_id(), TY_INT));
                     if (cval >= 0) {
                         snprintf(buf, sizeof buf, "%lld", cval);
                         return num2exp(lex_inum(buf), TY_INT);
@@ -1176,7 +1177,7 @@ static expr ast_emit_expr_impl(expr_node *n)
                 typecheck_expr(n->left);
                 if (n->left->type == TY_INT)
                 {
-                    int k = atoi(v_table[n->left->id].name);
+                    int k = lit_int(v_table[n->left->id].name);
                     if (n->op)
                     {
                         int low = 0;
@@ -1194,7 +1195,7 @@ static expr ast_emit_expr_impl(expr_node *n)
                 typecheck_expr(n->right);
                 if (n->left->type == TY_INT && n->right->type == TY_INT)
                 {
-                    int r = atoi(v_table[n->left->id].name), c = atoi(v_table[n->right->id].name);
+                    int r = lit_int(v_table[n->left->id].name), c = lit_int(v_table[n->right->id].name);
                     const_index_check(n->id, r, v_table[n->id].size);
                     const_index_check(n->id, c, v_table[n->id].cols);
                     return arr_1d2exp_const(n->id, r * v_table[n->id].cols + c, AR_2D);
@@ -1999,7 +2000,7 @@ void stmt_emit(stmt_node *n)
                 typecheck_expr(n->rhs);
                 int rt = n->rhs->type;
                 if (n->idx->type == TY_INT && (rt == at || (at == TY_COMP && rt == TY_CCONST))) {
-                    int k = atoi(v_table[n->idx->id].name);
+                    int k = lit_int(v_table[n->idx->id].name);
                     assign_array_const(n->id, k, AR_1D, ast_emit_expr(n->rhs));
                     break;
                 }
@@ -2014,7 +2015,7 @@ void stmt_emit(stmt_node *n)
                 typecheck_expr(n->rhs);
                 int rt = n->rhs->type;
                 if (n->idx->type == TY_INT && n->idx2->type == TY_INT && (rt == at || (at == TY_COMP && rt == TY_CCONST))) {
-                    int r = atoi(v_table[n->idx->id].name), c = atoi(v_table[n->idx2->id].name);
+                    int r = lit_int(v_table[n->idx->id].name), c = lit_int(v_table[n->idx2->id].name);
                     const_index_check(n->id, r, v_table[n->id].size);
                     const_index_check(n->id, c, v_table[n->id].cols);
                     assign_array_const(n->id, r * v_table[n->id].cols + c, AR_2D, ast_emit_expr(n->rhs));
@@ -2286,8 +2287,7 @@ void stmt_emit(stmt_node *n)
             if (int_cases)
             {
                 emit_cond_int_load(cond_e, 1);
-                int nub = cfg.nubits;
-                long long mod = 1LL << nub, last_v = 0;
+                long long last_v = 0;
                 int def_idx = -1;
                 stmt_node *body = n->body;
                 for (int i = 0; body && i < body->kids_n; i++)
@@ -2295,9 +2295,8 @@ void stmt_emit(stmt_node *n)
                     stmt_node *kid = body->kids[i];
                     if (kid->kind == STMT_CASE_LABEL)
                     {
-                        long long v = atoll(v_table[kid->id3].name);
-                        long long d = ((last_v - v) % mod + mod) % mod;    // acc += d
-                        if (d >= mod / 2) d -= mod;                        // as a signed word
+                        long long v = lit_val(v_table[kid->id3].name);
+                        long long d = to_word((long long)((unsigned long long)last_v - (unsigned long long)v));   // acc += d
                         if (d) add_instr("ADD %lld\n", d);
                         add_instr("JIZ __sw_body_%d_%d\n", n->id, kid->id2);
                         last_v = v;

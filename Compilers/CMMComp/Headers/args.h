@@ -20,6 +20,7 @@ typedef struct
     char *proc_dir;   // -o  output folder (default the source's folder): the .asm and the tables
     char *macros_dir; //     the Macros folder next to the tool
     char *temp_dir;   //     the same folder (the tables)
+    char *sarif;      // --sarif: the file for the errors and warnings, as data (or NULL)
     int   array_sim;  // --wave-arrays: each array element as its own GTKWave signal
 } cli_args;
 

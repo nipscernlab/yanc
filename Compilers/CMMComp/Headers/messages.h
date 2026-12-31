@@ -51,8 +51,12 @@ void parse_lang_flag(int *argc, char **argv);
       "Error on line %d: #NUGAIN %d is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift; anything else becomes a divider, the critical path of the whole ALU.\n")
 
 #define MSG_ERR_NUBITS_RANGE \
-    M("Erro na linha %d: #NUBITS %d está fora da faixa. A palavra do SAPHO tem de 2 a 32 bits.\n", \
-      "Error on line %d: #NUBITS %d is out of range. A SAPHO word has 2 to 32 bits.\n")
+    M("Erro na linha %d: #NUBITS %d está fora da faixa. A palavra do SAPHO tem de 2 a 64 bits.\n", \
+      "Error on line %d: #NUBITS %d is out of range. A SAPHO word has 2 to 64 bits.\n")
+
+#define MSG_ERR_NUBITS_FLOAT \
+    M("Erro na linha %d: '%s' é ponto flutuante e #NUBITS é %d. Com float ou comp a palavra tem no máximo 32 bits; acima disso, só int.\n", \
+      "Error on line %d: '%s' is floating point and #NUBITS is %d. With float or comp a word is at most 32 bits; past that, int only.\n")
 
 #define MSG_ERR_FFTSIZ_RANGE \
     M("Erro na linha %d: #FFTSIZ %d está fora da faixa. v[k) inverte de 1 a 30 bits baixos do índice.\n", \
@@ -71,8 +75,8 @@ void parse_lang_flag(int *argc, char **argv);
       "Error on line %d: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).\n")
 
 #define MSG_ERR_INT_MAX_OVERFLOW \
-    M("Erro na linha %d: o maior número inteiro que pode ser representado é %d!\n", \
-      "Error on line %d: the biggest integer this thing can hold is %d!\n")
+    M("Erro na linha %d: o maior número inteiro que pode ser representado é %lld!\n", \
+      "Error on line %d: the biggest integer this thing can hold is %lld!\n")
 
 #define MSG_WARN_ARR_SIZE_WORD \
     M("Atenção na linha %d: o array tem %d posições, mas um índice int de %d bits só chega até %d.\n", \
@@ -760,6 +764,8 @@ void parse_lang_flag(int *argc, char **argv);
       "  -o, --output <dir>      pasta de saída (padrão: a pasta do fonte)\n" \
       "  --wave-arrays           cada elemento de vetor vira um sinal no GTKWave\n" \
       "  --no-pipeln             ignora o #PIPELN do programa (o yanc --lean usa)\n" \
+      "  --sarif <arq>           escreve também os erros e avisos em <arq>, como dados\n" \
+      "                          (SARIF 2.1.0), para outro programa ler\n" \
       "  --lang=en|pt            idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help              mostra esta ajuda e sai\n" \
       "  -V, --version           mostra a versão e sai\n", \
@@ -776,6 +782,8 @@ void parse_lang_flag(int *argc, char **argv);
       "  -o, --output <dir>      output folder (default: the source's folder)\n" \
       "  --wave-arrays           each array element as its own GTKWave signal\n" \
       "  --no-pipeln             ignore the program's #PIPELN (yanc --lean uses it)\n" \
+      "  --sarif <file>          also write the errors and warnings to <file>, as data\n" \
+      "                          (SARIF 2.1.0), for another program to read\n" \
       "  --lang=en|pt            message language (default: en, or YANC_LANG)\n" \
       "  -h, --help              show this help and exit\n" \
       "  -V, --version           show version and exit\n")

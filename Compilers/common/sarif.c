@@ -12,7 +12,7 @@
 #include "yanc_lang.h"
 #include "shared_messages.h"
 
-typedef struct { const char *level; char *file, *text; int line; } problem;
+typedef struct { const char *level; char *file, *text; int line; char *taken; } problem;   // taken: written already, by another tool
 
 static char       *log_path = NULL;          // NULL: no log asked for, or it is written
 static const char *tool_name, *tool_version;
@@ -48,20 +48,89 @@ void sarif_open(const char *path, const char *source, const char *tool, const ch
 void sarif_add(const char *level, const char *file, int line, const char *fmt, va_list ap)
 {
     va_list aq;
-    problem p;
     char *t;
-    size_t n;
     if (!log_path) return;
     va_copy(aq, ap);
     t = xvasprintf(fmt, aq);
     va_end(aq);
+    sarif_text(level, file, line, t);
+    free(t);
+}
+
+void sarif_text(const char *level, const char *file, int line, const char *text)
+{
+    problem p;
+    char *t;
+    size_t n;
+    if (!log_path) return;
+    t = xstrdup(text);
     n = strlen(tool_name);
     if (!strncmp(t, tool_name, n) && !strncmp(t + n, ": ", 2)) memmove(t, t + n + 2, strlen(t + n + 2) + 1);
     for (n = strlen(t); n && (t[n - 1] == '\n' || t[n - 1] == '\r'); ) t[--n] = 0;
-    p.level = level; p.text = t; p.line = line;
+    p.level = level; p.text = t; p.line = line; p.taken = NULL;
     p.file = file ? abs_path(file) : NULL;
     XGROW(probs, nprobs, probs_cap);
     probs[nprobs++] = p;
+}
+
+// takes " on line 12" out of the start of a sentence, up to its first ':',
+// and returns the 12; 0 when it is not there
+static int take_line(char *s, const char *const marks[2])
+{
+    for (int k = 0; k < 2; k++) {
+        char *at = strstr(s, marks[k]), *end;
+        if (!at || at > s + strcspn(s, ":")) continue;
+        int line = (int)strtol(at + strlen(marks[k]), &end, 10);
+        if (at > s && at[-1] == ',') at--;               // "Internal error (...), on line 3."
+        memmove(at, end, strlen(end) + 1);
+        return line;
+    }
+    return 0;
+}
+
+void sarif_sentence(const char *level, const char *source, const char *fmt, va_list ap)
+{
+    static const char *const on_line[2] = {" on line ", " na linha "}, *const at_line[2] = {", line ", ", linha "};
+    static const char *const heads[]    = {"Error: ", "Erro: ", "Heads up: ", "Warning: ", "Atenção: "};
+    static const char *const of_file[2] = {" of file '", " do arquivo '"};
+    va_list aq;
+    char *text, *t;
+    int line;
+    if (!log_path) return;
+    va_copy(aq, ap);
+    t = text = xvasprintf(fmt, aq);
+    va_end(aq);
+    line = take_line(t, on_line);
+    for (size_t k = 0; k < sizeof heads / sizeof heads[0]; k++)
+        if (!strncmp(text, heads[k], strlen(heads[k]))) t = text + strlen(heads[k]);
+    if (t != text && !line) line = take_line(t, at_line);
+    for (int k = 0; k < 2 && !line; k++) {               // "... line 5 of file 'gain.txt' ..."
+        char *n = strstr(t, of_file[k]);
+        if (!n) continue;
+        while (n > t && n[-1] >= '0' && n[-1] <= '9') n--;
+        line = atoi(n);
+    }
+    sarif_text(level, source, line, t);
+    free(text);
+}
+
+// a log of this same file: a problem a line, between "results" and the end
+void sarif_take(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    char *s;
+    if (!f) return;
+    while ((s = xgetline(f))) {
+        size_t n = strlen(s);
+        if (!strncmp(s, "      {", 7)) {
+            problem p = { strstr(s, "{\"level\": \"error\"") ? "error" : "warning", NULL, NULL, 0, s };
+            if (s[n - 1] == ',') s[n - 1] = 0;
+            XGROW(probs, nprobs, probs_cap);
+            probs[nprobs++] = p;
+        } else free(s);
+    }
+    fclose(f);
+    remove(path);
 }
 
 void sarif_done(void) { done = 1; }
@@ -106,6 +175,7 @@ static void put_uri(FILE *f, const char *path)
 
 static void put_problem(FILE *f, const problem *p)
 {
+    if (p->taken) { fputs(p->taken, f); return; }
     fprintf(f, "      {\"level\": \"%s\", \"message\": {\"text\": ", p->level);
     put_text(f, p->text);
     fputs("}, \"locations\": [", f);
@@ -136,7 +206,7 @@ void sarif_flush(void)
         errors += !strcmp(probs[i].level, "error");
     }
     if (!done && !errors) {
-        problem p = { "error", NULL, NULL, 0 };
+        problem p = { "error", NULL, NULL, 0, NULL };
         p.text = (char *)MSG_ERR_SARIF_STOPPED;
         fputs(nprobs ? ",\n" : "\n", f);
         put_problem(f, &p);

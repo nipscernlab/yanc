@@ -1,0 +1,1355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "1.0.0",
+  "protocol": "nips-cern/1",
+  "program": "yanc",
+  "program_version": "10.0",
+  "capabilities": {
+    "notifications": false,
+    "batch": false,
+    "cancellation": {
+      "accepted": false,
+      "method": null
+    },
+    "idempotency": {
+      "accepted": false,
+      "retention_s": null
+    },
+    "transports": [
+      "stdio"
+    ],
+    "limits": {
+      "max_request_bytes": 1048576,
+      "max_nesting_depth": 64,
+      "max_id_string_bytes": 256,
+      "default_max_output_bytes": 1048576,
+      "default_timeout_ms": 5000
+    }
+  },
+  "errors": {
+    "statuses": [
+      {
+        "status": "INVALID_ARGUMENT",
+        "codes": [
+          -32700,
+          -32600,
+          -32602
+        ],
+        "exit_code": 10
+      },
+      {
+        "status": "NOT_FOUND",
+        "codes": [
+          -32601,
+          -32001
+        ],
+        "exit_code": 11
+      },
+      {
+        "status": "ALREADY_EXISTS",
+        "codes": [
+          -32002
+        ],
+        "exit_code": 12
+      },
+      {
+        "status": "FAILED_PRECONDITION",
+        "codes": [
+          -32003
+        ],
+        "exit_code": 13
+      },
+      {
+        "status": "UNAUTHENTICATED",
+        "codes": [
+          -32004
+        ],
+        "exit_code": 14
+      },
+      {
+        "status": "PERMISSION_DENIED",
+        "codes": [
+          -32005
+        ],
+        "exit_code": 15
+      },
+      {
+        "status": "RESOURCE_EXHAUSTED",
+        "codes": [
+          -32006
+        ],
+        "exit_code": 16
+      },
+      {
+        "status": "DEADLINE_EXCEEDED",
+        "codes": [
+          -32007
+        ],
+        "exit_code": 17
+      },
+      {
+        "status": "UNAVAILABLE",
+        "codes": [
+          -32008
+        ],
+        "exit_code": 18
+      },
+      {
+        "status": "UNIMPLEMENTED",
+        "codes": [
+          -32009
+        ],
+        "exit_code": 19
+      },
+      {
+        "status": "INTERNAL",
+        "codes": [
+          -32603
+        ],
+        "exit_code": 20
+      },
+      {
+        "status": "UNKNOWN",
+        "codes": [
+          -32010
+        ],
+        "exit_code": 21
+      },
+      {
+        "status": "CANCELLED",
+        "codes": [
+          -32011
+        ],
+        "exit_code": 22
+      },
+      {
+        "status": "ABORTED",
+        "codes": [
+          -32012
+        ],
+        "exit_code": 23
+      },
+      {
+        "status": "OUT_OF_RANGE",
+        "codes": [
+          -32013
+        ],
+        "exit_code": 24
+      },
+      {
+        "status": "DATA_LOSS",
+        "codes": [
+          -32014
+        ],
+        "exit_code": 25
+      }
+    ],
+    "reasons": [
+      {
+        "reason": "API_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "BATCH_NOT_SUPPORTED",
+        "status": "UNIMPLEMENTED"
+      },
+      {
+        "reason": "DUPLICATE_MEMBER",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "IDEMPOTENCY_NOT_SUPPORTED",
+        "status": "UNIMPLEMENTED"
+      },
+      {
+        "reason": "INVALID_ID",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_JSONRPC_VERSION",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_METHOD_TYPE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_TYPE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_UTF8",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_VALUE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "METHOD_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "MISSING_FIELD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "MISSING_METHOD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "NESTING_TOO_DEEP",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "NOTIFICATION_NOT_ACCEPTED",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "NOT_AN_OBJECT",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "PANIC",
+        "status": "INTERNAL"
+      },
+      {
+        "reason": "PARAMS_NOT_OBJECT",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "PARSE_ERROR",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "PATH_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "PATH_NOT_USABLE",
+        "status": "FAILED_PRECONDITION"
+      },
+      {
+        "reason": "REQUEST_TOO_LARGE",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "RESPONSE_TOO_LARGE",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "TIMEOUT",
+        "status": "DEADLINE_EXCEEDED"
+      },
+      {
+        "reason": "UNKNOWN_FIELD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "UNKNOWN_MEMBER",
+        "status": "INVALID_ARGUMENT"
+      }
+    ],
+    "warnings": [
+      "DIAGNOSTICS_OMITTED",
+      "TRACEPARENT_IGNORED",
+      "TRACESTATE_IGNORED"
+    ]
+  },
+  "$defs": {
+    "ApiEntry": {
+      "type": "object",
+      "description": "One API as the manifest holds it, section 10 of the standard.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "side_effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "idempotent": {
+          "type": "boolean"
+        },
+        "stability": {
+          "enum": [
+            "experimental",
+            "stable",
+            "deprecated"
+          ]
+        },
+        "deprecation": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "since": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "integer"
+        },
+        "max_output_bytes": {
+          "type": "integer"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "summary",
+        "description",
+        "params",
+        "result",
+        "errors",
+        "side_effects",
+        "idempotent",
+        "stability",
+        "deprecation",
+        "since",
+        "timeout_ms",
+        "max_output_bytes",
+        "examples"
+      ]
+    },
+    "ApiSummary": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "stability": {
+          "enum": [
+            "experimental",
+            "stable",
+            "deprecated"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "summary",
+        "stability"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "apis": [
+    {
+      "name": "sapho.build_processor",
+      "version": "0.1.0",
+      "summary": "Compiles a C\u00b1 or C++ source to a SAPHO processor",
+      "description": "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog needs the files of SAPHO that come with yanc. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "description": "the absolute path of the folder a relative path in `file` and `include_dirs` starts from",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "file": {
+            "type": "string",
+            "description": "the path of the source, .cmm (C\u00b1) or .cpp (C++), absolute or relative to `source_dir`",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "the absolute path of a folder that exists, for the files written",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "language": {
+            "type": "string",
+            "description": "the language of the diagnostics, `en` or `pt`",
+            "enum": [
+              "en",
+              "pt"
+            ],
+            "default": "en"
+          },
+          "include_dirs": {
+            "type": "array",
+            "description": "for C++, the folders where #include also looks, each absolute or relative to `source_dir`",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000]*$"
+            }
+          },
+          "clock_mhz": {
+            "type": "integer",
+            "description": "the clock of the testbench, in MHz",
+            "minimum": 1,
+            "maximum": 100000,
+            "default": 100
+          },
+          "cycles": {
+            "type": "integer",
+            "description": "how many clocks the testbench simulates",
+            "minimum": 1,
+            "maximum": 2000000000,
+            "default": 10000
+          }
+        },
+        "required": [
+          "source_dir",
+          "file",
+          "output_dir"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "object",
+            "description": "A SARIF 2.1.0 log with one run.",
+            "required": [
+              "version",
+              "runs"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "assembly",
+                    "variable_table",
+                    "line_table",
+                    "source_text",
+                    "processor",
+                    "testbench",
+                    "data_memory",
+                    "instruction_memory",
+                    "label_table",
+                    "array_table",
+                    "instruction_table"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "base",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "succeeded",
+          "diagnostics",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "status": "INVALID_ARGUMENT",
+          "reason": "INVALID_VALUE"
+        },
+        {
+          "status": "FAILED_PRECONDITION",
+          "reason": "PATH_NOT_USABLE"
+        },
+        {
+          "status": "NOT_FOUND",
+          "reason": "PATH_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "reads_filesystem",
+        "writes_filesystem",
+        "spawns_process"
+      ],
+      "idempotent": true,
+      "stability": "experimental",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 60000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "A program and its processor.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.cmm",
+            "output_dir": "/home/ana/build",
+            "clock_mhz": 50
+          },
+          "result": {
+            "succeeded": true,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "results": []
+                }
+              ]
+            },
+            "files": [
+              {
+                "path": "gain.asm",
+                "base": "output_dir",
+                "kind": "assembly"
+              },
+              {
+                "path": "prog_log.txt",
+                "base": "output_dir",
+                "kind": "variable_table"
+              },
+              {
+                "path": "pc_gain_mem.txt",
+                "base": "output_dir",
+                "kind": "line_table"
+              },
+              {
+                "path": "src_lines.txt",
+                "base": "output_dir",
+                "kind": "source_text"
+              },
+              {
+                "path": "app_log.txt",
+                "base": "output_dir",
+                "kind": "label_table"
+              },
+              {
+                "path": "gain_data.mif",
+                "base": "output_dir",
+                "kind": "data_memory"
+              },
+              {
+                "path": "gain_inst.mif",
+                "base": "output_dir",
+                "kind": "instruction_memory"
+              },
+              {
+                "path": "data_map.txt",
+                "base": "output_dir",
+                "kind": "array_table"
+              },
+              {
+                "path": "gain.v",
+                "base": "output_dir",
+                "kind": "processor"
+              },
+              {
+                "path": "gain_tb.v",
+                "base": "output_dir",
+                "kind": "testbench"
+              },
+              {
+                "path": "trad_opcode.txt",
+                "base": "output_dir",
+                "kind": "instruction_table"
+              }
+            ]
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A file that is neither C\u00b1 nor C++.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.txt",
+            "output_dir": "/home/ana/build"
+          },
+          "error": {
+            "status": "INVALID_ARGUMENT",
+            "reason": "INVALID_VALUE"
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "sapho.compile_source",
+      "version": "0.1.0",
+      "summary": "Compiles a C\u00b1 or C++ source to SAPHO assembly",
+      "description": "Compiles the source and writes in `output_dir` the assembly and the tables that tie each instruction to its line. It is the quick way to the errors and warnings of a program. For the processor, call sapho.build_processor, which does this step too. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "description": "the absolute path of the folder a relative path in `file` and `include_dirs` starts from",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "file": {
+            "type": "string",
+            "description": "the path of the source, .cmm (C\u00b1) or .cpp (C++), absolute or relative to `source_dir`",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "the absolute path of a folder that exists, for the files written",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "language": {
+            "type": "string",
+            "description": "the language of the diagnostics, `en` or `pt`",
+            "enum": [
+              "en",
+              "pt"
+            ],
+            "default": "en"
+          },
+          "include_dirs": {
+            "type": "array",
+            "description": "for C++, the folders where #include also looks, each absolute or relative to `source_dir`",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000]*$"
+            }
+          }
+        },
+        "required": [
+          "source_dir",
+          "file",
+          "output_dir"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "object",
+            "description": "A SARIF 2.1.0 log with one run.",
+            "required": [
+              "version",
+              "runs"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "assembly",
+                    "variable_table",
+                    "line_table",
+                    "source_text"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "base",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "succeeded",
+          "diagnostics",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "status": "INVALID_ARGUMENT",
+          "reason": "INVALID_VALUE"
+        },
+        {
+          "status": "FAILED_PRECONDITION",
+          "reason": "PATH_NOT_USABLE"
+        },
+        {
+          "status": "NOT_FOUND",
+          "reason": "PATH_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "reads_filesystem",
+        "writes_filesystem",
+        "spawns_process"
+      ],
+      "idempotent": true,
+      "stability": "experimental",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 60000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "A program that compiles.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.cmm",
+            "output_dir": "/home/ana/build"
+          },
+          "result": {
+            "succeeded": true,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "results": []
+                }
+              ]
+            },
+            "files": [
+              {
+                "path": "gain.asm",
+                "base": "output_dir",
+                "kind": "assembly"
+              },
+              {
+                "path": "prog_log.txt",
+                "base": "output_dir",
+                "kind": "variable_table"
+              },
+              {
+                "path": "pc_gain_mem.txt",
+                "base": "output_dir",
+                "kind": "line_table"
+              },
+              {
+                "path": "src_lines.txt",
+                "base": "output_dir",
+                "kind": "source_text"
+              }
+            ]
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A program with an error: the call succeeds, and `succeeded` is false.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "broken.cpp",
+            "output_dir": "/home/ana/build"
+          },
+          "result": {
+            "succeeded": false,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "originalUriBaseIds": {
+                    "source_dir": {
+                      "description": {
+                        "text": "The folder sent in `source_dir`."
+                      }
+                    }
+                  },
+                  "results": [
+                    {
+                      "level": "error",
+                      "message": {
+                        "text": "undefined `foo`"
+                      },
+                      "locations": [
+                        {
+                          "physicalLocation": {
+                            "artifactLocation": {
+                              "uri": "broken.cpp",
+                              "uriBaseId": "source_dir"
+                            },
+                            "region": {
+                              "startLine": 3
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "files": []
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A file that is neither C\u00b1 nor C++.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.txt",
+            "output_dir": "/home/ana/build"
+          },
+          "error": {
+            "status": "INVALID_ARGUMENT",
+            "reason": "INVALID_VALUE"
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "yanc.describe",
+      "version": "1.0.0",
+      "summary": "Returns the manifest entry of one API",
+      "description": "Returns the entry of the API named `api` exactly as the manifest holds it: its schemas, errors, side effects, limits and examples. It does not call the API. An unknown name gives NOT_FOUND with the closest registered names.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": "string",
+            "description": "the name of an API"
+          }
+        },
+        "required": [
+          "api"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$ref": "#/$defs/ApiEntry"
+      },
+      "errors": [
+        {
+          "status": "NOT_FOUND",
+          "reason": "API_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "The entry of yanc.list_apis. Its examples are left out here.",
+          "params": {
+            "api": "yanc.list_apis"
+          },
+          "result": {
+            "name": "yanc.list_apis",
+            "version": "1.0.0",
+            "summary": "Lists every API with its version, summary and stability",
+            "description": "Returns the short list a caller reads first to find the API it needs. It reads nothing but the program itself. For the parameters, the output and the errors of one API, call yanc.describe with its name.",
+            "params": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "apis": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ApiSummary"
+                  }
+                }
+              },
+              "required": [
+                "apis"
+              ],
+              "additionalProperties": false
+            },
+            "errors": [],
+            "side_effects": [
+              "none"
+            ],
+            "idempotent": true,
+            "stability": "stable",
+            "deprecation": null,
+            "since": "10.1",
+            "timeout_ms": 5000,
+            "max_output_bytes": 1048576,
+            "examples": []
+          },
+          "vary": [
+            "/examples"
+          ]
+        },
+        {
+          "description": "A name that no API has.",
+          "params": {
+            "api": "yanc.list_api"
+          },
+          "error": {
+            "status": "NOT_FOUND",
+            "reason": "API_NOT_FOUND"
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "yanc.list_apis",
+      "version": "1.0.0",
+      "summary": "Lists every API with its version, summary and stability",
+      "description": "Returns the short list a caller reads first to find the API it needs. It reads nothing but the program itself. For the parameters, the output and the errors of one API, call yanc.describe with its name.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "apis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ApiSummary"
+            }
+          }
+        },
+        "required": [
+          "apis"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "Every API of the program.",
+          "params": {},
+          "result": {
+            "apis": [
+              {
+                "name": "sapho.build_processor",
+                "version": "0.1.0",
+                "summary": "Compiles a C\u00b1 or C++ source to a SAPHO processor",
+                "stability": "experimental"
+              },
+              {
+                "name": "sapho.compile_source",
+                "version": "0.1.0",
+                "summary": "Compiles a C\u00b1 or C++ source to SAPHO assembly",
+                "stability": "experimental"
+              },
+              {
+                "name": "yanc.describe",
+                "version": "1.0.0",
+                "summary": "Returns the manifest entry of one API",
+                "stability": "stable"
+              },
+              {
+                "name": "yanc.list_apis",
+                "version": "1.0.0",
+                "summary": "Lists every API with its version, summary and stability",
+                "stability": "stable"
+              },
+              {
+                "name": "yanc.manifest",
+                "version": "1.0.0",
+                "summary": "Returns the whole manifest of the program",
+                "stability": "stable"
+              }
+            ]
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "yanc.manifest",
+      "version": "1.0.0",
+      "summary": "Returns the whole manifest of the program",
+      "description": "Returns everything a caller needs in one object: the protocol, the capabilities, the limits, the errors and every API with its schemas. It is large. To find one API, call yanc.list_apis and then yanc.describe.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "description": "The manifest, section 10 of the standard."
+      },
+      "errors": [],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "The manifest. The shared schemas and the APIs are left out here.",
+          "params": {},
+          "result": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "schema_version": "1.0.0",
+            "protocol": "nips-cern/1",
+            "program": "yanc",
+            "program_version": "10.0",
+            "capabilities": {
+              "notifications": false,
+              "batch": false,
+              "cancellation": {
+                "accepted": false,
+                "method": null
+              },
+              "idempotency": {
+                "accepted": false,
+                "retention_s": null
+              },
+              "transports": [
+                "stdio"
+              ],
+              "limits": {
+                "max_request_bytes": 1048576,
+                "max_nesting_depth": 64,
+                "max_id_string_bytes": 256,
+                "default_max_output_bytes": 1048576,
+                "default_timeout_ms": 5000
+              }
+            },
+            "errors": {
+              "statuses": [
+                {
+                  "status": "INVALID_ARGUMENT",
+                  "codes": [
+                    -32700,
+                    -32600,
+                    -32602
+                  ],
+                  "exit_code": 10
+                },
+                {
+                  "status": "NOT_FOUND",
+                  "codes": [
+                    -32601,
+                    -32001
+                  ],
+                  "exit_code": 11
+                },
+                {
+                  "status": "ALREADY_EXISTS",
+                  "codes": [
+                    -32002
+                  ],
+                  "exit_code": 12
+                },
+                {
+                  "status": "FAILED_PRECONDITION",
+                  "codes": [
+                    -32003
+                  ],
+                  "exit_code": 13
+                },
+                {
+                  "status": "UNAUTHENTICATED",
+                  "codes": [
+                    -32004
+                  ],
+                  "exit_code": 14
+                },
+                {
+                  "status": "PERMISSION_DENIED",
+                  "codes": [
+                    -32005
+                  ],
+                  "exit_code": 15
+                },
+                {
+                  "status": "RESOURCE_EXHAUSTED",
+                  "codes": [
+                    -32006
+                  ],
+                  "exit_code": 16
+                },
+                {
+                  "status": "DEADLINE_EXCEEDED",
+                  "codes": [
+                    -32007
+                  ],
+                  "exit_code": 17
+                },
+                {
+                  "status": "UNAVAILABLE",
+                  "codes": [
+                    -32008
+                  ],
+                  "exit_code": 18
+                },
+                {
+                  "status": "UNIMPLEMENTED",
+                  "codes": [
+                    -32009
+                  ],
+                  "exit_code": 19
+                },
+                {
+                  "status": "INTERNAL",
+                  "codes": [
+                    -32603
+                  ],
+                  "exit_code": 20
+                },
+                {
+                  "status": "UNKNOWN",
+                  "codes": [
+                    -32010
+                  ],
+                  "exit_code": 21
+                },
+                {
+                  "status": "CANCELLED",
+                  "codes": [
+                    -32011
+                  ],
+                  "exit_code": 22
+                },
+                {
+                  "status": "ABORTED",
+                  "codes": [
+                    -32012
+                  ],
+                  "exit_code": 23
+                },
+                {
+                  "status": "OUT_OF_RANGE",
+                  "codes": [
+                    -32013
+                  ],
+                  "exit_code": 24
+                },
+                {
+                  "status": "DATA_LOSS",
+                  "codes": [
+                    -32014
+                  ],
+                  "exit_code": 25
+                }
+              ],
+              "reasons": [
+                {
+                  "reason": "API_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "BATCH_NOT_SUPPORTED",
+                  "status": "UNIMPLEMENTED"
+                },
+                {
+                  "reason": "DUPLICATE_MEMBER",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "IDEMPOTENCY_NOT_SUPPORTED",
+                  "status": "UNIMPLEMENTED"
+                },
+                {
+                  "reason": "INVALID_ID",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_JSONRPC_VERSION",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_METHOD_TYPE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_TYPE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_UTF8",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_VALUE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "METHOD_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "MISSING_FIELD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "MISSING_METHOD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "NESTING_TOO_DEEP",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "NOTIFICATION_NOT_ACCEPTED",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "NOT_AN_OBJECT",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "PANIC",
+                  "status": "INTERNAL"
+                },
+                {
+                  "reason": "PARAMS_NOT_OBJECT",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "PARSE_ERROR",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "PATH_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "PATH_NOT_USABLE",
+                  "status": "FAILED_PRECONDITION"
+                },
+                {
+                  "reason": "REQUEST_TOO_LARGE",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "RESPONSE_TOO_LARGE",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "TIMEOUT",
+                  "status": "DEADLINE_EXCEEDED"
+                },
+                {
+                  "reason": "UNKNOWN_FIELD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "UNKNOWN_MEMBER",
+                  "status": "INVALID_ARGUMENT"
+                }
+              ],
+              "warnings": [
+                "DIAGNOSTICS_OMITTED",
+                "TRACEPARENT_IGNORED",
+                "TRACESTATE_IGNORED"
+              ]
+            },
+            "$defs": {},
+            "apis": []
+          },
+          "vary": [
+            "/$defs",
+            "/apis"
+          ]
+        }
+      ]
+    }
+  ]
+}

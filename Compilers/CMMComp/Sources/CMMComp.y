@@ -79,6 +79,7 @@
 #include "../Headers/messages.h"    // PT/EN bilingual support
 #include "../Headers/args.h"        // command-line argument parsing
 #include "../Headers/diag.h"        // fatal(): stop on an error
+#include "../../common/sarif.h"     // sarif_done(): the log of --sarif has no error
 #include "../../common/console_utf8.h" // UTF-8 messages on a Windows console
 
 // required flex/bison variables ----------------------------------------------
@@ -622,6 +623,7 @@ int main(int argc, char *argv[])
 
     // final message
     printf(MSG_OK_CMM_DONE);
+    sarif_done();
 
     return 0;
 }

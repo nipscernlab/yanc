@@ -123,7 +123,7 @@ static void declare_arr_1d_parse(int id_var, int id_arg, int id_fname, int init)
     v_table[id_var].used       = 0;
     v_table[id_var].owner = find_var(pctx.fname);
     v_table[id_var].dims       = AR_1D;
-    v_table[id_var].size       = atoi(v_table[id_arg].name);
+    v_table[id_var].size       = lit_int(v_table[id_arg].name);
     arr_qual(id_var, init);
 
     int type = pctx.type_tmp;
@@ -272,8 +272,8 @@ void declare_arr_1d_emit(int id_var, int id_arg, int id_fname)
 {
     int type = v_table[id_var].type;
 
-    if (ini_emit(id_var, atoi(v_table[id_arg].name))) return;
-    if (arr_temp(id_var)) {ovl_add(id_var, atoi(v_table[id_arg].name)); return;}   // a word of __ovl (ovl_finish)
+    if (ini_emit(id_var, lit_int(v_table[id_arg].name))) return;
+    if (arr_temp(id_var)) {ovl_add(id_var, lit_int(v_table[id_arg].name)); return;}   // a word of __ovl (ovl_finish)
 
     if (type == TY_INT)
     {
@@ -319,8 +319,8 @@ static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname, i
     v_table[id_var].used       = 0;
     v_table[id_var].owner = find_var(pctx.fname);
     v_table[id_var].dims       = AR_2D;
-    v_table[id_var].size       = atoi(v_table[id_x].name);
-    v_table[id_var].cols = atoi(v_table[id_y].name);
+    v_table[id_var].size       = lit_int(v_table[id_x].name);
+    v_table[id_var].cols = lit_int(v_table[id_y].name);
     arr_qual(id_var, init);
 
     int type = pctx.type_tmp;
@@ -344,7 +344,7 @@ static void declare_arr_2d_parse(int id_var, int id_x, int id_y, int id_fname, i
 void declare_arr_2d_emit(int id_var, int id_x, int id_y, int id_fname)
 {
     int type = v_table[id_var].type;
-    int size = atoi(v_table[id_x].name) * atoi(v_table[id_y].name);
+    int size = lit_int(v_table[id_x].name) * lit_int(v_table[id_y].name);
 
     if (ini_emit(id_var, size)) return;
     if (arr_temp(id_var)) {ovl_add(id_var, size); return;}                          // a word of __ovl (ovl_finish)
@@ -388,7 +388,7 @@ void declare_arr_2d(int id_var, int id_x, int id_y, int id_fname)
 void declare_arr_1d_ini(int id_var, int id_arg)
 {
     declare_arr_1d_parse(id_var, id_arg, -1, ARR_INIT_VALUES);
-    ini_take(id_var, atoi(v_table[id_arg].name), 0);
+    ini_take(id_var, lit_int(v_table[id_arg].name), 0);
     stmt_append(stmt_declar_arr_1d(id_var, id_arg, -1));
 }
 
@@ -396,7 +396,7 @@ void declare_arr_1d_ini(int id_var, int id_arg)
 void declare_arr_2d_ini(int id_var, int id_x, int id_y)
 {
     declare_arr_2d_parse(id_var, id_x, id_y, -1, ARR_INIT_VALUES);
-    ini_take(id_var, atoi(v_table[id_x].name) * atoi(v_table[id_y].name), atoi(v_table[id_y].name));
+    ini_take(id_var, lit_int(v_table[id_x].name) * lit_int(v_table[id_y].name), lit_int(v_table[id_y].name));
     stmt_append(stmt_declar_arr_2d(id_var, id_x, id_y, -1));
 }
 

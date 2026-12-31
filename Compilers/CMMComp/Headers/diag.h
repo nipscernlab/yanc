@@ -8,6 +8,10 @@
 #ifndef CMM_DIAG_H
 #define CMM_DIAG_H
 
+// the program being compiled, once it is open: the file of the problems that
+// go to the log of --sarif
+void diag_source(const char *path);
+
 // prints the message on stderr, runs the hook fatal_hook set (if any), and
 // ends cmmcomp with EXIT_FAILURE
 void fatal(const char *fmt, ...)

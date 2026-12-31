@@ -66,7 +66,10 @@ name_prefix_global.cmm|'mainly' ain't an array
 comp_order.cmm|complex numbers have no order
 wave_undeclared.cmm|gotta declare 'x' first
 wave_not_var.cmm|#WAVE takes a variable, and 'f' isn't one
-nubits_range.cmm|#NUBITS 64 is out of range
+nubits_range.cmm|#NUBITS 65 is out of range
+nubits_float.cmm|'float' is floating point and #NUBITS is 40
+nubits_float_lit.cmm|'1.5' is floating point and #NUBITS is 33
+int_word40.cmm|biggest integer this thing can hold is 549755813887
 fftsiz_range.cmm|#FFTSIZ 40 is out of range
 ketin_long_port.cmm|Error on line 8: there's no input port 1
 idx_past_read.cmm|Error on line 7: the index 4 of 'a' is out of range, 0 to 3.

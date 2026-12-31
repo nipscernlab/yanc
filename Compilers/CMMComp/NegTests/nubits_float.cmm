@@ -1,0 +1,10 @@
+#NUBITS 40
+#NUIOOU 1
+// Negative fixture: past 32 bits a word is for int only, so float and comp are
+// refused where they are written.
+void main()
+{
+    float x;
+    x = in(0);
+    out(0, x);
+}

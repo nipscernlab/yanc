@@ -33,6 +33,10 @@ that handles 16-bit values and no float should say `#pragma yanc nubits 16`:
 its accumulator, ALU, stacks and data memory are then 16 bits wide instead of
 32. An `int` goes from -32768 to 32767 then, an `unsigned` up to 65535, and
 `cin >>` sets `fail()` past them (see [Configuration](#configuration)).
+Up to 64 bits are allowed, but past 32 the program is int only: a `float` or a
+`double` in it is an error, also where a header computes with one, as
+`std::numeric_limits` does to tell its type. Every integer type but the 8- and
+16-bit ones is the whole word, so `int32_t` has 40 bits in a 40-bit word.
 
 ## The program
 
@@ -90,7 +94,7 @@ See [Text on the keyboard and the screen](#text-on-the-keyboard-and-the-screen).
 |---|---|
 | `int`, `short`, `long`, `char`, `signed`, `unsigned` | one word of `nubits` bits, 32 by default; `unsigned` compares and divides as unsigned |
 | `int8_t`, `uint8_t`, `int16_t`, `uint16_t` | stored in a word, wrapping at their width as on a PC |
-| `long long`, `int64_t`, `uint64_t` | one word: the compiler warns that the 64 bits are ignored |
+| `long long`, `int64_t`, `uint64_t` | one word: the compiler warns that the 64 bits are ignored, unless the word has 64 |
 | `bool` | a word holding 0 or 1 |
 | `float` | the SAPHO float, one word: `nbmant` mantissa and `nbexpo` exponent bits, with `nubits = nbmant + nbexpo + 1`, 23 and 8 at 32 bits (the sizes of IEEE 754 single, **not** its encoding), no infinity, no NaN (see [Floating point](floating-point.md)) |
 | `double`, `long double` | the same one-word float, with a warning |
@@ -308,7 +312,7 @@ file.cpp` prints the preprocessed source, without its comments.
 | `ndstac`, `sdepth` | the data and call stack depths | worked out from the program |
 | `pipe` | the pipeline options, added up, 0 to 7 (see [Directives](directives.md#configuration)) | 0 |
 
-The value is a whole number: `nubits` goes from 2 to 32, `nbmant` and
+The value is a whole number: `nubits` goes from 2 to 64, `nbmant` and
 `nbexpo` from 1 to 30, `nugain` is a power of two, `pipe` goes from 0 to 7,
 and the others are at least 1. An unknown setting gives a warning, and any other `#pragma` is
 ignored. `#pragma yanc prname` (the name is the

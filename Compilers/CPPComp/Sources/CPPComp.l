@@ -40,18 +40,18 @@ static int word_bits(void) { return g_unit && g_unit->nubits > 0 ? g_unit->nubit
 
 // An integer literal's value, and whether it is unsigned: a u/U suffix, or a
 // value too big for int. C++ makes an unsuffixed hex literal unsigned that
-// way; a decimal one would be long long, which is one 32-bit word here too,
+// way; a decimal one would be long long, which is one word here too,
 // so unsigned is what keeps its value. A value that does not fit the word,
 // even unsigned, is an error: C++ has no type for it.
-static long int_lit(const char *text, int base)
+static long long int_lit(const char *text, int base)
 {
     errno = 0;
     unsigned long long v = strtoull(text, NULL, base);
     int w = word_bits();
     if (errno == ERANGE || (w < 64 && (v >> w) != 0))
         msg_error(yylineno, MSG_ERR_INT_TOO_BIG, text, w);
-    g_lit_uns = strpbrk(text, "uU") != NULL || v > 0x7FFFFFFFULL;
-    return (long)v;
+    g_lit_uns = strpbrk(text, "uU") != NULL || v > (w > 32 ? (1ULL << (w - 1)) - 1 : 0x7FFFFFFFULL);
+    return w > 32 ? (long long)v : (int)(unsigned)v;   // up to 32 bits, 0xFFFFFFFF is -1
 }
 
 static int is_ident_char(char c) { return isalnum((unsigned char)c) || c == '_'; }
@@ -109,7 +109,7 @@ static char *unescape_string(const char *src, int *out_len)
 }
 
 // the value of a char literal: 'x' or an escape
-static long unescape_char(const char *src)
+static long long unescape_char(const char *src)
 {
     const char *p = src + 1;
     if (*p != '\\') return (unsigned char)*p;
@@ -122,7 +122,7 @@ static long unescape_char(const char *src)
 static void pragma_line(const char *p)
 {
     static const struct { const char *key; size_t off; int lo, hi; } settings[] = {
-        { "nubits", offsetof(unit, nubits), 2, 32 },       // a SAPHO word has 2 to 32 bits
+        { "nubits", offsetof(unit, nubits), 2, 64 },       // a SAPHO word has 2 to 64 bits
         { "nbmant", offsetof(unit, nbmant), 1, 30 },       // NUBITS = NBMANT + NBEXPO + 1
         { "nbexpo", offsetof(unit, nbexpo), 1, 30 },
         { "nugain", offsetof(unit, nugain), 1, INT_MAX },  // and a power of two
@@ -154,7 +154,7 @@ static void pragma_line(const char *p)
 
     char *end;
     errno = 0;
-    long v = strtol(val, &end, 10);
+    long long v = strtoll(val, &end, 10);
     if (!*val || *end || errno == ERANGE) msg_error(yylineno, MSG_ERR_PRAGMA_VALUE, key, val);
     if (v < settings[i].lo || v > settings[i].hi) {
         if (settings[i].hi == INT_MAX) msg_error(yylineno, MSG_ERR_PRAGMA_MIN, key, v, settings[i].lo);

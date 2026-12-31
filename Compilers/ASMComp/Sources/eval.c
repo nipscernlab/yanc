@@ -470,8 +470,8 @@ void eval_init(int clk, int clk_n)
     if (n_dat < 2) n_dat = 2;
     // the widths a program left out keep their defaults (32/23/8, above)
     eval_get_int("app_log.txt","nubits", &nubits);                // ALU word width (bits)
-    // the words are built in a C int (itob, f2mf): the width stops at 32 (issue #29)
-    if (nubits > 32) fatal(MSG_ERR_NUBITS_WIDE, nubits);
+    // the words are built in 64 bits (itob, word_of): the width stops there
+    if (nubits > 64) fatal(MSG_ERR_NUBITS_WIDE, nubits);
     eval_get_int("app_log.txt","nbmant", &nbmant);                // mantissa width (bits)
     eval_get_int("app_log.txt","nbexpo", &nbexpo);                // exponent width (bits)
 
@@ -653,9 +653,11 @@ void eval_opernd(char *va, int is_const)
 // mantissa's own scale: with no hidden bit, 1.0 is 2^(NBMANT-1) x 2^-(NBMANT-1),
 // and F_MLT forms e1 + e2 + NBMANT. NBMANT < 2^(NBEXPO-1) keeps both inside the
 // NBEXPO-bit exponent. Called by f2mf (a float word in data memory) and by
-// eval_finish (a float opcode); a program without float takes any NBMANT/NBEXPO
+// eval_finish (a float opcode); a program without float takes any NBMANT/NBEXPO.
+// A word past 32 bits is for int only
 void eval_fp_check()
 {
+    if (nubits > 32) fatal(MSG_ERR_NUBITS_FLOAT, nubits);
     if (nubits != nbmant+nbexpo+1) fatal(MSG_ERR_FP_INCONSISTENT, nubits, nbmant, nbexpo, nbmant+nbexpo+1);
     if (nbexpo < 2 || (nbexpo <= 63 && nbmant >= (1LL << (nbexpo-1))))
                                    fatal(MSG_ERR_FP_EXPO_SHORT, nbmant, nbexpo);

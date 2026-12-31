@@ -16,7 +16,7 @@ writes only what it changes. A C++ program says the same with
 
 | directive | default | sets | C++ |
 |---|---|---|---|
-| `#NUBITS n` | 32 | the word width, in bits: 2 to 32 | `nubits` |
+| `#NUBITS n` | 32 | the word width, in bits: 2 to 64, and at most 32 with float (below) | `nubits` |
 | `#NBMANT n` | 23 | the float's mantissa bits | `nbmant` |
 | `#NBEXPO n` | 8 | the float's exponent bits | `nbexpo` |
 | `#NUIOIN n` | 1 | the number of input ports | `nuioin` |
@@ -35,7 +35,12 @@ writes only what it changes. A C++ program says the same with
   but only for a program that uses float. The defaults give 32 = 23 + 8 + 1;
   a 16-bit processor with float is, for example, `#NUBITS 16`, `#NBMANT 10`,
   `#NBEXPO 5`, and one without float needs only `#NUBITS 16`. YANC is
-  maintained at 32 bits; narrower words work, wider ones are not supported.
+  used mostly at 32 bits.
+- **Past 32 bits a word is for int only.** `#NUBITS 40` or `#NUBITS 64` gives
+  `int` that many bits, in literals, initial values, data files, the ports and
+  the links. A program with `float` or `comp` in such a word is an error, and
+  so are a float literal and a library function that computes in float.
+  `--single`, `--lean` and `--vhdl` take these programs.
 - **The float multiplier at `#FROUND 2` needs `#NBMANT` of 4 or more, and the
   float divider 2 or more**: the multiplier keeps a guard, a round and a
   sticky bit below the mantissa, the divider halves it, and narrower their

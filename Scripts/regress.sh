@@ -414,18 +414,16 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     popd >/dev/null
 
     rm -f "$YANC"
-    gcc -O2 -Wall -Werror -o "$YANC" "$ROOT/Compilers/Driver/yanc.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
-        "$ROOT/Compilers/common/xstr.c" $UTF8RES
+    gcc -O2 -Wall -Werror -o "$YANC" $(mk_list YANC_SRC "$ROOT/Compilers/Driver/") \
+        $(mk_list YANC_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # leancomp, the dedicated circuit (#266): yanc --lean runs it
-    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" "$ROOT/Compilers/common/ck_step.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
-        "$ROOT/Compilers/common/xstr.c" $UTF8RES
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" \
+        $(mk_list LEANCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # vhdlcomp, the one file in VHDL (#275): yanc --vhdl runs it
     gcc -O2 -Wall -Werror -o "$BIN_DIR/vhdlcomp$EXE" "$ROOT/Compilers/VHDLComp/Sources/vhdlcomp.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/yanc_lang.c" "$ROOT/Compilers/common/xstr.c" $UTF8RES
+        $(mk_list VHDLCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # gen_gtkw, for its --vcd: the waveform checks below read the FST as text.
     # libfst is built as the Makefile builds it (-w, no -Werror, zlib).
@@ -2187,7 +2185,8 @@ fi
 # program that cmmcomp must REJECT with a clean non-zero exit and the right
 # diagnostic -- never a crash, never a silent accept. Fixtures live in
 # NegTests/ (a sibling of Tests/) so the CI smoke, which walks Tests/*/,
-# never tries to compile them.
+# never tries to compile them. The log of --sarif must hold what the terminal
+# says (Scripts/check_sarif.py), of an error and of a warning.
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> CMM negative phase (error reporting)"
@@ -2205,8 +2204,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
         rm -rf "$neg_work"; mkdir -p "$neg_work"
         cp "$neg_dir/$fixture" "$neg_work/$fixture"   # its own name: the processor's
-        out="$("$CMMCOMP" -o "$neg_work/p" "$neg_work/$fixture" 2>&1)"
+        out="$("$CMMCOMP" -o "$neg_work/p" --sarif "$neg_work/log.sarif" "$neg_work/$fixture" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         if [ "$rc" -eq 0 ]; then
             echo "FAIL ($name): compiled (exit 0) but should have been rejected"
             fail=$((fail+1)); failed_names+=("$name")
@@ -2220,6 +2220,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         elif [ -n "$(ls -A "$neg_work/p" 2>/dev/null)" ]; then
             # a rejected program leaves no .asm or table behind (#94 N)
             echo "FAIL ($name): rejected, but left $(ls "$neg_work/p" | tr '\n' ' ')in its output folder"
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/$fixture" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             echo "PASS ($name): rejected (exit $rc) -- \"$expect\""
@@ -2237,8 +2241,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         want=0; case "$forbid" in +*) want=1; forbid="${forbid#+}" ;; esac
         rm -rf "$neg_work"; mkdir -p "$neg_work"
         cp "$neg_dir/$fixture" "$neg_work/p.cmm"
-        out="$("$CMMCOMP" -o "$neg_work/p" "$neg_work/p.cmm" 2>&1)"
+        out="$("$CMMCOMP" -o "$neg_work/p" --sarif "$neg_work/log.sarif" "$neg_work/p.cmm" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         printed=0; printf '%s' "$out" | grep -qF "$forbid" && printed=1
         if [ "$rc" -ne 0 ]; then
             echo "FAIL ($name): rejected (exit $rc), should compile"
@@ -2246,6 +2251,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         elif [ "$printed" -ne "$want" ]; then
             if [ "$want" -eq 1 ]; then echo "FAIL ($name): did not print '$forbid'"
             else                       echo "FAIL ($name): printed '$forbid'"; fi
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/p.cmm" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             if [ "$want" -eq 1 ]; then echo "PASS ($name): printed \"$forbid\""
@@ -2279,7 +2288,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> float format (asmcomp)"
     neg_work="$SCRATCH/work_neg"
-    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|is past 32" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "div_bot|BOT stands between DIV and the read" "div_bin|BIN stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared" "pipe_range|#PIPELN 9 is out of range" "ckstep_range|#CKSTEP 17 is out of range"; do
+    for fe in "fpfmt_sum|doesn't add up" "fpfmt_expo|exponent is too short" "fpfmt_wide|With float a word is at most 32 bits" "nubits_wide|#NUBITS 65 is past 64" "fftsiz_wide|#FFTSIZ 40 is out of range" "itrad_data|holds 1 word(s) right before the #ITRAD point" "itrad_call|is in a routine a CAL enters" "one_instruction|has a single instruction" "inc_write|also writes the data memory" "inc_read|reads that word before the write" "div_slot|stands between DIV and the read" "div_bot|BOT stands between DIV and the read" "div_bin|BIN stands between DIV and the read" "port_in|INN 5, but #NUIOIN is 2" "port_in_none|INN 0, but #NUIOIN is 0" "port_in_wide|P_INN 300, but #NUIOIN is 2" "port_out|OUT 2, but #NUIOOU is 2" "port_out_none|OUT 0, but #NUIOOU is 0" "port_name|is the port number" "unknown_mnemonic|Error on line 12: 'P_XPO_M' is not a SAPHO instruction" "fpfmt_fmlt|at #FROUND 2 needs at least 4 mantissa bits" "fpfmt_fdiv|float divider needs at least 2 mantissa bits" "arrayo_base|'__ovl' is not an array declared before it" "arrayo_past|words 2 to 4 run past the end of '__ovl', which has 4" "arrayo_twice|that name was already declared" "pipe_range|#PIPELN 9 is out of range" "ckstep_range|#CKSTEP 17 is out of range"; do
         fixture="${fe%%|*}"; expect="${fe#*|}"; name="asm:$fixture"
         neg_listed+=("$fixture.cmm" "$fixture.asm")
         rm -rf "$neg_work"; mkdir -p "$neg_work/p"
@@ -2292,8 +2301,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 fail=$((fail+1)); failed_names+=("$name"); continue
             fi
         fi
-        out="$("$ASMCOMP" "$neg_work/p/$fixture.asm" 2>&1)"
+        out="$("$ASMCOMP" --sarif "$neg_work/log.sarif" "$neg_work/p/$fixture.asm" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         if [ "$rc" -eq 0 ]; then
             echo "FAIL ($name): asmcomp accepted it"
             fail=$((fail+1)); failed_names+=("$name")
@@ -2302,6 +2312,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             fail=$((fail+1)); failed_names+=("$name")
         elif [ -e "$neg_work/p/$fixture.v" ]; then
             echo "FAIL ($name): refused, but the .v was written"
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/p/$fixture.asm" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             echo "PASS ($name): refused (exit $rc) -- \"$expect\""
@@ -2486,12 +2500,19 @@ r11=$?
 # --sarif: a warning of the source and an error of a header, in a folder with
 # accents and spaces, are in the log as on the terminal, in both languages; a
 # program that compiles gives a log without errors; the log never goes over the
-# source; and it is for C++ with -S only
+# source. The same for a C± program, and for the messages of the tools after
+# the compiler: a wrong line of a data file beside the source (asmcomp), the
+# circuit --lean cannot make of a program with an interrupt (leancomp), and
+# Verilog vhdlcomp does not know
 sar="$drv/Erro ü"
 mkdir -p "$sar/inc"
 printf '#warning "a" \\ b\n#include "inc/h.h"\nvoid main() { }\n' > "$sar/w.cpp"
 printf 'int f()\n{\n    return nada;\n}\n' > "$sar/inc/h.h"
 printf '#warning only this\nvoid main() { }\n' > "$sar/ok.cpp"
+printf 'void main()\n{\n    int a = 1.5;\n    b = a;\n}\n' > "$sar/c.cmm"
+printf 'void main()\n{\n    int v[3] "d.txt";\n    out(0, v[in(0)]);\n}\n' > "$sar/d.cmm"
+printf '1\nx\n3\n' > "$sar/d.txt"
+printf 'void main()\n{\n    #PRACA\n    out(0, in(0));\n}\n' > "$sar/i.cmm"
 cp "$sar/w.cpp" "$drv/w.orig"
 r12=0
 for l in en pt; do
@@ -2503,16 +2524,45 @@ for l in en pt; do
         python3 "$ROOT/Scripts/check_sarif.py" "$drv/w.sarif" "$drv/w.txt" "$drv" \
             && python3 "$ROOT/Scripts/check_sarif.py" "$drv/ok.sarif" "$drv/ok.txt" "$drv" || r12=1
     fi
+    ( cd "$drv" && ! "$YANC" -S --lang=$l --sarif c.sarif "Erro ü/c.cmm" > c.txt 2>&1 ) \
+        && grep -q '"warning".*"startLine": 3}' "$drv/c.sarif" && grep -q '"error".*"startLine": 4}' "$drv/c.sarif" || r12=1
+    ( cd "$drv" && ! "$YANC" --lang=$l --sarif d.sarif "Erro ü/d.cmm" > d.out 2>&1 \
+        && ! "$YANC" --lang=$l --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" > i.out 2>&1 \
+        && ! "$BIN_DIR/vhdlcomp$EXE" --lang=$l --sarif v.sarif lean/m.v >/dev/null 2>&1 ) \
+        && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "$drv/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "$drv/i.sarif" \
+        && grep -q '"error".*/m\.v"}, "region": {"startLine": 2}' "$drv/v.sarif" && [ -z "$(find "$drv" -maxdepth 1 -name '*.part')" ] || r12=1
+    if command -v python3 >/dev/null 2>&1; then
+        for f in c:c.txt d:d.out; do
+            python3 "$ROOT/Scripts/check_sarif.py" "$drv/${f%%:*}.sarif" "$drv/${f#*:}" "$drv" || r12=1
+        done
+    fi
 done
 ( cd "$sar" && ! "$CPPC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig \
-    && ! "$YANC" --sarif x.sarif ok.cpp >/dev/null 2>&1 && ! "$YANC" -S --sarif x.sarif ../sw_test/sw_test.cmm >/dev/null 2>&1 \
-    && [ ! -e x.sarif ] ) || r12=1
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors of C++ as data"; do
+    && ! "$YANC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig ) || r12=1
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi
 done
 rm -rf "$drv"
+
+# ---- 4e. the API of yanc (#269) ----------------------------------------------
+# The conformance cases of the laboratory's standard, and yanc's own tests: with
+# the command that builds yanc, the deadline and the size of an output too.
+
+if [ "$CMM_ONLY" -eq 0 ] && [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
+    echo ""
+    echo "==> the API of yanc"
+    unset IFS                                             # it is a newline since cmm_sorted, and the source lists have spaces
+    api_yanc="$YANC"; command -v cygpath >/dev/null 2>&1 && api_yanc="$(cygpath -m "$YANC")"
+    api_run() {   # api_run <name> <command...>
+        local name="$1" msg; shift
+        if msg="$("$@" 2>&1)"; then echo "PASS (api: $name)"; pass=$((pass+1))
+        else echo "FAIL (api: $name):"; printf '%s\n' "$msg" | grep -v -e '^ok ' -e '^skip ' | tail -8; fail=$((fail+1)); failed_names+=("api-$name"); fi
+    }
+    api_run conformance python3 "$ROOT/tests/conformance/run_cases.py" --program yanc -- "$api_yanc" serve --stdio
+    api_run "own tests" python3 "$ROOT/Scripts/check_api.py" "$api_yanc" -- gcc -O1 $(mk_list YANC_SRC "$ROOT/Compilers/Driver/") $(mk_list YANC_COMMON "$ROOT/Compilers/common/")
+fi
 
 # ---- 5. summary ------------------------------------------------------------
 

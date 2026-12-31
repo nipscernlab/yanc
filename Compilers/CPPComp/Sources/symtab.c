@@ -84,7 +84,7 @@ sym *st_add(sym_kind kind, const char *name, const char *asm_name, type *t)
     return s;
 }
 
-sym *st_add_enum(const char *name, long val)
+sym *st_add_enum(const char *name, long long val)
 {
     sym *s = st_add(SK_ENUM_CONST, name, name, NULL);
     s->enum_val = val;

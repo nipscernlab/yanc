@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Hold the log of --sarif to what the tool said on the terminal (#269).
 
-    python3 Scripts/check_sarif.py <log.sarif> <terminal.txt> [<folder>]
+    python3 Scripts/check_sarif.py <log.sarif> <terminal.txt> [<folder or source>]
 
-<terminal.txt> is the output of the same run, run in <folder> (default: the
-current one). Every error and warning of the text must be in the log, in the
+<terminal.txt> is the output of the same run. The last argument is, for
+cppcomp and yanc, the folder it ran in (default: the current one), and for
+cmmcomp and asmcomp, whose messages do not name the file, the source. For yanc,
+which gathers the logs of the tools it runs, the file of such a message is not
+compared, only that it is there. Every error and warning of the text must be in the log, in the
 same order, with the same file, line and words, and the log must have nothing
-else. The log's members are those of section 6.2 of the laboratory's API
-standard (github.com/nipscernlab/.github, API.md). Prints what is wrong and
+else. The log's members are the ones proposed for the laboratory's API standard
+(nipscernlab/.github#38, section 6.2 of API.md). Prints what is wrong and
 exits with 1, or prints nothing.
 """
 import json, os, re, sys
@@ -16,6 +19,49 @@ from urllib.parse import unquote
 LEVEL = {'error': 'error', 'erro': 'error', 'warning': 'warning', 'atenção': 'warning'}
 # file:line: error: text, or file: error: text (the whole program)
 SAID = re.compile(r'^(.+?)(?::(\d+))?: (error|erro|warning|atenção): (.*)$')
+
+# cmmcomp and asmcomp: "Error on line 12: text", or the line in another kind of sentence,
+# which stays whole without it ("Syntax error on line 12. ...")
+CMM_SAID = re.compile(r'^(Error|Erro|Heads up|Warning|Atenção)(?: (?:on line|na linha) (\d+))?: (.*)$')
+CMM_LINE = re.compile(r'^(Syntax error|Erro de sintaxe|Internal error[^:]*|Erro interno[^:]*?),? (?:on line|na linha) (\d+)(\..*)$')
+CMM_FUNC = re.compile(r'^(?:Error in function|Erro na função|Error in the #arrayo|Erro no #arrayo) ')
+# asmcomp, about a file of data: the line and the name stay in the sentence
+CMM_DATA = re.compile(r"(?:(\d+) (?:of|do) (?:file|arquivo)|(?:in file|no arquivo)) '([^']*)'")
+ANY_FILE = 'the file is not in the message'
+# ... and what is not about the program's text, so has no file
+CMM_NO_FILE = re.compile(r"couldn't open the file|não rolou de abrir|names the processor|dá nome ao processador|"
+                         r"next to (?:cmm|asm)comp's|ao lado da pasta bin/|where the heck|cadê o arquivo|"
+                         r"could not open|não consegui abrir|source scanner stopped|leitor do código-fonte")
+
+
+def said_in_sentences(lines, source, folder=None):
+    said = []
+    for text in lines:
+        named = SAID.match(text) if folder else None          # yanc: cppcomp's
+        if named and not CMM_SAID.match(text):
+            said.append((LEVEL[named[3]], os.path.join(folder, named[1]), int(named[2]) if named[2] else None, named[4]))
+            continue
+        if folder and text.startswith('yanc: '):
+            said.append(('error', None, None, text[len('yanc: '):]))
+            continue
+        m, whole = CMM_SAID.match(text), CMM_LINE.match(text)
+        if m:
+            level, line, words = 'error' if m[1].startswith('Err') else 'warning', m[2], m[3]
+        elif whole:
+            level, line, words = 'error', whole[2], whole[1] + whole[3]
+        elif CMM_FUNC.match(text):
+            level, line, words = 'error', None, text
+        else:
+            continue
+        data = CMM_DATA.search(words)
+        if data:
+            line, file = data[1], ANY_FILE
+        else:
+            file = None if CMM_NO_FILE.search(words) else source
+        said.append((level, file, int(line) if line else None, words))
+    # the warnings are on stdout and the error, always the last, on stderr: in
+    # one file the two may come out of order
+    return sorted(said, key=lambda one: one[0] == 'error')
 
 
 def fail(text):
@@ -75,7 +121,12 @@ def main():
         found.append((one['level'], file, line, one['message']['text']))
 
     said = []
-    for text in open(sys.argv[2], encoding='utf-8', errors='replace').read().splitlines():
+    lines = open(sys.argv[2], encoding='utf-8', errors='replace').read().splitlines()
+    if tool in ('cmmcomp', 'asmcomp'):
+        said, lines = said_in_sentences(lines, folder), []
+    elif tool == 'yanc':
+        said, lines = said_in_sentences(lines, ANY_FILE, folder), []
+    for text in lines:
         m = SAID.match(text)
         if m:
             file = None if m[1] == tool else os.path.join(folder, m[1])
@@ -86,7 +137,7 @@ def main():
     if len(found) != len(said):
         fail(f'{len(said)} on the terminal and {len(found)} in the log')
     for a, b in zip(said, found):
-        same_file = a[1] is b[1] if a[1] is None or b[1] is None else os.path.samefile(a[1], b[1])
+        same_file = a[1] is b[1] if a[1] is None or b[1] is None else a[1] is ANY_FILE or os.path.samefile(a[1], b[1])
         if (a[0], a[2], a[3]) != (b[0], b[2], b[3]) or not same_file:
             fail(f'the terminal says {a} and the log {b}')
 

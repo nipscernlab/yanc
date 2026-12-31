@@ -30,7 +30,7 @@ typedef struct sym {
 
     type    *stype;       // for variables: declared type; for funcs: return type
     int      is_const;    // variable declared `const`
-    long     enum_val;    // for SK_ENUM_CONST
+    long long     enum_val;    // for SK_ENUM_CONST
     type    *struct_t;    // for SK_STRUCT_TAG
 
     // for a local/param of a recursive function: lives in the stack frame
@@ -49,7 +49,7 @@ typedef struct sym {
 void st_init(void);
 
 sym  *st_add    (sym_kind kind, const char *name, const char *asm_name, type *stype);
-sym  *st_add_enum(const char *name, long val);
+sym  *st_add_enum(const char *name, long long val);
 sym  *st_add_typedef(const char *name, type *t);
 sym  *st_add_tag(const char *tag, type *t);
 sym  *st_find_tag(const char *tag);

@@ -68,6 +68,9 @@ int lex_inum_neg(const char *text);           // the magnitude of a NINUM / NIMI
 void inum_overflow(void);                // a decimal int past the word: the message, and stop
 int inum_word(int id);                   // an int literal used as a value: it must fit the word
 int arr_size(int id);                    // an array size: a warning if an int index cannot reach its end
+long long to_word(long long v);          // v as the hardware keeps it in a word: its low #NUBITS bits, signed
+long long lit_val(const char *text);     // an int literal's bits, up to 64
+int lit_int(const char *text);           // an int literal used as a size, a port or an index: 2^31 - 1 if it is larger
 int inum_min_id(void);                   // 2^(NUBITS-1), for a NIMIN in a brace list and for a DIMIN
 int lex_fnum(const char *text);               // a float constant was found
 int lex_cnum(char *text);               // a comp constant was found

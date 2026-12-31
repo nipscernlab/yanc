@@ -20,10 +20,17 @@ void parse_lang_flag(int *argc, char **argv);
 
 // an error that stops asmcomp: the message on stderr, then exit(EXIT_FAILURE).
 // Every one goes through here (#99), as cmmcomp's do through its fatal()
+// the file being read, for the problems that go to the log of --sarif: the .asm
+// once the command line is good, and a data file while an array is filled.
+// Returns the one before.
+const char *msg_source(const char *path);
+
 #if defined(__GNUC__)
 void fatal(const char *fmt, ...) __attribute__((format(printf, 1, 2), noreturn));
+void warn (const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // a warning, on stdout
 #else
 void fatal(const char *fmt, ...);
+void warn (const char *fmt, ...);
 #endif
 
 // ----------------------------------------------------------------------------
@@ -192,8 +199,12 @@ void fatal(const char *fmt, ...);
       "Warning: whether the stacks are empty at the #ITRAD point could not be checked (%s). The itr pulse empties both stacks, and whatever they hold is lost.\n")
 
 #define MSG_ERR_NUBITS_WIDE \
-    M("Erro: #NUBITS %d passa de 32. A palavra do SAPHO tem no máximo 32 bits.\n", \
-      "Error: #NUBITS %d is past 32. A SAPHO word is at most 32 bits.\n")
+    M("Erro: #NUBITS %d passa de 64. A palavra do SAPHO tem no máximo 64 bits.\n", \
+      "Error: #NUBITS %d is past 64. A SAPHO word is at most 64 bits.\n")
+
+#define MSG_ERR_NUBITS_FLOAT \
+    M("Erro: o programa usa ponto flutuante e #NUBITS é %d. Com float a palavra tem no máximo 32 bits; acima disso, só int.\n", \
+      "Error: the program uses floating point and #NUBITS is %d. With float a word is at most 32 bits; past that, int only.\n")
 
 #define MSG_ERR_IND_BASE_INT \
     M("Erro: %s %s: o operando de LDI/ILI/STI/ISI é o nome de um array ou um endereço base inteiro.\n", \
@@ -250,12 +261,12 @@ void fatal(const char *fmt, ...);
       "Error: line %d of file '%s' isn't a valid integer!\n")
 
 #define MSG_ERR_INT_OVER \
-    M("Erro: a linha %d do arquivo '%s' é maior que o limite de %d!\n", \
-      "Error: line %d of file '%s' busts the upper limit of %d!\n")
+    M("Erro: a linha %d do arquivo '%s' é maior que o limite de %lld!\n", \
+      "Error: line %d of file '%s' busts the upper limit of %lld!\n")
 
 #define MSG_ERR_INT_UNDER \
-    M("Erro: a linha %d do arquivo '%s' é menor que o limite de %d!\n", \
-      "Error: line %d of file '%s' is below the lower limit of %d!\n")
+    M("Erro: a linha %d do arquivo '%s' é menor que o limite de %lld!\n", \
+      "Error: line %d of file '%s' is below the lower limit of %lld!\n")
 
 #define MSG_ERR_INVALID_FLOAT \
     M("Erro: a linha %d do arquivo '%s' não é um float válido!\n", \
@@ -588,6 +599,8 @@ void fatal(const char *fmt, ...);
       "Opções:\n" \
       "  -f, --freq <MHz>        frequência do clock do testbench (padrão: 100)\n" \
       "  -c, --clocks <n>        número de clocks a simular (padrão: 10000)\n" \
+      "  --sarif <arq>           escreve também os erros e avisos em <arq>, como dados\n" \
+      "                          (SARIF 2.1.0), para outro programa ler\n" \
       "  --lang=en|pt            idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help              mostra esta ajuda e sai\n" \
       "  -V, --version           mostra a versão e sai\n", \
@@ -604,6 +617,8 @@ void fatal(const char *fmt, ...);
       "Options:\n" \
       "  -f, --freq <MHz>        testbench clock frequency (default: 100)\n" \
       "  -c, --clocks <n>        number of clocks to simulate (default: 10000)\n" \
+      "  --sarif <file>          also write the errors and warnings to <file>, as data\n" \
+      "                          (SARIF 2.1.0), for another program to read\n" \
       "  --lang=en|pt            message language (default: en, or YANC_LANG)\n" \
       "  -h, --help              show this help and exit\n" \
       "  -V, --version           show version and exit\n")

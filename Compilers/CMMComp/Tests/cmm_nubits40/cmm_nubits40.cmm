@@ -1,0 +1,132 @@
+// A word of 40 bits, int only: literals up to 2^39 - 1, the folding of
+// constants, initial values between braces and from a file, the arithmetic, the
+// compares and shifts, a switch and two loops near the end of the range. The
+// expected outputs were worked out apart from YANC, with Python's integers.
+#NUBITS 40
+#NUIOIN 1
+#NUIOOU 1
+#NUGAIN 64
+int g = 274877919289;
+void main()
+{
+    int a; int b; int c; int k;
+    int t[3] = {549755813887, -549755813888, 0xfffffffffb};
+    int s[4] = {549755813887, -549755813888, 274877919289, 3};
+    int f[3] "cmm_nubits40.txt";
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 37);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 37);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 37);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 37);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 37);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    out(0, 549755813887);
+    out(0, -549755813888);
+    out(0, 0xfffffffffb);
+    out(0, 0x8000000000);
+    out(0, 549755813887 + 1);
+    out(0, 274877919289 * 274877919289);
+    out(0, 5 - 549755813887);
+    out(0, 1 << 38);
+    out(0, 1 << 39);
+    out(0, -549755813887 - 549755813887);
+    out(0, 274877919289 ^ 549755813887);
+    out(0, t[0]);
+    out(0, t[1]);
+    out(0, t[2]);
+    out(0, f[0]);
+    out(0, f[1]);
+    out(0, f[2]);
+    out(0, g);
+    for (k = 0; k < 4; k++) { a = s[k]; switch (a) { case 549755813887: out(0, 1); break; case 3: out(0, 2); break; case 274877919289: out(0, 3); break; default: out(0, 4); } }
+    c = 0; for (a = 274877919286; a < 274877919289; a++) c++; out(0, c);
+    c = 0; for (a = 549755813887; a > 549755813883; a--) c++; out(0, c);
+}

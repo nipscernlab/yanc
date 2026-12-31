@@ -1,0 +1,8 @@
+#NUBITS 33
+#NUIOOU 1
+// Negative fixture: a float literal in a word past 32 bits, with no variable of
+// type float.
+void main()
+{
+    out(0, in(0) * 1.5);
+}

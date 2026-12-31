@@ -237,7 +237,11 @@ on a port (`Sqrt`, `test50`), and a reader of a link has no `cade_k.txt` in
 its folder: for those the check says nothing. None of the 259 has a loop
 that shifts an array, so the circular buffer is exercised by
 `Scripts/lean/fir8` alone; what the suite shows of it is that it takes
-nothing it should not. The whole suite takes about 20
+nothing it should not. Words past 32 bits (2026-12-31): `cmm_nubits40`,
+`cmm_nubits64`, `test120` (33 bits) and `test121` (63) are in the regression's
+list, and nine integer programs of the suite widened to 40 and 64 bits and 20
+random integer programs of 33, 40, 48, 63 and 64 bits also gave their
+processors' outputs. The whole suite takes about 20
 minutes on the lab machine, so `Scripts/regress.sh` runs the seventeen programs
 of `Scripts/lean/regress_list.txt`, and the whole suite is for a change to
 `leancomp` or to `data_map.txt`.
