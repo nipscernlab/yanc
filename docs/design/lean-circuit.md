@@ -428,8 +428,9 @@ circuit is for the short program whose time goes in a loop.
   set the loop variables, not joined to their neighbours.
 - **The circular buffer needs a power of two.** An array of another size
   would wrap by a comparison; not done.
-- **Variables keep the word's width.** Narrowing each to the bits it needs
-  is not done.
+- **Only a range from 0 up narrows a variable.** One that can be negative
+  keeps the word's width, and so does one that still grows after 8,192
+  changes.
 - **Blocks are scheduled one at a time.** A block that only jumps is
   skipped, but two blocks that always run one after the other are not
   joined.

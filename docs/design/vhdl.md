@@ -94,6 +94,21 @@ Verilog, 491 and 307 from the VHDL: Quartus finds the state machine in the
 Verilog and gives it one register a state, and in the VHDL keeps the state in
 binary.
 
+**Fitted** by the authors of another program, with the processor
+(`yanc --single`, `#CKSTEP 5`) inside their design: Quartus Prime Pro 26.3,
+Agilex 5 `A5ED065AB32AE1VR0`, 480 MHz asked, seeds 1, 2 and 3 (2026-12-31).
+The numbers are theirs:
+
+| the processor alone | ALMs | of them memory |
+|---|---|---|
+| Verilog | 954.0 / 947.9 / 954.8 | 200 |
+| VHDL, first version | 1004.6 / 1009.9 / 997.7 | 230 |
+| VHDL as it is now | 965.2 / 964.5 / 957.5 | 200 |
+
+Every fit closes. Quartus takes the two `set_multicycle_path` of `#CKSTEP`
+from the architecture: the paths inside the core have 10.4 ns, five clocks,
+and the worst of the three seeds has 4.419 ns to spare.
+
 **The pins have one name in the two languages** (Luciano, 2026-12-30). A
 processor's data pins were `in` and `out`, which VHDL reserves. Instead of
 other names in the VHDL alone, every processor and every dedicated circuit
@@ -147,12 +162,7 @@ With the pins renamed, 16 programs were run again and pass: `ArcTan`,
 
 ## Open
 
-- **Vivado has not read it.** Quartus has: the synthesis above, here, and a
-  fit by the authors of another program, with the first version of the VHDL
-  inside their design (Quartus Prime Pro 26.3, Agilex 5, `#CKSTEP 5`): it
-  closes at 480 MHz and takes the two `set_multicycle_path` from the
-  architecture. A fit with the memories and the functions as they are now was
-  not made.
+- **Vivado has not read it.**
 - **The comments of `SAPHO/` are not carried.** The header sends the reader to
   the Verilog.
 - No testbench in VHDL is written: the one of the Verilog file serves for it.
