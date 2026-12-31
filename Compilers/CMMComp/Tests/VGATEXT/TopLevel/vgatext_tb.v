@@ -19,7 +19,7 @@ reg ps2_clk = 1, ps2_dat = 1;
 // system A: C+-, US
 wire ca, ta, va, tma; wire [7:0] ka, da;
 wire [7:0] oa; wire hsa, vsa, aa, pa;
-vga_cmm A (.clk(clk), .rst(rst), .out(oa), .cade_0(ca), .taqui_0(ta), .cade_dado_0(ka),
+vga_cmm A (.clk(clk), .rst(rst), .out_sig(oa), .cade_0(ca), .taqui_0(ta), .cade_dado_0(ka),
            .toma_1(tma), .valeu_1(va), .toma_dado(da));
 // system A's blocks as on the processor's clock (LINK_SYNC 1); system B's with
 // the default, the program's bit through two flip-flops (#64), which works on
@@ -32,7 +32,7 @@ myVGAText #(.NUBITS(8), .LINK_SYNC(1)) VA (.clk(clk), .rst(rst), .toma(tma), .da
 // system B: C++, ABNT2
 wire cb, tb_, vb, tmb; wire [7:0] kb, db;
 wire [7:0] ob; wire hsb, vsb, ab, pb;
-vga_cpp B (.clk(clk), .rst(rst), .out(ob), .cade_0(cb), .taqui_0(tb_), .cade_dado_0(kb),
+vga_cpp B (.clk(clk), .rst(rst), .out_sig(ob), .cade_0(cb), .taqui_0(tb_), .cade_dado_0(kb),
            .toma_1(tmb), .valeu_1(vb), .toma_dado(db));
 myKeyPS2  #(.LAYOUT("ABNT2"), .NUBITS(8), .CLK_KHZ(25000)) KB (.clk(clk), .rst(rst),
            .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .taqui(tb_), .dado(kb), .cade(cb));
@@ -43,7 +43,7 @@ myVGAText #(.NUBITS(8)) VB (.clk(clk), .rst(rst), .toma(tmb), .dado(db), .valeu(
 reg ps2_clk_c = 1, ps2_dat_c = 1;
 wire cc, tc, vc, tmc; wire [31:0] kc, dc;
 wire [31:0] oc; wire hsc, vsc, ac, pc;
-vga_io C (.clk(clk), .rst(rst), .out(oc), .cade_0(cc), .taqui_0(tc), .cade_dado_0(kc),
+vga_io C (.clk(clk), .rst(rst), .out_sig(oc), .cade_0(cc), .taqui_0(tc), .cade_dado_0(kc),
           .toma_1(tmc), .valeu_1(vc), .toma_dado(dc));
 myKeyPS2  #(.LAYOUT("US"), .NUBITS(32), .CLK_KHZ(25000)) KC (.clk(clk), .rst(rst),
           .ps2_clk(ps2_clk_c), .ps2_dat(ps2_dat_c), .taqui(tc), .dado(kc), .cade(cc));

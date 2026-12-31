@@ -42,13 +42,13 @@ regress does in `Compilers/CMMComp/Tests/FIFO`):
 
 ```verilog
 // writer: out() on port 0
-fifo_w W (.clk(clk_a), .rst(rst_a), .out(w_out), .out_en(w_en));
+fifo_w W (.clk(clk_a), .rst(rst_a), .out_sig(w_out), .out_en(w_en));
 myDCFIFO #(.WORD(16), .LENGTH(16)) D (.aclr(rst),
     .wrclk(clk_a), .data(w_out), .wrreq(w_en[0]), .wrfull(full),
     .rdclk(clk_b), .rdreq(r_req[0]), .rdempty(empty), .q(q));
 // reader: in(1) is the empty flag, in(0) takes the oldest word
 assign r_in = r_req[1] ? {15'd0, empty} : q;
-fifo_r R (.clk(clk_b), .rst(rst_b), .in(r_in), .req_in(r_req), .out(r_out), .out_en(r_en));
+fifo_r R (.clk(clk_b), .rst(rst_b), .in_sig(r_in), .req_in(r_req), .out_sig(r_out), .out_en(r_en));
 ```
 
 The reader waits with `while (in(1)) { }` and takes a word with
@@ -131,7 +131,7 @@ Ctrl with any other key gives nothing.
 **Wiring**, link 0, on the processor's clock:
 
 ```verilog
-nucleo sapho (.clk(clk), .rst(rst), .in(in), .out(out), .req_in(req_in), .out_en(out_en),
+nucleo sapho (.clk(clk), .rst(rst), .in_sig(in_sig), .out_sig(out_sig), .req_in(req_in), .out_en(out_en),
               .cade_0(cade_0), .taqui_0(taqui_0), .cade_dado_0(cade_dado_0));
 
 myKeyPS2 #(.LAYOUT("ABNT2"), .CLK_KHZ(25000), .LINK_SYNC(1)) kbd (
@@ -346,7 +346,7 @@ include the input register that left on 2026-12-26 (`NUBITS` + 1
 flip-flops, below); the block was not measured alone again.
 
 **The word is decoded as it comes.** Since #7 (2026-12-25) the SAPHO puts
-the `toma` and `out` words out of a register, so a block may decode them in
+the `toma` and `out_sig` words out of a register, so a block may decode them in
 the cycle they arrive without lengthening the SAPHO's path. Before #7 the
 word of a `toma_sync` link came straight out of the ALU, and the screen read
 it through a register of its own (#6). With #7 that register no longer

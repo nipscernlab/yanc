@@ -37,7 +37,7 @@ wire [7:0] DD   = dut.p_praca_restart.core.DDEPTH;
 reg  itr2 = 0, valeu2 = 0;
 wire signed [7:0] out2, dado2;
 wire        toma2;
-praca_tom dut2 (.clk(clk), .rst(rst), .out(out2), .itr(itr2), .toma_0(toma2), .valeu_0(valeu2), .toma_dado(dado2));
+praca_tom dut2 (.clk(clk), .rst(rst), .out_sig(out2), .itr(itr2), .toma_0(toma2), .valeu_0(valeu2), .toma_dado(dado2));
 
 integer errs = 0, outs = 0, p, k;
 reg signed [7:0] last = 0;

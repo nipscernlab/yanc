@@ -18,17 +18,17 @@ reg rst = 1;
 wire [31:0] e_out, e_dado, r_out;
 wire        e_toma, r_cade;
 wire [0:0]  r_out_en;
-link_envia  E (.clk(clk), .rst(rst), .out(e_out), .toma_0(e_toma), .valeu_0(r_cade), .toma_dado(e_dado));
-link_recebe R (.clk(clk), .rst(rst), .out(r_out), .out_en(r_out_en),
+link_envia  E (.clk(clk), .rst(rst), .out_sig(e_out), .toma_0(e_toma), .valeu_0(r_cade), .toma_dado(e_dado));
+link_recebe R (.clk(clk), .rst(rst), .out_sig(r_out), .out_en(r_out_en),
                .cade_0(r_cade), .taqui_0(e_toma), .cade_dado_0(e_dado));
 
 // ping <-> pong: the same three wires each way
 wire [31:0] p_out, p_dado, q_out, q_dado;
 wire        p_toma, p_cade, q_toma, q_cade;
 wire [0:0]  p_out_en;
-link_ping P (.clk(clk), .rst(rst), .out(p_out), .out_en(p_out_en),
+link_ping P (.clk(clk), .rst(rst), .out_sig(p_out), .out_en(p_out_en),
              .toma_0(p_toma), .valeu_0(q_cade), .cade_0(p_cade), .taqui_0(q_toma), .cade_dado_0(q_dado), .toma_dado(p_dado));
-link_pong Q (.clk(clk), .rst(rst), .out(q_out),
+link_pong Q (.clk(clk), .rst(rst), .out_sig(q_out),
              .toma_0(q_toma), .valeu_0(p_cade), .cade_0(q_cade), .taqui_0(p_toma), .cade_dado_0(p_dado), .toma_dado(q_dado));
 
 // mixed pairs: the same C+- writer and pong, with C++ partners (compiled by
@@ -36,12 +36,12 @@ link_pong Q (.clk(clk), .rst(rst), .out(q_out),
 wire [31:0] e2_out, e2_dado, rc_out, pc_out, pc_dado, q2_out, q2_dado;
 wire        e2_toma, rc_cade, pc_toma, pc_cade, q2_toma, q2_cade;
 wire [0:0]  rc_out_en, pc_out_en;
-link_envia      E2 (.clk(clk), .rst(rst), .out(e2_out), .toma_0(e2_toma), .valeu_0(rc_cade), .toma_dado(e2_dado));
-link_cpp_recebe RC (.clk(clk), .rst(rst), .out(rc_out), .out_en(rc_out_en),
+link_envia      E2 (.clk(clk), .rst(rst), .out_sig(e2_out), .toma_0(e2_toma), .valeu_0(rc_cade), .toma_dado(e2_dado));
+link_cpp_recebe RC (.clk(clk), .rst(rst), .out_sig(rc_out), .out_en(rc_out_en),
                     .cade_0(rc_cade), .taqui_0(e2_toma), .cade_dado_0(e2_dado));
-link_cpp_ping   PC (.clk(clk), .rst(rst), .out(pc_out), .out_en(pc_out_en),
+link_cpp_ping   PC (.clk(clk), .rst(rst), .out_sig(pc_out), .out_en(pc_out_en),
                     .toma_0(pc_toma), .valeu_0(q2_cade), .cade_0(pc_cade), .taqui_0(q2_toma), .cade_dado_0(q2_dado), .toma_dado(pc_dado));
-link_pong       Q2 (.clk(clk), .rst(rst), .out(q2_out),
+link_pong       Q2 (.clk(clk), .rst(rst), .out_sig(q2_out),
                     .toma_0(q2_toma), .valeu_0(pc_cade), .cade_0(q2_cade), .taqui_0(pc_toma), .cade_dado_0(pc_dado), .toma_dado(q2_dado));
 
 integer f_link, f_pp, f_link_cpp, f_pp_cpp;

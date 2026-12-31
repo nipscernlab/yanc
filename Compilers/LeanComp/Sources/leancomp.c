@@ -1790,7 +1790,7 @@ static void mux_leaf(Site *s, int which, int addr_bits)
     if (which == M_ONE)  { if (s->burst == 2) P("bt%d", s->e); else P(s->burst ? "b_act" : "1'b1"); return; }
     if (n == N_CADW) { P("cade_dado_%d", effs[s->e].at); return; }
     if (n == N_BPTR) { if (addr_bits) P("b_ptr[%d:0]", addr_bits - 1); else P("b_ptr"); return; }
-    if (n == N_IN)   { P("in"); return; }
+    if (n == N_IN)   { P("in_sig"); return; }
     if (which == M_CODE) { P("6'd%d", s->n1); return; }
     if (n < 0) P("%s", lit(0));
     else if (addr_bits && nodes[n].k == K_CONST) P("%d'd%u", addr_bits, nodes[n].val & ((1u << addr_bits) - 1));
@@ -2076,8 +2076,8 @@ static void emit_ports(void)
 {
     int i;
     P("input  clk, rst,\n");
-    if (NIN > 0) P("input  signed [%d:0] in ,\n", NU - 1);
-    P("output signed [%d:0] out", NU - 1);
+    if (NIN > 0) P("input  signed [%d:0] in_sig ,\n", NU - 1);
+    P("output signed [%d:0] out_sig", NU - 1);
     if (NIN > 0)  P(",\noutput [%d:0] req_in", NIN - 1);
     if (NOUT > 0) P(",\noutput [%d:0] out_en", NOUT - 1);
     // the links, with the pins of the processor's top (hdl.c)
@@ -2105,8 +2105,8 @@ static void emit_step_top(void)
     P("module %s_lean (\n\n", prname);
     emit_ports();
     P("%s_lean_step %s (.clk(clk), .rst(rst)", prname, inst);
-    if (NIN > 0)  P(", .in(in), .req_in(req_in)");
-    P(", .out(out)");
+    if (NIN > 0)  P(", .in_sig(in_sig), .req_in(req_in)");
+    P(", .out_sig(out_sig)");
     if (NOUT > 0) P(", .out_en(out_en)");
     for (i = 0; i < 64; i++) {
         if (BIT(TOMS, i)) P(",\n    .toma_%d(toma_%d), .valeu_%d(valeu_%d)", i, i, i, i);
@@ -2132,7 +2132,7 @@ static void emit_step_top(void)
     }
     P("\n%s_lean_step_fast #(.N(%d), .NUBITS(%d), .NLINK(%d), .NCADS(%d'b", prname, CKSTEP, NU, nl, nl);
     for (i = nl - 1; i >= 0; i--) P("%c", (PIN_CDB && BIT(CADS, i) && BIT(LSYNC, i)) ? '1' : '0');
-    P("))\n    fast(clk, rst, ce, first, rq_ce, req, %s, c_in, 1'b0, itr_p, taqui, dado, vld, fim, taqui_h, dado_h, vld_h, fim_h);\n", NIN > 0 ? "in" : lit(0));
+    P("))\n    fast(clk, rst, ce, first, rq_ce, req, %s, c_in, 1'b0, itr_p, taqui, dado, vld, fim, taqui_h, dado_h, vld_h, fim_h);\n", NIN > 0 ? "in_sig" : lit(0));
     P("%s_lean_step_hold #(.NUBITS(%d), .NLINK(%d), .HITR(0), .TOMS(%d'b", prname, NU, nl, nl);
     for (i = nl - 1; i >= 0; i--) P("%c", BIT(TOMS, i) ? '1' : '0');
     P("), .CADS(%d'b", nl);
@@ -2142,13 +2142,13 @@ static void emit_step_top(void)
     P("))\n    hold(clk, ce, rst, 1'b0, valeu, taqui_h, dado_h, vld_h, fim_h, c_rst, itr_s, valeu_s, taqui_s, dado_s, vld_s, fim_s);\n");
     if (NIN > 0) P("%s_lean_step_req #(%d) rq(clk, rq_ce, c_rst, |c_req, c_req, req, rq_a);\nassign req_in = rq_a & {%d{req}};\n", prname, io, io);
     else         P("assign req = 1'b0;\n");
-    P("%s_lean_step_out #(%d, %d) oreg(clk, ce, c_rst, |c_oen, 1'b0, c_out, c_oen, oen_q, chg_q, out, oen_a);\n", prname, NU, oo);
+    P("%s_lean_step_out #(%d, %d) oreg(clk, ce, c_rst, |c_oen, 1'b0, c_out, c_oen, oen_q, chg_q, out_sig, oen_a);\n", prname, NU, oo);
     if (NOUT > 0) P("assign out_en = oen_a & {%d{oen_q}};\n", oo);
     else          P("assign c_oen = 1'b0;\n");
     if (PIN_TMB)  P("wire c_vld;\nassign toma_vld = c_vld & first;\n");
     P("\n%s_lean_core core(.ce(ce), .clk(clk), .rst(c_rst)", prname);
-    if (NIN > 0)  P(", .in(c_in), .req_in(c_req)");
-    P(", .out(c_out)");
+    if (NIN > 0)  P(", .in_sig(c_in), .req_in(c_req)");
+    P(", .out_sig(c_out)");
     if (NOUT > 0) P(", .out_en(c_oen)");
     for (i = 0; i < 64; i++) {
         if (BIT(TOMS, i)) P(",\n    .toma_%d(toma_%d), .valeu_%d(valeu_s[%d])", i, i, i, i);
@@ -2305,7 +2305,7 @@ static void emit(void)
             if (!N->need && N->k != K_IN && N->k != K_CAD && N->k != K_BWORD) continue;
             switch (N->k) {
             case K_STKIN: P("wire [%d:0] n%d = stk[sp - %d'd%u];\n", NU - 1, n, SPW, N->val + 1); break;
-            case K_IN:    P("wire [%d:0] n%d = in;\n", NU - 1, n); break;
+            case K_IN:    P("wire [%d:0] n%d = in_sig;\n", NU - 1, n); break;
             case K_CAD:   P("wire [%d:0] n%d = cade_dado_%u;\n", NU - 1, n, N->val); break;
             case K_BWORD: P("wire [%d:0] n%d = b_word;\n", NU - 1, n); break;
             case K_ARD:   P("wire [%d:0] n%d = %s_rd;\n", NU - 1, n, arrs[N->arr].name); break;
@@ -2399,7 +2399,7 @@ static void emit(void)
             snprintf(lhs, sizeof lhs, "req_in[%d]", i); mux(lhs, "~rst & ", 1, st, ns, M_ONE, 0);
         }
     }
-    P("assign out = out_r;\n");
+    P("assign out_sig = out_r;\n");
     if (NOUT > 0) P("assign out_en = out_en_r;\n");
     P("\n");
 
@@ -2436,7 +2436,7 @@ static void emit(void)
                 if ((E->k == E_BOT || E->k == E_BIN) && E->wstep == s) {
                     int sync = (E->k == E_BOT) && !arrs[E->arr].async;
                     P("        if (b_act) begin\n            b_ptr <= b_ptr + %d'd1;\n            b_cnt <= b_cnt - %d'd1;\n", NU, NU);
-                    if (E->k == E_BIN) P("            b_word <= in;\n");
+                    if (E->k == E_BIN) P("            b_word <= in_sig;\n");
                     if (E->k == E_BOT && !sync) { P("            out_r <= %s_rd;\n", arrs[E->arr].name); if (E->at < NOUT) P("            out_en_r[%d] <= 1'b1;\n", E->at); }
                     P("        end\n");
                     if (sync) {
@@ -2577,8 +2577,8 @@ static void emit_tb(const char *path)
     }
     if (TOMS) fprintf(f, "wire signed [%d:0] toma_dado;\n", NU - 1);
     if (PIN_TMB) fprintf(f, "wire toma_vld;\ninteger toma_lnk = 0;\n");
-    fprintf(f, "\n%s_%s dut (.clk(clk), .rst(rst)%s, .out(io_out)%s%s", prname, SUF,
-            NIN > 0 ? ", .in(io_in)" : "", NIN > 0 ? ", .req_in(req_in)" : "", NOUT > 0 ? ", .out_en(out_en)" : "");
+    fprintf(f, "\n%s_%s dut (.clk(clk), .rst(rst)%s, .out_sig(io_out)%s%s", prname, SUF,
+            NIN > 0 ? ", .in_sig(io_in)" : "", NIN > 0 ? ", .req_in(req_in)" : "", NOUT > 0 ? ", .out_en(out_en)" : "");
     for (i = 0; i < 64; i++) {
         if (BIT(TOMS, i)) fprintf(f, ", .toma_%d(toma_%d), .valeu_%d(valeu_%d)", i, i, i, i);
         if (BIT(CADS, i)) fprintf(f, ", .cade_%d(cade_%d), .taqui_%d(taqui_%d), .cade_dado_%d(cade_dado_%d)", i, i, i, i, i, i);

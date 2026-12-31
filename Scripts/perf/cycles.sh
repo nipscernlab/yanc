@@ -12,7 +12,7 @@
 # function, per source line and per address.
 #
 # The program must read in(0) once: Verilator prunes an unread input port and
-# the harness then fails to compile ("Vtop has no member 'in'"). Add it to a
+# the harness then fails to compile ("Vtop has no member 'in_sig'"). Add it to a
 # COPY of a repo test, never to the test itself. Inputs come from
 # <work dir>/in.txt (created with a single 0 if missing).
 # Run through the MSYS2 login shell ($env:MSYSTEM="MINGW64"; bash -lc ...).

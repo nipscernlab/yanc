@@ -35,14 +35,14 @@ wire signed [31:0] b1_d0, b1_d1;
 reg  signed [31:0] a1_q = 0, b1_q = 0;
 always @(posedge clk_f) if (a1_en[0]) a1_q <= a1_out;
 always @(posedge clk_f) if (b1_en[0]) b1_q <= b1_out;
-sapho_all_a A1 (.clk(clk_f), .rst(rst_f), .in(32'sd7), .out(a1_out), .out_en(a1_en), .itr(1'b0),
+sapho_all_a A1 (.clk(clk_f), .rst(rst_f), .in_sig(32'sd7), .out_sig(a1_out), .out_en(a1_en), .itr(1'b0),
                 .toma_0(a1_t[0]), .valeu_0(a1_v[0]), .cade_0(a1_c[0]), .taqui_0(a1_w[0]), .cade_dado_0(a1_d0),
                 .toma_1(a1_t[1]), .valeu_1(a1_v[1]), .cade_1(a1_c[1]), .taqui_1(a1_w[1]), .cade_dado_1(a1_d1),
                 .toma_vld(), .toma_fim(), .cade_vld_0(1'b0), .cade_fim_0(1'b0), .cade_vld_1(1'b0), .cade_fim_1(1'b0),
                 .toma_2(a1_toma), .valeu_2(b1_cade), .toma_dado(a1_dado));
 link_partner #(.FIRST(1))  a1_l0 (.clk(clk_f), .rst(rst_f), .toma(a1_t[0]), .valeu(a1_v[0]), .cade(a1_c[0]), .taqui(a1_w[0]), .cade_dado(a1_d0));
 link_partner #(.FIRST(11)) a1_l1 (.clk(clk_f), .rst(rst_f), .toma(a1_t[1]), .valeu(a1_v[1]), .cade(a1_c[1]), .taqui(a1_w[1]), .cade_dado(a1_d1));
-sapho_all_b B1 (.clk(clk_f), .rst(rst_f), .in(a1_q), .out(b1_out), .out_en(b1_en), .itr(1'b0),
+sapho_all_b B1 (.clk(clk_f), .rst(rst_f), .in_sig(a1_q), .out_sig(b1_out), .out_en(b1_en), .itr(1'b0),
                 .toma_0(b1_t[0]), .valeu_0(b1_v[0]), .cade_0(b1_c[0]), .taqui_0(b1_w[0]), .cade_dado_0(b1_d0),
                 .toma_1(b1_t[1]), .valeu_1(b1_v[1]), .cade_1(b1_c[1]), .taqui_1(b1_w[1]), .cade_dado_1(b1_d1),
                 .toma_vld(), .toma_fim(), .cade_vld_0(1'b0), .cade_fim_0(1'b0), .cade_vld_1(1'b0), .cade_fim_1(1'b0),
@@ -62,14 +62,14 @@ wire signed [31:0] b2_d0, b2_d1;
 reg  signed [31:0] a2_q = 0, b2_q = 0;
 always @(posedge clk_f) if (a2_en[0]) a2_q <= a2_out;
 always @(posedge clk_s) if (b2_en[0]) b2_q <= b2_out;
-sapho_all_a A2 (.clk(clk_f), .rst(rst_f), .in(32'sd7), .out(a2_out), .out_en(a2_en), .itr(1'b0),
+sapho_all_a A2 (.clk(clk_f), .rst(rst_f), .in_sig(32'sd7), .out_sig(a2_out), .out_en(a2_en), .itr(1'b0),
                 .toma_0(a2_t[0]), .valeu_0(a2_v[0]), .cade_0(a2_c[0]), .taqui_0(a2_w[0]), .cade_dado_0(a2_d0),
                 .toma_1(a2_t[1]), .valeu_1(a2_v[1]), .cade_1(a2_c[1]), .taqui_1(a2_w[1]), .cade_dado_1(a2_d1),
                 .toma_vld(), .toma_fim(), .cade_vld_0(1'b0), .cade_fim_0(1'b0), .cade_vld_1(1'b0), .cade_fim_1(1'b0),
                 .toma_2(a2_toma), .valeu_2(b2_cade), .toma_dado(a2_dado));
 link_partner #(.FIRST(1))  a2_l0 (.clk(clk_f), .rst(rst_f), .toma(a2_t[0]), .valeu(a2_v[0]), .cade(a2_c[0]), .taqui(a2_w[0]), .cade_dado(a2_d0));
 link_partner #(.FIRST(11)) a2_l1 (.clk(clk_f), .rst(rst_f), .toma(a2_t[1]), .valeu(a2_v[1]), .cade(a2_c[1]), .taqui(a2_w[1]), .cade_dado(a2_d1));
-sapho_all_b B2 (.clk(clk_s), .rst(rst_s), .in(a2_q), .out(b2_out), .out_en(b2_en), .itr(1'b0),
+sapho_all_b B2 (.clk(clk_s), .rst(rst_s), .in_sig(a2_q), .out_sig(b2_out), .out_en(b2_en), .itr(1'b0),
                 .toma_0(b2_t[0]), .valeu_0(b2_v[0]), .cade_0(b2_c[0]), .taqui_0(b2_w[0]), .cade_dado_0(b2_d0),
                 .toma_1(b2_t[1]), .valeu_1(b2_v[1]), .cade_1(b2_c[1]), .taqui_1(b2_w[1]), .cade_dado_1(b2_d1),
                 .toma_vld(), .toma_fim(), .cade_vld_0(1'b0), .cade_fim_0(1'b0), .cade_vld_1(1'b0), .cade_fim_1(1'b0),
@@ -85,7 +85,7 @@ wire [1:0]  f_t, f_v, f_c, f_w;
 wire signed [31:0] f_d0, f_d1;
 reg  signed [31:0] f_q = 0;
 always @(posedge clk_f) if (f_en[0]) f_q <= f_out;
-sapho_all F (.clk(clk_f), .rst(rst_f), .in(f_q ^ 32'sd7), .out(f_out), .out_en(f_en), .itr(1'b0),
+sapho_all F (.clk(clk_f), .rst(rst_f), .in_sig(f_q ^ 32'sd7), .out_sig(f_out), .out_en(f_en), .itr(1'b0),
                 .toma_0(f_t[0]), .valeu_0(f_v[0]), .cade_0(f_c[0]), .taqui_0(f_w[0]), .cade_dado_0(f_d0),
                 .toma_1(f_t[1]), .valeu_1(f_v[1]), .cade_1(f_c[1]), .taqui_1(f_w[1]), .cade_dado_1(f_d1),
                 .toma_vld(), .toma_fim(), .cade_vld_0(1'b0), .cade_fim_0(1'b0), .cade_vld_1(1'b0), .cade_fim_1(1'b0),

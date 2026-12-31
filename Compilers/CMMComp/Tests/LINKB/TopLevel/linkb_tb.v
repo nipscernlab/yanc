@@ -25,12 +25,12 @@ wire [31:0] w_dado, w_out, s_out, a_out;
 wire        w_t0, w_t1, w_vld, w_fim, s_c0, a_c0;
 wire [0:0]  w_en, s_en, a_en;
 
-lkb_w  W (.clk(clk_f), .rst(rst_f), .out(w_out), .out_en(w_en),
+lkb_w  W (.clk(clk_f), .rst(rst_f), .out_sig(w_out), .out_en(w_en),
           .toma_0(w_t0), .valeu_0(s_c0), .toma_1(w_t1), .valeu_1(a_c0),
           .toma_dado(w_dado), .toma_vld(w_vld), .toma_fim(w_fim));
-lkb_rs S (.clk(clk_f), .rst(rst_f), .out(s_out), .out_en(s_en),
+lkb_rs S (.clk(clk_f), .rst(rst_f), .out_sig(s_out), .out_en(s_en),
           .cade_0(s_c0), .taqui_0(w_t0), .cade_dado_0(w_dado), .cade_vld_0(w_vld), .cade_fim_0(w_fim));
-lkb_ra A (.clk(clk_s), .rst(rst_s), .out(a_out), .out_en(a_en),
+lkb_ra A (.clk(clk_s), .rst(rst_s), .out_sig(a_out), .out_en(a_en),
           .cade_0(a_c0), .taqui_0(w_t1), .cade_dado_0(w_dado), .cade_vld_0(w_vld), .cade_fim_0(w_fim));
 
 integer fs, fa;

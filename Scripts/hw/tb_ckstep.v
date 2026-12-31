@@ -23,9 +23,9 @@ reg  signed [31:0] dado = 0;
 
 `ifdef LEAN
 assign cheguei = 1'b0;
-ckstep_lean dut(.clk(clk), .rst(rst), .in(in), .out(out), .req_in(req_in), .out_en(out_en),
+ckstep_lean dut(.clk(clk), .rst(rst), .in_sig(in), .out_sig(out), .req_in(req_in), .out_en(out_en),
 `else
-ckstep dut(.clk(clk), .rst(rst), .in(in), .out(out), .req_in(req_in), .out_en(out_en), .itr(itr), .cheguei(cheguei),
+ckstep dut(.clk(clk), .rst(rst), .in_sig(in), .out_sig(out), .req_in(req_in), .out_en(out_en), .itr(itr), .cheguei(cheguei),
 `endif
            .cade_0(cade_0), .taqui_0(taqui_0), .cade_dado_0(dado), .toma_1(toma_1), .valeu_1(valeu_1),
            .toma_dado(toma_dado), .toma_vld(toma_vld), .toma_fim(toma_fim), .cade_vld_0(vld), .cade_fim_0(fim));

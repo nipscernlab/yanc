@@ -126,13 +126,13 @@ full from empty).
 
 ```verilog
 // writer: out() on port 0
-fifo_w W (.clk(clk_a), .rst(rst_a), .out(w_out), .out_en(w_en));
+fifo_w W (.clk(clk_a), .rst(rst_a), .out_sig(w_out), .out_en(w_en));
 myDCFIFO #(.WORD(16), .LENGTH(16)) D (.aclr(rst),
     .wrclk(clk_a), .data(w_out), .wrreq(w_en[0]), .wrfull(full), ...
     .rdclk(clk_b), .rdreq(r_req[0]), .rdempty(empty), .q(q), ...);
 // reader: in(1) is the empty flag, in(0) takes the oldest word
 assign r_in = r_req[1] ? {15'd0, empty} : q;
-fifo_r R (.clk(clk_b), .rst(rst_b), .in(r_in), .req_in(r_req), .out(r_out), .out_en(r_en));
+fifo_r R (.clk(clk_b), .rst(rst_b), .in_sig(r_in), .req_in(r_req), .out_sig(r_out), .out_en(r_en));
 ```
 
 The reader program (`Tests/FIFO/fifo_r.cmm`) waits with

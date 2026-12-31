@@ -102,7 +102,7 @@ writes only what it changes. A C++ program says the same with
   second. It is for a design whose clock is fixed by something else; when the
   processor can have a clock of its own, that is simpler.
   - **The pins do on the fast clock what they do without it**: `req_in`,
-    `out_en`, `toma_vld` and `cheguei` last one clock, `in` is read on the
+    `out_en`, `toma_vld` and `cheguei` last one clock, `in_sig` is read on the
     edge that ends the clock its `req_in` is up, and one clock of `rst` or of
     `itr` is enough. The other side sees the same protocol, with at least `n`
     clocks from one word to the next.

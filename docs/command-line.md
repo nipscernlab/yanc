@@ -122,7 +122,7 @@ and names with accents or spaces are fine on every system.
 SAPHO is a processor sized for the program. With `--lean`, `yanc` also
 writes `<name>_lean.v`: a circuit that is not a processor, a state machine
 with the registers, the memories and the operators the program needs. It
-has the ports of `<name>.v` (`clk`, `rst`, `in`, `out`, `req_in`, `out_en`,
+has the ports of `<name>.v` (`clk`, `rst`, `in_sig`, `out_sig`, `req_in`, `out_en`,
 and the pins of its links) and puts the same values on them in the same
 order, so it takes the processor's place in a project, a link's partner
 included; what changes is the

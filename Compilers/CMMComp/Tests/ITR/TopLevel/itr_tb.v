@@ -15,7 +15,7 @@ reg itr = 0;
 wire [31:0] out;
 wire [0:0]  out_en;
 wire        cheguei;
-cmm_itr P (.clk(clk), .rst(rst), .out(out), .out_en(out_en), .itr(itr), .cheguei(cheguei));
+cmm_itr P (.clk(clk), .rst(rst), .out_sig(out), .out_en(out_en), .itr(itr), .cheguei(cheguei));
 
 integer f_out, f_chg;
 integer n_out = 0, n_chg = 0;

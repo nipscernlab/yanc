@@ -79,10 +79,13 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, "module %s (\n\n", prname);
     fprintf(f_veri, "input  clk, rst,\n");
 
-    // check whether the 'in' input bus needs to be added
-    if (nuioin > 0 && opc_inn()) fprintf(f_veri, "input  signed [%d:0] in ,\n", nubits-1);
-    // always add the 'out' output bus
-    /*needs at least one output*/ fprintf(f_veri, "output signed [%d:0] out"   , nubits-1); comma = 0;
+    // the data pins are in_sig and out_sig because in and out are reserved words
+    // in VHDL: a processor has the same pins in the two languages (#275)
+
+    // check whether the 'in_sig' input bus needs to be added
+    if (nuioin > 0 && opc_inn()) fprintf(f_veri, "input  signed [%d:0] in_sig ,\n", nubits-1);
+    // always add the 'out_sig' output bus
+    /*needs at least one output*/ fprintf(f_veri, "output signed [%d:0] out_sig", nubits-1); comma = 0;
 
     // check whether anything else may come next, to add a trailing comma
     if ((nuioin > 0 && opc_inn()) || (nuioou > 0 && opc_out()) || (itr_addr != 0) || (toaqui_addr != 0)) {fprintf(f_veri, ",\n"); comma = 1;}
@@ -139,7 +142,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
 
     // no input bus: a wire is needed so it can be tied off into the processor,
     // at 0 (an undriven wire would be a don't care, docs/design/README.md)
-    if (nuioin == 0 || !opc_inn()) fprintf(f_veri, "wire [%d:0] in = 0;\n", nubits-1);
+    if (nuioin == 0 || !opc_inn()) fprintf(f_veri, "wire [%d:0] in_sig = 0;\n", nubits-1);
 
     // no interrupt pin: a wire is needed for the processor connection
     if (itr_addr == 0) fprintf(f_veri, "wire itr = 1'b0;\n");
@@ -260,9 +263,9 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, ".DFILE(\"%s_data.mif\"),\n"  , prname);
     fprintf(f_veri, ".IFILE(\"%s_inst.mif\"))\n\n", prname);
     fprintf(f_veri, "`ifdef YANC_SIM_VIS\n");
-    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim, mem_wr, mem_addr_wr, mem_data_wr, pc_sim_val);\n", prname);
+    fprintf(f_veri, "p_%s (clk, rst, in_sig, out_sig, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim, mem_wr, mem_addr_wr, mem_data_wr, pc_sim_val);\n", prname);
     fprintf(f_veri, "`else\n");
-    fprintf(f_veri, "p_%s (clk, rst, in, out, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim);\n", prname);
+    fprintf(f_veri, "p_%s (clk, rst, in_sig, out_sig, addr_in, addr_out, proc_req_in, proc_out_en, itr, cheguei, lk_toma, lk_cade, lk_valeu, lk_taqui, lk_cade_dado, lk_toma_dado, lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim);\n", prname);
     fprintf(f_veri, "`endif\n\n");
 
     // ------------------------------------------------------------------------
@@ -337,7 +340,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         if (nuioin > 0) fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
         for(int i=0; i<nuioin; i++)
             if (inn_used(i))
-                fprintf(f_veri, "   if (req_in[%d]) in_sim_%d <= in;\n", i,i);
+                fprintf(f_veri, "   if (req_in[%d]) in_sim_%d <= in_sig;\n", i,i);
         if (nuioin > 0) fprintf(f_veri, "end\n");
 
         if (nuioin > 0) fprintf(f_veri, "always @ (*) begin\n");
@@ -360,7 +363,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         if (nuioou > 0) fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
         for(int i=0;i<nuioou;i++)
             if (out_used(i))
-                fprintf(f_veri, "   if (out_en[%d]) out_sig_%d <= out;\n", i,i);
+                fprintf(f_veri, "   if (out_en[%d]) out_sig_%d <= out_sig;\n", i,i);
         if (nuioou > 0) fprintf(f_veri, "end\n");
 
         if (nuioou > 0) fprintf(f_veri, "always @ (*) begin\n");
@@ -685,9 +688,9 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
     // mirror signals still trace). clk/rst, declared above, stay traced.
     fprintf(f_veri, "/* verilator tracing_off */\n\n");
 
-    // check whether the 'in' input bus needs to be added
+    // check whether the 'in_sig' input bus needs to be added
     if (nuioin > 0 && opc_inn()) fprintf(f_veri, "reg  signed [%d:0] proc_io_in = 0;\n", nubits-1);
-    // always add the 'out' output bus
+    // always add the 'out_sig' output bus
     /*needs at least one output*/ fprintf(f_veri, "wire signed [%d:0] proc_io_out;\n"   , nubits-1);
     // check whether input-port control needs to be added
     if (nuioin > 0 && opc_inn()) fprintf(f_veri, "wire [%d:0] proc_req_in;\n"          , nuioin-1);
@@ -716,9 +719,9 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
 
     // the prologue is fixed
     fprintf(f_veri, "%s proc(clk,rst", prname);
-    // check whether the 'in' input bus needs to be added
+    // check whether the 'in_sig' input bus needs to be added
     if (nuioin > 0 && opc_inn()) fprintf(f_veri, ",proc_io_in" );
-    // always add the 'out' output bus
+    // always add the 'out_sig' output bus
     /*needs at least one output*/ fprintf(f_veri, ",proc_io_out");
     // check whether input-port control needs to be added
     if (nuioin > 0 && opc_inn()) fprintf(f_veri, ",proc_req_in");

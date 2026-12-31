@@ -137,6 +137,12 @@ tags consumed by Aurora.
   word is the accumulator (or a burst's word from the data memory), so a
   partner or a block that decodes the word no longer lengthens the path
   through the SAPHO's ALU. No cycle changes: the register loads on the edge
+- **The data pins of a processor are `in_sig` and `out_sig` (#275).** They
+  were `in` and `out`, reserved words in VHDL; now a processor and a
+  dedicated circuit have the same pins in Verilog and in VHDL. **A top level
+  that connects them by name has to be edited**: `.in(` is `.in_sig(` and
+  `.out(` is `.out_sig(`. The other pins, and the programs' `in()` and
+  `out()`, do not change.
   T flips, and in `out_en`'s cycle `OUT` passes the accumulator. No
   flip-flop is added without `#ITRAD` or `TMB` (the accumulator is the
   register). Measured on Cyclone V, three seeds: a 32-bit C++ SAPHO with

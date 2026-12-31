@@ -25,12 +25,12 @@ wire [1:0] r1_req;
 wire [15:0] q1;
 wire full1, empty1, ae1;
 wire [4:0] wu1, ru1;
-fifo_w W1 (.clk(clk_f), .rst(rst_f), .out(w1_out), .out_en(w1_en));
+fifo_w W1 (.clk(clk_f), .rst(rst_f), .out_sig(w1_out), .out_en(w1_en));
 myDCFIFO #(.WORD(16), .LENGTH(16), .ALMOST(1)) D1 (.aclr(rst),
     .wrclk(clk_f), .data(w1_out), .wrreq(w1_en[0]), .wrfull(full1), .wrusedw(wu1),
     .rdclk(clk_s), .rdreq(r1_req[0]), .rdempty(empty1), .rdalmost_empty(ae1), .q(q1), .rdusedw(ru1));
 assign r1_in = r1_req[1] ? {15'd0, empty1} : q1;
-fifo_r R1 (.clk(clk_s), .rst(rst_s), .in(r1_in), .req_in(r1_req), .out(r1_out), .out_en(r1_en));
+fifo_r R1 (.clk(clk_s), .rst(rst_s), .in_sig(r1_in), .req_in(r1_req), .out_sig(r1_out), .out_en(r1_en));
 
 // pair 2: writer on clk_s, reader on clk_f
 wire signed [15:0] w2_out, r2_out, r2_in;
@@ -39,12 +39,12 @@ wire [1:0] r2_req;
 wire [15:0] q2;
 wire full2, empty2, ae2;
 wire [4:0] wu2, ru2;
-fifo_w W2 (.clk(clk_s), .rst(rst_s), .out(w2_out), .out_en(w2_en));
+fifo_w W2 (.clk(clk_s), .rst(rst_s), .out_sig(w2_out), .out_en(w2_en));
 myDCFIFO #(.WORD(16), .LENGTH(16), .ALMOST(1)) D2 (.aclr(rst),
     .wrclk(clk_s), .data(w2_out), .wrreq(w2_en[0]), .wrfull(full2), .wrusedw(wu2),
     .rdclk(clk_f), .rdreq(r2_req[0]), .rdempty(empty2), .rdalmost_empty(ae2), .q(q2), .rdusedw(ru2));
 assign r2_in = r2_req[1] ? {15'd0, empty2} : q2;
-fifo_r R2 (.clk(clk_f), .rst(rst_f), .in(r2_in), .req_in(r2_req), .out(r2_out), .out_en(r2_en));
+fifo_r R2 (.clk(clk_f), .rst(rst_f), .in_sig(r2_in), .req_in(r2_req), .out_sig(r2_out), .out_en(r2_en));
 
 integer f_fs, f_sf, n_fs = 0, n_sf = 0;
 always @(posedge clk_s) if (!rst_s && r1_en[0]) begin $fdisplay(f_fs, "%0d", r1_out); n_fs = n_fs + 1; end

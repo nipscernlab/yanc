@@ -21,7 +21,7 @@ wire       scl, sda;
 pullup (scl);
 pullup (sda);
 
-hdmi_demo P (.clk(clk), .rst(rst), .out(o), .toma_1(tm), .valeu_1(va), .toma_dado(dd));
+hdmi_demo P (.clk(clk), .rst(rst), .out_sig(o), .toma_1(tm), .valeu_1(va), .toma_dado(dd));
 myADV7513Text #(.NUBITS(8), .LINK_SYNC(1)) H (.clk(clk), .rst(rst),
 	.toma(tm), .dado(dd), .valeu(va), .tx_d(px), .tx_de(de), .tx_hs(hs), .tx_vs(vs), .tx_clk(tck),
 	.scl(scl), .sda(sda));

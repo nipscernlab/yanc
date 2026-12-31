@@ -59,7 +59,7 @@ integer         pf = 0;           // 1: the partner comes from a file (+P)
 wire [2:0]      pq = (pf != 0) ? ~lc : pt;   // a partner file offers always
 
 // a top has an itr port only with #ITRAD (define ITR then)
-`PROC dut (.clk(clk), .rst(rst), .in(in_w[`NU-1:0]), .out(out), .req_in(req_in), .out_en(out_en)
+`PROC dut (.clk(clk), .rst(rst), .in_sig(in_w[`NU-1:0]), .out_sig(out), .req_in(req_in), .out_en(out_en)
 `ifdef ITR
            , .itr(itr)
 `endif
