@@ -44,6 +44,7 @@ Exit code 11.
 |---|---|---|
 | `METHOD_NOT_FOUND` | no API has the name in `method`; `suggestions`, in the detail, has the closest names | call `yanc.list_apis` for the names |
 | `API_NOT_FOUND` | the same for the parameter `api` of `yanc.describe` | call `yanc.list_apis` for the names |
+| `PATH_NOT_FOUND` | the source, `source_dir` or `output_dir` does not exist | send a path that exists |
 
 ## ALREADY_EXISTS
 
@@ -51,7 +52,11 @@ Not returned. Exit code 12.
 
 ## FAILED_PRECONDITION
 
-Not returned. Exit code 13.
+Exit code 13.
+
+| Reason | When | What to do |
+|---|---|---|
+| `PATH_NOT_USABLE` | the source cannot be read, or nothing can be written in `output_dir` | change the permissions, or send another path |
 
 ## UNAUTHENTICATED
 
@@ -127,5 +132,6 @@ A warning comes with a result, in `warnings`, and refuses nothing.
 
 | Warning | When |
 |---|---|
+| `DIAGNOSTICS_OMITTED` | the program has more than 200 errors and warnings: the message says how many were left out |
 | `TRACEPARENT_IGNORED` | `_meta.traceparent` is not a version 00 trace context: the call started a new trace |
 | `TRACESTATE_IGNORED` | `_meta.tracestate` is not a string of at most 512 bytes beside a valid `traceparent` |

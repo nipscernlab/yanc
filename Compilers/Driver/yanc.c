@@ -42,6 +42,7 @@
 #include "../common/sarif.h"
 #include "../common/xstr.h"
 #include "api.h"
+#include "child.h"
 
 static int lang_en = 1;
 #define M(pt, en) (lang_en ? (en) : (pt))
@@ -147,27 +148,6 @@ static void tool(const char *name)
     arg(p);
 }
 
-#ifdef _WIN32
-// the Windows C runtime joins the arguments with spaces: quote each one that
-// needs it, by the rules its parser undoes
-static char *quote(const char *s)
-{
-    if (*s && !strpbrk(s, " \t\"")) return (char *)s;
-    size_t n = strlen(s);
-    char *q = malloc(2 * n + 3), *o = q;
-    *o++ = '"';
-    for (const char *c = s; ; c++) {
-        int bs = 0;
-        while (*c == '\\') { bs++; c++; }
-        if (!*c)            { for (int i = 0; i < 2 * bs; i++) *o++ = '\\'; break; }
-        if (*c == '"')      { for (int i = 0; i < 2 * bs + 1; i++) *o++ = '\\'; *o++ = '"'; }
-        else                { for (int i = 0; i < bs; i++) *o++ = '\\'; *o++ = *c; }
-    }
-    *o++ = '"'; *o = 0;
-    return q;
-}
-#endif
-
 // runs the tool and returns its exit code
 static int run_rc(void)
 {
@@ -181,7 +161,7 @@ static int run_rc(void)
     int rc;
 #ifdef _WIN32
     const char *q[MAX_ARGS];
-    for (int i = 0; i <= ncmd; i++) q[i] = cmd[i] ? quote(cmd[i]) : NULL;
+    for (int i = 0; i <= ncmd; i++) q[i] = cmd[i] ? child_quote(cmd[i]) : NULL;
     rc = (int)_spawnv(_P_WAIT, cmd[0], q);
     if (rc == -1) fail("não achei %s", "can't run %s", cmd[0]);
 #else

@@ -28,6 +28,7 @@
 
 #include "api.h"
 #include "json.h"
+#include "api_build.h"
 #include "../yanc_version.h"
 #include "../common/xstr.h"
 #include "../common/yanc_lang.h"
@@ -35,13 +36,16 @@
 #define PROGRAM  "yanc"
 #define PROTOCOL "nips-cern/1"
 
-// The limits, section 11. The test of the two last ones (Scripts/check_api.py)
-// builds yanc with other values, since no API here is slow or long.
+// The limits, section 11. Scripts/check_api.py builds yanc with other values to
+// test the deadlines and the size of an output.
 #ifndef API_TIMEOUT_MS
 #define API_TIMEOUT_MS       5000
 #endif
 #ifndef API_MAX_OUTPUT_BYTES
 #define API_MAX_OUTPUT_BYTES 1048576
+#endif
+#ifndef API_BUILD_TIMEOUT_MS
+#define API_BUILD_TIMEOUT_MS 60000
 #endif
 #define MAX_REQUEST_BYTES    1048576
 #define MAX_NESTING_DEPTH    64
@@ -94,6 +98,8 @@ static const struct { const char *name; status_id status; int code; } reasons[] 
     {"PANIC",                     INTERNAL,           0},
     {"PARAMS_NOT_OBJECT",         INVALID_ARGUMENT,   -32600},
     {"PARSE_ERROR",               INVALID_ARGUMENT,   -32700},
+    {"PATH_NOT_FOUND",            NOT_FOUND,          0},
+    {"PATH_NOT_USABLE",           FAILED_PRECONDITION, 0},
     {"REQUEST_TOO_LARGE",         RESOURCE_EXHAUSTED, 0},
     {"RESPONSE_TOO_LARGE",        RESOURCE_EXHAUSTED, 0},
     {"TIMEOUT",                   DEADLINE_EXCEEDED,  0},
@@ -337,7 +343,9 @@ static const char *first_fields(void)
 
 // ---- the APIs --------------------------------------------------------------
 
-typedef struct { const char *name, *type, *description; int required; } param;
+// rules: what else its schema says, ' for ". check_rules knows the keywords
+// used here, and Scripts/check_api.py holds the two together
+typedef struct { const char *name, *type, *description; int required; const char *rules; } param;
 
 struct api {
     const char *name, *version, *summary, *description;
@@ -352,16 +360,61 @@ struct api {
     jval *(*examples)(void);
 };
 
+static jval *run_build    (call *c, const jval *arguments);
 static jval *run_describe (call *c, const jval *arguments);
 static jval *run_list_apis(call *c, const jval *arguments);
 static jval *run_manifest (call *c, const jval *arguments);
+static jval *examples_of_build(void), *examples_of_compile(void);
 static jval *examples_of_describe(void), *examples_of_list_apis(void), *examples_of_manifest(void);
 
-static const param describe_params[] = {{"api", "string", "the name of an API", 1}};
+static const param describe_params[] = {{"api", "string", "the name of an API", 1, NULL}};
 static const char *const describe_errors[] = {"API_NOT_FOUND", NULL}, *const no_errors[] = {NULL};
+
+// the two patterns a path may have, and that check_rules knows
+#define ABSOLUTE_PATH "^(/|[A-Za-z]:[/\\\\\\\\]|\\\\\\\\\\\\\\\\)[^\\\\u0000]*$"
+#define ANY_PATH      "^[^\\\\u0000]*$"
+
+// (the five first are the ones of both)
+static const param build_params[] = {
+    {"source_dir", "string", "the absolute path of the folder a relative path in `file` and `include_dirs` starts from", 1,
+     "{'maxLength': 4096, 'pattern': '" ABSOLUTE_PATH "'}"},
+    {"file", "string", "the path of the source, .cmm (C\u00b1) or .cpp (C++), absolute or relative to `source_dir`", 1,
+     "{'minLength': 1, 'maxLength': 4096, 'pattern': '" ANY_PATH "'}"},
+    {"output_dir", "string", "the absolute path of a folder that exists, for the files written", 1,
+     "{'maxLength': 4096, 'pattern': '" ABSOLUTE_PATH "'}"},
+    {"language", "string", "the language of the diagnostics, `en` or `pt`", 0, "{'enum': ['en', 'pt'], 'default': 'en'}"},
+    {"include_dirs", "array", "for C++, the folders where #include also looks, each absolute or relative to `source_dir`", 0,
+     "{'maxItems': 64, 'items': {'type': 'string', 'minLength': 1, 'maxLength': 4096, 'pattern': '" ANY_PATH "'}}"},
+    {"clock_mhz", "integer", "the clock of the testbench, in MHz", 0, "{'minimum': 1, 'maximum': 100000, 'default': 100}"},
+    {"cycles", "integer", "how many clocks the testbench simulates", 0, "{'minimum': 1, 'maximum': 2000000000, 'default': 10000}"},
+};
+static const char *const build_errors[] = {"INVALID_VALUE", "PATH_NOT_USABLE", "PATH_NOT_FOUND", NULL};
+#define BUILD_RESULT(kinds)                                                                                         \
+    "{'type': 'object', 'properties': {'succeeded': {'type': 'boolean'},"                                           \
+    " 'diagnostics': {'type': 'object', 'description': 'A SARIF 2.1.0 log with one run.', 'required': ['version', 'runs']}," \
+    " 'files': {'type': 'array', 'items': {'type': 'object', 'properties': {'path': {'type': 'string'},"             \
+    " 'base': {'type': ['string', 'null']}, 'kind': {'enum': [" kinds "]}},"                                        \
+    " 'required': ['path', 'base', 'kind'], 'additionalProperties': false}}},"                                      \
+    " 'required': ['succeeded', 'diagnostics', 'files'], 'additionalProperties': false}"
+#define WHAT_IS_LEFT                                                                                                \
+    "A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. " \
+    "The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` " \
+    "false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program."
 
 // sorted by name
 static const api apis[] = {
+    { "sapho.build_processor", "0.1.0", "Compiles a C\u00b1 or C++ source to a SAPHO processor",
+      "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the "
+      "program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog "
+      "needs the files of SAPHO that come with yanc. " WHAT_IS_LEFT,
+      build_params, 7, BUILD_RESULT(PROCESSOR_KINDS), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
+      "experimental", "10.1", API_BUILD_TIMEOUT_MS, API_MAX_OUTPUT_BYTES, run_build, examples_of_build },
+    { "sapho.compile_source", "0.1.0", "Compiles a C\u00b1 or C++ source to SAPHO assembly",
+      "Compiles the source and writes in `output_dir` the assembly and the tables that tie each instruction to its line. It is "
+      "the quick way to the errors and warnings of a program. For the processor, call sapho.build_processor, which does "
+      "this step too. " WHAT_IS_LEFT,
+      build_params, 5, BUILD_RESULT(ASSEMBLY_KINDS), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
+      "experimental", "10.1", API_BUILD_TIMEOUT_MS, API_MAX_OUTPUT_BYTES, run_build, examples_of_compile },
     { PROGRAM ".describe", "1.0.0", "Returns the manifest entry of one API",
       "Returns the entry of the API named `api` exactly as the manifest holds it: its schemas, errors, side effects, "
       "limits and examples. It does not call the API. An unknown name gives NOT_FOUND with the closest registered names.",
@@ -466,7 +519,10 @@ static jval *schema_of_params(const api *a)
     jval *schema = j_object(), *props = j_object(), *required = j_array();
     for (size_t i = 0; i < a->nparams; i++) {
         const param *p = &a->params[i];
-        j_put(props, p->name, j_put(j_put(j_object(), "type", j_str(p->type)), "description", j_str(p->description)));
+        jval *one = j_put(j_put(j_object(), "type", j_str(p->type)), "description", j_str(p->description));
+        const jval *rules = p->rules ? j_lit(p->rules) : NULL;
+        for (size_t k = 0; rules && k < rules->n; k++) j_put(one, rules->name[k]->s, rules->item[k]);
+        j_put(props, p->name, one);
         if (p->required) j_add(required, j_str(p->name));
     }
     j_put(schema, "type", j_str("object"));
@@ -526,7 +582,7 @@ static jval *top_of_manifest(void)
     for (size_t i = 0; i < NREASONS; i++) j_add(whys, reason_pair(i, 0));
     j_put(errors, "statuses", list);
     j_put(errors, "reasons",  whys);
-    j_put(errors, "warnings", j_lit("['TRACEPARENT_IGNORED', 'TRACESTATE_IGNORED']"));
+    j_put(errors, "warnings", j_lit("['DIAGNOSTICS_OMITTED', 'TRACEPARENT_IGNORED', 'TRACESTATE_IGNORED']"));
     j_put(m, "$schema",         j_str("https://json-schema.org/draft/2020-12/schema"));
     j_put(m, "schema_version",  j_str("1.0.0"));
     j_put(m, "protocol",        j_str(PROTOCOL));
@@ -597,6 +653,79 @@ static jval *examples_of_manifest(void)
 {
     jval *m = j_put(j_put(top_of_manifest(), "$defs", j_object()), "apis", j_array());
     return j_add(j_array(), example("The manifest. The shared schemas and the APIs are left out here.", "{}", "result", m, "['/$defs', '/apis']"));
+}
+
+// a member that is not there, or its text
+static const char *text_or(const jval *v, const char *other) { return v ? v->s : other; }
+
+// a whole number, however it was written (100, 1e2), as the command line takes it
+static const char *whole(const jval *v) { return v ? j_int((long long)strtod(v->s, NULL))->s : NULL; }
+
+static void warn_call(call *c, const char *reason, const char *message);
+
+static jval *run_build(call *c, const jval *arguments)
+{
+    build_request r = {
+        text_or(j_get(arguments, "source_dir"), ""), text_or(j_get(arguments, "file"), ""), text_or(j_get(arguments, "output_dir"), ""),
+        text_or(j_get(arguments, "language"), "en"), j_get(arguments, "include_dirs"), !strcmp(c->of->name, "sapho.build_processor"),
+        whole(j_get(arguments, "clock_mhz")), whole(j_get(arguments, "cycles")), c->of->timeout_ms };
+    build_refusal no;
+    long long omitted;
+    jval *data = build(&r, &no, &omitted);
+    if (no.reason) {
+        refuse_one(c, no.reason, "params", pointer("", j_str(no.param)), no.received, no.expected,
+                   j_fmt("Send in `%s` %s.", no.param, no.expected)->s, no.message);
+        return NULL;
+    }
+    if (data && omitted)
+        warn_call(c, "DIAGNOSTICS_OMITTED", j_fmt("%lld diagnostics were left out: a result holds at most %d.", omitted, MAX_DIAGNOSTICS)->s);
+    return data;
+}
+
+// an example that needs a file of the caller: only its form is checked
+static jval *elsewhere(jval *one) { return j_put(one, "runs_in_ci", j_bool(0)); }
+
+static jval *log_example(const char *results, int based)
+{
+    jval *run = j_put(j_object(), "tool", j_put(j_object(), "driver", j_put(j_put(j_object(), "name", j_str(PROGRAM)), "version", j_str(YANC_VERSION))));
+    j_put(run, "language", j_str("en"));
+    if (based) j_put(run, "originalUriBaseIds", j_lit("{'source_dir': {'description': {'text': 'The folder sent in `source_dir`.'}}}"));
+    j_put(run, "results", j_lit(results));
+    return j_put(j_put(j_object(), "version", j_str("2.1.0")), "runs", j_add(j_array(), run));
+}
+
+static jval *built(int succeeded, jval *log, const char *files)
+{
+    return j_put(j_put(j_put(j_object(), "succeeded", j_bool(succeeded)), "diagnostics", log), "files", j_lit(files));
+}
+
+#define ASSEMBLY_FILES                                                                                                      \
+    "{'path': 'gain.asm', 'base': 'output_dir', 'kind': 'assembly'}, {'path': 'prog_log.txt', 'base': 'output_dir', 'kind': 'variable_table'}, " \
+    "{'path': 'pc_gain_mem.txt', 'base': 'output_dir', 'kind': 'line_table'}, {'path': 'src_lines.txt', 'base': 'output_dir', 'kind': 'source_text'}"
+#define NOT_A_SOURCE example("A file that is neither C\u00b1 nor C++.", "{'source_dir': '/home/ana/gain', 'file': 'gain.txt', 'output_dir': '/home/ana/build'}", \
+                             "error", reason_pair(reason_of("INVALID_VALUE"), 1), "[]")
+
+static jval *examples_of_compile(void)
+{
+    jval *list = j_add(j_array(), elsewhere(example("A program that compiles.",
+        "{'source_dir': '/home/ana/gain', 'file': 'gain.cmm', 'output_dir': '/home/ana/build'}", "result",
+        built(1, log_example("[]", 0), "[" ASSEMBLY_FILES "]"), "[]")));
+    j_add(list, elsewhere(example("A program with an error: the call succeeds, and `succeeded` is false.",
+        "{'source_dir': '/home/ana/gain', 'file': 'broken.cpp', 'output_dir': '/home/ana/build'}", "result",
+        built(0, log_example("[{'level': 'error', 'message': {'text': 'undefined `foo`'}, 'locations': [{'physicalLocation': "
+                             "{'artifactLocation': {'uri': 'broken.cpp', 'uriBaseId': 'source_dir'}, 'region': {'startLine': 3}}}]}]", 1), "[]"), "[]")));
+    return j_add(list, NOT_A_SOURCE);
+}
+
+static jval *examples_of_build(void)
+{
+    jval *list = j_add(j_array(), elsewhere(example("A program and its processor.",
+        "{'source_dir': '/home/ana/gain', 'file': 'gain.cmm', 'output_dir': '/home/ana/build', 'clock_mhz': 50}", "result",
+        built(1, log_example("[]", 0), "[" ASSEMBLY_FILES ", {'path': 'app_log.txt', 'base': 'output_dir', 'kind': 'label_table'}, "
+              "{'path': 'gain_data.mif', 'base': 'output_dir', 'kind': 'data_memory'}, {'path': 'gain_inst.mif', 'base': 'output_dir', 'kind': 'instruction_memory'}, "
+              "{'path': 'data_map.txt', 'base': 'output_dir', 'kind': 'array_table'}, {'path': 'gain.v', 'base': 'output_dir', 'kind': 'processor'}, "
+              "{'path': 'gain_tb.v', 'base': 'output_dir', 'kind': 'testbench'}, {'path': 'trad_opcode.txt', 'base': 'output_dir', 'kind': 'instruction_table'}]"), "[]")));
+    return j_add(list, NOT_A_SOURCE);
 }
 
 // ---- reading the message, steps 2 to 7 of section 5.2 ----------------------
@@ -815,6 +944,47 @@ static int read_meta(call *c, const jval *params)
 
 // ---- the parameters, step 16 -----------------------------------------------
 
+// "an array", "a string", "an integer"
+static const char *a_type(const char *t) { return j_fmt("%s %s", strchr("aeio", *t) ? "an" : "a", t)->s; }
+
+static int is_type(const jval *v, const char *type)
+{
+    if (strcmp(type, "integer")) return !strcmp(type_name(v), type);
+    if (v->type != J_NUMBER) return 0;
+    double x = strtod(v->s, NULL);                        // 100, 100.0 and 1e2 are one integer
+    return fabs(x) <= (double)MAX_SAFE_INTEGER && x == floor(x);
+}
+
+// what the rules of a parameter ask of v, of the right type; NULL when it does
+static const char *broken_rule(const jval *v, const jval *rules)
+{
+    const jval *any = j_get(rules, "enum"), *low = j_get(rules, "minimum"), *high = j_get(rules, "maximum"), *pattern = j_get(rules, "pattern");
+    const jval *shortest = j_get(rules, "minLength"), *longest = j_get(rules, "maxLength"), *most = j_get(rules, "maxItems");
+    if (any) {
+        const char *t = "";
+        for (size_t i = 0; i < any->n; i++) {
+            if (!j_cmp(v, any->item[i])) return NULL;
+            t = j_fmt("%s%s\"%s\"", t, i ? ", " : "one of: ", any->item[i]->s)->s;
+        }
+        return t;
+    }
+    if (low && (strtod(v->s, NULL) < atof(low->s) || strtod(v->s, NULL) > atof(high->s))) return j_fmt("an integer from %s to %s", low->s, high->s)->s;
+    if (most && v->n > (size_t)atoi(most->s)) return j_fmt("at most %s items", most->s)->s;
+    if (shortest && v->len < (size_t)atoi(shortest->s)) return "a text that is not empty";
+    if (longest) {
+        size_t chars = 0;
+        for (size_t i = 0; i < v->len; i++) chars += ((unsigned char)v->s[i] & 0xC0) != 0x80;
+        if (chars > (size_t)atoi(longest->s)) return j_fmt("at most %s characters", longest->s)->s;
+    }
+    if (pattern) {
+        const char *s = v->s;
+        int drive = ((s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z')) && s[1] == ':' && (s[2] == '/' || s[2] == '\\');
+        if (memchr(s, 0, v->len)) return "a path with no null character";
+        if (pattern->s[1] == '(' && s[0] != '/' && !drive && !(s[0] == '\\' && s[1] == '\\')) return "an absolute path";
+    }
+    return NULL;
+}
+
 // one reason at a time, in the order of the standard, with every problem of it
 static int check_params(call *c, const jval *params)
 {
@@ -836,18 +1006,36 @@ static int check_params(call *c, const jval *params)
     if (nprobs) return refuse(c, "MISSING_FIELD", "params", j_fmt("Invalid params for %s: missing field %s.", a->name, first_fields()));
 
     for (size_t k = 0; k < a->nparams; k++) {
-        jval *v = j_get(params, a->params[k].name);
-        if (v && strcmp(type_name(v), a->params[k].type))
-            add_problem(pointer("", j_str(a->params[k].name)), v, a->params[k].type, j_fmt("Send `%s` as a JSON %s.", a->params[k].name, a->params[k].type)->s);
+        const param *p = &a->params[k];
+        const jval *items = p->rules ? j_get(j_lit(p->rules), "items") : NULL;
+        jval *v = j_get(params, p->name);
+        if (!v) continue;
+        if (!is_type(v, p->type)) add_problem(pointer("", j_str(p->name)), v, p->type, j_fmt("Send `%s` as %s.", p->name, a_type(p->type))->s);
+        else for (size_t i = 0; items && i < v->n; i++)
+            if (!is_type(v->item[i], j_get(items, "type")->s))
+                add_problem(j_fmt("/%s/%lu", p->name, (unsigned long)i), v->item[i], j_get(items, "type")->s, j_fmt("Send each item of `%s` as a string.", p->name)->s);
     }
     if (nprobs) return refuse(c, "INVALID_TYPE", "params", j_fmt("Invalid params for %s: wrong type for %s.", a->name, first_fields()));
+
+    for (size_t k = 0; k < a->nparams; k++) {
+        const param *p = &a->params[k];
+        const jval *rules = p->rules ? j_lit(p->rules) : NULL, *items = j_get(rules, "items");
+        jval *v = j_get(params, p->name);
+        const char *asks;
+        if (!v || !rules) continue;
+        if ((asks = broken_rule(v, rules))) add_problem(pointer("", j_str(p->name)), v, asks, j_fmt("Send in `%s` %s.", p->name, p->description)->s);
+        else for (size_t i = 0; items && i < v->n; i++)
+            if ((asks = broken_rule(v->item[i], items)))
+                add_problem(j_fmt("/%s/%lu", p->name, (unsigned long)i), v->item[i], asks, j_fmt("Send in `%s` %s.", p->name, p->description)->s);
+    }
+    if (nprobs) return refuse(c, "INVALID_VALUE", "params", j_fmt("Invalid params for %s: a value it does not take in %s.", a->name, first_fields()));
     return 1;
 }
 
 // ---- running it, steps 18 and 19 -------------------------------------------
 
-// The deadline is checked when the API ends: none here waits for anything, so
-// none can hang. One that runs another program has to stop it at the deadline.
+// The deadline is checked when the API ends: none here waits for anything but
+// the program it runs, and child_run stops that one at the deadline.
 static jval *execute(call *c, const jval *params)
 {
     const api *a = c->of;
@@ -1026,9 +1214,10 @@ static int handle(const char *raw, size_t n, int overflow)
     }
     log_call(&c);
     free(text);
+    int negative = !c.error && j_get(data, "succeeded") && j_get(data, "succeeded")->type == J_FALSE;      // section 6.1
     json_free_all();
     if (!sent) return -1;
-    return c.error ? 10 + (int)reasons[c.reason].status : 0;
+    return c.error ? 10 + (int)reasons[c.reason].status : negative ? 3 : 0;
 }
 
 // ---- the stdio transport and the command line, sections 4.1 and 17 ---------

@@ -222,6 +222,14 @@
         "status": "INVALID_ARGUMENT"
       },
       {
+        "reason": "PATH_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "PATH_NOT_USABLE",
+        "status": "FAILED_PRECONDITION"
+      },
+      {
         "reason": "REQUEST_TOO_LARGE",
         "status": "RESOURCE_EXHAUSTED"
       },
@@ -243,6 +251,7 @@
       }
     ],
     "warnings": [
+      "DIAGNOSTICS_OMITTED",
       "TRACEPARENT_IGNORED",
       "TRACESTATE_IGNORED"
     ]
@@ -362,6 +371,517 @@
     }
   },
   "apis": [
+    {
+      "name": "sapho.build_processor",
+      "version": "0.1.0",
+      "summary": "Compiles a C\u00b1 or C++ source to a SAPHO processor",
+      "description": "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog needs the files of SAPHO that come with yanc. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "description": "the absolute path of the folder a relative path in `file` and `include_dirs` starts from",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "file": {
+            "type": "string",
+            "description": "the path of the source, .cmm (C\u00b1) or .cpp (C++), absolute or relative to `source_dir`",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "the absolute path of a folder that exists, for the files written",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "language": {
+            "type": "string",
+            "description": "the language of the diagnostics, `en` or `pt`",
+            "enum": [
+              "en",
+              "pt"
+            ],
+            "default": "en"
+          },
+          "include_dirs": {
+            "type": "array",
+            "description": "for C++, the folders where #include also looks, each absolute or relative to `source_dir`",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000]*$"
+            }
+          },
+          "clock_mhz": {
+            "type": "integer",
+            "description": "the clock of the testbench, in MHz",
+            "minimum": 1,
+            "maximum": 100000,
+            "default": 100
+          },
+          "cycles": {
+            "type": "integer",
+            "description": "how many clocks the testbench simulates",
+            "minimum": 1,
+            "maximum": 2000000000,
+            "default": 10000
+          }
+        },
+        "required": [
+          "source_dir",
+          "file",
+          "output_dir"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "object",
+            "description": "A SARIF 2.1.0 log with one run.",
+            "required": [
+              "version",
+              "runs"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "assembly",
+                    "variable_table",
+                    "line_table",
+                    "source_text",
+                    "processor",
+                    "testbench",
+                    "data_memory",
+                    "instruction_memory",
+                    "label_table",
+                    "array_table",
+                    "instruction_table"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "base",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "succeeded",
+          "diagnostics",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "status": "INVALID_ARGUMENT",
+          "reason": "INVALID_VALUE"
+        },
+        {
+          "status": "FAILED_PRECONDITION",
+          "reason": "PATH_NOT_USABLE"
+        },
+        {
+          "status": "NOT_FOUND",
+          "reason": "PATH_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "reads_filesystem",
+        "writes_filesystem",
+        "spawns_process"
+      ],
+      "idempotent": true,
+      "stability": "experimental",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 60000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "A program and its processor.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.cmm",
+            "output_dir": "/home/ana/build",
+            "clock_mhz": 50
+          },
+          "result": {
+            "succeeded": true,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "results": []
+                }
+              ]
+            },
+            "files": [
+              {
+                "path": "gain.asm",
+                "base": "output_dir",
+                "kind": "assembly"
+              },
+              {
+                "path": "prog_log.txt",
+                "base": "output_dir",
+                "kind": "variable_table"
+              },
+              {
+                "path": "pc_gain_mem.txt",
+                "base": "output_dir",
+                "kind": "line_table"
+              },
+              {
+                "path": "src_lines.txt",
+                "base": "output_dir",
+                "kind": "source_text"
+              },
+              {
+                "path": "app_log.txt",
+                "base": "output_dir",
+                "kind": "label_table"
+              },
+              {
+                "path": "gain_data.mif",
+                "base": "output_dir",
+                "kind": "data_memory"
+              },
+              {
+                "path": "gain_inst.mif",
+                "base": "output_dir",
+                "kind": "instruction_memory"
+              },
+              {
+                "path": "data_map.txt",
+                "base": "output_dir",
+                "kind": "array_table"
+              },
+              {
+                "path": "gain.v",
+                "base": "output_dir",
+                "kind": "processor"
+              },
+              {
+                "path": "gain_tb.v",
+                "base": "output_dir",
+                "kind": "testbench"
+              },
+              {
+                "path": "trad_opcode.txt",
+                "base": "output_dir",
+                "kind": "instruction_table"
+              }
+            ]
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A file that is neither C\u00b1 nor C++.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.txt",
+            "output_dir": "/home/ana/build"
+          },
+          "error": {
+            "status": "INVALID_ARGUMENT",
+            "reason": "INVALID_VALUE"
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "sapho.compile_source",
+      "version": "0.1.0",
+      "summary": "Compiles a C\u00b1 or C++ source to SAPHO assembly",
+      "description": "Compiles the source and writes in `output_dir` the assembly and the tables that tie each instruction to its line. It is the quick way to the errors and warnings of a program. For the processor, call sapho.build_processor, which does this step too. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "description": "the absolute path of the folder a relative path in `file` and `include_dirs` starts from",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "file": {
+            "type": "string",
+            "description": "the path of the source, .cmm (C\u00b1) or .cpp (C++), absolute or relative to `source_dir`",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "the absolute path of a folder that exists, for the files written",
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\u0000]*$"
+          },
+          "language": {
+            "type": "string",
+            "description": "the language of the diagnostics, `en` or `pt`",
+            "enum": [
+              "en",
+              "pt"
+            ],
+            "default": "en"
+          },
+          "include_dirs": {
+            "type": "array",
+            "description": "for C++, the folders where #include also looks, each absolute or relative to `source_dir`",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000]*$"
+            }
+          }
+        },
+        "required": [
+          "source_dir",
+          "file",
+          "output_dir"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "object",
+            "description": "A SARIF 2.1.0 log with one run.",
+            "required": [
+              "version",
+              "runs"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "assembly",
+                    "variable_table",
+                    "line_table",
+                    "source_text"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "base",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "succeeded",
+          "diagnostics",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "status": "INVALID_ARGUMENT",
+          "reason": "INVALID_VALUE"
+        },
+        {
+          "status": "FAILED_PRECONDITION",
+          "reason": "PATH_NOT_USABLE"
+        },
+        {
+          "status": "NOT_FOUND",
+          "reason": "PATH_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "reads_filesystem",
+        "writes_filesystem",
+        "spawns_process"
+      ],
+      "idempotent": true,
+      "stability": "experimental",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 60000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "A program that compiles.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.cmm",
+            "output_dir": "/home/ana/build"
+          },
+          "result": {
+            "succeeded": true,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "results": []
+                }
+              ]
+            },
+            "files": [
+              {
+                "path": "gain.asm",
+                "base": "output_dir",
+                "kind": "assembly"
+              },
+              {
+                "path": "prog_log.txt",
+                "base": "output_dir",
+                "kind": "variable_table"
+              },
+              {
+                "path": "pc_gain_mem.txt",
+                "base": "output_dir",
+                "kind": "line_table"
+              },
+              {
+                "path": "src_lines.txt",
+                "base": "output_dir",
+                "kind": "source_text"
+              }
+            ]
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A program with an error: the call succeeds, and `succeeded` is false.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "broken.cpp",
+            "output_dir": "/home/ana/build"
+          },
+          "result": {
+            "succeeded": false,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "originalUriBaseIds": {
+                    "source_dir": {
+                      "description": {
+                        "text": "The folder sent in `source_dir`."
+                      }
+                    }
+                  },
+                  "results": [
+                    {
+                      "level": "error",
+                      "message": {
+                        "text": "undefined `foo`"
+                      },
+                      "locations": [
+                        {
+                          "physicalLocation": {
+                            "artifactLocation": {
+                              "uri": "broken.cpp",
+                              "uriBaseId": "source_dir"
+                            },
+                            "region": {
+                              "startLine": 3
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "files": []
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "A file that is neither C\u00b1 nor C++.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.txt",
+            "output_dir": "/home/ana/build"
+          },
+          "error": {
+            "status": "INVALID_ARGUMENT",
+            "reason": "INVALID_VALUE"
+          },
+          "vary": []
+        }
+      ]
+    },
     {
       "name": "yanc.describe",
       "version": "1.0.0",
@@ -499,6 +1019,18 @@
           "params": {},
           "result": {
             "apis": [
+              {
+                "name": "sapho.build_processor",
+                "version": "0.1.0",
+                "summary": "Compiles a C\u00b1 or C++ source to a SAPHO processor",
+                "stability": "experimental"
+              },
+              {
+                "name": "sapho.compile_source",
+                "version": "0.1.0",
+                "summary": "Compiles a C\u00b1 or C++ source to SAPHO assembly",
+                "stability": "experimental"
+              },
               {
                 "name": "yanc.describe",
                 "version": "1.0.0",
@@ -775,6 +1307,14 @@
                   "status": "INVALID_ARGUMENT"
                 },
                 {
+                  "reason": "PATH_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "PATH_NOT_USABLE",
+                  "status": "FAILED_PRECONDITION"
+                },
+                {
                   "reason": "REQUEST_TOO_LARGE",
                   "status": "RESOURCE_EXHAUSTED"
                 },
@@ -796,6 +1336,7 @@
                 }
               ],
               "warnings": [
+                "DIAGNOSTICS_OMITTED",
                 "TRACEPARENT_IGNORED",
                 "TRACESTATE_IGNORED"
               ]

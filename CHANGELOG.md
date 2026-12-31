@@ -17,10 +17,12 @@ tags consumed by Aurora.
   `sapho_iss` runs them.
 - **`yanc` answers to other programs, by the API standard of the laboratory
   (#269).** `yanc call <method>`, `yanc serve --stdio` and `yanc manifest`
-  follow version 1.0.0 of the standard and pass its conformance cases. The
-  three APIs so far, `yanc.list_apis`, `yanc.describe` and `yanc.manifest`, say
-  what `yanc` offers; compiling through it is the next step. `docs/CONTRACT.md`
-  has what is specific to `yanc`.
+  follow version 1.0.0 of the standard and pass its conformance cases.
+  `sapho.compile_source` and `sapho.build_processor` compile a C± or C++
+  program and answer with its errors and warnings and the files written, as
+  data; they are experimental, in the form nipscernlab/.github#38 proposes.
+  `yanc.list_apis`, `yanc.describe` and `yanc.manifest` say what `yanc`
+  offers. `docs/CONTRACT.md` has what is specific to `yanc`.
 - **The errors and warnings as data, `--sarif <file>` (#269).** `yanc` also
   writes what every tool it ran found to one SARIF 2.1.0 file, with the
   severity, the file, the line and the text apart, so that a program does not

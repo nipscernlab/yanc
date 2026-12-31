@@ -3,21 +3,23 @@
 
 The conformance cases of the laboratory's standard (tests/conformance) are the
 same for every program. Here is what section 19 of the standard leaves to each
-one: the limits at the limit and one past it, the versioned manifest against the
+one: the APIs that compile, the limits at the limit and one past it, the versioned manifest against the
 one the code makes, the examples and their schemas, the catalogue of errors
 (docs/ERRORS.md) against the reasons in the code, the command line and the call
 record.
 
 After `--` comes the command that builds yanc, with no -o: with it the deadline
-and the size of an output are tested too, on builds with other limits, since no
-API of yanc is slow or long. Says what does not match and exits 1; 0 when all does.
+and the size of an output are tested too, on builds with other limits. The other
+tools have to be beside <yanc>, which runs them. Says what does not match and exits 1; 0 when all does.
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -84,7 +86,8 @@ def limits(yanc, manifest):
     check(found[0]['error']['data']['details'][-1].get('omitted') == 90000 - 15, 'the details left out are not counted')
 
 
-KEYWORDS = {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum', '$ref', 'description'}
+KEYWORDS = {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum', '$ref', 'description', 'default',
+            'minimum', 'maximum', 'minLength', 'maxLength', 'maxItems', 'pattern'}
 TYPES = {'object': dict, 'array': list, 'string': str, 'boolean': bool, 'null': type(None)}
 
 
@@ -98,6 +101,11 @@ def fits(value, schema, defs, where):
     check(not kinds or any(isinstance(value, TYPES[k]) if k in TYPES else k == 'integer' and type(value) is int for k in kinds),
           f'{where}: not of the type {kinds}')
     check('enum' not in schema or value in schema['enum'], f'{where}: not one of {schema.get("enum")}')
+    if type(value) is int:
+        check(schema.get('minimum', value) <= value <= schema.get('maximum', value), f'{where}: out of range')
+    if isinstance(value, str):
+        check(schema.get('minLength', 0) <= len(value) <= schema.get('maxLength', len(value)), f'{where}: length')
+        check(re.search(schema.get('pattern', ''), value), f'{where}: not of the pattern')
     if isinstance(value, dict):
         rules = schema.get('properties', {})
         check(set(schema.get('required', [])) <= set(value), f'{where}: a required member is missing')
@@ -124,6 +132,10 @@ def examples(yanc, manifest):
     for api in manifest['apis']:
         found, _ = session(yanc, [request(api['name'], one['params']) for one in api['examples']])
         for one, message in zip(api['examples'], found):
+            if not one.get('runs_in_ci', True):      # it names a file of someone: its form alone
+                fits(one['params'], api['params'], manifest['$defs'], one['description'])
+                fits(one['result'], api['result'], manifest['$defs'], one['description'])
+                continue
             where = f"{api['name']}: {one['description']}"
             fits(one['params'], api['params'], manifest['$defs'], where)
             if 'error' in one:
@@ -200,6 +212,105 @@ def call_record(yanc):
     check(len(trace) == 12 and secret in ''.join(trace), 'YANC_LOG=trace: the messages')
 
 
+SOURCES = {
+    'good.cmm': '#NUIOIN 1\n#NUIOOU 1\nvoid main()\n{\n    out(0, in(0) + 1);\n}\n',
+    'wrong.cmm': 'void main()\n{\n    out(0, zz);\n}\n',
+    'sub/user.cpp': '#include "lib.h"\nvoid main() { out(0, f(in(0))); }\n',
+    'sub/lost.cpp': 'void main() { out(0, foo); }\n',
+    'inc/lib.h': 'inline int f(int x) { double d = x; return (int)d; }\n',
+    'many.cpp': 'void main() {\n' + ''.join(f'    double d{i} = {i}; out(0, (int)d{i});\n' for i in range(210)) + '    out(0, foo);\n}\n',
+    'float.cmm': '#NUBITS 40\nvoid main()\n{\n    out(0, sqrt(in(0)));\n}\n',
+}
+
+
+def compiling(yanc, manifest):
+    """The APIs that compile: sections 6 and 11.1 of the standard, in real calls."""
+    schemas = {api['name']: api['result'] for api in manifest['apis']}
+    with tempfile.TemporaryDirectory(prefix='yanc ol\u00e1 ') as top:          # a space and a letter that is not ASCII
+        top = os.path.realpath(top)
+        source, elsewhere = os.path.join(top, 'src'), os.path.join(top, 'other')
+        for name, text in SOURCES.items():
+            path = os.path.join(source, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+        shutil.copytree(os.path.join(source, 'inc'), elsewhere)
+
+        def call(at, api, file, succeeded=True, **more):
+            """The output of one call, `results` in the place of the log; what holds for all is checked."""
+            out = os.path.join(top, f'out{at}')
+            os.makedirs(out, exist_ok=True)
+            params = {'source_dir': source, 'file': file, 'output_dir': out, **more}
+            done = run([yanc, 'call', api, '-'], json.dumps(params).encode())
+            message, where = json.loads(done.stdout), f'{api} {file} {more}'
+            reason_of(message)
+            if 'error' in message:
+                check(False, f'{where}: {message["error"]}')
+                return {'results': [], 'files': [], 'warnings': [], 'run': {}}
+            data = message['result']['data']
+            fits(data, schemas[api], {}, where)
+            check((data['succeeded'], done.returncode) == (succeeded, 0 if succeeded else 3), f'{where}: succeeded and the exit code')
+            log = data['diagnostics']['runs'][0]
+            check((data['diagnostics']['version'], log['language']) == ('2.1.0', more.get('language', 'en')), f'{where}: the log')
+            check(any(one['level'] == 'error' for one in log['results']) != succeeded, f'{where}: succeeded and the errors differ')
+            places = [one['locations'][0]['physicalLocation']['artifactLocation'] for one in log['results'] if one['locations']]
+            check({p['uriBaseId'] for p in places if 'uriBaseId' in p} == set(log.get('originalUriBaseIds', {})), f'{where}: the bases')
+            on_disk = set(os.listdir(out))
+            check(not any(name.startswith('.yanc-') for name in on_disk), f'{where}: a temporary file stayed')
+            check({one['path'] for one in data['files']} == (on_disk if succeeded else set()), f'{where}: the files listed are not the ones there')
+            return {'results': log['results'], 'files': data['files'], 'warnings': message['result']['warnings'], 'run': log}
+
+        def place(one):
+            where = one['locations'][0]['physicalLocation'] if one['locations'] else {'artifactLocation': {}}
+            return where['artifactLocation'].get('uriBaseId'), where['artifactLocation'].get('uri'), where.get('region', {}).get('startLine')
+
+        compile_, build = 'sapho.compile_source', 'sapho.build_processor'
+        jobs = {
+            'asm': (compile_, 'good.cmm'), 'all': (build, 'good.cmm', True, {'clock_mhz': 50, 'cycles': 1e2}),
+            'wrong': (compile_, 'wrong.cmm', False), 'wrong_pt': (build, 'wrong.cmm', False, {'language': 'pt'}),
+            'absolute': (compile_, os.path.join(source, 'wrong.cmm'), False), 'lost': (compile_, 'sub/lost.cpp', False),
+            'include': (build, 'sub/user.cpp', True, {'include_dirs': ['inc']}),
+            'outside': (compile_, 'sub/user.cpp', True, {'include_dirs': [elsewhere]}),
+            'many': (compile_, 'many.cpp', False), 'float': (build, 'float.cmm', False),
+        }
+        with ThreadPoolExecutor(5) as pool:
+            got = {name: pool.submit(call, name, job[0], job[1], *job[2:3], **(job[3] if len(job) > 3 else {})) for name, job in jobs.items()}
+            got = {name: one.result() for name, one in got.items()}
+        check([one['kind'] for one in got['asm']['files']] == ['assembly', 'variable_table', 'line_table', 'source_text'], 'the files of an assembly')
+        check(len(got['all']['files']) == 11 and {'processor', 'testbench', 'data_memory'} <= {one['kind'] for one in got['all']['files']}, 'the files of a processor')
+        check([place(one) for one in got['wrong']['results']] == [('source_dir', 'wrong.cmm', 3)], f'where an error is: {got["wrong"]["results"]}')
+        check(got['wrong']['results'][0]['message'] != got['wrong_pt']['results'][0]['message'], '`language` does not change the text')
+        uri = place(got['absolute']['results'][0])
+        check(uri[0] is None and uri[1].startswith('file:///') and uri[1].endswith('/src/wrong.cmm') and 'yanc%20ol%C3%A1' in uri[1], f'the place of a file sent as an absolute path: {uri}')
+        check([place(one) for one in got['lost']['results']] == [('source_dir', 'sub/lost.cpp', 1)], f'a file in a folder: {got["lost"]["results"]}')
+        check([place(one) for one in got['include']['results']] == [('source_dir', 'inc/lib.h', 1)], f'a header inside source_dir: {got["include"]["results"]}')
+        outside = got['outside']['results']
+        check(len(outside) == 1 and outside[0]['locations'] == [] and outside[0]['message']['text'].startswith('lib.h:1: '), f'a header the caller has no folder for: {outside}')
+        many = got['many']
+        check(len(many['results']) == 200 and many['results'][-1]['level'] == 'error', 'the limit of the diagnostics keeps the error')
+        check([one['reason'] for one in many['warnings']] == ['DIAGNOSTICS_OMITTED'] and many['warnings'][0]['message'].startswith('11 '), f'the diagnostics left out: {many["warnings"]}')
+        check(len(got['float']['results']) >= 1, 'an error with no line')
+
+        out = os.path.join(top, 'outasm')
+        good = {'source_dir': source, 'file': 'good.cmm', 'output_dir': out}
+        for change, reason, field in (
+                ({'source_dir': 'src'}, 'INVALID_VALUE', '/source_dir'), ({'output_dir': '.'}, 'INVALID_VALUE', '/output_dir'),
+                ({'file': 'good.txt'}, 'INVALID_VALUE', '/file'), ({'file': ''}, 'INVALID_VALUE', '/file'), ({'file': 'a\0.cmm'}, 'INVALID_VALUE', '/file'),
+                ({'file': 'a' * 5000 + '.cmm'}, 'INVALID_VALUE', '/file'), ({'language': 'fr'}, 'INVALID_VALUE', '/language'),
+                ({'include_dirs': ['inc']}, 'INVALID_VALUE', '/include_dirs'), ({'include_dirs': ['inc', '']}, 'INVALID_VALUE', '/include_dirs/1'),
+                ({'include_dirs': ['inc', 1]}, 'INVALID_TYPE', '/include_dirs/1'), ({'include_dirs': 'inc'}, 'INVALID_TYPE', '/include_dirs'),
+                ({'cycles': 0}, 'INVALID_VALUE', '/cycles'), ({'cycles': 2000000001}, 'INVALID_VALUE', '/cycles'), ({'cycles': 1.5}, 'INVALID_TYPE', '/cycles'),
+                ({'clock_mhz': '50'}, 'INVALID_TYPE', '/clock_mhz'), ({'file': 'none.cmm'}, 'PATH_NOT_FOUND', '/file'),
+                ({'source_dir': os.path.join(top, 'none')}, 'PATH_NOT_FOUND', '/source_dir'), ({'output_dir': os.path.join(top, 'none')}, 'PATH_NOT_FOUND', '/output_dir')):
+            message = session(yanc, [request(build, {**good, **change})])[0][0]
+            details = message.get('error', {}).get('data', {}).get('details', [{}])
+            check((reason_of(message), details[0].get('field')) == (reason, field), f'{list(change)}: {reason_of(message)} {details[0].get("field")}, not {reason} {field}')
+        if os.name != 'nt' and os.getuid() != 0:
+            os.chmod(out, 0o500)
+            check(reason_of(session(yanc, [request(build, good)])[0][0]) == 'PATH_NOT_USABLE', 'a folder nothing can be written in')
+            os.chmod(out, 0o700)
+
+
 def other_limits(build, yanc):
     """The deadline and the size of an output, on builds with other limits."""
     found, _ = session(yanc, [request('yanc.list_apis')])
@@ -224,6 +335,54 @@ def other_limits(build, yanc):
                 check((detail['limit'], detail['actual']) == (size - 1, size), f'{define}: {detail}')
 
 
+SLEEPER = r"""
+#include <stdio.h>
+#include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#define nap() Sleep(3000)
+#else
+#include <unistd.h>
+#define nap() sleep(3)
+#endif
+int main(int argc, char **argv)
+{
+    char mark[4096];
+    FILE *f;
+    (void)argc;
+    snprintf(mark, sizeof mark, "%.4000s.awake", argv[0]);
+    nap();
+    if ((f = fopen(mark, "w"))) fclose(f);
+    return 0;
+}
+"""
+
+
+def deadline(build):
+    """A compiler that does not end is stopped at the deadline, with the programs it started."""
+    exe = '.exe' if os.name == 'nt' else ''
+    with tempfile.TemporaryDirectory() as folder:
+        yanc, tool, text = (os.path.join(folder, name) for name in ('yanc' + exe, 'cmmcomp' + exe, 'sleeper.c'))
+        with open(text, 'w', encoding='ascii') as f:
+            f.write(SLEEPER)
+        for command in ([*build, '-DAPI_BUILD_TIMEOUT_MS=1000', '-o', yanc], [build[0], '-o', tool, text]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode:
+                check(False, f'the deadline: not built: {done.stderr[-300:]}')
+                return
+        with open(os.path.join(folder, 'a.cmm'), 'w', encoding='ascii') as f:
+            f.write(SOURCES['good.cmm'])
+        out = os.path.join(folder, 'out')
+        os.mkdir(out)
+        begin = time.monotonic()
+        found, _ = session(yanc, [request('sapho.compile_source', {'source_dir': folder, 'file': 'a.cmm', 'output_dir': out}), request('yanc.list_apis')])
+        took = time.monotonic() - begin
+        check([reason_of(one) for one in found] == ['TIMEOUT', 'ok'] and 1 <= took < 2.8, f'the deadline: {[reason_of(one) for one in found]} in {took:.1f} s')
+        check(os.listdir(out) == [], f'the deadline: left {os.listdir(out)}')
+        time.sleep(max(0, 3.6 - took))
+        check(not os.path.exists(tool + '.awake') and not os.path.exists(os.path.join(folder, 'cmmcomp.awake')), 'the deadline: the compiler was still running')
+
+
 def main():
     args = sys.argv[1:]
     build = args[args.index('--') + 1:] if '--' in args else []
@@ -237,11 +396,13 @@ def main():
     check(session(yanc, [request('yanc.manifest')])[0][0]['result']['data'] == manifest, 'yanc.manifest and `yanc manifest` differ')
     limits(yanc, manifest)
     examples(yanc, manifest)
+    compiling(yanc, manifest)
     catalogue(manifest)
     command_line(yanc)
     call_record(yanc)
     if build:
         other_limits(build, yanc)
+        deadline(build)
     declared = {(one['status'], one['reason']) for one in manifest['errors']['reasons']}
     check(seen <= declared, f'not in the catalogue: {seen - declared}')
     for one in problems:

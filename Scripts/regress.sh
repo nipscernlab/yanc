@@ -2553,6 +2553,7 @@ rm -rf "$drv"
 if [ "$CMM_ONLY" -eq 0 ] && [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
     echo ""
     echo "==> the API of yanc"
+    unset IFS                                             # it is a newline since cmm_sorted, and the source lists have spaces
     api_yanc="$YANC"; command -v cygpath >/dev/null 2>&1 && api_yanc="$(cygpath -m "$YANC")"
     api_run() {   # api_run <name> <command...>
         local name="$1" msg; shift
