@@ -21,9 +21,10 @@
 # seconds (default 300) step 3 alone decides, and the line says "ghdl only"; a
 # program step 3 cannot run fails.
 #
-# In every file no variable has its first value in its declaration: Quartus
-# (Lite 23.1) makes latches of one that an if then changes, which GHDL does
-# not show.
+# Before the programs, edge5.v: a memory keeps its number of words, and an
+# address past its end does not stop a simulation. And in every file no
+# variable has its first value in its declaration: Quartus (Lite 23.1) makes
+# latches of one that an if then changes, which GHDL does not show.
 #
 # What the Verilog itself computes is checked against the instruction-set
 # simulator by Scripts/lean/lean_all.sh.
@@ -58,6 +59,16 @@ pins() { awk -v m="$2" '$1=="module" && $2==m {on=1; next} on && /^(input|output
              if (match(l, /^\[[0-9]+:0\]/)) { w=substr(l, 2, RLENGTH-4)+1; l=substr(l, RLENGTH+1) }
              gsub(/[ ;)]/, "", l); n=split(l, a, ","); for (i=1; i<=n; i++) if (a[i]!="") print d, a[i], w }
              on && /\);/ {exit}' "$1"; }
+
+# a memory whose number of words is no power of two, addressed past its end
+edge() {
+    local d="$OUT/edge5"
+    mkdir -p "$d"; cp Scripts/vhdl/edge5.v Scripts/vhdl/edge5_tb.vhd "$d/"; cd "$d" || return 1
+    "$BIN/vhdlcomp$EXE" edge5.v > log 2>&1 || { echo "vhdlcomp: $(tail -1 log)"; return 1; }
+    grep -q 'array (0 to 4)' edge5.vhd || { echo "the memory does not have 5 words"; return 1; }
+    { ghdl -a --std=93 edge5.vhd edge5_tb.vhd && ghdl -e --std=93 -o "edge5_tb$EXE" edge5_tb && "./edge5_tb$EXE" --ieee-asserts=disable-at-0; } > log 2>&1 \
+        || { echo "$(grep -m1 -E 'error|failure' log)"; return 1; }
+}
 
 # one file: <folder> <module>
 check() {
@@ -150,6 +161,8 @@ if [ $# -eq 0 ]; then
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
                  t=$(basename "$d"); [ -f "$d$t.cmm" ] || [ -f "$d$t.cpp" ] && echo "$t"; done)
 fi
+r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in .smoke/vhdl_all/edge5/)"; exit 1; }
+rm -rf "$OUT/edge5"
 for t in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
     one "$t" >> "$OUT/result.txt" &

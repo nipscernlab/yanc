@@ -616,7 +616,7 @@ struct Sym {
     // Y_NET
     const char *vn;                     // the name in the VHDL
     int w, s, base, up, dir;            // up: the left index is the smaller one
-    int depth, dbase, round;            // a memory: words (0: not one), its first index; round: read by a net
+    int depth, dbase;                   // a memory: words (0: not one), its first index
     int read, written, has_init;
     Val init;
     Val *minit; char *mset;             // a memory's contents
@@ -649,7 +649,7 @@ static const char *const reserved[] = {
     // what the file uses of the packages, and its own functions
     "ieee","work","std","std_logic","std_logic_vector","unsigned","signed","natural","integer","boolean","string","true","false",
     "resize","to_integer","to_unsigned","shift_left","shift_right","rising_edge","rtl",
-    "b2s","b2i","any","every","parity","zx","sx","lsb","sel","shl","shr","sar","rep","bit_at", NULL };
+    "b2s","b2i","any","every","parity","zx","sx","lsb","sel","shl","shr","sar","rep","bit_at","word","inside", NULL };
 
 // a VHDL name for a Verilog one, not taken yet in the entity
 static const char *vhdl_name(const char *want)
@@ -1105,13 +1105,14 @@ static const char *index_of(Expr *e, Scope *sc, int bits)
 // the place of bit i of a net, from its right end
 static int bit_pos(Sym *y, int i) { return y->up ? y->base - i : i - y->base; }
 
-// A memory written with an address wider than it needs: Verilog drops a write
-// past the end, so the assignment goes under this condition (NULL: none).
+// Verilog drops a write past the end of a memory, so the assignment goes under
+// this condition (NULL: none).
 static const char *guard;
 
 // the word of a memory a select names, or the net
 static const char *word_name(Sym *y, Expr *m, Scope *sc, int write)
 {
+    const char *a;
     int w, s, b;
     if (!m) return net_name(y);
     if (is_const(m, sc)) {
@@ -1120,12 +1121,18 @@ static const char *word_name(Sym *y, Expr *m, Scope *sc, int write)
         return fmt("%s(%d)", net_name(y), i);
     }
     if (y->dbase) unsup(m->line, fmt("%s, a memory that does not start at 0", y->name));
-    // the memory gets a word for every address its index can give
+    // An address of b bits can go past the end of a memory that is not of 2**b
+    // words. The memory keeps the size it has in the Verilog, since in LUTs
+    // each word costs area, and the functions word and inside keep a
+    // simulation from stopping there; a synthesis sees only the address.
     b = clog2((u64)y->depth);
     size(m, sc, &w, &s);
     if (write && w > b) guard = w == 1 ? fmt("%s = '0'", self(m, sc)) : fmt("%s < %d", self(m, sc), 1 << b);
-    y->round = 1;
-    return fmt("%s(%s)", net_name(y), index_of(m, sc, b));
+    if (w < b || y->depth == 1 << b) return fmt("%s(%s)", net_name(y), index_of(m, sc, b));
+    a = ex(m, sc, w, s, b);
+    if (!write) return fmt("%s(to_integer(word(%s, %d)))", net_name(y), a, y->depth);
+    guard = guard ? fmt("%s and inside(%s, %d)", guard, a, y->depth) : fmt("inside(%s, %d)", a, y->depth);
+    return fmt("%s(to_integer(%s))", net_name(y), a);
 }
 
 // a net or a part of it as it is; *w its width
@@ -1800,7 +1807,7 @@ static void put_attr(Buf *o, const char *attr, const char *of, const char *what,
 static void put_decl(Buf *o, Sym *y, Buf *seen)
 {
     const char *n = net_name(y);
-    int i, k, d;
+    int i, k;
     if (!y->depth) {
         add(o, "  signal %s : %s", n, type_of(y->w));
         if (y->has_init) {
@@ -1809,13 +1816,12 @@ static void put_decl(Buf *o, Sym *y, Buf *seen)
         }
         add(o, ";\n");
     } else {
-        d = y->round ? 1 << clog2((u64)y->depth) : y->depth;
-        add(o, "  type %s_t is array (0 to %d) of %s;\n  signal %s : %s_t", n, d - 1, type_of(y->w), n, n);
+        add(o, "  type %s_t is array (0 to %d) of %s;\n  signal %s : %s_t", n, y->depth - 1, type_of(y->w), n, n);
         if (y->minit) {
             int per = y->w > 24 ? 4 : 6;
             add(o, " := (");
             for (i = k = 0; i < y->depth; i++) if (y->mset[i]) add(o, "%s%d => %s,", k++ % per ? " " : "\n    ", i, lit(y->minit[i].v, y->w, 0));
-            if (k == d) o->n--;                             // every word has its value: no others
+            if (k == y->depth) o->n--;                             // every word has its value: no others
             else add(o, "\n    others => %s", y->w == 1 ? "'0'" : "(others => '0')");
             add(o, ")");
         }
@@ -1972,7 +1978,9 @@ static const char *const pkg_decl =
 "  function bit_at(x : unsigned; k : unsigned) return std_logic;               -- bit k, 0 past the end\n"
 "  function bit_at(x : unsigned; k : std_logic) return std_logic;\n"
 "  function bit_at(x : std_logic; k : unsigned) return std_logic;\n"
-"  function bit_at(x : std_logic; k : std_logic) return std_logic;\n";
+"  function bit_at(x : std_logic; k : std_logic) return std_logic;\n"
+"  function word(x : unsigned; n : positive) return unsigned;                  -- the address x of a memory of n words\n"
+"  function inside(x : unsigned; n : positive) return boolean;                 -- false, in a simulation, past its end\n";
 
 // (a variable gets its first value in the body: Quartus makes latches of one
 // that has it in its declaration and is then changed under an if)
@@ -2045,7 +2053,13 @@ static const char *const pkg_body =
 "  function bit_at(x : std_logic; k : unsigned) return std_logic is\n"
 "  begin\n    if k = 0 then return x; else return '0'; end if;\n  end function;\n\n"
 "  function bit_at(x : std_logic; k : std_logic) return std_logic is\n"
-"  begin\n    if k = '0' then return x; else return '0'; end if;\n  end function;\n\n";
+"  begin\n    if k = '0' then return x; else return '0'; end if;\n  end function;\n\n"
+"  -- past the end Verilog reads x and drops a write, and VHDL stops: a\n"
+"  -- simulation reads word 0 there. A synthesis does not see the test\n"
+"  function word(x : unsigned; n : positive) return unsigned is\n"
+"  begin\n    -- synthesis translate_off\n    if x >= n then return to_unsigned(0, x'length); end if;\n    -- synthesis translate_on\n    return x;\n  end function;\n\n"
+"  function inside(x : unsigned; n : positive) return boolean is\n"
+"  begin\n    -- synthesis translate_off\n    if x >= n then return false; end if;\n    -- synthesis translate_on\n    return true;\n  end function;\n\n";
 
 int main(int argc, char **argv)
 {

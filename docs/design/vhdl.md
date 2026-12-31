@@ -59,12 +59,18 @@ What Verilog and VHDL do differently, and what is written:
 
 | in Verilog | in the VHDL |
 |---|---|
-| a memory read past its end gives `x` | the memory has a word for every address its index can give |
-| a memory write past its end is dropped | the write is under a condition |
+| a memory read past its end gives `x` | the memory keeps its number of words, and the function `word` reads word 0 there, in a simulation only (see below) |
+| a memory write past its end is dropped | the write is under a condition, which a synthesis sees only for an address wider than the memory needs |
 | a bit read past the end of a net gives `x` | 0 |
 | `initial` gives a register its first value | the value is in the signal's declaration (a second process would be a second driver) |
 | a block with `=` and no clock | a process with variables, which start at 0 at each run |
 | a name may be a word VHDL reserves | `_sig` is added to it, as `next_sig` |
+
+**The memory keeps its number of words** (2026-12-31). VHDL stops a simulation
+at an index past the end, so the first version gave each memory a word for
+every address, the next power of two. In LUTs each word costs area. Now the
+test of the end is between `synthesis translate_off` and `translate_on`: a
+synthesis sees the address alone, and recognizes the memory as it did.
 
 **No variable gets its first value in its declaration.** Quartus Prime Lite
 23.1 made latches of the variable of `shl` and `shr`, which had its first
@@ -72,6 +78,21 @@ value there and was then changed under an `if`: 55 of them on `proc_sim`. The
 value is now given in the body. GHDL synthesized both forms without a latch,
 and so did Quartus Prime Pro 26.3 on another program, by the word of its
 authors.
+
+Measured on `proc_sim` (`yanc --single`), the synthesis of Quartus Prime Lite
+23.1 for the Cyclone V 5CSEMA5F31C6, no fit:
+
+| | ALMs (estimate) | ALUTs | registers | memory bits | latches |
+|---|---|---|---|---|---|
+| Verilog | 476 | 723 | 147 | 12,397 | 0 |
+| VHDL, first version | 518 | 819 | 147 | 23,552 | 55 |
+| VHDL, exact memories | 518 | 819 | 147 | 12,397 | 55 |
+| VHDL, and no latch | 453 | 701 | 147 | 12,397 | 0 |
+
+With `yanc --lean` the same program takes 614 ALMs and 339 registers from the
+Verilog, 491 and 307 from the VHDL: Quartus finds the state machine in the
+Verilog and gives it one register a state, and in the VHDL keeps the state in
+binary.
 
 **The pins have one name in the two languages** (Luciano, 2026-12-30). A
 processor's data pins were `in` and `out`, which VHDL reserves. Instead of
@@ -126,10 +147,12 @@ With the pins renamed, 16 programs were run again and pass: `ArcTan`,
 
 ## Open
 
-- **No vendor tool has read it.** The VHDL was compiled and synthesized by
-  GHDL 6.0.0 only. Not done: a fit in Quartus of the same program from the
-  Verilog and from the VHDL, to compare the area, and to see that Quartus
-  applies the `#CKSTEP` constraint from an architecture.
+- **Vivado has not read it.** Quartus has: the synthesis above, here, and a
+  fit by the authors of another program, with the first version of the VHDL
+  inside their design (Quartus Prime Pro 26.3, Agilex 5, `#CKSTEP 5`): it
+  closes at 480 MHz and takes the two `set_multicycle_path` from the
+  architecture. A fit with the memories and the functions as they are now was
+  not made.
 - **The comments of `SAPHO/` are not carried.** The header sends the reader to
   the Verilog.
 - No testbench in VHDL is written: the one of the Verilog file serves for it.
