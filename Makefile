@@ -82,7 +82,7 @@ CPPCOMP_C := main.c messages.c types.c symtab.c ast.c codegen.c cpppp.c
 # (make -s print-CMMCOMP_C, ...): this is the only place they are written.
 CMMCOMP_COMMON := yanc_num.c xstr.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 ASMCOMP_COMMON := yanc_num.c xstr.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
-CPPCOMP_COMMON := xstr.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
+CPPCOMP_COMMON := xstr.c sarif.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 # cmmcomp's headers declare every function another file uses (each .c includes
 # its own .h, the rest is static), and a string literal is never passed where
 # the text may be written (-Wwrite-strings): these keep it so under -Werror
@@ -151,7 +151,7 @@ $(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/
 # --- cppcomp (flex + bison; cpppp.c is its preprocessor) --------------------
 $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
                       $(CPP)/CPPComp.l $(CPP)/CPPComp.y \
-                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+                      $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/sarif.c $(COMMON)/sarif.h $(CONSOLE) $(EXEDIR) \
                       $(wildcard Compilers/CPPComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(CPP) && $(BISON) -y -d CPPComp.y && $(FLEX) CPPComp.l
 	$(CC) $(CFLAGS) -Wall -o $@ $(addprefix $(CPP)/,$(CPPCOMP_C)) \

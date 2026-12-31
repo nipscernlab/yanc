@@ -8,20 +8,28 @@
 
 #include "../Headers/messages.h"
 #include "../Headers/cpppp.h"
+#include "../../common/sarif.h"
 
 static const char *g_file = "<input>";
 
 void msg_set_file(const char *name) { g_file = name; }
+
+void msg_say(int is_error, const char *file, int line, const char *fmt, va_list ap)
+{
+    sarif_add(is_error ? "error" : "warning", file, line, fmt, ap);   // (works on a copy of ap)
+    if (line > 0) fprintf(stderr, "%s:%d: ", file, line);
+    else          fprintf(stderr, "%s: ", file ? file : "cppcomp");   // the whole program (#132: no main)
+    fputs(is_error ? MSG_PREFIX_ERROR : MSG_PREFIX_WARNING, stderr);
+    vfprintf(stderr, fmt, ap);
+    fputc('\n', stderr);
+}
 
 void msg_error(int line, const char *fmt, ...)
 {
     va_list ap;
     const char *file = g_file;
     line = pp_where(line, &file);        // back to the file and line written
-    if (line > 0) fprintf(stderr, "%s:%d: %s", file, line, MSG_PREFIX_ERROR);
-    else          fprintf(stderr, "%s: %s", file, MSG_PREFIX_ERROR);   // the whole program (#132: no main)
-    va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
-    fputc('\n', stderr);
+    va_start(ap, fmt); msg_say(1, file, line, fmt, ap); va_end(ap);
     exit(1);
 }
 
@@ -30,6 +38,7 @@ void msg_error(int line, const char *fmt, ...)
 void msg_fatal(int code, const char *fmt, ...)
 {
     va_list ap;
+    va_start(ap, fmt); sarif_add("error", NULL, 0, fmt, ap); va_end(ap);
     va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
     exit(code);
 }
@@ -39,10 +48,7 @@ void msg_warning(int line, const char *fmt, ...)
     va_list ap;
     const char *file = g_file;
     line = pp_where(line, &file);
-    if (line > 0) fprintf(stderr, "%s:%d: %s", file, line, MSG_PREFIX_WARNING);
-    else          fprintf(stderr, "%s: %s", file, MSG_PREFIX_WARNING);
-    va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
-    fputc('\n', stderr);
+    va_start(ap, fmt); msg_say(0, file, line, fmt, ap); va_end(ap);
 }
 
 // what runs before an internal error aborts: abort skips the atexit
@@ -54,11 +60,13 @@ void msg_on_internal(void (*fn)(void)) { on_internal = fn; }
 void msg_internal(const char *fmt, ...)
 {
     va_list ap;
+    va_start(ap, fmt); sarif_add("error", NULL, 0, fmt, ap); va_end(ap);
     fprintf(stderr, "cppcomp: internal error: ");
     va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
     fputc('\n', stderr);
     void (*fn)(void) = on_internal;
     on_internal = NULL;                // the hook may fail too: once
     if (fn) fn();
+    sarif_flush();
     abort();                           // still an abort: the regression tells it from an error
 }

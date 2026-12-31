@@ -9,6 +9,11 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The errors and warnings of C++ as data, `--sarif <file>` (#269).**
+  `cppcomp`, and `yanc -S` on a `.cpp`, also write what they found to a
+  SARIF 2.1.0 file, with the severity, the file, the line and the text apart,
+  so that a program does not search the terminal's text. The text and the
+  exit codes are the same as before. The other compilers do not have it yet.
 - **The one file in VHDL, `--vhdl` (#275).** With `--single` or `--lean`,
   `yanc` also writes that file's circuit in VHDL-93 (`<name>_single.vhd`,
   `<name>_lean.vhd`), for a project that must be VHDL only. The new tool

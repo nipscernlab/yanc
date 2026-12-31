@@ -491,11 +491,13 @@ value. What the common ones mean and how to get past them is in
 
 - Circuit in VHDL: <name> entity        <name> entities      <n>, from <n> modules
 
-## The passes the three share (asm_share.c)
+## Shared by the compilers (Compilers/common)
 
 ### Errors
 
 - Error: out of memory.
+- <name>: error: cannot write '<name>'
+- <name>: error: '<name>' is the source, and --sarif would write over it
 
 ### Information
 
