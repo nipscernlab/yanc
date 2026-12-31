@@ -20,10 +20,17 @@ void parse_lang_flag(int *argc, char **argv);
 
 // an error that stops asmcomp: the message on stderr, then exit(EXIT_FAILURE).
 // Every one goes through here (#99), as cmmcomp's do through its fatal()
+// the file being read, for the problems that go to the log of --sarif: the .asm
+// once the command line is good, and a data file while an array is filled.
+// Returns the one before.
+const char *msg_source(const char *path);
+
 #if defined(__GNUC__)
 void fatal(const char *fmt, ...) __attribute__((format(printf, 1, 2), noreturn));
+void warn (const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // a warning, on stdout
 #else
 void fatal(const char *fmt, ...);
+void warn (const char *fmt, ...);
 #endif
 
 // ----------------------------------------------------------------------------
@@ -588,6 +595,8 @@ void fatal(const char *fmt, ...);
       "Opções:\n" \
       "  -f, --freq <MHz>        frequência do clock do testbench (padrão: 100)\n" \
       "  -c, --clocks <n>        número de clocks a simular (padrão: 10000)\n" \
+      "  --sarif <arq>           escreve também os erros e avisos em <arq>, como dados\n" \
+      "                          (SARIF 2.1.0), para outro programa ler\n" \
       "  --lang=en|pt            idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help              mostra esta ajuda e sai\n" \
       "  -V, --version           mostra a versão e sai\n", \
@@ -604,6 +613,8 @@ void fatal(const char *fmt, ...);
       "Options:\n" \
       "  -f, --freq <MHz>        testbench clock frequency (default: 100)\n" \
       "  -c, --clocks <n>        number of clocks to simulate (default: 10000)\n" \
+      "  --sarif <file>          also write the errors and warnings to <file>, as data\n" \
+      "                          (SARIF 2.1.0), for another program to read\n" \
       "  --lang=en|pt            message language (default: en, or YANC_LANG)\n" \
       "  -h, --help              show this help and exit\n" \
       "  -V, --version           show version and exit\n")

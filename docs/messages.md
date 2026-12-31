@@ -21,17 +21,17 @@ The complete list, generated from the compilers' sources, is in
 ## Errors and warnings as data
 
 A program that runs the compiler (an editor, a script) should not search the
-text for the line. In C± and C++, `--sarif <file>` also writes the errors and
-the warnings to a file, in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
+text for the line. `--sarif <file>` also writes the errors and the warnings of
+every step to a file, in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
 a JSON format for such lists:
 
 ```sh
-yanc -S --sarif filter.sarif filter.cpp
+yanc --sarif filter.sarif filter.cpp
 ```
 
 ```json
 {"version": "2.1.0", "runs": [{
-    "tool": {"driver": {"name": "cppcomp", "version": "10.0"}},
+    "tool": {"driver": {"name": "yanc", "version": "10.0"}},
     "language": "en",
     "results": [
       {"level": "error", "message": {"text": "undefined 'gain'"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "file:///C:/work/filter.cpp"}, "region": {"startLine": 12}}}]}
@@ -41,21 +41,21 @@ yanc -S --sarif filter.sarif filter.cpp
 
 - `level` is `error` or `warning`. The Info lines are not in the file.
 - `uri` is the absolute path, percent-encoded: a header's when the problem is
-  in a header. `region` is left out when the problem has no line, and
+  in a header, a data file's when it is in the values of an array, and the
+  `.asm` when the assembler found it. `region` is left out when the problem has no line, and
   `locations` is empty when it has no file.
 - `text` is what the terminal says, in the language of `--lang`, without the
   file, the line and the `error:` or `Heads up` that the other members give. It may change from one version to the next.
-- The compiler stops at the first error, so there is at most one; the
+- `yanc` stops at the first error, so there is at most one; the
   warnings before it are there too.
 - With no error and no warning, `results` is empty. The terminal and the exit
   code are the same with the option and without it.
 - An end the compiler could not describe (out of memory) is an error with no
   file, whose text sends the reader to the terminal.
-- A command line that the compiler or `yanc` refuses (an unknown option, no
+- `cmmcomp`, `cppcomp`, `asmcomp`, `leancomp` and `vhdlcomp` take the option too,
+  for one that runs them on their own; the tool named is then the one that ran.
+- A command line that the tool refuses (an unknown option, no
   source) writes no file.
-
-`yanc` takes the option only with `-S`: the tools after the compiler do not
-write such a file yet ([#269](https://github.com/nipscernlab/yanc/issues/269)).
 
 ## Syntax error
 

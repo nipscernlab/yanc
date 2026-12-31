@@ -37,6 +37,8 @@
 #include "../common/exe_dir.h"
 #include "../common/yanc_lang.h"
 #include "../common/console_utf8.h"
+#include "../common/sarif.h"
+#include "../common/xstr.h"
 
 static int lang_en = 1;
 #define M(pt, en) (lang_en ? (en) : (pt))
@@ -57,8 +59,8 @@ static void usage(FILE *f)
         "  -o <dir>         pasta de saída (padrão: a pasta do fonte)\n"
         "  -S               só compila, para no <nome>.asm\n"
         "  -I <dir>         pasta extra de #include (C++; repetível)\n"
-        "  --sarif <arq>    com -S: escreve também os erros e avisos em <arq>,\n"
-        "                   como dados (SARIF 2.1.0), para outro programa ler\n"
+        "  --sarif <arq>    escreve também os erros e avisos de todas as etapas\n"
+        "                   em <arq>, como dados (SARIF 2.1.0), para outro programa ler\n"
         "  -f <MHz>         clock do testbench (padrão: 100)\n"
         "  -c <n>           clocks que o testbench simula (padrão: 10000)\n"
         "  --wave-arrays    cada elemento de vetor vira um sinal na forma de onda (C±)\n"
@@ -86,7 +88,7 @@ static void usage(FILE *f)
         "  -o <dir>         output folder (default: the source's folder)\n"
         "  -S               compile only, stop at <name>.asm\n"
         "  -I <dir>         extra #include folder (C++; repeatable)\n"
-        "  --sarif <file>   with -S: also write the errors and warnings to\n"
+        "  --sarif <file>   also write the errors and warnings of every step to\n"
         "                   <file>, as data (SARIF 2.1.0), for another program to read\n"
         "  -f <MHz>         testbench clock (default: 100)\n"
         "  -c <n>           clocks the testbench simulates (default: 10000)\n"
@@ -106,9 +108,9 @@ static void usage(FILE *f)
 
 static void fail(const char *pt, const char *en, const char *arg)
 {
-    fprintf(stderr, "yanc: ");
-    fprintf(stderr, M(pt, en), arg);
-    fputc('\n', stderr);
+    char *text = xasprintf(M(pt, en), arg);
+    sarif_text("error", NULL, 0, text);
+    fprintf(stderr, "yanc: %s\n", text);
     exit(EXIT_FAILURE);
 }
 
@@ -184,9 +186,21 @@ static int run_rc(void)
     return rc;
 }
 
+// the same, and what the tool found goes to the log of --sarif: the tool
+// writes its own to a file beside it, which is read and removed
+static char *log_part = NULL;
+
+static int run_logged(void)
+{
+    if (log_part) { arg("--sarif"); arg(log_part); }
+    int rc = run_rc();
+    if (log_part) sarif_take(log_part);
+    return rc;
+}
+
 static void run(void)
 {
-    int rc = run_rc();
+    int rc = run_logged();
     if (rc != 0) exit(rc);
 }
 
@@ -284,6 +298,7 @@ int main(int argc, char **argv)
         else { fprintf(stderr, M("yanc: opção desconhecida '%s'\n", "yanc: unknown option '%s'\n"), a); usage(stderr); return 1; }
     }
     if (!in) { usage(stderr); return 1; }
+    if (sarif) { sarif_open(sarif, in, "yanc", YANC_VERSION); log_part = xasprintf("%s.part", sarif); }
 
     const char *ext  = ext_of(in);
     int is_cmm = !strcmp(ext, ".cmm"), is_cpp = !strcmp(ext, ".cpp"), is_asm = !strcmp(ext, ".asm");
@@ -297,11 +312,6 @@ int main(int argc, char **argv)
     if (single && only_asm) fail("--single precisa do processador, e -S para no assembly (%s)", "--single needs the processor, and -S stops at the assembly (%s)", in);
     if (vhdl && !lean && !single) fail("--vhdl é do --single ou do --lean (%s)", "--vhdl goes with --single or --lean (%s)", in);
     if (no_measure && !lean) fail("--no-measure é do --lean (%s)", "--no-measure goes with --lean (%s)", in);
-
-    // the log has the messages of one tool, and only cmmcomp and cppcomp write it
-    // so far: without -S it would leave out those of asmcomp
-    if (sarif && is_asm)     fail("--sarif por enquanto é só para C± e C++ (%s)", "--sarif is for C± and C++ only, for now (%s)", in);
-    if (sarif && !only_asm)  fail("--sarif por enquanto precisa do -S: só tem as mensagens do compilador (%s)", "--sarif needs -S for now: it has the compiler's messages only (%s)", in);
 
     char *name = path_stem(in);
     char  dir[4096], asm_file[2 * 4096 + 8];
@@ -320,10 +330,10 @@ int main(int argc, char **argv)
         snprintf(asm_file, sizeof(asm_file), "%s/%s.asm", dir, name);
 
         front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 0);
-        if (sarif) { arg("--sarif"); arg(sarif); }
         run();
         if (only_asm) {
             printf(M("Assembly pronto: %s\n", "Assembly ready: %s\n"), asm_file);
+            sarif_done();
             return 0;
         }
     }
@@ -364,7 +374,7 @@ int main(int argc, char **argv)
         tool("leancomp");
         if (no_measure) arg("--no-measure");
         arg(lang); arg(top);
-        rc = run_rc();
+        rc = run_logged();
         if (again) {
             front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 0);
             int back = run_quiet();
@@ -376,5 +386,6 @@ int main(int argc, char **argv)
         else                   printf(M("Circuito dedicado pronto: %s/%s_lean.v\n", "Dedicated circuit ready: %s/%s_lean.v\n"), dir, name);
         if (vhdl) vhdl_cmd(dir, name, "lean", lang);
     }
+    sarif_done();
     return 0;
 }

@@ -27,6 +27,18 @@ void sarif_add(const char *level, const char *file, int line, const char *fmt, v
 // the same, with the text ready
 void sarif_text(const char *level, const char *file, int line, const char *text);
 
+// the same for a tool that says the place inside the sentence, in either
+// language: "Error on line 12: ...", "Error: x.v, line 3: ..." or "Error: line 5
+// of file 'gain.txt' ...". The line goes to the log as a number, and the
+// sentence without it, nor the "Error: " or "Heads up: " the level says; the
+// line of a data file stays in the sentence too. `source` is the file the
+// problem is in (NULL: none).
+void sarif_sentence(const char *level, const char *source, const char *fmt, va_list ap);
+
+// the problems in the log another tool wrote (yanc: the tools it runs), which
+// is removed. Nothing when there is none.
+void sarif_take(const char *path);
+
 // the tool did its work. Without this call a log with no error gets one: the
 // tool ended by a way that recorded nothing (out of memory, for example)
 void sarif_done(void);

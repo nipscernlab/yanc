@@ -38,6 +38,7 @@
 #include "../../yanc_version.h"
 #include "../../common/yanc_lang.h"
 #include "../../common/console_utf8.h"
+#include "../../common/sarif.h"
 
 typedef uint64_t u64;
 typedef int64_t  i64;
@@ -45,10 +46,14 @@ typedef int64_t  i64;
 int lang_en = 1;
 
 static const char *src_name = "";       // the file read, for the messages
+static const char *src_path = NULL;     // and its path, once it is open, for the log of --sarif
 
 static void fatal(const char *fmt, ...)
 {
     va_list ap;
+    va_start(ap, fmt);
+    sarif_sentence("error", strcmp(fmt, MSG_VHDL_ERR_OPEN) ? src_path : NULL, fmt, ap);
+    va_end(ap);
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
@@ -2063,7 +2068,7 @@ static const char *const pkg_body =
 
 int main(int argc, char **argv)
 {
-    const char *in = NULL, *attr = NULL;
+    const char *in = NULL, *attr = NULL, *sarif = NULL;
     char *path, *text, *p;
     FILE *f;
     Module *m;
@@ -2078,10 +2083,12 @@ int main(int argc, char **argv)
     for (k = 1; k < argc; k++) {
         if      (!strcmp(argv[k], "-h") || !strcmp(argv[k], "--help"))    { printf(MSG_VHDL_HELP, YANC_VERSION); return 0; }
         else if (!strcmp(argv[k], "-V") || !strcmp(argv[k], "--version")) { printf("vhdlcomp %s\n", YANC_VERSION); return 0; }
+        else if (!strcmp(argv[k], "--sarif") && k + 1 < argc) sarif = argv[++k];
         else if (argv[k][0] != '-' && !in) in = argv[k];
         else fatal(MSG_VHDL_ERR_OPTION, argv[k]);
     }
     if (!in) { fprintf(stderr, MSG_VHDL_HELP, YANC_VERSION); return 1; }
+    if (sarif) sarif_open(sarif, in, "vhdlcomp", YANC_VERSION);
     n = (long)strlen(in);
     if (n < 3 || strcmp(in + n - 2, ".v")) fatal(MSG_VHDL_ERR_EXT, in);
 
@@ -2092,6 +2099,7 @@ int main(int argc, char **argv)
     if (fread(text, 1, (size_t)n, f) != (size_t)n) fatal(MSG_VHDL_ERR_OPEN, in);
     fclose(f);
     for (src_name = in, p = (char *)in; *p; p++) if (*p == '/' || *p == '\\') src_name = p + 1;
+    src_path = in;
 
     lex(text);
     while (tok[tp].k != T_END) {
@@ -2122,5 +2130,6 @@ int main(int argc, char **argv)
     fprintf(f, "package body %s_pkg is\n\n%send package body;\n\n%s", m->name, pkg_body, out.s);
     if (fclose(f)) fatal(MSG_VHDL_ERR_OPEN, path);
     printf(MSG_VHDL_DONE, path, m->name, nents, nm);
+    sarif_done();
     return 0;
 }

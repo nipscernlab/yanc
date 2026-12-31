@@ -348,7 +348,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         {
             if (inn_used(i))
                 fprintf(f_veri, "   req_in_sim_%d = req_in[%d];\n",  i, i);
-            else printf(MSG_WARN_UNUSED_IN_PORT, i);
+            else warn(MSG_WARN_UNUSED_IN_PORT, i);
         }
         if (nuioin > 0) fprintf(f_veri, "end\n");
     }
@@ -371,7 +371,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         {
             if (out_used(i))
                 fprintf(f_veri, "   out_en_sim_%d = out_en[%d];\n",     i, i);
-            else printf(MSG_WARN_UNUSED_OUT_PORT, i);
+            else warn(MSG_WARN_UNUSED_OUT_PORT, i);
         }
         if (nuioou > 0) fprintf(f_veri, "end\n\n");
     }

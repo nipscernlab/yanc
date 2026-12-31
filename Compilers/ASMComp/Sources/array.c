@@ -231,6 +231,7 @@ void fill_mem(char *f_name, int tam, int fil_typ, FILE *f_data)
 
     FILE *f_file =        fopen  (path  , "r");
     if   (f_file == NULL)fatal(MSG_ERR_CANT_OPEN_FILE, path);
+    const char *asm_source = msg_source(path);
 
     // now read the file ------------------------------------------------------
 
@@ -281,7 +282,7 @@ void fill_mem(char *f_name, int tam, int fil_typ, FILE *f_data)
         // if there are more values than needed, emit a warning and bail out
         if (i > tam)
         {
-            fprintf(stdout, MSG_WARN_EXTRA_LINES, i-tam, f_name);
+            warn(MSG_WARN_EXTRA_LINES, i-tam, f_name);
             break;
         }
         // otherwise, fill the memory with the new value
@@ -305,6 +306,7 @@ void fill_mem(char *f_name, int tam, int fil_typ, FILE *f_data)
     if (fil_typ == 4 && dmax != 0.0)
         printf(MSG_INFO_APPROX_ERR_IMAG, f_name, dmax, idx);
 
+    msg_source(asm_source);
     fclose(f_file);
 }
 

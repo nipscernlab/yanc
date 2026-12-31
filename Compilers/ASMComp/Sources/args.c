@@ -12,6 +12,7 @@
 #include "../Headers/messages.h"
 #include "../../common/exe_dir.h"
 #include "../../common/proc_name.h"
+#include "../../common/sarif.h"
 
 // prints the full help text to 'stream'
 static void cli_help(FILE *stream)
@@ -65,6 +66,8 @@ void cli_parse(int argc, char **argv, cli_args *out)
             out->freq = opt_int(opt_value(argc, argv, &i, arg), arg);
         else if (!strcmp(arg, "-c") || !strcmp(arg, "--clocks"))
             out->clocks = opt_int(opt_value(argc, argv, &i, arg), arg);
+        else if (!strcmp(arg, "--sarif"))
+            out->sarif = opt_value(argc, argv, &i, arg);
         else if (!strcmp(arg, "-h") || !strcmp(arg, "--help"))
         {
             cli_help(stdout);
@@ -99,6 +102,7 @@ void cli_parse(int argc, char **argv, cli_args *out)
     {
         cli_fail(MSG_ERR_CLI_MISSING, "<file.asm>", NULL);
     }
+    if (out->sarif) sarif_open(out->sarif, out->input, "asmcomp", YANC_VERSION);
     // the .asm names the processor, as the source does for the compilers
     // (whose .asm has the source's name): it has to be a Verilog module name
     out->name = path_stem(out->input);

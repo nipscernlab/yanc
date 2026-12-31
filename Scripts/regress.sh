@@ -415,17 +415,15 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
 
     rm -f "$YANC"
     gcc -O2 -Wall -Werror -o "$YANC" "$ROOT/Compilers/Driver/yanc.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
-        "$ROOT/Compilers/common/xstr.c" $UTF8RES
+        $(mk_list YANC_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # leancomp, the dedicated circuit (#266): yanc --lean runs it
-    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" "$ROOT/Compilers/common/ck_step.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
-        "$ROOT/Compilers/common/xstr.c" $UTF8RES
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" \
+        $(mk_list LEANCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # vhdlcomp, the one file in VHDL (#275): yanc --vhdl runs it
     gcc -O2 -Wall -Werror -o "$BIN_DIR/vhdlcomp$EXE" "$ROOT/Compilers/VHDLComp/Sources/vhdlcomp.c" \
-        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/yanc_lang.c" "$ROOT/Compilers/common/xstr.c" $UTF8RES
+        $(mk_list VHDLCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # gen_gtkw, for its --vcd: the waveform checks below read the FST as text.
     # libfst is built as the Makefile builds it (-w, no -Werror, zlib).
@@ -2303,8 +2301,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 fail=$((fail+1)); failed_names+=("$name"); continue
             fi
         fi
-        out="$("$ASMCOMP" "$neg_work/p/$fixture.asm" 2>&1)"
+        out="$("$ASMCOMP" --sarif "$neg_work/log.sarif" "$neg_work/p/$fixture.asm" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         if [ "$rc" -eq 0 ]; then
             echo "FAIL ($name): asmcomp accepted it"
             fail=$((fail+1)); failed_names+=("$name")
@@ -2313,6 +2312,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             fail=$((fail+1)); failed_names+=("$name")
         elif [ -e "$neg_work/p/$fixture.v" ]; then
             echo "FAIL ($name): refused, but the .v was written"
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/p/$fixture.asm" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             echo "PASS ($name): refused (exit $rc) -- \"$expect\""
@@ -2497,14 +2500,19 @@ r11=$?
 # --sarif: a warning of the source and an error of a header, in a folder with
 # accents and spaces, are in the log as on the terminal, in both languages; a
 # program that compiles gives a log without errors; the log never goes over the
-# source; the same for a warning and an error of a C± program; and it is for
-# the two languages, with -S only
+# source. The same for a C± program, and for the messages of the tools after
+# the compiler: a wrong line of a data file beside the source (asmcomp), the
+# circuit --lean cannot make of a program with an interrupt (leancomp), and
+# Verilog vhdlcomp does not know
 sar="$drv/Erro ü"
 mkdir -p "$sar/inc"
 printf '#warning "a" \\ b\n#include "inc/h.h"\nvoid main() { }\n' > "$sar/w.cpp"
 printf 'int f()\n{\n    return nada;\n}\n' > "$sar/inc/h.h"
 printf '#warning only this\nvoid main() { }\n' > "$sar/ok.cpp"
 printf 'void main()\n{\n    int a = 1.5;\n    b = a;\n}\n' > "$sar/c.cmm"
+printf 'void main()\n{\n    int v[3] "d.txt";\n    out(0, v[in(0)]);\n}\n' > "$sar/d.cmm"
+printf '1\nx\n3\n' > "$sar/d.txt"
+printf 'void main()\n{\n    #PRACA\n    out(0, in(0));\n}\n' > "$sar/i.cmm"
 cp "$sar/w.cpp" "$drv/w.orig"
 r12=0
 for l in en pt; do
@@ -2518,13 +2526,19 @@ for l in en pt; do
     fi
     ( cd "$drv" && ! "$YANC" -S --lang=$l --sarif c.sarif "Erro ü/c.cmm" > c.txt 2>&1 ) \
         && grep -q '"warning".*"startLine": 3}' "$drv/c.sarif" && grep -q '"error".*"startLine": 4}' "$drv/c.sarif" || r12=1
+    ( cd "$drv" && ! "$YANC" --lang=$l --sarif d.sarif "Erro ü/d.cmm" > d.out 2>&1 \
+        && ! "$YANC" --lang=$l --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" > i.out 2>&1 \
+        && ! "$BIN_DIR/vhdlcomp$EXE" --lang=$l --sarif v.sarif lean/m.v >/dev/null 2>&1 ) \
+        && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "$drv/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "$drv/i.sarif" \
+        && grep -q '"error".*/m\.v"}, "region": {"startLine": 2}' "$drv/v.sarif" && [ -z "$(find "$drv" -maxdepth 1 -name '*.part')" ] || r12=1
     if command -v python3 >/dev/null 2>&1; then
-        python3 "$ROOT/Scripts/check_sarif.py" "$drv/c.sarif" "$drv/c.txt" "$sar/c.cmm" || r12=1
+        for f in c:c.txt d:d.out; do
+            python3 "$ROOT/Scripts/check_sarif.py" "$drv/${f%%:*}.sarif" "$drv/${f#*:}" "$drv" || r12=1
+        done
     fi
 done
 ( cd "$sar" && ! "$CPPC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig \
-    && ! "$YANC" --sarif x.sarif ok.cpp >/dev/null 2>&1 && ! "$YANC" --sarif x.sarif c.cmm >/dev/null 2>&1 \
-    && [ ! -e x.sarif ] ) || r12=1
+    && ! "$YANC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig ) || r12=1
 for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))

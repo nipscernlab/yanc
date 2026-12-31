@@ -49,6 +49,7 @@
 #include "../../common/console_utf8.h"
 #include "../../common/exe_dir.h"
 #include "../../common/ck_step.h"
+#include "../../common/sarif.h"
 
 typedef uint32_t u32;
 typedef int64_t  i64;
@@ -59,6 +60,9 @@ int lang_en = 1;
 static void fatal(const char *fmt, ...)
 {
     va_list ap;
+    va_start(ap, fmt);
+    sarif_sentence("error", NULL, fmt, ap);      // no file: it is about the processor, not a line of a text
+    va_end(ap);
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
@@ -2779,7 +2783,7 @@ static void report(void)
 
 int main(int argc, char **argv)
 {
-    const char *vfile = NULL;
+    const char *vfile = NULL, *sarif = NULL;
     char path[4096], *t, *p;
     long v;
     int i, b, n, ni, nd, single = 0;
@@ -2796,10 +2800,12 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--no-narrow")) NARROW = 0;
         else if (!strcmp(argv[i], "--no-measure")) MEASURE = 0;
         else if (!strcmp(argv[i], "--single")) single = 1;
+        else if (!strcmp(argv[i], "--sarif") && i + 1 < argc) sarif = argv[++i];
         else if (argv[i][0] == '-' || vfile) { fprintf(stderr, MSG_LEAN_ERR_ARG, argv[i]); fprintf(stderr, MSG_LEAN_HELP, YANC_VERSION); return EXIT_FAILURE; }
         else vfile = argv[i];
     }
     if (!vfile) { fprintf(stderr, MSG_LEAN_HELP, YANC_VERSION); return EXIT_FAILURE; }
+    if (sarif) sarif_open(sarif, vfile, "leancomp", YANC_VERSION);
     if (CHAIN != 0 && CHAIN < 1.0) CHAIN = 1.0;
 
     // <folder>/<name>.v
@@ -2852,6 +2858,7 @@ int main(int argc, char **argv)
         snprintf(path, sizeof path, "%s/%s_single_tb.v", prdir, prname);
         emit_tb(path);
         printf(MSG_SINGLE_DONE, prname, MINSTS, MDATAS, prname);
+        sarif_done();
         return 0;
     }
 
@@ -2923,5 +2930,6 @@ int main(int argc, char **argv)
            has_mul ? MSG_LEAN_WORD_YES : MSG_LEAN_WORD_NO);
     if (n_rot > 0) printf(MSG_LEAN_ROT, n_rot);
     report();
+    sarif_done();
     return 0;
 }

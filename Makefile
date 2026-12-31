@@ -81,8 +81,11 @@ CPPCOMP_C := main.c messages.c types.c symtab.c ast.c codegen.c cpppp.c
 # Scripts/cmm_cov.sh build with their own flags but read these lists
 # (make -s print-CMMCOMP_C, ...): this is the only place they are written.
 CMMCOMP_COMMON := yanc_num.c xstr.c sarif.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
-ASMCOMP_COMMON := yanc_num.c xstr.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
+ASMCOMP_COMMON := yanc_num.c xstr.c sarif.c ck_step.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 CPPCOMP_COMMON := xstr.c sarif.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
+LEANCOMP_COMMON := xstr.c sarif.c ck_step.c console_utf8.c exe_dir.c yanc_lang.c
+VHDLCOMP_COMMON := xstr.c sarif.c console_utf8.c exe_dir.c yanc_lang.c
+YANC_COMMON     := xstr.c sarif.c console_utf8.c exe_dir.c yanc_lang.c
 # cmmcomp's headers declare every function another file uses (each .c includes
 # its own .h, the rest is static), and a string literal is never passed where
 # the text may be written (-Wwrite-strings): these keep it so under -Werror
@@ -142,7 +145,7 @@ $(BIN)/cmmcomp$(EXE): $(addprefix $(CMM)/,$(CMMCOMP_C)) \
 	$(CC) $(CFLAGS) $(CMM_WARN) -o $@ $(addprefix $(CMM)/,$(CMMCOMP_C)) $(CMM)/lex.yy.c $(CMM)/y.tab.c $(addprefix $(COMMON)/,$(CMMCOMP_COMMON)) $(UTF8) $(CMM_STACK) $(LDLIBS)
 
 # --- asmcomp (flex: pass1.l is the first pass, ASMComp.l the second) --------
-$(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/pass1.l $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
+$(BIN)/asmcomp$(EXE): $(addprefix $(ASM)/,$(ASMCOMP_C)) $(ASM)/ASMComp.l $(ASM)/pass1.l $(COMMON)/sarif.c $(COMMON)/sarif.h $(COMMON)/yanc_num.c $(COMMON)/yanc_num.h $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) \
                       $(COMMON)/asm_share.c $(COMMON)/asm_share.h $(COMMON)/shared_messages.h $(COMMON)/proc_name.c $(COMMON)/proc_name.h \
                       $(wildcard Compilers/ASMComp/Headers/*.h) $(VERSION_H) | $(BIN)
 	cd $(ASM) && $(FLEX) -o ASMComp.c ASMComp.l && $(FLEX) -o pass1_lex.c pass1.l
@@ -159,13 +162,13 @@ $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
 
 # --- leancomp (the dedicated circuit of a program, #266) ----------------------
 LEAN := Compilers/LeanComp
-$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(COMMON)/ck_step.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
+$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(COMMON)/sarif.c $(COMMON)/sarif.h $(COMMON)/shared_messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(addprefix $(COMMON)/,$(LEANCOMP_COMMON)) $(UTF8) $(LDLIBS)
 
 # --- vhdlcomp (the single file in VHDL, #275) ---------------------------------
 VHDL := Compilers/VHDLComp
-$(BIN)/vhdlcomp$(EXE): $(VHDL)/Sources/vhdlcomp.c $(VHDL)/Headers/messages.h $(CONSOLE) $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -Wall -o $@ $(VHDL)/Sources/vhdlcomp.c $(COMMON)/console_utf8.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
+$(BIN)/vhdlcomp$(EXE): $(VHDL)/Sources/vhdlcomp.c $(VHDL)/Headers/messages.h $(COMMON)/sarif.c $(COMMON)/sarif.h $(COMMON)/shared_messages.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(CONSOLE) $(EXEDIR) $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -Wall -o $@ $(VHDL)/Sources/vhdlcomp.c $(addprefix $(COMMON)/,$(VHDLCOMP_COMMON)) $(UTF8) $(LDLIBS)
 
 # --- GTKWave helpers --------------------------------------------------------
 # gen_gtkw reads FST with GTKWave's libfst (Scripts/libfst/, kept as it came:
@@ -184,8 +187,8 @@ $(BIN)/gen_gtkw$(EXE): $(SCR)/gen_gtkw.c $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xs
 	$(CC) $(CFLAGS) -o $@ $(SCR)/gen_gtkw.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(LIBFST_O) $(UTF8) $(ZLIB) $(LDLIBS)
 
 # --- yanc, the driver (runs the tools next to it) ---------------------------
-$(BIN)/yanc$(EXE): Compilers/Driver/yanc.c $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -o $@ Compilers/Driver/yanc.c $(COMMON)/console_utf8.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(UTF8) $(LDLIBS)
+$(BIN)/yanc$(EXE): Compilers/Driver/yanc.c $(COMMON)/sarif.c $(COMMON)/sarif.h $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -o $@ Compilers/Driver/yanc.c $(addprefix $(COMMON)/,$(YANC_COMMON)) $(UTF8) $(LDLIBS)
 
 # --- the UTF-8 manifest (Windows) ----------------------------------------------
 Compilers/common/utf8_res.o: Compilers/common/utf8.rc Compilers/common/utf8.manifest

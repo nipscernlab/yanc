@@ -24,6 +24,7 @@ extern int lang_en;
       "o Verilog que o YANC gera: o que não conhece é um erro, nunca um palpite.\n" \
       "\n" \
       "Opções:\n" \
+      "  --sarif <arq>    escreve também os erros em <arq>, como dados (SARIF 2.1.0)\n" \
       "  --lang=en|pt     idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help       mostra esta ajuda e sai\n" \
       "  -V, --version    mostra a versão e sai\n", \
@@ -38,6 +39,7 @@ extern int lang_en;
       "guess.\n" \
       "\n" \
       "Options:\n" \
+      "  --sarif <file>   also write the errors to <file>, as data (SARIF 2.1.0)\n" \
       "  --lang=en|pt     message language (default: en, or YANC_LANG)\n" \
       "  -h, --help       show this help and exit\n" \
       "  -V, --version    show the version and exit\n")

@@ -21,6 +21,7 @@ typedef struct
     char *hdl_dir;    //     the SAPHO folder next to the tool
     char *macros_dir; //     the Macros folder next to the tool
     char *temp_dir;   //     the same folder as proc_dir
+    char *sarif;      // --sarif: the file for the errors and warnings, as data (or NULL)
     int   freq;       // -f  processor operating frequency in MHz
     int   clocks;     // -c  number of clocks to simulate
 } cli_args;

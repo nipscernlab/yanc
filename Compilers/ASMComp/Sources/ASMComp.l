@@ -7,6 +7,7 @@
 #include "../Headers/pass1.h"
 #include "../../common/console_utf8.h"
 #include "../../common/asm_share.h"
+#include "../../common/sarif.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -302,6 +303,8 @@ int main(int argc, char *argv[])
   cli_args a;
   cli_parse(argc, argv, &a);                 // parses the named options (or exits with usage)
 
+  msg_source(a.input);
+
   proc_dir = a.proc_dir;                     // output folder: the folder of the .asm (everything asmcomp writes goes here)
    hdl_dir = a.hdl_dir;                      // HDL folder path
    mac_dir = a.macros_dir;                   // Macros folder path
@@ -369,14 +372,15 @@ int main(int argc, char *argv[])
       if (!ddepth_set) { ddepth = d; d_how = ASM_DEPTH_WORKED; }
       if (!sdepth_set || !ddepth_set) printf(MSG_INFO_STACK_DEPTHS, sdepth, ddepth);
     }
-    else if (why && (!sdepth_set || !ddepth_set)) printf(MSG_WARN_STACK_DEFAULT, why, sdepth_set ? ddepth : sdepth);
-    else if (why) printf(MSG_WARN_ITRAD_UNCHECKED, why);
+    else if (why && (!sdepth_set || !ddepth_set)) warn(MSG_WARN_STACK_DEFAULT, why, sdepth_set ? ddepth : sdepth);
+    else if (why) warn(MSG_WARN_ITRAD_UNCHECKED, why);
   }
 
   eval_finish();                             // finalize the assembler
   eval_summary(d_how, s_how);                // what came out, in one place (#57)
 
   printf(MSG_OK_ASM_DONE);
+  sarif_done();
 
   return 0;
 }
