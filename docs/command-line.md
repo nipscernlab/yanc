@@ -32,7 +32,7 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-o <dir>` | the output folder (default: the source's own folder) |
 | `-S` | compile only: stop at `<name>.asm` |
 | `-I <dir>` | an extra `#include` folder (C++; repeatable) |
-| `--sarif <file>` | with `-S`, in C++: also write the errors and warnings to `<file>`, as data (see [Messages](messages.md#errors-and-warnings-as-data)) |
+| `--sarif <file>` | with `-S`: also write the errors and warnings to `<file>`, as data (see [Messages](messages.md#errors-and-warnings-as-data)) |
 | `-f <MHz>` | the testbench clock (default 100) |
 | `-c <n>` | how many clocks the testbench simulates (default 10000) |
 | `--wave-arrays` | every array element as its own waveform signal (C±) |
@@ -261,7 +261,7 @@ Each can be run alone; the source file is the argument without an option,
 and `-h` lists the options.
 
 ```
-cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
+cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] [--sarif <file>] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] [--sarif <file>] <file.cpp>   the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] <file.asm>           the Verilog, memories and testbench beside the .asm
 leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there

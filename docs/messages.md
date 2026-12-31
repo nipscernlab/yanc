@@ -21,8 +21,8 @@ The complete list, generated from the compilers' sources, is in
 ## Errors and warnings as data
 
 A program that runs the compiler (an editor, a script) should not search the
-text for the line. In C++, `--sarif <file>` also writes the errors and the
-warnings to a file, in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
+text for the line. In C± and C++, `--sarif <file>` also writes the errors and
+the warnings to a file, in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
 a JSON format for such lists:
 
 ```sh
@@ -43,18 +43,18 @@ yanc -S --sarif filter.sarif filter.cpp
 - `uri` is the absolute path, percent-encoded: a header's when the problem is
   in a header. `region` is left out when the problem has no line, and
   `locations` is empty when it has no file.
-- `text` is what the terminal says after `error:`, in the language of
-  `--lang`. It may change from one version to the next.
+- `text` is what the terminal says, in the language of `--lang`, without the
+  file, the line and the `error:` or `Heads up` that the other members give. It may change from one version to the next.
 - The compiler stops at the first error, so there is at most one; the
   warnings before it are there too.
 - With no error and no warning, `results` is empty. The terminal and the exit
   code are the same with the option and without it.
 - An end the compiler could not describe (out of memory) is an error with no
   file, whose text sends the reader to the terminal.
-- A command line that `cppcomp` or `yanc` refuses (an unknown option, no
+- A command line that the compiler or `yanc` refuses (an unknown option, no
   source) writes no file.
 
-`yanc` takes the option only with `-S` and a `.cpp`: the other tools do not
+`yanc` takes the option only with `-S`: the tools after the compiler do not
 write such a file yet ([#269](https://github.com/nipscernlab/yanc/issues/269)).
 
 ## Syntax error

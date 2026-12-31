@@ -4,9 +4,9 @@
 // The text on the terminal is for a person. With --sarif <file> the tool also
 // writes what it found to a file, with the file, the line, the severity and
 // the text apart, so that a program (AURORA) does not search for sentences.
-// The members are those of the laboratory's API standard, section 6.2
-// (github.com/nipscernlab/.github, API.md), and the file is written however
-// the tool ends.
+// The members are the ones proposed for the laboratory's API standard
+// (nipscernlab/.github#38, section 6.2 of API.md), and the file is written
+// however the tool ends.
 // ----------------------------------------------------------------------------
 
 #ifndef SARIF_H
@@ -23,6 +23,9 @@ void sarif_open(const char *path, const char *source, const char *tool, const ch
 // "<tool>: " at its start and the end of line are left out. Does nothing
 // without sarif_open.
 void sarif_add(const char *level, const char *file, int line, const char *fmt, va_list ap);
+
+// the same, with the text ready
+void sarif_text(const char *level, const char *file, int line, const char *text);
 
 // the tool did its work. Without this call a log with no error gets one: the
 // tool ended by a way that recorded nothing (out of memory, for example)

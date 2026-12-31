@@ -2187,7 +2187,8 @@ fi
 # program that cmmcomp must REJECT with a clean non-zero exit and the right
 # diagnostic -- never a crash, never a silent accept. Fixtures live in
 # NegTests/ (a sibling of Tests/) so the CI smoke, which walks Tests/*/,
-# never tries to compile them.
+# never tries to compile them. The log of --sarif must hold what the terminal
+# says (Scripts/check_sarif.py), of an error and of a warning.
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> CMM negative phase (error reporting)"
@@ -2205,8 +2206,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
         rm -rf "$neg_work"; mkdir -p "$neg_work"
         cp "$neg_dir/$fixture" "$neg_work/$fixture"   # its own name: the processor's
-        out="$("$CMMCOMP" -o "$neg_work/p" "$neg_work/$fixture" 2>&1)"
+        out="$("$CMMCOMP" -o "$neg_work/p" --sarif "$neg_work/log.sarif" "$neg_work/$fixture" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         if [ "$rc" -eq 0 ]; then
             echo "FAIL ($name): compiled (exit 0) but should have been rejected"
             fail=$((fail+1)); failed_names+=("$name")
@@ -2220,6 +2222,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         elif [ -n "$(ls -A "$neg_work/p" 2>/dev/null)" ]; then
             # a rejected program leaves no .asm or table behind (#94 N)
             echo "FAIL ($name): rejected, but left $(ls "$neg_work/p" | tr '\n' ' ')in its output folder"
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/$fixture" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             echo "PASS ($name): rejected (exit $rc) -- \"$expect\""
@@ -2237,8 +2243,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         want=0; case "$forbid" in +*) want=1; forbid="${forbid#+}" ;; esac
         rm -rf "$neg_work"; mkdir -p "$neg_work"
         cp "$neg_dir/$fixture" "$neg_work/p.cmm"
-        out="$("$CMMCOMP" -o "$neg_work/p" "$neg_work/p.cmm" 2>&1)"
+        out="$("$CMMCOMP" -o "$neg_work/p" --sarif "$neg_work/log.sarif" "$neg_work/p.cmm" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/said.txt"
         printed=0; printf '%s' "$out" | grep -qF "$forbid" && printed=1
         if [ "$rc" -ne 0 ]; then
             echo "FAIL ($name): rejected (exit $rc), should compile"
@@ -2246,6 +2253,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         elif [ "$printed" -ne "$want" ]; then
             if [ "$want" -eq 1 ]; then echo "FAIL ($name): did not print '$forbid'"
             else                       echo "FAIL ($name): printed '$forbid'"; fi
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/p.cmm" 2>&1)"; then
+            echo "FAIL ($name): its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             if [ "$want" -eq 1 ]; then echo "PASS ($name): printed \"$forbid\""
@@ -2486,12 +2497,14 @@ r11=$?
 # --sarif: a warning of the source and an error of a header, in a folder with
 # accents and spaces, are in the log as on the terminal, in both languages; a
 # program that compiles gives a log without errors; the log never goes over the
-# source; and it is for C++ with -S only
+# source; the same for a warning and an error of a C± program; and it is for
+# the two languages, with -S only
 sar="$drv/Erro ü"
 mkdir -p "$sar/inc"
 printf '#warning "a" \\ b\n#include "inc/h.h"\nvoid main() { }\n' > "$sar/w.cpp"
 printf 'int f()\n{\n    return nada;\n}\n' > "$sar/inc/h.h"
 printf '#warning only this\nvoid main() { }\n' > "$sar/ok.cpp"
+printf 'void main()\n{\n    int a = 1.5;\n    b = a;\n}\n' > "$sar/c.cmm"
 cp "$sar/w.cpp" "$drv/w.orig"
 r12=0
 for l in en pt; do
@@ -2503,11 +2516,16 @@ for l in en pt; do
         python3 "$ROOT/Scripts/check_sarif.py" "$drv/w.sarif" "$drv/w.txt" "$drv" \
             && python3 "$ROOT/Scripts/check_sarif.py" "$drv/ok.sarif" "$drv/ok.txt" "$drv" || r12=1
     fi
+    ( cd "$drv" && ! "$YANC" -S --lang=$l --sarif c.sarif "Erro ü/c.cmm" > c.txt 2>&1 ) \
+        && grep -q '"warning".*"startLine": 3}' "$drv/c.sarif" && grep -q '"error".*"startLine": 4}' "$drv/c.sarif" || r12=1
+    if command -v python3 >/dev/null 2>&1; then
+        python3 "$ROOT/Scripts/check_sarif.py" "$drv/c.sarif" "$drv/c.txt" "$sar/c.cmm" || r12=1
+    fi
 done
 ( cd "$sar" && ! "$CPPC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig \
-    && ! "$YANC" --sarif x.sarif ok.cpp >/dev/null 2>&1 && ! "$YANC" -S --sarif x.sarif ../sw_test/sw_test.cmm >/dev/null 2>&1 \
+    && ! "$YANC" --sarif x.sarif ok.cpp >/dev/null 2>&1 && ! "$YANC" --sarif x.sarif c.cmm >/dev/null 2>&1 \
     && [ ! -e x.sarif ] ) || r12=1
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors of C++ as data"; do
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

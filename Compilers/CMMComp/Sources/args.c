@@ -13,6 +13,7 @@
 #include "../../common/xstr.h"
 #include "../../common/exe_dir.h"
 #include "../../common/proc_name.h"
+#include "../../common/sarif.h"
 
 // prints the full help text to 'stream'
 static void cli_help(FILE *stream)
@@ -43,6 +44,8 @@ void cli_parse(int argc, char **argv, cli_args *out)
 
         if      (!strcmp(arg, "-o") || !strcmp(arg, "--output"))
             out->proc_dir = opt_value(argc, argv, &i, arg);
+        else if (!strcmp(arg, "--sarif"))
+            out->sarif = opt_value(argc, argv, &i, arg);
         else if (!strcmp(arg, "--wave-arrays"))
             out->array_sim = 1;
         else if (!strcmp(arg, "--no-pipeln"))
@@ -66,6 +69,8 @@ void cli_parse(int argc, char **argv, cli_args *out)
             exit(EXIT_FAILURE);
         }
     }
+
+    if (out->sarif && out->input) sarif_open(out->sarif, out->input, "cmmcomp", YANC_VERSION);
 
     // the processor takes the name of the source file; the Macros/ folder is
     // the one next to the tool (exe_dir.h); -o defaults to the source's own

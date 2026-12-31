@@ -760,6 +760,8 @@ void parse_lang_flag(int *argc, char **argv);
       "  -o, --output <dir>      pasta de saída (padrão: a pasta do fonte)\n" \
       "  --wave-arrays           cada elemento de vetor vira um sinal no GTKWave\n" \
       "  --no-pipeln             ignora o #PIPELN do programa (o yanc --lean usa)\n" \
+      "  --sarif <arq>           escreve também os erros e avisos em <arq>, como dados\n" \
+      "                          (SARIF 2.1.0), para outro programa ler\n" \
       "  --lang=en|pt            idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help              mostra esta ajuda e sai\n" \
       "  -V, --version           mostra a versão e sai\n", \
@@ -776,6 +778,8 @@ void parse_lang_flag(int *argc, char **argv);
       "  -o, --output <dir>      output folder (default: the source's folder)\n" \
       "  --wave-arrays           each array element as its own GTKWave signal\n" \
       "  --no-pipeln             ignore the program's #PIPELN (yanc --lean uses it)\n" \
+      "  --sarif <file>          also write the errors and warnings to <file>, as data\n" \
+      "                          (SARIF 2.1.0), for another program to read\n" \
       "  --lang=en|pt            message language (default: en, or YANC_LANG)\n" \
       "  -h, --help              show this help and exit\n" \
       "  -V, --version           show version and exit\n")

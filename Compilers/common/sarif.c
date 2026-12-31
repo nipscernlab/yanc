@@ -48,13 +48,22 @@ void sarif_open(const char *path, const char *source, const char *tool, const ch
 void sarif_add(const char *level, const char *file, int line, const char *fmt, va_list ap)
 {
     va_list aq;
-    problem p;
     char *t;
-    size_t n;
     if (!log_path) return;
     va_copy(aq, ap);
     t = xvasprintf(fmt, aq);
     va_end(aq);
+    sarif_text(level, file, line, t);
+    free(t);
+}
+
+void sarif_text(const char *level, const char *file, int line, const char *text)
+{
+    problem p;
+    char *t;
+    size_t n;
+    if (!log_path) return;
+    t = xstrdup(text);
     n = strlen(tool_name);
     if (!strncmp(t, tool_name, n) && !strncmp(t + n, ": ", 2)) memmove(t, t + n + 2, strlen(t + n + 2) + 1);
     for (n = strlen(t); n && (t[n - 1] == '\n' || t[n - 1] == '\r'); ) t[--n] = 0;

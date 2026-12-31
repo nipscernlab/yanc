@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Hold the log of --sarif to what the tool said on the terminal (#269).
 
-    python3 Scripts/check_sarif.py <log.sarif> <terminal.txt> [<folder>]
+    python3 Scripts/check_sarif.py <log.sarif> <terminal.txt> [<folder or source>]
 
-<terminal.txt> is the output of the same run, run in <folder> (default: the
-current one). Every error and warning of the text must be in the log, in the
+<terminal.txt> is the output of the same run. The last argument is, for
+cppcomp, the folder it ran in (default: the current one), and for cmmcomp,
+whose messages do not name the file, the source. Every error and warning of the text must be in the log, in the
 same order, with the same file, line and words, and the log must have nothing
-else. The log's members are those of section 6.2 of the laboratory's API
-standard (github.com/nipscernlab/.github, API.md). Prints what is wrong and
+else. The log's members are the ones proposed for the laboratory's API standard
+(nipscernlab/.github#38, section 6.2 of API.md). Prints what is wrong and
 exits with 1, or prints nothing.
 """
 import json, os, re, sys
@@ -16,6 +17,33 @@ from urllib.parse import unquote
 LEVEL = {'error': 'error', 'erro': 'error', 'warning': 'warning', 'atenção': 'warning'}
 # file:line: error: text, or file: error: text (the whole program)
 SAID = re.compile(r'^(.+?)(?::(\d+))?: (error|erro|warning|atenção): (.*)$')
+
+# cmmcomp: "Error on line 12: text", or the line in another kind of sentence,
+# which stays whole without it ("Syntax error on line 12. ...")
+CMM_SAID = re.compile(r'^(Error|Erro|Heads up|Warning|Atenção)(?: (?:on line|na linha) (\d+))?: (.*)$')
+CMM_LINE = re.compile(r'^(Syntax error|Erro de sintaxe|Internal error[^:]*|Erro interno[^:]*?),? (?:on line|na linha) (\d+)(\..*)$')
+CMM_FUNC = re.compile(r'^(?:Error in function|Erro na função) ')
+# ... and what is not about the program's text, so has no file
+CMM_NO_FILE = re.compile(r"couldn't open the file|não rolou de abrir|names the processor|dá nome ao processador|"
+                         r"has to sit next to cmmcomp|ao lado da pasta bin/|source scanner stopped|leitor do código-fonte")
+
+
+def said_by_cmmcomp(lines, source):
+    said = []
+    for text in lines:
+        m, whole = CMM_SAID.match(text), CMM_LINE.match(text)
+        if m:
+            level, line, words = 'error' if m[1].startswith('Err') else 'warning', m[2], m[3]
+        elif whole:
+            level, line, words = 'error', whole[2], whole[1] + whole[3]
+        elif CMM_FUNC.match(text):
+            level, line, words = 'error', None, text
+        else:
+            continue
+        said.append((level, None if CMM_NO_FILE.search(words) else source, int(line) if line else None, words))
+    # the warnings are on stdout and the error, always the last, on stderr: in
+    # one file the two may come out of order
+    return sorted(said, key=lambda one: one[0] == 'error')
 
 
 def fail(text):
@@ -75,7 +103,10 @@ def main():
         found.append((one['level'], file, line, one['message']['text']))
 
     said = []
-    for text in open(sys.argv[2], encoding='utf-8', errors='replace').read().splitlines():
+    lines = open(sys.argv[2], encoding='utf-8', errors='replace').read().splitlines()
+    if tool == 'cmmcomp':
+        said, lines = said_by_cmmcomp(lines, folder), []
+    for text in lines:
         m = SAID.match(text)
         if m:
             file = None if m[1] == tool else os.path.join(folder, m[1])
