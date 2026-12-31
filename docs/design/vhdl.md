@@ -66,6 +66,13 @@ What Verilog and VHDL do differently, and what is written:
 | a block with `=` and no clock | a process with variables, which start at 0 at each run |
 | a name may be a word VHDL reserves | `_sig` is added to it, as `next_sig` |
 
+**No variable gets its first value in its declaration.** Quartus Prime Lite
+23.1 made latches of the variable of `shl` and `shr`, which had its first
+value there and was then changed under an `if`: 55 of them on `proc_sim`. The
+value is now given in the body. GHDL synthesized both forms without a latch,
+and so did Quartus Prime Pro 26.3 on another program, by the word of its
+authors.
+
 **The pins have one name in the two languages** (Luciano, 2026-12-30). A
 processor's data pins were `in` and `out`, which VHDL reserves. Instead of
 other names in the VHDL alone, every processor and every dedicated circuit

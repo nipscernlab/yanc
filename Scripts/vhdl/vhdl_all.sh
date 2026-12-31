@@ -21,6 +21,10 @@
 # seconds (default 300) step 3 alone decides, and the line says "ghdl only"; a
 # program step 3 cannot run fails.
 #
+# In every file no variable has its first value in its declaration: Quartus
+# (Lite 23.1) makes latches of one that an if then changes, which GHDL does
+# not show.
+#
 # What the Verilog itself computes is checked against the instruction-set
 # simulator by Scripts/lean/lean_all.sh.
 #
@@ -60,6 +64,7 @@ check() {
     local d=$1 m=$2 p s rc back=1
     cd "$d" || return 1
     "$BIN/vhdlcomp$EXE" "$m.v" > "$m.log" 2>&1 || { echo "vhdlcomp: $(tail -1 "$m.log")"; return 1; }
+    ! grep -nE '^ *variable .*:=' "$m.vhd" > "$m.log" || { echo "a variable with its first value in its declaration, line $(head -1 "$m.log")"; return 1; }
     mkdir -p "$m.93" "$m.08" "$m.a" "$m.b"
     for s in 08 93; do
         ghdl -a --std=$s --workdir="$m.$s" "$m.vhd" > "$m.log" 2>&1 || { echo "GHDL, VHDL-$s: $(grep -m1 error "$m.log")"; return 1; }
