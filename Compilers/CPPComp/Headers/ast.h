@@ -56,7 +56,7 @@ struct expr {
     int       line;
     type     *etype;     // assigned during type-check
 
-    long      ival;      // INT_LIT / CHAR_LIT
+    long long      ival;      // INT_LIT / CHAR_LIT
     int       is_uns;    // INT_LIT: 1 unsigned (a u/U suffix, or too big for int), 2 true/false (a bool)
     double    fval;      // FLOAT_LIT
     char     *ftext;     // FLOAT_LIT: the literal as written, digits.digits[e[-]digits]
@@ -211,9 +211,9 @@ typedef struct {
 // constructors ---------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-expr *ast_int_lit  (long v, int line);
+expr *ast_int_lit  (long long v, int line);
 expr *ast_float_lit(char *text, int line);
-expr *ast_char_lit (long v, int line);
+expr *ast_char_lit (long long v, int line);
 expr *ast_string_lit(char *bytes, int len, int line);    // takes ownership of bytes
 expr *ast_ident    (char *n, int line);
 expr *ast_assign   (expr *l, expr *r, int line);

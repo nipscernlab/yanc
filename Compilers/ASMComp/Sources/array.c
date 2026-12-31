@@ -3,6 +3,7 @@
 // ----------------------------------------------------------------------------
 
 // global includes
+#include  <errno.h>
 #include <string.h>
 #include <stdlib.h>
 #include  <ctype.h>
@@ -47,7 +48,7 @@ void rem_aspas(char *str)
 }
 
 // helper that checks whether a file line contains a valid int
-int linha_e_inteiro(char *linha, int idx, char *f_name)
+long long linha_e_inteiro(char *linha, int idx, char *f_name)
 {
     // formatting check -------------------------------------------------------
 
@@ -56,7 +57,7 @@ int linha_e_inteiro(char *linha, int idx, char *f_name)
     // empty line is not a valid integer
     if (*linha == '\0' || *linha == '\n') fatal(MSG_ERR_EMPTY_LINE, idx, f_name);
     // walk over the numeric characters (including the negative sign)
-    char *endptr; strtol(linha, &endptr, 10);
+    char *endptr; errno = 0; long long num = strtoll(linha, &endptr, 10);
     // make sure the remainder of the string is only whitespace
     while (isspace((unsigned char)*endptr)) endptr++;
     // it's an integer if nothing else is left
@@ -64,12 +65,16 @@ int linha_e_inteiro(char *linha, int idx, char *f_name)
 
     // check that the value fits in the bit count -----------------------------
 
-    int max = (int) ( pow(2,nbmant+nbexpo+1-1)-1);
-    int min = (int) (-pow(2,nbmant+nbexpo+1-1)  );
-    int num = atoi(linha);
+    // the word, or the float format's width (32 bits by default) when that is
+    // wider: a narrow int-only program may give a word as an unsigned value
+    int w = (nubits > nbmant+nbexpo+1) ? nubits : nbmant+nbexpo+1;
+    if (w > 64) w = 64;
+    long long max = (long long)((1ULL << (w-1)) - 1);
+    long long min = -max - 1;
+    int past = (errno == ERANGE);             // more than 64 bits, whatever w is
 
-    if (num > max) fatal(MSG_ERR_INT_OVER, idx, f_name, max);
-    if (num < min) fatal(MSG_ERR_INT_UNDER, idx, f_name, min);
+    if (num > max || (past && num > 0)) fatal(MSG_ERR_INT_OVER, idx, f_name, max);
+    if (num < min || past) fatal(MSG_ERR_INT_UNDER, idx, f_name, min);
 
     return num;
 }
@@ -238,7 +243,7 @@ void fill_mem(char *f_name, int tam, int fil_typ, FILE *f_data)
     // val = 0 defends against fil_typ outside {1,2,3,4}: the four ifs
     // below set it for the expected types, but GCC cannot prove the
     // domain so we initialize defensively.
-    int  val = 0;
+    long long val = 0;
     char *linha;                     // a line of any length
 
     int   i     =   0;
@@ -362,11 +367,13 @@ int arrd_value(char *va, FILE *f_data)
     }
     else                                      // int: two's complement in NUBITS bits, or an
     {                                         // unsigned value up to 2^NUBITS - 1 (a char 200 at 8 bits)
-        long long v   = atoll(va);
+        errno = 0;
+        long long v   = (*va == '-') ? strtoll(va, NULL, 10) : word_of(va);
+        int past = (errno == ERANGE) || (v < 0 && *va != '-' && nubits < 64);
         long long max = (nubits >= 63) ? LLONG_MAX : (1LL << nubits) - 1;
         long long min = (nubits >= 63) ? LLONG_MIN : -(1LL << (nubits-1));
-        if (v > max || v < min) fatal(MSG_ERR_ARRD_INT, arrd_i, arrd_name, va, nubits);
-        fprintf(f_data, "%s\n", itob((int)v, nubits));
+        if (past || v > max || v < min) fatal(MSG_ERR_ARRD_INT, arrd_i, arrd_name, va, nubits);
+        fprintf(f_data, "%s\n", itob(v, nubits));
     }
     if (arrd_i < arrd_n) return 1;
     arrd_end();

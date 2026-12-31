@@ -19,7 +19,7 @@
 int          v_count = 0;
 static int   v_cap   = 0;
 static char **v_name = NULL;   // names of any length (NULL: an array's later words)
-static int  *v_val         = NULL;
+static long long *v_val     = NULL;
 static int  *v_len         = NULL;   // words of the array that starts here (0: not an array)
 
 // ----------------------------------------------------------------------------
@@ -51,14 +51,14 @@ void var_add(char *var, int is_const)
 {
     var_grow(v_count + 1);
 
-    // turn char *var into int val. val = 0 covers any is_const outside
+    // turn char *var into val. val = 0 covers any is_const outside
     // the {0,1,2} domain so we never propagate uninitialized memory.
-    int   val = 0;
+    long long val = 0;
     float delta;
     switch(is_const)
     {
         case 0: val = 0;                break; // not a constant
-        case 1: val = atoi(var);        break; // int constant
+        case 1: val = word_of(var);     break; // int constant
         case 2: val = f2mf(var,&delta); break; // float constant
     }
 
@@ -117,7 +117,7 @@ void var_map(FILE *f)
     for (int i = 0; i < v_count; i++)
         if (v_name[i] && v_len[i] > 0) fprintf(f, "array %d %d %s\n", i, v_len[i], v_name[i]);
 }
-int  var_val (char *var){return v_val[var_find(var)];}             // returns the variable's value
+long long var_val (char *var){return v_val[var_find(var)];}             // returns the variable's value
 int  var_cnt (         ){return v_count             ;}             // returns the number of variables
 
 // #SHARE <name> <home>: <name> has no word of its own, it uses <home>'s

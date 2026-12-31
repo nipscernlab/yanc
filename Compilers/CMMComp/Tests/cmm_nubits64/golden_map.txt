@@ -1,0 +1,563 @@
+## messages
+Heads up on line 13: local array 't' gets the values between braces only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
+Heads up on line 14: local array 's' gets the values between braces only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
+Info: array initialization with file "cmm_nubits64.txt" for variable 'f' at line 15
+Heads up on line 15: local array 'f' is initialized from file "cmm_nubits64.txt" only once, when the memory is loaded; from one call to the next it keeps what the function wrote into it (like a C static).
+Info: 361 assembly instructions generated
+Info: 10 divisions, 5 words each for DIV/MOD and 4 for F_DIV (40 added)
+Info: 3 increments made one INC each
+Info: 5 variables share 3 data words (2 saved)
+Sweet: it compiled! Now you just gotta figure out why it doesn't work.
+Info: 395 instructions and 33 variables were found
+Info: filling array with 3 values read from file "cmm_nubits64.txt"
+Info: adding data input handling
+Info: adding data output handling
+Info: ULA resource -> integer adder
+Info: ULA resource -> integer negative operation
+Info: ULA resource -> integer multiplier
+Info: ULA resource -> integer divider (not recomended for high frequency opperation)
+Info: ULA resource -> modulo computation (not recomended for high frequency opperation)
+Info: ULA resource -> & operator
+Info: ULA resource -> ^ operator
+Info: ULA resource -> ~ operator
+Info: ULA resource -> << operator
+Info: ULA resource -> >> operator
+Info: ULA resource -> >>> operator
+Info: ULA resource -> < operator for int
+Info: ULA resource -> > operator for int
+Info: ULA resource -> integer absolute operation
+Info: ULA resource -> normalization computation (standard library)
+Info: adding array handling
+Info: stack depths from the program: SDEPTH 1, NDSTAC 1
+Info: using 21% of the Assembly Instruction Set
+Info: using 41% of the ULA operations
+Processor cmm_nubits64
+  word          64 bits
+  float         no
+  multiplier    int; divider int
+  data stack    1 words (worked out from the program)
+  call stack    1 words (worked out from the program)
+  memories      395 instructions, 33 data words
+Sweet: the processor is good to go.
+## variables
+global g 1
+main a 1
+main b 1
+main c 1
+main k 1
+lang C+-
+## listing
+// -1: INTERNAL
+0 NOP
+// 9: int g = 4611686018427400249;
+1 LOD 4611686018427400249
+2 SET g
+// 16: a = in(0); b = in(0);
+3 INN 0
+4 SET main_a
+5 INN 0
+6 SET main_b
+// 17: out(0, a);
+7 LOD main_a
+8 OUT 0
+// 18: out(0, a + b);
+9 ADD main_b
+10 OUT 0
+// 19: out(0, a - b);
+11 NEG_M main_b
+12 ADD main_a
+13 OUT 0
+// 20: out(0, a * b);
+14 LOD main_a
+15 MLT main_b
+16 OUT 0
+// 21: out(0, a / b);
+17 LOD main_b
+18 DIV main_a
+19 NOP
+20 NOP
+21 NOP
+22 QUO
+23 OUT 0
+// 22: out(0, a % b);
+24 LOD main_b
+25 MOD main_a
+26 NOP
+27 NOP
+28 NOP
+29 REM
+30 OUT 0
+// 23: out(0, a & b);
+31 LOD main_b
+32 AND main_a
+33 OUT 0
+// 24: out(0, a ^ b);
+34 LOD main_b
+35 XOR main_a
+36 OUT 0
+// 25: out(0, ~a);
+37 INV_M main_a
+38 OUT 0
+// 26: out(0, a << 3);
+39 LOD 3
+40 SHL main_a
+41 OUT 0
+// 27: out(0, a >> 2);
+42 LOD 2
+43 SHR main_a
+44 OUT 0
+// 28: out(0, a >>> 61);
+45 LOD 61
+46 SRS main_a
+47 OUT 0
+// 29: out(0, a < b);
+48 LOD main_b
+49 LES main_a
+50 OUT 0
+// 30: out(0, a > b);
+51 LOD main_b
+52 GRE main_a
+53 OUT 0
+// 31: out(0, abs(a));
+54 ABS_M main_a
+55 OUT 0
+// 32: out(0, -a);
+56 NEG_M main_a
+57 OUT 0
+// 33: out(0, mulh(a, b));
+58 LOD main_b
+59 MLH main_a
+60 OUT 0
+// 34: out(0, norm(a));
+61 NRM_M main_a
+62 OUT 0
+// 35: a = in(0); b = in(0);
+63 INN 0
+64 SET main_a
+65 INN 0
+66 SET main_b
+// 36: out(0, a);
+67 LOD main_a
+68 OUT 0
+// 37: out(0, a + b);
+69 ADD main_b
+70 OUT 0
+// 38: out(0, a - b);
+71 NEG_M main_b
+72 ADD main_a
+73 OUT 0
+// 39: out(0, a * b);
+74 LOD main_a
+75 MLT main_b
+76 OUT 0
+// 40: out(0, a / b);
+77 LOD main_b
+78 DIV main_a
+79 NOP
+80 NOP
+81 NOP
+82 QUO
+83 OUT 0
+// 41: out(0, a % b);
+84 LOD main_b
+85 MOD main_a
+86 NOP
+87 NOP
+88 NOP
+89 REM
+90 OUT 0
+// 42: out(0, a & b);
+91 LOD main_b
+92 AND main_a
+93 OUT 0
+// 43: out(0, a ^ b);
+94 LOD main_b
+95 XOR main_a
+96 OUT 0
+// 44: out(0, ~a);
+97 INV_M main_a
+98 OUT 0
+// 45: out(0, a << 3);
+99 LOD 3
+100 SHL main_a
+101 OUT 0
+// 46: out(0, a >> 2);
+102 LOD 2
+103 SHR main_a
+104 OUT 0
+// 47: out(0, a >>> 61);
+105 LOD 61
+106 SRS main_a
+107 OUT 0
+// 48: out(0, a < b);
+108 LOD main_b
+109 LES main_a
+110 OUT 0
+// 49: out(0, a > b);
+111 LOD main_b
+112 GRE main_a
+113 OUT 0
+// 50: out(0, abs(a));
+114 ABS_M main_a
+115 OUT 0
+// 51: out(0, -a);
+116 NEG_M main_a
+117 OUT 0
+// 52: out(0, mulh(a, b));
+118 LOD main_b
+119 MLH main_a
+120 OUT 0
+// 53: out(0, norm(a));
+121 NRM_M main_a
+122 OUT 0
+// 54: a = in(0); b = in(0);
+123 INN 0
+124 SET main_a
+125 INN 0
+126 SET main_b
+// 55: out(0, a);
+127 LOD main_a
+128 OUT 0
+// 56: out(0, a + b);
+129 ADD main_b
+130 OUT 0
+// 57: out(0, a - b);
+131 NEG_M main_b
+132 ADD main_a
+133 OUT 0
+// 58: out(0, a * b);
+134 LOD main_a
+135 MLT main_b
+136 OUT 0
+// 59: out(0, a / b);
+137 LOD main_b
+138 DIV main_a
+139 NOP
+140 NOP
+141 NOP
+142 QUO
+143 OUT 0
+// 60: out(0, a % b);
+144 LOD main_b
+145 MOD main_a
+146 NOP
+147 NOP
+148 NOP
+149 REM
+150 OUT 0
+// 61: out(0, a & b);
+151 LOD main_b
+152 AND main_a
+153 OUT 0
+// 62: out(0, a ^ b);
+154 LOD main_b
+155 XOR main_a
+156 OUT 0
+// 63: out(0, ~a);
+157 INV_M main_a
+158 OUT 0
+// 64: out(0, a << 3);
+159 LOD 3
+160 SHL main_a
+161 OUT 0
+// 65: out(0, a >> 2);
+162 LOD 2
+163 SHR main_a
+164 OUT 0
+// 66: out(0, a >>> 61);
+165 LOD 61
+166 SRS main_a
+167 OUT 0
+// 67: out(0, a < b);
+168 LOD main_b
+169 LES main_a
+170 OUT 0
+// 68: out(0, a > b);
+171 LOD main_b
+172 GRE main_a
+173 OUT 0
+// 69: out(0, abs(a));
+174 ABS_M main_a
+175 OUT 0
+// 70: out(0, -a);
+176 NEG_M main_a
+177 OUT 0
+// 71: out(0, mulh(a, b));
+178 LOD main_b
+179 MLH main_a
+180 OUT 0
+// 72: out(0, norm(a));
+181 NRM_M main_a
+182 OUT 0
+// 73: a = in(0); b = in(0);
+183 INN 0
+184 SET main_a
+185 INN 0
+186 SET main_b
+// 74: out(0, a);
+187 LOD main_a
+188 OUT 0
+// 75: out(0, a + b);
+189 ADD main_b
+190 OUT 0
+// 76: out(0, a - b);
+191 NEG_M main_b
+192 ADD main_a
+193 OUT 0
+// 77: out(0, a * b);
+194 LOD main_a
+195 MLT main_b
+196 OUT 0
+// 78: out(0, a / b);
+197 LOD main_b
+198 DIV main_a
+199 NOP
+200 NOP
+201 NOP
+202 QUO
+203 OUT 0
+// 79: out(0, a % b);
+204 LOD main_b
+205 MOD main_a
+206 NOP
+207 NOP
+208 NOP
+209 REM
+210 OUT 0
+// 80: out(0, a & b);
+211 LOD main_b
+212 AND main_a
+213 OUT 0
+// 81: out(0, a ^ b);
+214 LOD main_b
+215 XOR main_a
+216 OUT 0
+// 82: out(0, ~a);
+217 INV_M main_a
+218 OUT 0
+// 83: out(0, a << 3);
+219 LOD 3
+220 SHL main_a
+221 OUT 0
+// 84: out(0, a >> 2);
+222 LOD 2
+223 SHR main_a
+224 OUT 0
+// 85: out(0, a >>> 61);
+225 LOD 61
+226 SRS main_a
+227 OUT 0
+// 86: out(0, a < b);
+228 LOD main_b
+229 LES main_a
+230 OUT 0
+// 87: out(0, a > b);
+231 LOD main_b
+232 GRE main_a
+233 OUT 0
+// 88: out(0, abs(a));
+234 ABS_M main_a
+235 OUT 0
+// 89: out(0, -a);
+236 NEG_M main_a
+237 OUT 0
+// 90: out(0, mulh(a, b));
+238 LOD main_b
+239 MLH main_a
+240 OUT 0
+// 91: out(0, norm(a));
+241 NRM_M main_a
+242 OUT 0
+// 92: a = in(0); b = in(0);
+243 INN 0
+244 SET main_a
+245 INN 0
+246 SET main_b
+// 93: out(0, a);
+247 LOD main_a
+248 OUT 0
+// 94: out(0, a + b);
+249 ADD main_b
+250 OUT 0
+// 95: out(0, a - b);
+251 NEG_M main_b
+252 ADD main_a
+253 OUT 0
+// 96: out(0, a * b);
+254 LOD main_a
+255 MLT main_b
+256 OUT 0
+// 97: out(0, a / b);
+257 LOD main_b
+258 DIV main_a
+259 NOP
+260 NOP
+261 NOP
+262 QUO
+263 OUT 0
+// 98: out(0, a % b);
+264 LOD main_b
+265 MOD main_a
+266 NOP
+267 NOP
+268 NOP
+269 REM
+270 OUT 0
+// 99: out(0, a & b);
+271 LOD main_b
+272 AND main_a
+273 OUT 0
+// 100: out(0, a ^ b);
+274 LOD main_b
+275 XOR main_a
+276 OUT 0
+// 101: out(0, ~a);
+277 INV_M main_a
+278 OUT 0
+// 102: out(0, a << 3);
+279 LOD 3
+280 SHL main_a
+281 OUT 0
+// 103: out(0, a >> 2);
+282 LOD 2
+283 SHR main_a
+284 OUT 0
+// 104: out(0, a >>> 61);
+285 LOD 61
+286 SRS main_a
+287 OUT 0
+// 105: out(0, a < b);
+288 LOD main_b
+289 LES main_a
+290 OUT 0
+// 106: out(0, a > b);
+291 LOD main_b
+292 GRE main_a
+293 OUT 0
+// 107: out(0, abs(a));
+294 ABS_M main_a
+295 OUT 0
+// 108: out(0, -a);
+296 NEG_M main_a
+297 OUT 0
+// 109: out(0, mulh(a, b));
+298 LOD main_b
+299 MLH main_a
+300 OUT 0
+// 110: out(0, norm(a));
+301 NRM_M main_a
+302 OUT 0
+// 111: out(0, 9223372036854775807);
+303 LOD 9223372036854775807
+304 OUT 0
+// 112: out(0, -9223372036854775808);
+305 NEG_M 9223372036854775808
+306 OUT 0
+// 113: out(0, 0xfffffffffffffffb);
+307 NEG_M 5
+308 OUT 0
+// 114: out(0, 0x8000000000000000);
+309 NEG_M 9223372036854775807
+310 ADD -1
+311 OUT 0
+// 115: out(0, 9223372036854775807 + 1);
+312 LOD 9223372036854775807
+313 ADD 1
+314 OUT 0
+// 116: out(0, 4611686018427400249 * 4611686018427400249);
+315 LOD 4611686018427400249
+316 MLT 4611686018427400249
+317 OUT 0
+// 117: out(0, 5 - 9223372036854775807);
+318 NEG_M 9223372036854775802
+319 OUT 0
+// 118: out(0, 1 << 62);
+320 LOD 4611686018427387904
+321 OUT 0
+// 119: out(0, 1 << 63);
+322 LOD 63
+323 SHL 1
+324 OUT 0
+// 120: out(0, -9223372036854775807 - 9223372036854775807);
+325 NEG_M 9223372036854775807
+326 ADD -9223372036854775807
+327 OUT 0
+// 121: out(0, 4611686018427400249 ^ 9223372036854775807);
+328 LOD 4611686018427375558
+329 OUT 0
+// 122: out(0, t[0]);
+330 LOD_V main_t 0
+331 OUT 0
+// 123: out(0, t[1]);
+332 LOD_V main_t 1
+333 OUT 0
+// 124: out(0, t[2]);
+334 LOD_V main_t 2
+335 OUT 0
+// 125: out(0, f[0]);
+336 LOD_V main_f 0
+337 OUT 0
+// 126: out(0, f[1]);
+338 LOD_V main_f 1
+339 OUT 0
+// 127: out(0, f[2]);
+340 LOD_V main_f 2
+341 OUT 0
+// 128: out(0, g);
+342 LOD g
+343 OUT 0
+// 129: for (k = 0; k < 4; k++) { a = s[k]; switch (a) { case 9223372036854775807: out(0, 1); break; case 3: out(0, 2); break; case 4611686018427400249: out(0, 3); break; default: out(0, 4); } }
+344 LOD 0
+345 SET main_k
+346 LOD main_k
+347 LDI main_s
+348 SET main_a
+349 ADD -9223372036854775807
+350 JIZ __sw_body_1_1
+351 ADD 9223372036854775804
+352 JIZ __sw_body_1_2
+353 ADD -4611686018427400246
+354 JIZ __sw_body_1_3
+355 JMP __sw_body_1_4
+356 LOD 1
+357 OUT 0
+358 JMP __switch_end_1
+359 LOD 2
+360 OUT 0
+361 JMP __switch_end_1
+362 LOD 3
+363 OUT 0
+364 JMP __switch_end_1
+365 LOD 4
+366 OUT 0
+367 INC main_k
+368 LES 3
+369 JIZ __Lwh1
+// 130: c = 0; for (a = 4611686018427400246; a < 4611686018427400249; a++) c++; out(0, c);
+370 LOD 0
+371 SET main_c
+372 LOD 4611686018427400246
+373 SET main_a
+374 INC main_c
+375 LOD main_a
+376 ADD 1
+377 SET main_a
+378 LES 4611686018427400248
+379 JIZ __Lwh2
+380 LOD main_c
+381 OUT 0
+// 131: c = 0; for (a = 9223372036854775807; a > 9223372036854775803; a--) c++; out(0, c);
+382 LOD 0
+383 SET main_c
+384 LOD 9223372036854775807
+385 SET main_a
+386 INC main_c
+387 LOD main_a
+388 ADD -1
+389 SET main_a
+390 GRE 9223372036854775804
+391 JIZ __Lwh3
+392 LOD main_c
+393 OUT 0
+// -3: END
+394 JMP fim

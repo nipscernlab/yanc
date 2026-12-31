@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
+#include <limits.h>
 
 #include "../Headers/codegen.h"
 #include "../Headers/config.h"
@@ -364,6 +365,8 @@ static void ibuf_push(char *text, int line, int nofuse)
 // buffer one emitted asm line (formatted); flushed after the peephole runs.
 static void emit(const char *fmt, ...)
 {
+    if (g_nubits > 32 && (!strncmp(fmt, "F_", 2) || !strncmp(fmt, "I2F", 3) || !strncmp(fmt, "F2I", 3)))
+        msg_error(cg_line, MSG_ERR_NUBITS_FLOAT, g_nubits);     // the float units go up to 32 bits
     va_list ap, ap2;
     va_start(ap, fmt); va_copy(ap2, ap);
     int n = vsnprintf(NULL, 0, fmt, ap);
@@ -1033,7 +1036,7 @@ static type *infer_type(expr *e)
 
 // ---- literal emission helpers ----------------------------------------------
 
-static void emit_load_int(long v)   { emit("LOD %ld", v); }
+static void emit_load_int(long long v)   { emit("LOD %lld", v); }
 static void emit_load_float(double v, const char *text)
 {
     // A literal goes as written (its ftext), so the assembler rounds it once
@@ -1062,7 +1065,7 @@ static void emit_load_float(double v, const char *text)
 static void float_truth(expr *e)
 {
     type *t = infer_type(e);
-    if (t && t->kind == TY_FLOAT) emit("AND %ld", (1L << g_nbmant) - 1);
+    if (t && t->kind == TY_FLOAT) emit("AND %lld", (1LL << g_nbmant) - 1);
 }
 
 static void gen_bool(expr *e, const char *jz_target)
@@ -1099,25 +1102,28 @@ static void gen_bool(expr *e, const char *jz_target)
 // on a signed int is arithmetic. Not folded: unsigned literals, division by
 // zero, INT_MIN / -1, a shift out of 0..NUBITS-1. The node itself becomes the
 // literal, so a memory-operand form upstream sees a literal too.
-static long cf_wrap(long long v)
+static long long cf_wrap(long long v)
 {
     unsigned long long m = (g_nubits >= 64) ? ~0ULL : ((1ULL << g_nubits) - 1);
     unsigned long long u = (unsigned long long)v & m;
-    if (g_nubits < 64 && (u >> (g_nubits - 1)) & 1) return (long)(long long)(u | ~m);
-    return (long)u;
+    if (g_nubits < 64 && (u >> (g_nubits - 1)) & 1) return (long long)(u | ~m);
+    return (long long)u;
 }
-static int cfold(expr *e, long *v)
+// the word with only its sign bit set, for XOR. Below 32 bits it is written as
+// the positive 2^(NUBITS-1), the same word
+static long long word_sign(void) { return g_nubits < 32 ? 1LL << (g_nubits - 1) : cf_wrap((long long)(1ULL << (g_nubits - 1))); }
+static int cfold(expr *e, long long *v)
 {
     if (!e) return 0;
     if (e->kind == E_INT_LIT || e->kind == E_CHAR_LIT) {
         if (e->is_uns == 1) return 0;               // true/false (2) fold
         *v = e->ival; return 1;
     }
-    long a, b;
+    long long a, b;
     if (e->kind == E_UNOP) {
         if (!cfold(e->a, &a)) return 0;
         switch (e->op) {
-            case OP_NEG:  *v = cf_wrap(-(long long)a); return 1;
+            case OP_NEG:  *v = cf_wrap((long long)(0 - (unsigned long long)a)); return 1;
             case OP_POS:  *v = a;                      return 1;
             case OP_BNOT: *v = cf_wrap(~(long long)a); return 1;
             case OP_LNOT: *v = !a;                     return 1;
@@ -1125,11 +1131,11 @@ static int cfold(expr *e, long *v)
         }
     }
     if (e->kind != E_BINOP || !cfold(e->a, &a) || !cfold(e->b, &b)) return 0;
-    long lmin = -(1L << (g_nubits - 1));
+    long long lmin = (long long)(~0ULL << (g_nubits - 1));
     switch (e->op) {
-        case OP_ADD:  *v = cf_wrap((long long)a + b); return 1;
-        case OP_SUB:  *v = cf_wrap((long long)a - b); return 1;
-        case OP_MUL:  *v = cf_wrap((long long)a * b); return 1;
+        case OP_ADD:  *v = cf_wrap((long long)((unsigned long long)a + b)); return 1;
+        case OP_SUB:  *v = cf_wrap((long long)((unsigned long long)a - b)); return 1;
+        case OP_MUL:  *v = cf_wrap((long long)((unsigned long long)a * b)); return 1;
         case OP_DIV:  if (b == 0 || (a == lmin && b == -1)) return 0; *v = a / b; return 1;
         case OP_MOD:  if (b == 0 || (a == lmin && b == -1)) return 0; *v = a % b; return 1;
         case OP_BAND: *v = a & b; return 1;
@@ -1147,7 +1153,7 @@ static int cfold(expr *e, long *v)
 // fold e in place when it is a literal-only int expression
 static int cfold_node(expr *e)
 {
-    long v;
+    long long v;
     if (!e || (e->kind != E_BINOP && e->kind != E_UNOP) || !cfold(e, &v)) return 0;
     type *t = infer_type(e);
     if (!t || t->kind != TY_INT) return 0;
@@ -1200,7 +1206,7 @@ static void gen_jump_true(expr *e, const char *target)
 // loop tests only at the bottom): smaller and faster.
 static int for_entry_holds(stmt *s)
 {
-    const char *name = NULL; long c0 = 0;
+    const char *name = NULL; long long c0 = 0;
     stmt *in = s->init_stmt;
     if (!in || !s->e1) return 0;
     if (in->kind == S_DECL && in->decls && !in->decls->next && in->decls->init &&
@@ -1214,7 +1220,7 @@ static int for_entry_holds(stmt *s)
     } else return 0;
     expr *c = s->e1;
     if (c->kind != E_BINOP || !c->a || !c->b) return 0;
-    int op = c->op; long c1;
+    int op = c->op; long long c1;
     if (c->a->kind == E_IDENT && !strcmp(c->a->sval, name) && c->b->kind == E_INT_LIT) c1 = c->b->ival;
     else if (c->b->kind == E_IDENT && !strcmp(c->b->sval, name) && c->a->kind == E_INT_LIT) {
         c1 = c->a->ival;                                         // c OP k: mirror
@@ -1324,7 +1330,7 @@ static void gen_addr(expr *e)
                       !r->is_frame && r->stype && r->stype->kind == TY_INT && !r->stype->is_ref);
             if (ok) {
                 if (bt && bt->kind == TY_ARRAY) gen_addr(e->a); else gen_expr(e->a);
-                if (e->b->kind == E_INT_LIT) { if (e->b->ival) emit("ADD %ld", e->b->ival); }
+                if (e->b->kind == E_INT_LIT) { if (e->b->ival) emit("ADD %lld", e->b->ival); }
                 else emit("ADD %s", r->asm_name);
                 return;
             }
@@ -1415,39 +1421,40 @@ static strct_field *member_field(expr *e)
     return NULL;
 }
 
-// A bitfield's masks, computed in 64 bits and emitted as the signed 32-bit
-// immediate the AND always took. In `long` (32 bits on Windows) a field as wide
+// A bitfield's masks, computed in 64 bits and emitted as the signed
+// immediate the AND always took, of the word (32 bits at least). In `long` (32 bits on Windows) a field as wide
 // as the word made `1L << 32`, undefined, which came out as mask 0: every
 // `unsigned x : 32` read as 0 and every write stored 0.
 static unsigned long long bf_ones(const strct_field *bf)
 {
     return bf->bit_width >= 64 ? ~0ULL : (1ULL << bf->bit_width) - 1;
 }
-static long bf_word (unsigned long long v)    { return (long)(int)(unsigned)v; }
-static long bf_mask (const strct_field *bf)   { return bf_word(bf_ones(bf)); }                    // value bits, at bit 0
-static long bf_clear(const strct_field *bf)   { return bf_word(~(bf_ones(bf) << bf->bit_pos)); }  // all but the field's bits
+static long long bf_word (unsigned long long v)    { return g_nubits > 32 ? cf_wrap((long long)v) : (int)(unsigned)v; }
+static long long bf_mask (const strct_field *bf)   { return bf_word(bf_ones(bf)); }                    // value bits, at bit 0
+static long long bf_clear(const strct_field *bf)   { return bf_word(~(bf_ones(bf) << bf->bit_pos)); }  // all but the field's bits
 
 // Wrap the int in acc to the exact-width type t (int8_t, uint16_t...): keep
 // its low bits, sign-extended for a signed type -- (v & m) ^ s, minus s.
 static void emit_wrap(const type *t)
 {
     unsigned long long m = (1ULL << t->nbits) - 1;
-    emit("AND %ld", (long)m);
+    emit("AND %lld", (long long)m);
     if (!t->nbits_uns) {
-        long s = 1L << (t->nbits - 1);
-        emit("XOR %ld", s);
-        emit("ADD %ld", -s);
+        long long s = 1LL << (t->nbits - 1);
+        emit("XOR %lld", s);
+        emit("ADD %lld", -s);
     }
 }
 
 // the value range of an integer type: [lo, hi] (a full word: the int range)
 static void int_range(const type *t, long long *lo, long long *hi)
 {
+    int w = g_nubits > 32 ? g_nubits : 32;
     if (t->is_bool)       { *lo = 0; *hi = 1; }
     else if (t->nbits)    { if (t->nbits_uns) { *lo = 0; *hi = (1LL << t->nbits) - 1; }
                             else { *lo = -(1LL << (t->nbits - 1)); *hi = (1LL << (t->nbits - 1)) - 1; } }
-    else if (t->is_signed){ *lo = -2147483648LL; *hi = 2147483647LL; }
-    else                  { *lo = 0; *hi = 4294967295LL; }
+    else if (t->is_signed){ *lo = (long long)(~0ULL << (w - 1)); *hi = ~*lo; }
+    else                  { *lo = 0; *hi = w > 62 ? LLONG_MAX : (1LL << w) - 1; }
 }
 
 // Convert the value in acc from type `have` to type `want` (either NULL:
@@ -1461,7 +1468,7 @@ static void coerce_to(type *have, type *want)
     int hf = have->kind == TY_FLOAT, wf = want->kind == TY_FLOAT;
     if (want->is_bool) {
         if (have->is_bool) return;
-        if (hf) emit("AND %ld", bf_word((1ULL << g_nbmant) - 1));
+        if (hf) emit("AND %lld", bf_word((1ULL << g_nbmant) - 1));
         if (hf || have->kind == TY_INT || have->kind == TY_PTR) { emit("LIN"); emit("LIN"); }
         return;
     }
@@ -1559,7 +1566,7 @@ static void gen_expr_to(expr *e, type *want)
     if (want && want->kind == TY_INT && want->nbits && e->kind == E_INT_LIT) {
         long long v = (unsigned long long)e->ival & ((1ULL << want->nbits) - 1);   // folded wrap
         if (!want->nbits_uns && v >= (1LL << (want->nbits - 1))) v -= 1LL << want->nbits;
-        emit("LOD %ld", (long)v);
+        emit("LOD %lld", (long long)v);
         return;
     }
     if (want && want->is_bool) {
@@ -1679,12 +1686,12 @@ static void emit_bitfield_read(strct_field *bf)
     if (bf->bit_pos > 0) {                  // logical shift right by bit_pos (stack form)
         emit("PSH"); emit("LOD %d", bf->bit_pos); emit("S_SHR");
     }
-    emit("AND %ld", bf_mask(bf));
+    emit("AND %lld", bf_mask(bf));
     if (bf->ftype && bf->ftype->kind == TY_INT && bf->ftype->is_signed &&
         bf->bit_width < g_nubits) {         // signed field: sign-extend, (v ^ s) - s
-        long s = bf_word(1ULL << (bf->bit_width - 1));
-        emit("XOR %ld", s);
-        emit("ADD %ld", -s);
+        long long s = bf_word(1ULL << (bf->bit_width - 1));
+        emit("XOR %lld", s);
+        emit("ADD %lld", -s);
     }
 }
 
@@ -1960,16 +1967,16 @@ static void gen_store(expr *lv, expr *val)
     {
         strct_field *bf = (lv->kind == E_MEMBER || lv->kind == E_PMEMBER) ? member_field(lv) : NULL;
         if (bf && bf->is_bitfield) {
-            long mask  = bf_mask(bf);
-            long clear = bf_clear(bf);
+            long long mask  = bf_mask(bf);
+            long long clear = bf_clear(bf);
             char *ta = new_temp("bf");
             gen_addr(lv);  emit("SET %s", ta);     // ta = &word
             emit("LOD %s", ta); emit("PSH");        // stack: [&word]  (STI 0 address)
             emit("LOD %s", ta); emit("LDI 0");        // acc = old word
-            emit("AND %ld", clear);                 // clear the field's bits
+            emit("AND %lld", clear);                 // clear the field's bits
             emit("PSH");                            // stack: [&word, cleared]
             gen_expr_to(val, bf->ftype);            // e.g. 2.7f -> 2, 5 -> 1 for a bool field
-            emit("AND %ld", mask);                  // value & field-mask
+            emit("AND %lld", mask);                  // value & field-mask
             if (bf->bit_pos > 0) {                  // shift left by bit_pos (stack form)
                 emit("PSH"); emit("LOD %d", bf->bit_pos); emit("S_SHL");
             }
@@ -2005,7 +2012,7 @@ static void gen_store(expr *lv, expr *val)
                 // compute / PSH / indirect STI.
                 if (lv->b->kind == E_INT_LIT && lv->b->ival >= 0) {
                     gen_expr_to(val, bt->base);
-                    emit("SET_V %s %ld", s->asm_name, lv->b->ival);
+                    emit("SET_V %s %lld", s->asm_name, lv->b->ival);
                 } else {
                     gen_expr(lv->b);              // index → acc
                     emit("PSH");
@@ -2355,7 +2362,7 @@ static void gen_expr(expr *e)
                 // constant index -> LOD_V base k (offset baked in) instead of
                 // computing the index and an indirect LDI.
                 if (e->b->kind == E_INT_LIT && e->b->ival >= 0)
-                    emit("LOD_V %s %ld", s->asm_name, e->b->ival);
+                    emit("LOD_V %s %lld", s->asm_name, e->b->ival);
                 else {
                     gen_expr(e->b);
                     emit("LDI %s", s->asm_name);
@@ -2462,9 +2469,9 @@ static void gen_expr(expr *e)
         // both operands (XOR with 1<<(NUBITS-1)), then do the signed compare.
         if (uns_cmp && !is_float &&
             (op == OP_LT || op == OP_GT || op == OP_LE || op == OP_GE)) {
-            long sbit = 1L << (g_nubits - 1);
-            gen_expr(e->a); emit("XOR %ld", sbit); emit("PSH");
-            gen_expr(e->b); emit("XOR %ld", sbit);
+            long long sbit = word_sign();
+            gen_expr(e->a); emit("XOR %lld", sbit); emit("PSH");
+            gen_expr(e->b); emit("XOR %lld", sbit);
             switch (op) {
                 case OP_LT: emit("S_LES"); break;
                 case OP_GT: emit("S_GRE"); break;
@@ -2505,7 +2512,7 @@ static void gen_expr(expr *e)
         // memory). With a literal c, <= and >= are one instruction too:
         // a <= c is a < c+1, a >= c is a > c-1 (unsigned compares took the
         // sign-flip path above, so this is signed), guarded at the ends.
-        const char *opnd = NULL; char litb[32]; long lit = 0; int is_lit = 0;
+        const char *opnd = NULL; char litb[32]; long long lit = 0; int is_lit = 0;
         cfold_node(e->b);                     // FL - 1 -> 28: then the literal memory form
         if (mem_form_op && e->b->kind == E_IDENT && lf == rf) {   // mem-form needs matching types
             sym *r = var_sym(e->b->sval);
@@ -2515,10 +2522,10 @@ static void gen_expr(expr *e)
                 r->stype->kind != TY_ARRAY && r->stype->kind != TY_STRUCT) opnd = r->asm_name;
         } else if (mem_form_op && e->b->kind == E_INT_LIT && !is_float && lt && lt->kind == TY_INT) {
             lit = e->b->ival; is_lit = 1;
-            snprintf(litb, sizeof litb, "%ld", lit); opnd = litb;
+            snprintf(litb, sizeof litb, "%lld", lit); opnd = litb;
         }
         if (opnd) {
-            long lmax = (1L << (g_nubits - 1)) - 1, lmin = -lmax - 1;
+            long long lmax = (long long)((1ULL << (g_nubits - 1)) - 1), lmin = -lmax - 1;
             gen_expr(e->a);
             switch (op) {
                 case OP_ADD: emit(is_float ? "F_ADD %s" : "ADD %s", opnd); return;
@@ -2529,10 +2536,10 @@ static void gen_expr(expr *e)
                 case OP_LT:   emit(is_float ? "F_GRE %s" : "GRE %s", opnd); return; // mem>acc == lhs<rhs
                 case OP_GT:   emit(is_float ? "F_LES %s" : "LES %s", opnd); return; // mem<acc == lhs>rhs
                 case OP_LE:
-                    if (is_lit && lit < lmax) { emit("GRE %ld", lit + 1); return; }   // a < c+1
+                    if (is_lit && lit < lmax) { emit("GRE %lld", lit + 1); return; }   // a < c+1
                     emit(is_float ? "F_LES %s" : "LES %s", opnd); emit("LIN"); return;
                 case OP_GE:
-                    if (is_lit && lit > lmin) { emit("LES %ld", lit - 1); return; }   // a > c-1
+                    if (is_lit && lit > lmin) { emit("LES %lld", lit - 1); return; }   // a > c-1
                     emit(is_float ? "F_GRE %s" : "GRE %s", opnd); emit("LIN"); return;
                 case OP_EQ:   emit("EQU %s", opnd); return;
                 case OP_NE:   emit("EQU %s", opnd); emit("LIN"); return;
@@ -2549,9 +2556,9 @@ static void gen_expr(expr *e)
             if (r && r->kind != SK_PARAM && r->stype && r->stype->kind == TY_ARRAY
                 && type_size_words(r->stype->base) == 1) {
                 gen_expr(e->a);
-                long k = e->b->b->ival;
-                if (op == OP_ADD) emit(is_float ? "F_ADD_V %s %ld" : "ADD_V %s %ld", r->asm_name, k);
-                else              emit(is_float ? "F_MLT_V %s %ld" : "MLT_V %s %ld", r->asm_name, k);
+                long long k = e->b->b->ival;
+                if (op == OP_ADD) emit(is_float ? "F_ADD_V %s %lld" : "ADD_V %s %lld", r->asm_name, k);
+                else              emit(is_float ? "F_MLT_V %s %lld" : "MLT_V %s %lld", r->asm_name, k);
                 return;
             }
         }
@@ -2949,7 +2956,7 @@ static void gen_expr(expr *e)
             if (!strcmp(fn, "in")) {
                 if (e->n_args != 1) msg_error(e->line, MSG_ERR_IN_ARGS);
                 if (e->args[0]->kind != E_INT_LIT) msg_error(e->line, MSG_ERR_IN_PORT);
-                emit("INN %ld", e->args[0]->ival); return;
+                emit("INN %lld", e->args[0]->ival); return;
             }
             if (!strcmp(fn, "out")) {
                 if (e->n_args != 2) msg_error(e->line, MSG_ERR_OUT_ARGS);
@@ -2962,7 +2969,7 @@ static void gen_expr(expr *e)
                   if (vt && vt->kind == TY_FLOAT)
                       msg_warning(e->line, MSG_WARN_OUT_FLOAT); }
                 gen_expr(e->args[1]);
-                emit("OUT %ld", e->args[0]->ival); return;
+                emit("OUT %lld", e->args[0]->ival); return;
             }
             // the link to a partner processor (docs/design/toma-and-cade.md): TOM k and
             // CAD k (k the link number, docs/design/toma-and-cade-links.md) wait in
@@ -3044,13 +3051,13 @@ static void gen_expr(expr *e)
                 // heap object's array/struct field is zeroed (static storage is
                 // already .mif-zeroed). args: [0]=field ident (-> &field), [1]=N.
                 if (e->n_args != 2) msg_error(e->line, MSG_ERR_ZEROFILL_ARGS);
-                long nw = e->args[1]->ival;
+                long long nw = e->args[1]->ival;
                 if (nw <= 0) return;
                 gen_addr(e->args[0]);                      // acc = &field (this + offset)
                 int id = ++label_n;
                 char *zp = new_temp("zfp"), *zk = new_temp("zfk");
                 emit("SET %s", zp);                        // zp = &field
-                emit("LOD %ld", nw); emit("SET %s", zk);   // zk = N
+                emit("LOD %lld", nw); emit("SET %s", zk);   // zk = N
                 emit("@__Lzf_t%d NOP", id);
                 emit("LOD %s", zk); emit("JIZ __Lzf_e%d", id);                 // while zk != 0
                 emit("LOD %s", zp); emit("PSH"); emit("LOD 0"); emit("STI 0"); // *zp = 0
@@ -3503,7 +3510,7 @@ static void switch_dispatch(stmt *s, const char *tmp_name)
     if (s->kind == S_CASE) {
         s->label = fresh_label("case");
         emit("LOD %s", tmp_name);
-        emit("EQU %ld", s->e1->ival);
+        emit("EQU %lld", s->e1->ival);
         emit("JNZ %s", s->label);      // jump to this case when discriminant matches
         switch_dispatch(s->body, tmp_name);
         return;
@@ -4057,9 +4064,11 @@ static void derive_ieee(int w, int *mant, int *expo)
     switch (w) {
     case 16: *expo = 5;  *mant = 10; return;   // binary16 (half)
     case 32: *expo = 8;  *mant = 23; return;   // binary32 (single)
-    case 64: *expo = 11; *mant = 52; return;   // binary64 (double)
     default:
-        *expo = (w >= 32) ? 8 : 5;             // best effort for odd widths
+        // past 32 bits a word is for int only: the widths no float reads stay
+        // those of 32 bits, as in C+-
+        if (w > 32) { *expo = 8; *mant = 23; return; }
+        *expo = 5;                             // best effort for odd widths
         *mant = w - 1 - *expo;
         if (*mant < 1) { *mant = 1; *expo = w - 2; }
         return;
@@ -4124,7 +4133,7 @@ static int const_word(expr *e, type *t, char *buf, size_t sz)
         double v; int neg = 0;
         expr *x = e;
         if (x->kind == E_UNOP && x->op == OP_NEG) { neg = 1; x = x->a; }
-        long iv;
+        long long iv;
         if (x->kind == E_FLOAT_LIT && x->ftext) {      // as written: one rounding (#12)
             snprintf(buf, sz, "%s%s", neg ? "-" : "", x->ftext);
             return 1;
@@ -4137,15 +4146,15 @@ static int const_word(expr *e, type *t, char *buf, size_t sz)
         return 1;
     }
     if (t->kind != TY_INT) return 0;                  // a pointer, a class: by code
-    long v;
+    long long v;
     if (e->kind == E_INT_LIT && e->is_uns == 1) v = e->ival;   // cfold leaves unsigned literals out
     else if (!cfold(e, &v)) return 0;
     if (t->is_bool) v = (v != 0);
     if (t->nbits) {                                   // int8_t, uint16_t...: the width a value wraps to
-        long m = (1L << t->nbits) - 1; v &= m;
-        if (!t->nbits_uns && (v >> (t->nbits - 1)) & 1) v -= (1L << t->nbits);
+        long long m = (1LL << t->nbits) - 1; v &= m;
+        if (!t->nbits_uns && (v >> (t->nbits - 1)) & 1) v -= (1LL << t->nbits);
     }
-    snprintf(buf, sz, "%ld", v);
+    snprintf(buf, sz, "%lld", v);
     return 1;
 }
 
@@ -4448,7 +4457,7 @@ static void emit_function(func *f, unit *u, int is_main)
 // (it is silently dropped), so jump/call targets must start with a letter.
 static void emit_udivmod(void)
 {
-    long sb = 1L << (g_nubits - 1);
+    long long sb = word_sign();
     emit("@__udivmod NOP");
     emit("POP"); emit("SET __udm_d");          // divisor
     emit("POP"); emit("SET __udm_n");          // dividend
@@ -4465,8 +4474,8 @@ static void emit_udivmod(void)
     emit("LOD __udm_n"); emit("PSH"); emit("LOD 1"); emit("S_SHL"); emit("SET __udm_n");
     emit("LOD __udm_q"); emit("PSH"); emit("LOD 1"); emit("S_SHL"); emit("SET __udm_q");
     // if (r >=u d) { r -= d; q += 1 }
-    emit("LOD __udm_r"); emit("XOR %ld", sb); emit("PSH");
-    emit("LOD __udm_d"); emit("XOR %ld", sb); emit("S_LES"); emit("LIN"); emit("JIZ __udm_noif"); // !(r<u d) -> r>=u d
+    emit("LOD __udm_r"); emit("XOR %lld", sb); emit("PSH");
+    emit("LOD __udm_d"); emit("XOR %lld", sb); emit("S_LES"); emit("LIN"); emit("JIZ __udm_noif"); // !(r<u d) -> r>=u d
     emit("LOD __udm_d"); emit("NEG"); emit("ADD __udm_r"); emit("SET __udm_r");   // r = r - d
     emit("LOD __udm_q"); emit("ADD 1"); emit("SET __udm_q");                    // q += 1 (low bit was 0)
     emit("@__udm_noif NOP");
@@ -4506,7 +4515,7 @@ static void emit_f2u(void)
     emit("RET");
     emit("@__f2u_hi NOP");
     emit("LOD __f2u_f"); emit("F_ADD -2147483648.0"); emit("F2I");
-    emit("XOR %ld", bf_word(1ULL << (g_nubits - 1)));               // + 2^31
+    emit("XOR %lld", bf_word(1ULL << (g_nubits - 1)));               // + 2^31
     emit("RET");
 }
 

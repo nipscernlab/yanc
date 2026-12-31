@@ -51,7 +51,6 @@
 #include "../../common/ck_step.h"
 #include "../../common/sarif.h"
 
-typedef uint32_t u32;
 typedef int64_t  i64;
 typedef uint64_t u64;
 
@@ -94,8 +93,8 @@ static u64 TOMS = 0, CADS = 0, LSYNC = 0;      // the links (bit k: link k), fro
 #define BIT(m, k) ((int)(((m) >> (k)) & 1))
 static int PIN_TMB = 0, PIN_CDB = 0;           // the top has the link bursts' pins (toma_vld, cade_vld_k)
 static int NIN = 0, NOUT = 0;       // input and output ports of the top (0: the top has no such pins)
-static u32 MASK;
-static u32 *imem, *dmem;
+static u64 MASK;
+static u64 *imem, *dmem;
 static char *prname, *prdir;        // the processor's name and folder
 
 static int clog2(int n) { int b = 0; while ((1 << b) < n) b++; return b; }
@@ -157,15 +156,15 @@ static int vport(const char *text, const char *pin)
 }
 
 // a .mif: one binary word a line; *count gets how many
-static u32 *read_mif(const char *path, int *count)
+static u64 *read_mif(const char *path, int *count)
 {
     char *t = slurp(path, 1), *p = t;
     int cap = 256, n = 0;
-    u32 *m = zalloc((size_t)cap * sizeof *m);
+    u64 *m = zalloc((size_t)cap * sizeof *m);
     while (*p) {
-        u32 w = 0;
+        u64 w = 0;
         int any = 0;
-        while (*p == '0' || *p == '1') { w = (w << 1) | (u32)(*p - '0'); p++; any = 1; }
+        while (*p == '0' || *p == '1') { w = (w << 1) | (u64)(*p - '0'); p++; any = 1; }
         if (any) { if (n == cap) { cap *= 2; m = xgrow(m, (size_t)cap * sizeof *m); } m[n++] = w; }
         while (*p && *p != '0' && *p != '1') p++;
     }
@@ -174,8 +173,11 @@ static u32 *read_mif(const char *path, int *count)
     return m;
 }
 
-static i64 sx(u32 w) { return (i64)((u64)w << (64 - NU)) >> (64 - NU); }
-static u32 wd(i64 v) { return (u32)v & MASK; }
+// a word, up to 64 bits, is held in a u64 with the bits above it at zero; sx is
+// its signed value, and wd the word of a value (an i128 where 64 bits may not do)
+typedef __int128 i128;
+static i64 sx(u64 w) { return (i64)(w << (64 - NU)) >> (64 - NU); }
+static u64 wd(i128 v) { return (u64)v & MASK; }
 
 // ----------------------------------------------------------------------------
 // the instruction set (the numbers of Compilers/common/isa.tsv) ----------------
@@ -282,14 +284,14 @@ static const char *ula_param(int op)
 
 // the constant an operation gives on constants (sapho_iss.c's binop and unop):
 // a is the memory word or the stack's top, b the accumulator
-static u32 fold2(int op, u32 a, u32 b)
+static u64 fold2(int op, u64 a, u64 b)
 {
     i64 x = sx(a), y = sx(b);
     switch (op) {
-    case ADD: return wd(x + y);
-    case MLT: return wd((i64)((u64)x * (u64)y));
-    case MLH: return wd((x * y) >> NU);
-    case SGN: { u32 m = (y < 0) ? wd(-y) : b; return (x < 0) ? wd(-sx(m)) : m; }
+    case ADD: return wd((i128)x + y);
+    case MLT: return wd((i128)x * y);
+    case MLH: return wd(((i128)x * y) >> NU);
+    case SGN: { u64 m = (y < 0) ? wd(-(i128)y) : b; return (x < 0) ? wd(-(i128)sx(m)) : m; }
     case AND: return a & b;
     case ORR: return a | b;
     case XOR: return a ^ b;
@@ -298,26 +300,26 @@ static u32 fold2(int op, u32 a, u32 b)
     case LES: return (x < y) ? 1 : 0;
     case GRE: return (x > y) ? 1 : 0;
     case EQU: return (a == b) ? 1 : 0;
-    case SHL: return (b >= (u32)NU) ? 0 : wd((i64)((u64)a << b));
-    case SHR: return (b >= (u32)NU) ? 0 : (a & MASK) >> b;
-    case SRS: return (b >= (u32)NU) ? wd(x < 0 ? -1 : 0) : wd(x >> b);
+    case SHL: return (b >= (u64)NU) ? 0 : wd((i128)(a << b));
+    case SHR: return (b >= (u64)NU) ? 0 : (a & MASK) >> b;
+    case SRS: return (b >= (u64)NU) ? wd(x < 0 ? -1 : 0) : wd(x >> b);
     }
     return 0;
 }
 
-static u32 fft_rev(u32 x)
+static u64 fft_rev(u64 x)
 {
-    u32 lo = 0;
+    u64 lo = 0;
     int i;
-    for (i = 0; i < FFTSIZ; i++) if ((x >> i) & 1) lo |= 1u << (FFTSIZ - 1 - i);
-    return (x & ~((1u << FFTSIZ) - 1)) | lo;
+    for (i = 0; i < FFTSIZ; i++) if ((x >> i) & 1) lo |= 1ull << (FFTSIZ - 1 - i);
+    return (x & ~((1ull << FFTSIZ) - 1)) | lo;
 }
 
-static u32 fold1(int op, u32 x)
+static u64 fold1(int op, u64 x)
 {
     switch (op) {
-    case NEG: return wd(-sx(x));
-    case ABS: return sx(x) < 0 ? wd(-sx(x)) : x;
+    case NEG: return wd(-(i128)sx(x));
+    case ABS: return sx(x) < 0 ? wd(-(i128)sx(x)) : x;
     case PST: return sx(x) < 0 ? 0 : x;
     case NRM: return wd(sx(x) / NUGAIN);
     case INV: return wd(~(i64)x);
@@ -448,7 +450,7 @@ enum { K_CONST, K_VAR, K_ACCIN, K_STKIN, K_IN, K_CAD, K_BWORD, K_ARD, K_OP1, K_O
 typedef struct {
     int k, op;
     int a, b;           // the operands (nodes; -1: none). K_ARD: a is the index
-    u32 val;            // K_CONST: the word; K_VAR: the address; K_STKIN: words below the top; K_IN: the port; K_CAD: the link
+    u64 val;            // K_CONST: the word; K_VAR: the address; K_STKIN: words below the top; K_IN: the port; K_CAD: the link
     int arr, ver;       // K_ARD: the array, and how many writes of it came before
     int need;           // something the block leaves depends on it
     int step;           // the step its value is there
@@ -494,7 +496,7 @@ static int *blk_at;      // by instruction: the block that starts there (-1)
 
 static int cur_blk;
 
-static int new_node(int k, int op, int a, int b, u32 val, int arr, int ver)
+static int new_node(int k, int op, int a, int b, u64 val, int arr, int ver)
 {
     int i;
     Node *n;
@@ -510,9 +512,9 @@ static int new_node(int k, int op, int a, int b, u32 val, int arr, int ver)
     return nnode++;
 }
 
-static int n_const(u32 w) { return new_node(K_CONST, 0, -1, -1, w & MASK, -1, 0); }
+static int n_const(u64 w) { return new_node(K_CONST, 0, -1, -1, w & MASK, -1, 0); }
 
-static int is_const(int n, u32 v) { return nodes[n].k == K_CONST && nodes[n].val == (v & MASK); }
+static int is_const(int n, u64 v) { return nodes[n].k == K_CONST && nodes[n].val == (v & MASK); }
 
 // a is the memory word or the stack's top, b the accumulator
 static int n_op2(int op, int a, int b)
@@ -639,7 +641,7 @@ static void s_push(int n)
 static int s_pop(void)
 {
     if (nsstk > 0) return sstk[--nsstk];
-    return new_node(K_STKIN, 0, -1, -1, (u32)npop_in++, -1, 0);
+    return new_node(K_STKIN, 0, -1, -1, (u64)npop_in++, -1, 0);
 }
 
 static int a_ver(int a)
@@ -656,7 +658,7 @@ static int a_ver(int a)
 // as the program has it); by block: the array that block shifted (-1: none),
 // the loop's variable, the value the loop leaves in it and the block after.
 static int *rot_dir, *rot_arr, *rot_k, *rot_exit;
-static u32 *rot_final;
+static u64 *rot_final;
 static int ROTATE = 1;                         // --no-rotate turns it off
 static int n_rot;
 
@@ -667,7 +669,7 @@ static int scalar_rd(int x)
 {
     if (cur_stamp[x] == cur_blk) return cur_val[x];
     if (!v_written[x]) return n_const(x < MDATAS ? dmem[x] : 0);
-    return new_node(K_VAR, 0, -1, -1, (u32)x, -1, 0);
+    return new_node(K_VAR, 0, -1, -1, (u64)x, -1, 0);
 }
 
 static void scalar_wr(int x, int n, int ins)
@@ -722,7 +724,7 @@ static int arr_ind(int i, int x)
 static int rd(int x)
 {
     int a = arr_at(x);
-    if (a >= 0) return a_read(a, n_const((u32)(x - arrs[a].base)));
+    if (a >= 0) return a_read(a, n_const((u64)(x - arrs[a].base)));
     if (x >= MDATAS) return n_const(0);
     return scalar_rd(x);
 }
@@ -730,7 +732,7 @@ static int rd(int x)
 static void wr(int x, int n, int ins)
 {
     int a = arr_at(x);
-    if (a >= 0) { a_write(a, n_const((u32)(x - arrs[a].base)), n, ins); return; }
+    if (a >= 0) { a_write(a, n_const((u64)(x - arrs[a].base)), n, ins); return; }
     if (x >= MDATAS) return;
     scalar_wr(x, n, ins);
 }
@@ -743,7 +745,7 @@ static int ind(int i, int x, int idx, int *arr)
     if (a < 0) fatal(MSG_LEAN_ERR_POINTER, i, MNE[i_op(i)], x);
     off = x - arrs[a].base;
     *arr = a;
-    return (off == 0) ? idx : n_op2(ADD, n_const((u32)off), idx);
+    return (off == 0) ? idx : n_op2(ADD, n_const((u64)off), idx);
 }
 
 static void run_block(int b)
@@ -789,7 +791,7 @@ static void run_block(int b)
         case POP: acc_now = s_pop(); break;
         case INN: case P_INN: case F_INN: case PF_INN:
             if (op == P_INN || op == PF_INN) s_push(get_acc());
-            acc_now = new_node(K_IN, 0, -1, -1, (u32)x, -1, 0);
+            acc_now = new_node(K_IN, 0, -1, -1, (u64)x, -1, 0);
             new_eff(E_IN, x, -1, acc_now, i);
             if (op == F_INN || op == PF_INN) acc_now = n_op1(I2F, acc_now);
             break;
@@ -814,17 +816,17 @@ static void run_block(int b)
         case BOT: case BIN: case TMB: case CDB: {
             int cnt = s_pop(), ptr = get_acc(), ad;
             int wr = (op == BIN || op == CDB);
-            if (nodes[ptr].k != K_CONST || (ad = (int)nodes[ptr].val) >= MDATAS || arr_of[ad] < 0) refuse(i);
+            if (nodes[ptr].k != K_CONST || nodes[ptr].val >= (u64)MDATAS || arr_of[ad = (int)nodes[ptr].val] < 0) refuse(i);
             if (op == TMB && (x >= 64 || !BIT(TOMS, x) || !PIN_TMB)) refuse(i);
             if (op == CDB && (x >= 64 || !BIT(CADS, x) || !PIN_CDB)) refuse(i);
             arr = arr_of[ad];
             (void)a_ver(arr);
             arrs[arr].used = 1;
-            new_eff(op == BOT ? E_BOT : op == BIN ? E_BIN : op == TMB ? E_TMB : E_CDB, x, n_const((u32)(ad - arrs[arr].base)), cnt, i);
+            new_eff(op == BOT ? E_BOT : op == BIN ? E_BIN : op == TMB ? E_TMB : E_CDB, x, n_const((u64)(ad - arrs[arr].base)), cnt, i);
             effs[neff - 1].arr = arr;
             if (wr) {
                 // the accumulator ends with the last word read (the address, if there was none)
-                acc_now = new_node(K_BWORD, 0, -1, -1, (u32)ad, -1, 0);
+                acc_now = new_node(K_BWORD, 0, -1, -1, (u64)ad, -1, 0);
                 effs[neff - 1].aux = acc_now;
                 arrs[arr].written = 1;
                 arr_ver[arr]++; arr_lastw[arr] = -1;
@@ -837,7 +839,7 @@ static void run_block(int b)
             break;
         case CAD:
             if (x >= 64 || !BIT(CADS, x)) refuse(i);
-            acc_now = new_node(K_CAD, 0, -1, -1, (u32)x, -1, 0);
+            acc_now = new_node(K_CAD, 0, -1, -1, (u64)x, -1, 0);
             new_eff(E_CAD, x, -1, acc_now, i);
             break;
         case JMP: B->term = T_JMP; B->target = blk_at[x]; break;
@@ -1025,10 +1027,10 @@ static void analyse(void)
 // ----------------------------------------------------------------------------
 
 // the value of node n when variable k holds kv; 0 when it depends on anything else
-static int ev(int n, int k, u32 kv, u32 *out)
+static int ev(int n, int k, u64 kv, u64 *out)
 {
     Node *N = &nodes[n];
-    u32 a, b;
+    u64 a, b;
     switch (N->k) {
     case K_CONST: *out = N->val; return 1;
     case K_VAR:   if ((int)N->val != k) return 0; *out = kv; return 1;
@@ -1045,11 +1047,11 @@ static int ev(int n, int k, u32 kv, u32 *out)
 // The value variable k has when block L starts, if it is one constant
 // whichever way the program gets there (L's own jump back to itself aside):
 // each block passes on the constant it leaves in k, or the one it found.
-static int const_at(int L, int k, u32 *out)
+static int const_at(int L, int k, u64 *out)
 {
     enum { TOP, CONST, BOTTOM };
     int *is = zalloc((size_t)nblk * sizeof *is), *os = zalloc((size_t)nblk * sizeof *os);
-    u32 *iv = zalloc((size_t)nblk * sizeof *iv), *ov = zalloc((size_t)nblk * sizeof *ov);
+    u64 *iv = zalloc((size_t)nblk * sizeof *iv), *ov = zalloc((size_t)nblk * sizeof *ov);
     int b, e, j, changed = 1, rounds = 0, ok;
     while (changed && rounds++ < 3 * nblk + 8) {
         changed = 0;
@@ -1077,7 +1079,7 @@ static int const_at(int L, int k, u32 *out)
         }
         for (b = 0; b < nblk; b++) {
             int ns = is[b];
-            u32 nv = iv[b];
+            u64 nv = iv[b];
             for (e = blks[b].e0; e < blks[b].e1; e++)
                 if (effs[e].k == E_VARW && effs[e].at == k) {
                     if (nodes[effs[e].val].k == K_CONST) { ns = CONST; nv = nodes[effs[e].val].val; }
@@ -1113,7 +1115,7 @@ static void find_rot(void)
     for (b = 0; b < nblk; b++) {
         Blk *L = &blks[b], *X;
         int ex, aw = -1, kaddr = -1, kw = -1, x, n, sgn = 0, pairs = 0, ok = 1, left = 0, first = -1;
-        u32 kv, di, si, nk, cv;
+        u64 kv, di, si, nk, cv;
         if (!L->reach || L->term != T_COND) continue;
         if (L->target == b && L->next != b) ex = L->next;
         else if (L->next == b && L->target != b) ex = L->target;
@@ -1136,8 +1138,8 @@ static void find_rot(void)
             int stay;
             if (!ev(effs[aw].idx, kaddr, kv, &di) || !ev(nodes[effs[aw].val].a, kaddr, kv, &si) ||
                 !ev(effs[kw].val, kaddr, kv, &nk) || !ev(L->cond, kaddr, kv, &cv)) { ok = 0; break; }
-            if (i == 0) sgn = (di == (u32)n - 1 && si == di - 1) ? -1 : (di == 0 && si == 1) ? 1 : 0;
-            if (!sgn || (sgn < 0 && (di != (u32)(n - 1 - i) || si != di - 1)) || (sgn > 0 && (di != (u32)i || si != di + 1))) { ok = 0; break; }
+            if (i == 0) sgn = (di == (u64)n - 1 && si == di - 1) ? -1 : (di == 0 && si == 1) ? 1 : 0;
+            if (!sgn || (sgn < 0 && (di != (u64)(n - 1 - i) || si != di - 1)) || (sgn > 0 && (di != (u64)i || si != di + 1))) { ok = 0; break; }
             pairs++;
             stay = (((cv == 0) ? 1 : 0) == L->condz) ? (L->target == b) : (L->next == b);
             kv = nk;
@@ -1146,7 +1148,7 @@ static void find_rot(void)
         if (!ok || !left || pairs != n - 1) continue;
         X = &blks[ex];
         for (e = X->e0; e < X->e1; e++) if (effs[e].k == E_AWR && effs[e].at == x) { first = e; break; }
-        if (first < 0 || nodes[effs[first].idx].k != K_CONST || nodes[effs[first].idx].val != (u32)(sgn < 0 ? 0 : n - 1)) continue;
+        if (first < 0 || nodes[effs[first].idx].k != K_CONST || nodes[effs[first].idx].val != (u64)(sgn < 0 ? 0 : n - 1)) continue;
         for (i = X->n0; i < X->n1; i++) if (nodes[i].need && nodes[i].k == K_ARD && nodes[i].arr == x && nodes[i].ver == 0) ok = 0;
         if (!ok) continue;
         rot_dir[x] = sgn; rot_arr[b] = x; rot_k[b] = kaddr; rot_final[b] = kv; rot_exit[b] = ex;
@@ -1175,7 +1177,7 @@ static i64 IMIN, IMAX;
 static Iv iv_full(void) { Iv r; r.lo = IMIN; r.hi = IMAX; return r; }
 static Iv iv_c(i64 v)   { Iv r; r.lo = v; r.hi = v; return r; }
 static int iv_none(Iv a) { return a.lo > a.hi; }
-static Iv iv_fit(i64 lo, i64 hi) { Iv r; if (lo < IMIN || hi > IMAX) return iv_full(); r.lo = lo; r.hi = hi; return r; }
+static Iv iv_fit(i128 lo, i128 hi) { Iv r; if (lo < IMIN || hi > IMAX) return iv_full(); r.lo = (i64)lo; r.hi = (i64)hi; return r; }
 static Iv iv_join(Iv a, Iv b)
 {
     if (iv_none(a)) return b;
@@ -1189,13 +1191,13 @@ static int iv_bits(i64 v) { int b = 0; while (v > 0) { b++; v >>= 1; } return b;
 // a is the memory word or the stack's top, b the accumulator, as in fold2
 static Iv iv_op2(int op, Iv a, Iv b)
 {
-    i64 c[4], lo, hi;
+    i128 c[4], lo, hi;
     int i;
     if (iv_none(a) || iv_none(b) || ula_code(op, NULL, NULL)) return iv_full();
     switch (op) {
-    case ADD: return iv_fit(a.lo + b.lo, a.hi + b.hi);
+    case ADD: return iv_fit((i128)a.lo + b.lo, (i128)a.hi + b.hi);
     case MLT:
-        c[0] = a.lo * b.lo; c[1] = a.lo * b.hi; c[2] = a.hi * b.lo; c[3] = a.hi * b.hi;
+        c[0] = (i128)a.lo * b.lo; c[1] = (i128)a.lo * b.hi; c[2] = (i128)a.hi * b.lo; c[3] = (i128)a.hi * b.hi;
         lo = hi = c[0];
         for (i = 1; i < 4; i++) { if (c[i] < lo) lo = c[i]; if (c[i] > hi) hi = c[i]; }
         return iv_fit(lo, hi);
@@ -1205,14 +1207,14 @@ static Iv iv_op2(int op, Iv a, Iv b)
         if (b.lo >= 0) return iv_fit(0, b.hi);
         break;
     case ORR: case XOR:
-        if (a.lo >= 0 && b.lo >= 0) return iv_fit(0, ((i64)1 << iv_bits(a.hi > b.hi ? a.hi : b.hi)) - 1);
+        if (a.lo >= 0 && b.lo >= 0) return iv_fit(0, ((i128)1 << iv_bits(a.hi > b.hi ? a.hi : b.hi)) - 1);
         break;
     case LES: case GRE: case EQU: case LAN: case LOR: return iv_fit(0, 1);
     case SHR: case SRS:                 // in1 shifted right by the accumulator
         if (a.lo >= 0) return iv_fit(0, a.hi);
         break;
     case SHL:
-        if (a.lo >= 0 && b.lo == b.hi && b.lo >= 0 && b.lo < NU) return iv_fit(a.lo << b.lo, a.hi << b.lo);
+        if (a.lo >= 0 && b.lo == b.hi && b.lo >= 0 && b.lo < NU) return iv_fit((i128)a.lo << b.lo, (i128)a.hi << b.lo);
         break;
     }
     return iv_full();
@@ -1222,10 +1224,10 @@ static Iv iv_op1(int op, Iv a)
 {
     if (iv_none(a) || ula_code(op, NULL, NULL)) return iv_full();
     switch (op) {
-    case NEG: return iv_fit(-a.hi, -a.lo);
-    case ABS: if (a.lo >= 0) return a; return iv_fit(0, (-a.lo > a.hi) ? -a.lo : a.hi);
+    case NEG: return iv_fit(-(i128)a.hi, -(i128)a.lo);
+    case ABS: if (a.lo >= 0) return a; return iv_fit(0, (-(i128)a.lo > a.hi) ? -(i128)a.lo : a.hi);
     case PST: if (a.hi < 0) return iv_c(0); return iv_fit(a.lo > 0 ? a.lo : 0, a.hi);
-    case INV: return iv_fit(-a.hi - 1, -a.lo - 1);
+    case INV: return iv_fit(-(i128)a.hi - 1, -(i128)a.lo - 1);
     case LIN: return iv_fit(0, 1);
     }
     return iv_full();
@@ -1265,12 +1267,12 @@ static int refine(int b, Iv *st, int c, int nz)
             int x = (N->op == LES) ? N->a : N->b, y = (N->op == LES) ? N->b : N->a;
             Iv ix = niv[x], iy = niv[y];
             if ((r = reg_of_node(b, x)) >= 0) {
-                if (nz) { if (iy.hi - 1 < st[r].hi) st[r].hi = iy.hi - 1; }      // x < y
+                if (nz) { if (iy.hi == IMIN) return 0; if (iy.hi - 1 < st[r].hi) st[r].hi = iy.hi - 1; }      // x < y
                 else    { if (iy.lo > st[r].lo) st[r].lo = iy.lo; }              // x >= y
                 if (iv_none(st[r])) return 0;
             }
             if ((r = reg_of_node(b, y)) >= 0) {
-                if (nz) { if (ix.lo + 1 > st[r].lo) st[r].lo = ix.lo + 1; }      // y > x
+                if (nz) { if (ix.lo == IMAX) return 0; if (ix.lo + 1 > st[r].lo) st[r].lo = ix.lo + 1; }      // y > x
                 else    { if (ix.hi < st[r].hi) st[r].hi = ix.hi; }              // y <= x
                 if (iv_none(st[r])) return 0;
             }
@@ -1297,7 +1299,7 @@ static void find_bits(void)
 
     v_bits = zalloc(((size_t)MDATAS + (size_t)narr + 2) * sizeof *v_bits);
     if (!NARROW) return;
-    IMIN = -((i64)1 << (NU - 1)); IMAX = ((i64)1 << (NU - 1)) - 1;
+    IMIN = (i64)(~0ull << (NU - 1)); IMAX = ~IMIN;
     vd = zalloc(((size_t)MDATAS + (size_t)narr + 2) * sizeof *vd);
     for (x = 0; x < MDATAS + narr + 2; x++) {
         int reg = (x < MDATAS) ? (arr_of[x] < 0 && v_written[x] && v_read[x]) : (x - MDATAS < narr && rot_dir[x - MDATAS]);
@@ -1687,12 +1689,12 @@ static void P(const char *fmt, ...)
 
 static int state_of(int b, int step) { return blks[b].s0 + step; }
 
-static const char *lit(u32 w)
+static const char *lit(u64 w)
 {
     static char buf[8][40];
     static int k;
     k = (k + 1) & 7;
-    snprintf(buf[k], sizeof buf[k], "%d'h%x", NU, w & MASK);
+    snprintf(buf[k], sizeof buf[k], "%d'h%llx", NU, (unsigned long long)(w & MASK));
     return buf[k];
 }
 
@@ -1705,7 +1707,7 @@ static const char *ref(int n, int s)
     k = (k + 1) & 15;
     switch (N->k) {
     case K_CONST: return lit(N->val);
-    case K_VAR:   snprintf(buf[k], sizeof buf[k], "v%u", N->val); return buf[k];
+    case K_VAR:   snprintf(buf[k], sizeof buf[k], "v%d", (int)N->val); return buf[k];
     case K_ACCIN: return "acc";
     }
     if (N->k == K_STKIN || N->step == s) { snprintf(buf[k], sizeof buf[k], "n%d", n); return buf[k]; }
@@ -1743,7 +1745,7 @@ static void node_expr(int n)
         case NEG: P("%s - %s", lit(0), a); break;
         case ABS: P("%s ? (%s - %s) : %s", na, lit(0), a, a); break;
         case PST: P("%s ? %s : %s", na, lit(0), a); break;
-        case NRM: P("$signed(%s + (%s ? %s : %s)) >>> %d", a, na, lit((u32)(NUGAIN - 1)), lit(0), log2i(NUGAIN)); break;
+        case NRM: P("$signed(%s + (%s ? %s : %s)) >>> %d", a, na, lit((u64)(NUGAIN - 1)), lit(0), log2i(NUGAIN)); break;
         case INV: P("~%s", a); break;
         case LIN: P("{%d'd0, %s == %s}", NU - 1, a, lit(0)); break;
         case O_FFTREV: {
@@ -1797,7 +1799,7 @@ static void mux_leaf(Site *s, int which, int addr_bits)
     if (n == N_IN)   { P("in_sig"); return; }
     if (which == M_CODE) { P("6'd%d", s->n1); return; }
     if (n < 0) P("%s", lit(0));
-    else if (addr_bits && nodes[n].k == K_CONST) P("%d'd%u", addr_bits, nodes[n].val & ((1u << addr_bits) - 1));
+    else if (addr_bits && nodes[n].k == K_CONST) P("%d'd%llu", addr_bits, (unsigned long long)(nodes[n].val & ((1ull << addr_bits) - 1)));
     else if (addr_bits) P("%s[%d:0]", ref(n, s->step), addr_bits - 1);
     else P("%s", ref(n, s->step));
 }
@@ -2007,7 +2009,7 @@ static void copy_ula(void)
 
 // In module `module` of t, the block that reads the memory's file becomes an
 // initial block with the n words, `bits` wide. The caller frees the result.
-static char *inline_mem(char *t, const char *module, const u32 *words, int n, int bits)
+static char *inline_mem(char *t, const char *module, const u64 *words, int n, int bits)
 {
     char key[128], *m, *a, *b, *o, *w;
     int i, k;
@@ -2256,9 +2258,9 @@ static void emit(void)
     n_vars = 0;
     for (i = 0; i < MDATAS + narr; i++) {
         int w = v_bits[i];
-        u32 init = (i < MDATAS) ? dmem[i] : 0;
+        u64 init = (i < MDATAS) ? dmem[i] : 0;
         if (i < MDATAS ? !(arr_of[i] < 0 && v_written[i] && v_read[i]) : !rot_dir[i - MDATAS]) continue;
-        if (w > 0 && w < NU) P("reg [%d:0] r%d = %d'h%x;\nwire [%d:0] v%d = {%d'd0, r%d};", w - 1, i, w, init & ((1u << w) - 1), NU - 1, i, NU - w, i);
+        if (w > 0 && w < NU) P("reg [%d:0] r%d = %d'h%llx;\nwire [%d:0] v%d = {%d'd0, r%d};", w - 1, i, w, (unsigned long long)(init & ((1ull << w) - 1)), NU - 1, i, NU - w, i);
         else                 P("reg [%d:0] v%d = %s;", NU - 1, i, lit(init));
         if (i >= MDATAS) P("   // the base of %s", arrs[i - MDATAS].name);
         P("\n");
@@ -2308,9 +2310,9 @@ static void emit(void)
             Node *N = &nodes[n];
             if (!N->need && N->k != K_IN && N->k != K_CAD && N->k != K_BWORD) continue;
             switch (N->k) {
-            case K_STKIN: P("wire [%d:0] n%d = stk[sp - %d'd%u];\n", NU - 1, n, SPW, N->val + 1); break;
+            case K_STKIN: P("wire [%d:0] n%d = stk[sp - %d'd%d];\n", NU - 1, n, SPW, (int)N->val + 1); break;
             case K_IN:    P("wire [%d:0] n%d = in_sig;\n", NU - 1, n); break;
-            case K_CAD:   P("wire [%d:0] n%d = cade_dado_%u;\n", NU - 1, n, N->val); break;
+            case K_CAD:   P("wire [%d:0] n%d = cade_dado_%d;\n", NU - 1, n, (int)N->val); break;
             case K_BWORD: P("wire [%d:0] n%d = b_word;\n", NU - 1, n); break;
             case K_ARD:   P("wire [%d:0] n%d = %s_rd;\n", NU - 1, n, arrs[N->arr].name); break;
             case K_OP2:
@@ -2499,7 +2501,7 @@ static void emit(void)
                 if (E->k == E_VARW && E->live) {
                     int w = v_bits[E->at];
                     if (w <= 0 || w >= NU) P("        v%d <= %s;\n", E->at, ref(E->val, s));
-                    else if (nodes[E->val].k == K_CONST) P("        r%d <= %d'h%x;\n", E->at, w, nodes[E->val].val & ((1u << w) - 1));
+                    else if (nodes[E->val].k == K_CONST) P("        r%d <= %d'h%llx;\n", E->at, w, (unsigned long long)(nodes[E->val].val & ((1ull << w) - 1)));
                     else P("        r%d <= %s[%d:0];\n", E->at, ref(E->val, s), w - 1);
                 }
                 if (E->k == E_OUT) {
@@ -2604,7 +2606,9 @@ static void emit_tb(const char *path)
         if (BIT(TOMS, i)) fprintf(f, "    ftom_%d = $fopen(\"toma_%d.txt\", \"w\");\n", i, i);
         if (BIT(CADS, i)) fprintf(f, "    fcad_%d = $fopen(\"cade_%d.txt\", \"r\");\n", i, i);
     }
-    fprintf(f, "    #10 rst = 0;\nend\n\n");
+    // between two edges: a circuit that reads a port in its first step asks for
+    // the word at the falling edge at 10, and rst changing at that same time lost it
+    fprintf(f, "    #7 rst = 0;\nend\n\n");
     if (TOMS || CADS) {
         fprintf(f, "always @(posedge clk) if (!rst) begin\n");
         for (i = 0; i < 64; i++) {
@@ -2840,7 +2844,7 @@ int main(int argc, char **argv)
         PIN_CDB = (q = strstr(t, "cade_vld_")) != NULL && end && q < end;
     }
     free(t);
-    MASK = (NU >= 32) ? 0xffffffffu : ((1u << NU) - 1);
+    MASK = (NU >= 64) ? ~0ull : (1ull << NU) - 1;
     if (SDEPTH < 1) SDEPTH = 1;
     if (DDEPTH < 1) DDEPTH = 1;
 

@@ -10,7 +10,7 @@ void var_inc (int   val);           // increments the memory size (for arrays)
 void var_map (FILE *f);             // writes where each array starts and how many words it has
 int  var_find(char *val);           // returns the variable's index in the table
 void var_alias(char *var, int addr); // #arrayo: var starts at word addr, inside another array
-int  var_val (char *var);           // returns the variable's value
+long long var_val (char *var);           // returns the variable's value
 int  var_cnt ();                    // returns the number of variables
 void  var_share (char *var, char *home); // #SHARE: var lives in home's word
 char *var_home  (char *var);             // the name whose word var uses (var itself if not shared)

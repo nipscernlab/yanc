@@ -56,7 +56,7 @@ int no_pipeln = 0;
 
 void directive_exec(const char *dir, int id, dir_code t)
 {
-    int ival = atoi(v_table[id].name);
+    int ival = lit_int(v_table[id].name);
 
     // #NBMANT, #NBEXPO, #NUIOIN, #NUIOOU, #FROUND, #NUBITS and #FFTSIZ set
     // what the compiler reads; #NUBITS, #FFTSIZ, #FROUND and #NUGAIN are
@@ -66,7 +66,7 @@ void directive_exec(const char *dir, int id, dir_code t)
     switch(t)
     {
         case DIR_ASM_ONLY: break;
-        case DIR_NUBITS: if (ival < 2 || ival > 32) fatal(MSG_ERR_NUBITS_RANGE, pctx.line_num+1, ival); cfg.nubits = ival; break;
+        case DIR_NUBITS: if (ival < 2 || ival > 64) fatal(MSG_ERR_NUBITS_RANGE, pctx.line_num+1, ival); cfg.nubits = ival; break;
         case DIR_FFTSIZ: if (ival < 1 || ival > 30) fatal(MSG_ERR_FFTSIZ_RANGE, pctx.line_num+1, ival); cfg.fftsiz = ival; break;
         case DIR_NBMANT: cfg.nbmant = ival             ; break;
         case DIR_NBEXPO: cfg.nbexpo = ival             ; break;

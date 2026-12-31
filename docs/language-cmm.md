@@ -69,7 +69,8 @@ defaults; see [Directives](directives.md).
   hexadecimal, octal or binary literal is a
   bit pattern of the `#NUBITS` word, as in C: with the sign bit set it is
   negative, so `0xFFFFFFFF` is -1 and `0x80000000` the most negative int at
-  32 bits (`0xFF` and `0x80` at 8). Such a literal is accepted in
+  32 bits (`0xFF` and `0x80` at 8). The largest literal is the word's largest
+  int, up to 2^63 - 1 at `#NUBITS 64`. Such a literal is accepted in
   expressions and in lists between braces; an array size, a port or a
   `case` takes a positive one.
 - Float literals, in every form C writes them: `3.14`, `0.5`, `.5`, `2.`,

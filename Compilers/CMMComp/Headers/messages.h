@@ -51,8 +51,12 @@ void parse_lang_flag(int *argc, char **argv);
       "Error on line %d: #NUGAIN %d is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift; anything else becomes a divider, the critical path of the whole ALU.\n")
 
 #define MSG_ERR_NUBITS_RANGE \
-    M("Erro na linha %d: #NUBITS %d está fora da faixa. A palavra do SAPHO tem de 2 a 32 bits.\n", \
-      "Error on line %d: #NUBITS %d is out of range. A SAPHO word has 2 to 32 bits.\n")
+    M("Erro na linha %d: #NUBITS %d está fora da faixa. A palavra do SAPHO tem de 2 a 64 bits.\n", \
+      "Error on line %d: #NUBITS %d is out of range. A SAPHO word has 2 to 64 bits.\n")
+
+#define MSG_ERR_NUBITS_FLOAT \
+    M("Erro na linha %d: '%s' é ponto flutuante e #NUBITS é %d. Com float ou comp a palavra tem no máximo 32 bits; acima disso, só int.\n", \
+      "Error on line %d: '%s' is floating point and #NUBITS is %d. With float or comp a word is at most 32 bits; past that, int only.\n")
 
 #define MSG_ERR_FFTSIZ_RANGE \
     M("Erro na linha %d: #FFTSIZ %d está fora da faixa. v[k) inverte de 1 a 30 bits baixos do índice.\n", \
@@ -71,8 +75,8 @@ void parse_lang_flag(int *argc, char **argv);
       "Error on line %d: #FROUND only takes 0 (legacy), 1 (truncation + saturation) or 2 (round to nearest even).\n")
 
 #define MSG_ERR_INT_MAX_OVERFLOW \
-    M("Erro na linha %d: o maior número inteiro que pode ser representado é %d!\n", \
-      "Error on line %d: the biggest integer this thing can hold is %d!\n")
+    M("Erro na linha %d: o maior número inteiro que pode ser representado é %lld!\n", \
+      "Error on line %d: the biggest integer this thing can hold is %lld!\n")
 
 #define MSG_WARN_ARR_SIZE_WORD \
     M("Atenção na linha %d: o array tem %d posições, mas um índice int de %d bits só chega até %d.\n", \

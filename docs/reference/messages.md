@@ -17,7 +17,8 @@ value. What the common ones mean and how to get past them is in
 - Error on line <n>: the symbol 'i' is reserved for the imaginary part of a complex constant. Hands off!
 - Error on line <n>: that name has <n> characters, and the most a name may have is <n>.
 - Error on line <n>: #NUGAIN <n> is not a power of two. norm(x) is x / NUGAIN in hardware: a power of two becomes a shift; anything else becomes a divider, the critical path of the whole ALU.
-- Error on line <n>: #NUBITS <n> is out of range. A SAPHO word has 2 to 32 bits.
+- Error on line <n>: #NUBITS <n> is out of range. A SAPHO word has 2 to 64 bits.
+- Error on line <n>: '<name>' is floating point and #NUBITS is <n>. With float or comp a word is at most 32 bits; past that, int only.
 - Error on line <n>: #FFTSIZ <n> is out of range. v[k) reverses 1 to 30 low bits of the index.
 - Error on line <n>: #PIPELN <n> is out of range: #PIPELN adds up the options 1, 2 and 4, from 0 to 7.
 - Error on line <n>: #CKSTEP <n> is out of range: a step takes 1 clock, or 3 to 16.
@@ -231,6 +232,8 @@ value. What the common ones mean and how to get past them is in
 - error: case/default outside switch
 - error: cannot open <name>
 - error: program has no main() function
+- error: the program uses floating point and #pragma yanc nubits is <n>: with float a word is at most 32 bits; past that, int only
+- error: the array size, <n>, is past the limit of <n>
 - error: a lambda is only supported as a global initializer (immediately-invoked, no captures)
 - error: cannot deduce the lambda's return type (return a local variable or a literal)
 - error: range-for over '<name>': it takes an array or an object with size() and operator[]
@@ -342,7 +345,8 @@ value. What the common ones mean and how to get past them is in
 - Error: #FFTSIZ <n> reverses <n> bits of the index in v[k), but the data memory has <n> words (<n> address bits). The array of a 2^<n>-point FFT has 2^<n> words: make the array longer or #FFTSIZ smaller.
 - Error: the data stack holds <n> word(s) right before the #ITRAD point (C±'s #PRACA). The itr pulse empties both stacks, and the code after that point would lose those words: put #PRACA where the data stack is empty, between two statements.
 - Error: the #ITRAD point (C±'s #PRACA) is in a routine a CAL enters, and the call stack holds its return address there. The itr pulse empties both stacks: the #ITRAD point goes in the code address 0 reaches without a CAL (in C±, in main).
-- Error: #NUBITS <n> is past 32. A SAPHO word is at most 32 bits.
+- Error: #NUBITS <n> is past 64. A SAPHO word is at most 64 bits.
+- Error: the program uses floating point and #NUBITS is <n>. With float a word is at most 32 bits; past that, int only.
 - Error: <name> <name>: the operand of LDI/ILI/STI/ISI is an array name or an integer base address.
 - Error: <name> takes <n> words, and the last one reads its result (expected <name>, found <name>). The compilers write the sequence; in a hand-written .asm, write it out.
 - Error: <name> stands between <name> and the read of its result. Only an instruction that does not jump, wait in place (TOM, CAD, BOT, BIN) or start or read a division fits there: NOP, SET, PSH...

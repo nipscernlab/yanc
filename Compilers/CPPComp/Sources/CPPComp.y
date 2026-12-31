@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 #include "../Headers/ast.h"
 #include "../Headers/types.h"
@@ -41,6 +42,7 @@ static void warn_wide(type *t, const char *name, int line)
 {
     while (t && t->kind == TY_ARRAY) t = t->base;
     int w = seal_bits();
+    if (t && t->kind == TY_FLOAT && w > 32 && msg_in_source(line)) msg_error(line, MSG_ERR_NUBITS_FLOAT, w);
     if (!t || t->req_bits <= w) return;
     msg_warning(line, MSG_WARN_BITS_IGNORED, name, t->req_bits, w, name, w,
                 t->kind == TY_FLOAT ? MSG_WORD_FLOAT : MSG_WORD_INTEGER);
@@ -500,7 +502,7 @@ static void static_method_finish(type *ret, const char *name, stmt *body)
 }
 
 // enum counter (reset per enum_specifier)
-static long  enum_counter = 0;
+static long long  enum_counter = 0;
 static char *cur_enum_prefix = NULL;   // set for `enum class E` -> enumerators are E__name
 
 // helpers --------------------------------------------------------------------
@@ -702,10 +704,18 @@ static type *resolve_builtin(int f)
 // compile-time integer constant evaluator (for _Static_assert). Handles int/
 // char literals, sizeof(type) (= words on this target), enum constants, casts,
 // and the integer operators. Returns 0 if the expression isn't a constant.
-static int const_eval(expr *e, long *out)
+static int const_eval_raw(expr *e, long long *out);
+static int const_eval(expr *e, long long *out)
+{
+    if (!const_eval_raw(e, out)) return 0;
+    int s = 64 - (seal_bits() > 32 ? seal_bits() : 32);      // an int's arithmetic wraps
+    *out = (long long)((unsigned long long)*out << s) >> s;
+    return 1;
+}
+static int const_eval_raw(expr *e, long long *out)
 {
     if (!e) return 0;
-    long a, b;
+    long long a, b; int sh = seal_bits() > 32 ? 63 : 31;
     switch (e->kind) {
     case E_INT_LIT: case E_CHAR_LIT: *out = e->ival; return 1;
     case E_SIZEOF_T: *out = type_size_words(e->target_t); return 1;
@@ -730,7 +740,7 @@ static int const_eval(expr *e, long *out)
     case E_UNOP:
         if (!const_eval(e->a, &a)) return 0;
         switch (e->op) {
-        case OP_NEG: *out = -a; return 1;
+        case OP_NEG: *out = 0 - (unsigned long long)a; return 1;
         case OP_POS: *out =  a; return 1;
         case OP_BNOT:*out = ~a; return 1;
         case OP_LNOT:*out = !a; return 1;
@@ -742,16 +752,16 @@ static int const_eval(expr *e, long *out)
     case E_BINOP:
         if (!const_eval(e->a, &a) || !const_eval(e->b, &b)) return 0;
         switch (e->op) {
-        case OP_ADD: *out = a + b; return 1;
-        case OP_SUB: *out = a - b; return 1;
-        case OP_MUL: *out = a * b; return 1;
-        case OP_DIV: *out = b ? a / b : 0; return 1;
-        case OP_MOD: *out = b ? a % b : 0; return 1;
+        case OP_ADD: *out = (unsigned long long)a + b; return 1;
+        case OP_SUB: *out = (unsigned long long)a - b; return 1;
+        case OP_MUL: *out = (unsigned long long)a * b; return 1;
+        case OP_DIV: *out = b == -1 ? 0 - (unsigned long long)a : b ? a / b : 0; return 1;
+        case OP_MOD: *out = b && b != -1 ? a % b : 0; return 1;
         case OP_BAND:*out = a & b; return 1;
         case OP_BOR: *out = a | b; return 1;
         case OP_BXOR:*out = a ^ b; return 1;
-        case OP_SHL: *out = a << b; return 1;
-        case OP_SHR: *out = a >> b; return 1;
+        case OP_SHL: *out = (unsigned long long)a << (b & sh); return 1;
+        case OP_SHR: *out = a >> (b & sh); return 1;
         case OP_EQ:  *out = (a == b); return 1;
         case OP_NE:  *out = (a != b); return 1;
         case OP_LT:  *out = (a <  b); return 1;
@@ -768,7 +778,7 @@ static int const_eval(expr *e, long *out)
 
 static void check_static_assert(expr *cond, const char *msg, int line)
 {
-    long v;
+    long long v;
     if (!const_eval(cond, &v))
         msg_error(line, MSG_ERR_STATIC_ASSERT_CONST);
     if (v == 0)
@@ -867,7 +877,7 @@ static type *class_close(void)
 %locations
 
 %union {
-    long    ival;
+    long long    ival;
     char   *sval;
     type   *typ;
     expr   *exp;
@@ -1048,7 +1058,7 @@ declaration:
                      compile-time constant (like C++): also register it as a
                      constant so it folds in array bounds / constexprs */
                   if (d->is_const && d->dtype && d->dtype->kind == TY_INT && d->init) {
-                      long cv;
+                      long long cv;
                       if (const_eval(d->init, &cv)) st_add_enum(d->name, cv);
                   }
                   d = nx;
@@ -1311,7 +1321,7 @@ static_member:
              constant under the MANGLED name so const_eval (template args /
              array sizes) can fold qualified `Class::X` AND, via cur_class
              fallback, the bare `X` from inside the class body. */
-          long v;
+          long long v;
           if (const_eval($6, &v)) st_add_enum(mname, v);
           free($4);
       }
@@ -1581,9 +1591,10 @@ field_declarator:
           /* size is any constant expression: a literal, an enum constant, or a
              non-type template parameter (a sentinel int, resolved at instantiation);
              more dimensions follow as a declarator's do (#131: `int m[2][3];`) */
-          long v;
+          long long v;
           if (!const_eval($4, &v)) msg_error(yylineno, MSG_ERR_FIELD_SIZE_CONST);
           if (v <= 0) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_POS, v);
+          if (v > INT_MAX) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_BIG, v, INT_MAX);
           cur_base = $<typ>3;
           dimlist_t dl; dl.n = 0;
           DIM_ADD(dl, (int)v);
@@ -1662,7 +1673,7 @@ enum_item:
           st_add_enum(nm, enum_counter++); free(nm); free($1);
       }
     | IDENT '=' conditional_expr {        /* any constant: -1, A + 1, 1 << 3 */
-          long v;
+          long long v;
           if (!const_eval($3, &v)) msg_error(yylineno, MSG_ERR_ENUM_CONST, $1);
           char *nm = cur_enum_prefix ? mangle_method(cur_enum_prefix, $1) : xstrdup($1);
           enum_counter = v; st_add_enum(nm, enum_counter++); free(nm); free($1);
@@ -1690,9 +1701,10 @@ array_suffix:
              cur_base for every rule that uses it (the init_declarator forms read
              cur_base directly or via their own mid-rule capture). */
           cur_base = $<typ>3;
-          long v;
+          long long v;
           if (!const_eval($4, &v)) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_CONST);
-          if (v <= 0) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_POS, v);   /* #131: int a[-2] */
+          if (v <= 0) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_POS, v);
+          if (v > INT_MAX) msg_error(yylineno, MSG_ERR_ARRAY_SIZE_BIG, v, INT_MAX);   /* #131: int a[-2] */
           $$ = $1; DIM_ADD($$, (int)v);   /* enum/macro/sizeof/arith ok */
       }
     ;
@@ -1720,7 +1732,7 @@ ct_mixed_arg:
           $$.isval[0] = 0;
       }
     | shift_expr {
-          long v;
+          long long v;
           if (!const_eval($1, &v)) msg_error(yylineno, MSG_ERR_TEMPLATE_ARG_CONST);
           $$.n = 1;
           $$.targs[0] = NULL;
@@ -2155,7 +2167,7 @@ local_decl:
                      init folds to a constant: also publish as SK_ENUM_CONST so
                      const_eval (array bounds, template args) accepts it. */
                   if (ts_is_const && d->init && d->dtype && d->dtype->kind == TY_INT) {
-                      long v;
+                      long long v;
                       if (const_eval(d->init, &v)) st_add_enum(d->name, v);
                   }
               }
@@ -2191,7 +2203,7 @@ labeled_stmt:
       KW_CASE expr ':' stmt {
           /* the label is a constant, folded here: codegen compares with its
              ival, which `-1` (a unary minus) did not have (#128) */
-          long v;
+          long long v;
           if (!const_eval($2, &v)) msg_error(yylineno, MSG_ERR_CASE_CONST);
           stmt *s = ast_stmt(S_CASE, @1.first_line); s->e1 = ast_int_lit(v, $2->line); s->body = $4; $$ = s;
       }

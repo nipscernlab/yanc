@@ -9,6 +9,12 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **Words of up to 64 bits, for int (`#NUBITS`, `#pragma yanc nubits`).** The
+  limit was 32. Literals, constant folding, initial values, data files, ports
+  and links take the whole word, in C±, C++ and the assembler. With float or
+  comp the limit is still 32, and a program that uses one in a wider word gets
+  an error. `--single`, `--lean` and `--vhdl` take these programs, and
+  `sapho_iss` runs them.
 - **`yanc` answers to other programs, by the API standard of the laboratory
   (#269).** `yanc call <method>`, `yanc serve --stdio` and `yanc manifest`
   follow version 1.0.0 of the standard and pass its conformance cases. The
@@ -184,7 +190,8 @@ tags consumed by Aurora.
 ### Fixed
 - **The dedicated circuit asked for an input word under reset.** When the
   program's first state reads a port, `req_in` was up while `rst` was, and the
-  word was lost.
+  word was lost. The testbench `yanc --lean` writes also lost it: it dropped
+  `rst` at the very edge at which it reads the file, and now does so before.
 - **The testbench `yanc --lean` and `--single` write** left out of
   `toma_k.txt` the words of a burst on a `_sync` link after the first, and
   left the `itr` pin of a program with `#PRACA` open, so its single file wrote

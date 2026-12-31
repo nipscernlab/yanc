@@ -7,12 +7,14 @@
 #include "../Headers/data_declar.h"
 #include "../Headers/messages.h"
 #include "../Headers/diag.h"
+#include "../Headers/directives.h"
 #include "../../common/xstr.h"
 
 #include <stdlib.h>
 #include <string.h>
 
 int  conta_linhas(char *texto); // for block comments
+static void float_ok(const char *text);
 
 /* ---- object-like #define -------------------------------------------------
  * Handled entirely in the lexer: a `#define NAME body` line records the body,
@@ -237,8 +239,8 @@ COMEN  "//"[^\n]*
                 return LOR;
              }
 
-"comp"       {pctx.type_tmp = TY_COMP; yylval.ival = TY_COMP; return TYPE;}
-"float"      {pctx.type_tmp = TY_FLOAT; yylval.ival = TY_FLOAT; return TYPE;}
+"comp"       {float_ok(yytext); pctx.type_tmp = TY_COMP; yylval.ival = TY_COMP; return TYPE;}
+"float"      {float_ok(yytext); pctx.type_tmp = TY_FLOAT; yylval.ival = TY_FLOAT; return TYPE;}
 "int"        {pctx.type_tmp = TY_INT; yylval.ival = TY_INT; return TYPE;}
 "void"       {              yylval.ival = 0; return TYPE;}
  /* in front of an array's type (#234); the declar rule puts it back to SQ_NONE */
@@ -275,6 +277,7 @@ COMEN  "//"[^\n]*
              }
 			 
 {FLNUM}      {
+                float_ok(yytext);
                 yylval.ival = lex_fnum(yytext);
                 return FNUM;
              }
@@ -283,6 +286,7 @@ COMEN  "//"[^\n]*
                 /* an imaginary literal, 2i or 2.5i: the comp 0 + 2i. The
                    parser writes a + bi as an expression and joins the two
                    literals (expr_addsub), so that y*3+2i is (y*3) + 2i */
+                float_ok(yytext);
                 char *t = xasprintf("0+%s", yytext);
                 yylval.ival = lex_cnum(t);
                 free(t);
@@ -320,6 +324,12 @@ COMEN  "//"[^\n]*
 %%
 
 int yywrap(void) {return 1;}
+
+/* past 32 bits a word is for int only: the float units go up to 32 */
+static void float_ok(const char *text)
+{
+    if (cfg.nubits > 32) fatal(MSG_ERR_NUBITS_FLOAT, pctx.line_num+1, text, cfg.nubits);
+}
 
 int conta_linhas(char *texto)
 {

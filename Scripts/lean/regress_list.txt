@@ -1,7 +1,8 @@
 # The programs Scripts/regress.sh checks the dedicated circuit of (#266), one
 # a line: between them they have loops and arrays, calls, a switch, float at
 # #FROUND 0 and 2, a division, the compiler's index from -n up, pointers, a
-# recursive function, links written to, the two port bursts and a link burst.
+# recursive function, links written to, the two port bursts and a link burst,
+# and words of 33, 40, 63 and 64 bits, two of them reading a port in the first step.
 # Scripts/lean/lean_all.sh with no argument runs every test program instead.
 cmm_arr_stat
 for_loop
@@ -20,3 +21,7 @@ cmm_burst_in
 lk_count
 lk_fan_w
 lkb_w
+cmm_nubits40
+cmm_nubits64
+test120
+test121

@@ -105,6 +105,8 @@
 typedef uint32_t u32;
 typedef int64_t i64;
 typedef uint64_t u64;
+typedef uint64_t word;                /* a word of the processor, up to 64 bits, the bits above NUBITS at zero */
+typedef __int128 i128;
 typedef unsigned __int128 u128;
 
 static int quiet;                   /* -q: no trace */
@@ -131,7 +133,7 @@ static int NLINK = 0;
 static u64 TOMS = 0, CADS = 0, LSYNC = 0;   /* the links (bit k: link k) */
 #define BIT(m, k) ((int)(((m) >> (k)) & 1))
 static int MDATAW, MINSTW;
-static u32 MASK;
+static word MASK;
 
 static int clog2(int n) { int b = 0; while ((1 << b) < n) b++; return b; }
 
@@ -207,19 +209,19 @@ static void read_params(const char *vfile)
     free(t);
     MDATAW = clog2(MDATAS);
     MINSTW = clog2(MINSTS);
-    MASK = (NU >= 32) ? 0xffffffffu : ((1u << NU) - 1);
+    MASK = (NU >= 64) ? ~(word)0 : ((word)1 << NU) - 1;
 }
 
 /* a .mif: one binary word a line */
-static u32 *read_mif(const char *path, int n)
+static word *read_mif(const char *path, int n)
 {
     char *t = slurp(path), *p = t;
-    u32 *m = calloc(n, sizeof *m);
+    word *m = calloc(n, sizeof *m);
     int i = 0;
     while (*p && i < n) {
-        u32 w = 0;
+        word w = 0;
         int any = 0;
-        while (*p == '0' || *p == '1') { w = (w << 1) | (u32)(*p - '0'); p++; any = 1; }
+        while (*p == '0' || *p == '1') { w = (w << 1) | (word)(*p - '0'); p++; any = 1; }
         if (any) m[i++] = w;
         while (*p && *p != '0' && *p != '1') p++;
     }
@@ -229,12 +231,12 @@ static u32 *read_mif(const char *path, int n)
 
 /* --------------------------------------------------------------- words --- */
 
-static i64 sx(u32 w) { return (NU >= 64) ? (i64)w : (i64)((u64)w << (64 - NU)) >> (64 - NU); }
-static u32 wd(i64 v) { return (u32)v & MASK; }
+static i64 sx(word w) { return (i64)(w << (64 - NU)) >> (64 - NU); }
+static word wd(i128 v) { return (word)v & MASK; }
 
 /* the input ports: the k-th read of the run, at port p; small numbers a
    quarter of the time, any word otherwise (tb_iss.v computes the same) */
-static u32 iss_in(u32 k, u32 p)
+static word iss_in(u32 k, u32 p)
 {
     u32 h = k * 2654435761u ^ (p * 40503u);
     h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
@@ -268,7 +270,7 @@ static int lk_delay(u32 j, int k, int dir)
 }
 
 /* the j-th word the partner offers on link k */
-static u32 lk_word(u32 j, int k) { return iss_in(j ^ (lk_salt * 7919u), 16u + (u32)k); }
+static word lk_word(u32 j, int k) { return iss_in(j ^ (lk_salt * 7919u), 16u + (u32)k); }
 
 /* ---------------------------------------------------------------- float --- */
 /* value = mantissa * 2^(exponent - MAN), no hidden bit (docs/floating-point.md);
@@ -445,24 +447,24 @@ static double fval(u32 w)
 
 /* --------------------------------------------------------- integer ALU --- */
 
-static u32 shl(u32 a, u32 b) { return (b >= (u32)NU) ? 0 : wd((i64)((u64)a << b)); }
-static u32 shr(u32 a, u32 b) { return (b >= (u32)NU) ? 0 : (a & MASK) >> b; }
-static u32 srs(u32 a, u32 b) { return (b >= (u32)NU) ? wd(sx(a) < 0 ? -1 : 0) : wd(sx(a) >> b); }
-static u32 iabs(u32 a) { return sx(a) < 0 ? wd(-sx(a)) : a; }
-static u32 b2w(int b) { return b ? 1 : 0; }
+static word shl(word a, word b) { return (b >= (u32)NU) ? 0 : wd((i128)(a << b)); }
+static word shr(word a, word b) { return (b >= (u32)NU) ? 0 : (a & MASK) >> b; }
+static word srs(word a, word b) { return (b >= (u32)NU) ? wd(sx(a) < 0 ? -1 : 0) : wd(sx(a) >> b); }
+static word iabs(word a) { return sx(a) < 0 ? wd(-(i128)sx(a)) : a; }
+static word b2w(int b) { return b ? 1 : 0; }
 
-static u32 idiv(u32 a, u32 b)
+static word idiv(word a, word b)
 {
     i64 x = sx(a), y = sx(b);
     if (y == 0) return wd(x < 0 ? 1 : -1);                /* #34 */
-    return wd(x / y);                                     /* i64: INT_MIN / -1 wraps in wd */
+    return wd((i128)x / y);                               /* i128: INT_MIN / -1 wraps in wd */
 }
 
-static u32 imod(u32 a, u32 b)
+static word imod(word a, word b)
 {
     i64 x = sx(a), y = sx(b);
     if (y == 0) return a;
-    return wd(x % y);
+    return wd((i128)x % y);
 }
 
 /* ----------------------------------------------------------- the opcodes --- */
@@ -496,13 +498,13 @@ static int is_float_op(int op)
 
 /* a two-operand operation: a is the memory word or the stack's top (in1),
    b the accumulator (in2); the result goes to the accumulator */
-static u32 binop(int op, u32 a, u32 b)
+static word binop(int op, word a, word b)
 {
     switch (op) {
-    case ADD: case S_ADD: return wd(sx(a) + sx(b));
-    case MLT: case S_MLT: return wd((i64)((u64)sx(a) * (u64)sx(b)));
-    case MLH: case S_MLH: return wd((sx(a) * sx(b)) >> NU);     /* the high word of the 2*NUBITS-bit product (#241); NU <= 32 */
-    case SGN: case S_SGN: return (sx(a) < 0) ? wd(-sx(iabs(b))) : iabs(b);
+    case ADD: case S_ADD: return wd((i128)sx(a) + sx(b));
+    case MLT: case S_MLT: return wd((i128)sx(a) * sx(b));
+    case MLH: case S_MLH: return wd(((i128)sx(a) * sx(b)) >> NU);     /* the high word of the 2*NUBITS-bit product (#241) */
+    case SGN: case S_SGN: return (sx(a) < 0) ? wd(-(i128)sx(iabs(b))) : iabs(b);
     case F_ADD: case SF_ADD: return ref_fadd(a, b);
     case F_SU1: case SF_SU1: return ref_fadd(neg_f(a), b);    /* acc - in1 */
     case F_SU2: case SF_SU2: return ref_fadd(a, neg_f(b));    /* in1 - acc */
@@ -528,10 +530,10 @@ static u32 binop(int op, u32 a, u32 b)
 }
 
 /* a one-operand operation on x (the accumulator, or the memory word for _M) */
-static u32 unop(int op, u32 x)
+static word unop(int op, word x)
 {
     switch (op) {
-    case NEG: case NEG_M: case P_NEG_M: return wd(-sx(x));
+    case NEG: case NEG_M: case P_NEG_M: return wd(-(i128)sx(x));
     case ABS: case ABS_M: case P_ABS_M: return iabs(x);
     case PST: case PST_M: case P_PST_M: return sx(x) < 0 ? 0 : x;
     case NRM: case NRM_M: case P_NRM_M: return wd(sx(x) / NUGAIN);
@@ -551,9 +553,10 @@ static u32 unop(int op, u32 x)
 
 /* --------------------------------------------------------------- state --- */
 
-static u32 *imem, *dmem;
-static u32 acc;
-static u32 *dstk, *istk;
+static word *imem, *dmem;
+static word acc;
+static word *dstk;
+static u32 *istk;
 static int dsp, isp;
 static long cyc;
 static u32 nin;                     /* input reads so far */
@@ -563,9 +566,9 @@ static u32 nin;                     /* input reads so far */
 #define MAXLK 64
 static struct {
     int T, W, C, ts1, ts2, cs1, cs2;  /* mine */
-    u32 off;                          /* the word my last TOM offered */
+    word off;                         /* the word my last TOM offered */
     int pC, pT, pdt, pdc;             /* the partner's bits, and its waits so far */
-    u32 pjt, pjc, pD;                 /* its transfers so far, and the word it offers */
+    u32 pjt, pjc; word pD;            /* its transfers so far, and the word it offers */
 } lk[MAXLK];
 
 /* The partner read from a file (-p, tb_iss.v's +P), in place of the seeded
@@ -588,8 +591,8 @@ static struct {
    the ISS with a message. */
 
 static int pf_on, pf_tom[MAXLK], pf_lat[MAXLK], pf_cad[MAXLK], pf_trig[MAXLK], pf_ask[MAXLK];
-static struct { int r, j; u32 w; } *pf_rec;
-static struct { int k, j; u32 i, w; } *pf_ans;
+static struct { int r, j; word w; } *pf_rec;
+static struct { int k, j; word i, w; } *pf_ans;
 static int pf_nrec, pf_nri, pf_nans, pf_next, pf_warned;
 
 static void pf_bad(const char *path, const char *what)
@@ -605,10 +608,10 @@ static int pf_link(const char *path, FILE *f)
     return k;
 }
 
-static u32 pf_word(const char *path, FILE *f)
+static word pf_word(const char *path, FILE *f)
 {
-    unsigned w;
-    if (fscanf(f, "%x", &w) != 1) pf_bad(path, "a hexadecimal word expected");
+    unsigned long long w;
+    if (fscanf(f, "%llx", &w) != 1) pf_bad(path, "a hexadecimal word expected");
     return wd(w);
 }
 
@@ -659,7 +662,7 @@ static void pf_read(const char *path)
 }
 
 /* the partner took word w on link k: the next record, then the answers */
-static void pf_take(int k, u32 w)
+static void pf_take(int k, word w)
 {
     int q;
     if (pf_trig[k]) {
@@ -682,7 +685,7 @@ static void pf_take(int k, u32 w)
 static int dmode;                   /* -d given */
 static const char *din = ".", *dout = ".";
 static FILE **f_in, **f_out;        /* by port; NULL: none */
-static u32 *in_last;                /* the word port N gives now */
+static word *in_last;               /* the word port N gives now */
 static int *in_tried;
 static FILE *f_cad[MAXLK], *f_tom[MAXLK];
 static int cad_end[MAXLK];
@@ -695,7 +698,7 @@ static FILE *f_open(const char *dir, const char *name, int n, const char *mode)
 }
 
 /* a decimal integer of a data file into a word; 0 when the file ends */
-static int f_int(FILE *f, u32 *w)
+static int f_int(FILE *f, word *w)
 {
     long long v;
     if (!f || fscanf(f, "%lld", &v) != 1) return 0;
@@ -703,7 +706,7 @@ static int f_int(FILE *f, u32 *w)
     return 1;
 }
 
-static void f_line(FILE *f, u32 w)
+static void f_line(FILE *f, word w)
 {
     fprintf(f, "%lld\n", (long long)sx(w));
     fflush(f);
@@ -776,9 +779,9 @@ static long tb_cycles(const char *vfile)
 }
 
 /* INN on port p: the next word of input_p.txt, or the last one */
-static u32 in_file(u32 p)
+static word in_file(u32 p)
 {
-    u32 w;
+    word w;
     if (!in_tried[p]) {
         in_tried[p] = 1;
         f_in[p] = f_open(din, "input", (int)p, "r");
@@ -788,8 +791,8 @@ static u32 in_file(u32 p)
     return in_last[p];
 }
 
-static void dpush(u32 v) { if (dsp >= DDEPTH) die("data stack overflow", cyc); dstk[dsp++] = v; }
-static u32  dpop(void)   { if (dsp <= 0) die("data stack underflow", cyc); return dstk[--dsp]; }
+static void dpush(word v) { if (dsp >= DDEPTH) die("data stack overflow", cyc); dstk[dsp++] = v; }
+static word dpop(void)   { if (dsp <= 0) die("data stack underflow", cyc); return dstk[--dsp]; }
 static void ipush(u32 v) { if (isp >= SDEPTH) die("instruction stack overflow", cyc); istk[isp++] = v; }
 static u32  ipop(void)   { if (isp <= 0) die("instruction stack underflow", cyc); return istk[--isp]; }
 
@@ -800,8 +803,8 @@ static u32 daddr(u32 a)
     return a;
 }
 
-static u32 rd(u32 a) { return dmem[daddr(a)]; }
-static void wr(u32 a, u32 v) { a = daddr(a); dmem[a] = v; tr("%ld W %x %x\n", cyc, a, v); }
+static word rd(u32 a) { return dmem[daddr(a)]; }
+static void wr(u32 a, word v) { a = daddr(a); dmem[a] = v; tr("%ld W %x %llx\n", cyc, a, (unsigned long long)v); }
 
 /* the low FFTSIZ bits of an index reversed, the bits above kept (rel_addr) */
 static u32 fft_rev(u32 x)
@@ -816,11 +819,11 @@ static u32 ix(u32 x) { return x & ((1u << MDATAW) - 1); }
 
 /* the divisions started, by cycle: QUO reads the one STG-1 cycles back */
 #define DHIST 16
-static struct { long c; int fl; u32 a, b; } dh[DHIST];
+static struct { long c; int fl; word a, b; } dh[DHIST];
 
-static void div_start(int fl, u32 a, u32 b) { int s = cyc % DHIST; dh[s].c = cyc; dh[s].fl = fl; dh[s].a = a; dh[s].b = b; }
+static void div_start(int fl, word a, word b) { int s = cyc % DHIST; dh[s].c = cyc; dh[s].fl = fl; dh[s].a = a; dh[s].b = b; }
 
-static int div_back(int fl, u32 *a, u32 *b)
+static int div_back(int fl, word *a, word *b)
 {
     int stg = fl ? (HAS_DIV ? 5 : 4) : 5;                 /* ASM_DIV_WORDS_FLT / _INT */
     long c = cyc - (stg - 1);
@@ -838,8 +841,8 @@ int main(int argc, char **argv)
     const char *pfile = NULL;
     int nitr = 0, i, halt_run = 0, hot = 0, last_d = -1, last_r = -1, stuck = 0;
     u32 pc_reg = 1, ir;              /* the PC register, and the word in decode */
-    long inc_c = -1; u32 inc_a = 0, inc_v = 0;
-    long out_c = -1; u32 out_p = 0, out_v = 0;
+    long inc_c = -1; u32 inc_a = 0; word inc_v = 0;
+    long out_c = -1; u32 out_p = 0; word out_v = 0;
 
     if (argc < 4) {
         fprintf(stderr, "usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt] [-p partner] [-d dir] [-o dir] [-q] [-h]\n");
@@ -888,16 +891,16 @@ int main(int argc, char **argv)
     for (cyc = 0; ncyc < 0 || cyc < ncyc; cyc++) {
         int op = (int)(ir >> NBOPER), j, it = 0;
         u32 x = ir & ((1u << NBOPER) - 1);
-        u32 fetch = pc_reg, a, b;
+        u32 fetch = pc_reg; word a, b;
         int jump = 0, k;
-        u32 acc0 = acc;              /* the accumulator this cycle */
+        word acc0 = acc;             /* the accumulator this cycle */
         static int mlt_pend = 0;     /* #PIPELN options 2 and 4: an MLT's product or a normalised result waits for the next cycle */
         static int b_run = 0, b_last = 0, b_zero = 0;   /* the burst out (#242): past its first cycle; the last word now; N was 0 */
         static int b_snd = 0;                           /* the burst in (#260): a word asked for this cycle */
         static u32 b_ptr;
         static i64 b_cnt;
-        static struct { int first, wt, rdy, hs, stop, snd, last, out, olast, vld, fim; u32 rd, w; } lb;   /* the link bursts (#262), core.v's registers */
-        static u32 mlt_val;
+        static struct { int first, wt, rdy, hs, stop, snd, last, out, olast, vld, fim; word rd, w; } lb;   /* the link bursts (#262), core.v's registers */
+        static word mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
         for (j = 0; j < nitr; j++) if (itr[j] == cyc) it = ITRADD > 0;
@@ -908,9 +911,9 @@ int main(int argc, char **argv)
         if (hot && dsp > 0) fprintf(stderr, "stk %ld\n", cyc);
 
         /* what a cycle before left to show now */
-        if (inc_c == cyc) { dmem[daddr(inc_a)] = inc_v; tr("%ld W %x %x\n", cyc, daddr(inc_a), inc_v); }
+        if (inc_c == cyc) { dmem[daddr(inc_a)] = inc_v; tr("%ld W %x %llx\n", cyc, daddr(inc_a), (unsigned long long)inc_v); }
         if (out_c == cyc) {
-            tr("%ld O %x %x\n", cyc, out_p, out_v);
+            tr("%ld O %x %llx\n", cyc, out_p, (unsigned long long)out_v);
             if (dmode && f_out[out_p]) f_line(f_out[out_p], out_v);
         }
 
@@ -1133,14 +1136,14 @@ int main(int argc, char **argv)
         for (k = 0; k < NLINK; k++) {
             if (BIT(TOMS, k) && (!pf_on || pf_tom[k]) && lk[k].T != lk[k].pC) {   /* a word waits to be taken */
                 if (lk[k].pdt == (pf_on ? pf_lat[k] : dmode ? 0 : lk_delay(lk[k].pjt, k, 0))) {
-                    tr("%ld T %x %x\n", cyc, k, lk[k].off);
+                    tr("%ld T %x %llx\n", cyc, k, (unsigned long long)lk[k].off);
                     if (dmode) f_line(f_tom[k], lk[k].off);
                     lk[k].pC = !lk[k].pC; lk[k].pjt++; lk[k].pdt = 0;
                     if (pf_on) pf_take(k, lk[k].off);
                 } else lk[k].pdt++;
             }
             if (dmode && BIT(CADS, k) && lk[k].C == lk[k].pT && !cad_end[k]) {   /* cade_k.txt's next word */
-                u32 w;
+                word w;
                 if (f_int(f_cad[k], &w)) { lk[k].pD = w; lk[k].pT = !lk[k].pT; lk[k].pjc++; }
                 else cad_end[k] = 1;
             }

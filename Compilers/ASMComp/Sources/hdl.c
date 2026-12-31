@@ -925,7 +925,7 @@ void hdl_tb_file(int itr_addr, int toaqui_addr)
         if (lnk_cad(k))
         {
             fprintf(f_veri, "// cade(%d) partner: the words of cade_%d.txt, one per cade(%d)\n", k, k, k);
-            fprintf(f_veri, "integer data_cade_%d, cade_val_%d, cade_scan_%d;\n", k, k, k);
+            fprintf(f_veri, "integer data_cade_%d, cade_scan_%d;\nreg signed [%d:0] cade_val_%d;\n", k, k, nubits-1, k);
             fprintf(f_veri, "reg     cade_fim_%d = 0;\n", k);
             fprintf(f_veri, "initial data_cade_%d = $fopen(\"%s/cade_%d.txt\", \"r\"); // the words cade(%d) takes, beside the source\n", k, src_rel(), k, k);
             fprintf(f_veri, "always @ (posedge clk) if (!cade_fim_%d && tb_taqui_%d == proc_cade_%d) begin\n", k, k, k);

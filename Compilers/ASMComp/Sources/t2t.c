@@ -14,27 +14,18 @@
 #include "../../common/yanc_num.h"
 #include "../../common/xstr.h"
 
-// converts the integer x to a binary string of length w
-// could be revised to support ints wider than 32 bits
-// one way would be to switch x to an ascii representation as well
-char *itob(int x, int w)
+// converts the integer x to a binary string of length w, two's complement
+char *itob(long long x, int w)
 {
-	int z, n = 0;
     char *b = xrealloc(NULL, (size_t)w + 1);   // w digits and the terminator
-
-	int s = (w > 31) ? 31 : w;
-	if (w > 31)
-    {
-        for (z = 0; z < w- 31; z++)
-            b[n++] = (x < 0) ? '1' : '0';
-    }
-
-    for (z = pow(2,s-1); z > 0; z >>= 1)
-		b[n++] = ((x & z) == z) ? '1' : '0';
-
-    b[n] = '\0';
+    for (int k = 0; k < w; k++)                // b[0] is bit w-1; past bit 63, the sign
+        b[k] = ((x >> (w-1-k > 63 ? 63 : w-1-k)) & 1) ? '1' : '0';
+    b[w] = '\0';
     return b;
 }
+
+// the bits of a decimal int, signed or not, up to 64 of them
+long long word_of(const char *va) { return (long long)strtoull(va, NULL, 10); }
 
 // encodes decimal text as a "my float" word: Compilers/common/yanc_num.c
 // reads it exactly (big integers, no host float) and rounds to nearest, ties

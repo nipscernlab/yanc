@@ -30,6 +30,7 @@
 
 void msg_set_file(const char *name);
 void msg_error    (int line, const char *fmt, ...) MSG_FMT(2, 3) MSG_NORET;   // prints and exits(1)
+int  msg_in_source(int line);                                          // the line is of the file compiled, not of an #include
 void msg_fatal    (int code, const char *fmt, ...) MSG_FMT(2, 3) MSG_NORET;   // an error of the run, not of a
                                                                               // line: prints fmt, exits(code)
 void msg_warning  (int line, const char *fmt, ...) MSG_FMT(2, 3);
@@ -226,6 +227,14 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
 
 // declarations (CPPComp.y) ----------------------------------------------------
 
+#define MSG_ERR_NUBITS_FLOAT \
+    M("o programa usa ponto flutuante e #pragma yanc nubits é %d: com float a palavra tem no máximo 32 bits; acima disso, só int", \
+      "the program uses floating point and #pragma yanc nubits is %d: with float a word is at most 32 bits; past that, int only")
+
+#define MSG_ERR_ARRAY_SIZE_BIG \
+    M("o tamanho do array, %lld, passa do limite de %d", \
+      "the array size, %lld, is past the limit of %d")
+
 #define MSG_WARN_BITS_IGNORED \
     M("'%s' pede %d bits, mas uma palavra do YANC tem %d: o tamanho pedido é ignorado e '%s' tem %d bits (%s)", \
       "'%s' asks for %d bits, but a YANC word has %d: the requested size is ignored and '%s' is a %d-bit %s")
@@ -303,8 +312,8 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "bitfield '%s' has %d bits, and a width goes from 1 to the word's %d bits")
 
 #define MSG_ERR_ARRAY_SIZE_POS \
-    M("o tamanho de um array é pelo menos 1, e este é %ld", \
-      "an array size is at least 1, and this one is %ld")
+    M("o tamanho de um array é pelo menos 1, e este é %lld", \
+      "an array size is at least 1, and this one is %lld")
 
 #define MSG_ERR_CASE_CONST \
     M("o rótulo do case tem que ser uma constante", \
@@ -417,16 +426,16 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "#pragma yanc %s takes a whole number, and '%s' is not one")
 
 #define MSG_ERR_PRAGMA_RANGE \
-    M("#pragma yanc %s %ld está fora da faixa, de %d a %d", \
-      "#pragma yanc %s %ld is out of range, %d to %d")
+    M("#pragma yanc %s %lld está fora da faixa, de %d a %d", \
+      "#pragma yanc %s %lld is out of range, %d to %d")
 
 #define MSG_ERR_PRAGMA_MIN \
-    M("#pragma yanc %s %ld está fora da faixa: o menor é %d", \
-      "#pragma yanc %s %ld is out of range: the least is %d")
+    M("#pragma yanc %s %lld está fora da faixa: o menor é %d", \
+      "#pragma yanc %s %lld is out of range: the least is %d")
 
 #define MSG_ERR_PRAGMA_POW2 \
-    M("#pragma yanc nugain %ld não é potência de dois", \
-      "#pragma yanc nugain %ld is not a power of two")
+    M("#pragma yanc nugain %lld não é potência de dois", \
+      "#pragma yanc nugain %lld is not a power of two")
 
 #define MSG_ERR_TOO_MANY_DIMS \
     M("um array tem no máximo %d dimensões", \

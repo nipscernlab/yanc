@@ -1,0 +1,8 @@
+#NUBITS 40
+#NUIOOU 1
+// Negative fixture: 2^39 does not fit a signed word of 40 bits; the largest int
+// the message gives is past 32 bits too.
+void main()
+{
+    out(0, 549755813888);
+}

@@ -1,0 +1,132 @@
+// A word of 64 bits, int only: literals up to 2^63 - 1, the folding of
+// constants, initial values between braces and from a file, the arithmetic, the
+// compares and shifts, a switch and two loops near the end of the range. The
+// expected outputs were worked out apart from YANC, with Python's integers.
+#NUBITS 64
+#NUIOIN 1
+#NUIOOU 1
+#NUGAIN 64
+int g = 4611686018427400249;
+void main()
+{
+    int a; int b; int c; int k;
+    int t[3] = {9223372036854775807, -9223372036854775808, 0xfffffffffffffffb};
+    int s[4] = {9223372036854775807, -9223372036854775808, 4611686018427400249, 3};
+    int f[3] "cmm_nubits64.txt";
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 61);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 61);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 61);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 61);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    a = in(0); b = in(0);
+    out(0, a);
+    out(0, a + b);
+    out(0, a - b);
+    out(0, a * b);
+    out(0, a / b);
+    out(0, a % b);
+    out(0, a & b);
+    out(0, a ^ b);
+    out(0, ~a);
+    out(0, a << 3);
+    out(0, a >> 2);
+    out(0, a >>> 61);
+    out(0, a < b);
+    out(0, a > b);
+    out(0, abs(a));
+    out(0, -a);
+    out(0, mulh(a, b));
+    out(0, norm(a));
+    out(0, 9223372036854775807);
+    out(0, -9223372036854775808);
+    out(0, 0xfffffffffffffffb);
+    out(0, 0x8000000000000000);
+    out(0, 9223372036854775807 + 1);
+    out(0, 4611686018427400249 * 4611686018427400249);
+    out(0, 5 - 9223372036854775807);
+    out(0, 1 << 62);
+    out(0, 1 << 63);
+    out(0, -9223372036854775807 - 9223372036854775807);
+    out(0, 4611686018427400249 ^ 9223372036854775807);
+    out(0, t[0]);
+    out(0, t[1]);
+    out(0, t[2]);
+    out(0, f[0]);
+    out(0, f[1]);
+    out(0, f[2]);
+    out(0, g);
+    for (k = 0; k < 4; k++) { a = s[k]; switch (a) { case 9223372036854775807: out(0, 1); break; case 3: out(0, 2); break; case 4611686018427400249: out(0, 3); break; default: out(0, 4); } }
+    c = 0; for (a = 4611686018427400246; a < 4611686018427400249; a++) c++; out(0, c);
+    c = 0; for (a = 9223372036854775807; a > 9223372036854775803; a--) c++; out(0, c);
+}

@@ -38,7 +38,9 @@ lex_escape.cpp|lex_escape.cpp:2: error: '\q' is not a C++ escape
 lex_int_big.cpp|error: '99999999999999999999999' does not fit the 32-bit word
 lex_suffix.cpp|error: '1uuu' is not a number: a C++ number ends in u, l or ll
 pragma_nubits_value.cpp|#pragma yanc nubits takes a whole number, and 'abc' is not one
-pragma_nubits_range.cpp|#pragma yanc nubits 100 is out of range, 2 to 32
+pragma_nubits_range.cpp|#pragma yanc nubits 100 is out of range, 2 to 64
+pragma_nubits_float.cpp|pragma_nubits_float.cpp:4: error: the program uses floating point and #pragma yanc nubits is 40
+pragma_nubits_float_op.cpp|pragma_nubits_float_op.cpp:4: error: the program uses floating point and #pragma yanc nubits is 40
 pragma_itradd_novalue.cpp|#pragma yanc itradd does nothing in C++
 array_dims.cpp|array_dims.cpp:2: error: an array has at most 8 dimensions
 recursive_array.cpp|recursive_array.cpp:4: error: array/struct local in a recursive function is not supported

@@ -651,6 +651,16 @@ is luck, not a guarantee. Tier 1, Tier 2 and steps 4–6 of the order of work
 below are parked until a re-run of the sweep after a simulator upgrade comes
 back clean at 64 bits (GitHub issue #29).
 
+**Reopened (Luciano, 2026-12-31): integers up to 64 bits, float up to 32.** The
+reason for the ceiling is gone: `DIV` and `MOD` are an explicit array
+(`ula_idiv`), with no Verilog `/` for Icarus to get wrong. The integer paths of
+the two front ends and of asmcomp are in 64 bits (part of Tier 1); a float in a
+word past 32 bits is refused. Programs of 33, 40, 48, 63 and 64 bits in C± and
+in C++ gave under Icarus 13.0 the values Python's integers give, division
+included; the tests kept are `cmm_nubits40`, `cmm_nubits64`, `test120` (33) and
+`test121` (63). Not measured: area and Fmax of a wide word, and a run under
+Verilator.
+
 ### Decision B — hidden bit (1.8), yes or no, before anything else is touched.
 
 **Decided (2026-09-18): no.** The format keeps its explicit leading one.

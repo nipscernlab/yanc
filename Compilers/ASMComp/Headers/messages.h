@@ -199,8 +199,12 @@ void warn (const char *fmt, ...);
       "Warning: whether the stacks are empty at the #ITRAD point could not be checked (%s). The itr pulse empties both stacks, and whatever they hold is lost.\n")
 
 #define MSG_ERR_NUBITS_WIDE \
-    M("Erro: #NUBITS %d passa de 32. A palavra do SAPHO tem no máximo 32 bits.\n", \
-      "Error: #NUBITS %d is past 32. A SAPHO word is at most 32 bits.\n")
+    M("Erro: #NUBITS %d passa de 64. A palavra do SAPHO tem no máximo 64 bits.\n", \
+      "Error: #NUBITS %d is past 64. A SAPHO word is at most 64 bits.\n")
+
+#define MSG_ERR_NUBITS_FLOAT \
+    M("Erro: o programa usa ponto flutuante e #NUBITS é %d. Com float a palavra tem no máximo 32 bits; acima disso, só int.\n", \
+      "Error: the program uses floating point and #NUBITS is %d. With float a word is at most 32 bits; past that, int only.\n")
 
 #define MSG_ERR_IND_BASE_INT \
     M("Erro: %s %s: o operando de LDI/ILI/STI/ISI é o nome de um array ou um endereço base inteiro.\n", \
@@ -257,12 +261,12 @@ void warn (const char *fmt, ...);
       "Error: line %d of file '%s' isn't a valid integer!\n")
 
 #define MSG_ERR_INT_OVER \
-    M("Erro: a linha %d do arquivo '%s' é maior que o limite de %d!\n", \
-      "Error: line %d of file '%s' busts the upper limit of %d!\n")
+    M("Erro: a linha %d do arquivo '%s' é maior que o limite de %lld!\n", \
+      "Error: line %d of file '%s' busts the upper limit of %lld!\n")
 
 #define MSG_ERR_INT_UNDER \
-    M("Erro: a linha %d do arquivo '%s' é menor que o limite de %d!\n", \
-      "Error: line %d of file '%s' is below the lower limit of %d!\n")
+    M("Erro: a linha %d do arquivo '%s' é menor que o limite de %lld!\n", \
+      "Error: line %d of file '%s' is below the lower limit of %lld!\n")
 
 #define MSG_ERR_INVALID_FLOAT \
     M("Erro: a linha %d do arquivo '%s' não é um float válido!\n", \

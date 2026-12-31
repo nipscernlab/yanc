@@ -38,7 +38,7 @@ static void load_float(expr e)
 // input ex: int x = in(0);
 expr builtin_in(int id)
 {
-    if (atoi(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
+    if (lit_int(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
 
     if (acc_live == 0) add_instr("INN %s\n", v_table[id].name); else add_instr("P_INN %s\n", v_table[id].name);
 
@@ -50,7 +50,7 @@ expr builtin_in(int id)
 // input ex: float x = fin(0);
 expr builtin_fin(int id)
 {
-    if (atoi(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
+    if (lit_int(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
 
     if (acc_live == 0) add_instr("F_INN %s\n", v_table[id].name); else add_instr("PF_INN %s\n", v_table[id].name);
 
@@ -94,7 +94,7 @@ static int comp_ab(expr e, const char *pfx, const char **A, const char **B)
 static void out_port(int id, expr e, int is_fout)
 {
     if (e.type > TY_FLOAT) fatal(MSG_ERR_PICK_COMP_INFO, pctx.line_num+1);
-    if (atoi(v_table[id].name) >= cfg.nuioou) fatal(MSG_ERR_NO_OUT_PORT, pctx.line_num+1, v_table[id].name);
+    if (lit_int(v_table[id].name) >= cfg.nuioou) fatal(MSG_ERR_NO_OUT_PORT, pctx.line_num+1, v_table[id].name);
 
     if (e.id != 0) v_table[e.id].used = 1;
 
@@ -122,7 +122,7 @@ void builtin_out_array(int id, int arr, int is_fout)
 {
     if (v_table[arr].type != TY_INT || is_fout)
         fatal(MSG_ERR_OUT_ARRAY_TYPE, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
-    if (atoi(v_table[id].name) >= cfg.nuioou) fatal(MSG_ERR_NO_OUT_PORT, pctx.line_num+1, v_table[id].name);
+    if (lit_int(v_table[id].name) >= cfg.nuioou) fatal(MSG_ERR_NO_OUT_PORT, pctx.line_num+1, v_table[id].name);
 
     v_table[arr].used = 1;
     int n = (v_table[arr].dims == AR_2D) ? v_table[arr].size * v_table[arr].cols : v_table[arr].size;
@@ -145,7 +145,7 @@ void builtin_in_array(int id, int arr)
     if (v_table[arr].type == TY_NONE) fatal(MSG_ERR_DECL_FIRST, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
     if (v_table[arr].type != TY_INT || v_table[arr].dims == AR_NONE)
         fatal(MSG_ERR_IN_ARRAY_TYPE, pctx.line_num+1, strip_fn_prefix(v_table[arr].name));
-    if (atoi(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
+    if (lit_int(v_table[id].name) >= cfg.nuioin) fatal(MSG_ERR_NO_IN_PORT, pctx.line_num+1, v_table[id].name);
 
     v_table[arr].used = 1;
     int n = (v_table[arr].dims == AR_2D) ? v_table[arr].size * v_table[arr].cols : v_table[arr].size;
@@ -200,7 +200,7 @@ static char lnk_mode[MAX_LINKS];   // 0 unused, 1 plain, 2 _sync
 
 int link_use(int id, int sync)
 {
-    int k = atoi(v_table[id].name);
+    int k = lit_int(v_table[id].name);
     if (k < 0 || k >= MAX_LINKS) fatal(MSG_ERR_LINK_NUM, pctx.line_num+1, MAX_LINKS-1, v_table[id].name);
 
     int mode = sync ? 2 : 1;
