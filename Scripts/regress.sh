@@ -2323,6 +2323,7 @@ fi
 # ---- 4c. CPP negative phase (error reporting) ------------------------------
 # The same for cppcomp: Compilers/CPPComp/NegTests/manifest.txt, format
 # <fixture.cpp>|<expected substring>[|<lang>], <lang> en (default) or pt.
+# The log of --sarif must hold what the terminal says (Scripts/check_sarif.py).
 if [ "$CMM_ONLY" -eq 0 ]; then
     echo ""
     echo "==> CPP negative phase (error reporting)"
@@ -2337,8 +2338,9 @@ if [ "$CMM_ONLY" -eq 0 ]; then
             fail=$((fail+1)); failed_names+=("$name"); continue
         fi
         rm -rf "$neg_work"; mkdir -p "$neg_work/tmp"
-        out="$(YANC_LANG="${lang:-en}" "$CPPC" -o "$neg_work/p" "$neg_dir/$fixture" 2>&1)"
+        out="$(YANC_LANG="${lang:-en}" "$CPPC" -o "$neg_work/p" --sarif "$neg_work/tmp/log.sarif" "$neg_dir/$fixture" 2>&1)"
         rc=$?
+        printf '%s\n' "$out" > "$neg_work/tmp/said.txt"
         if [ "$rc" -eq 0 ]; then
             echo "FAIL ($name): compiled (exit 0) but should have been rejected"
             fail=$((fail+1)); failed_names+=("$name")
@@ -2352,6 +2354,10 @@ if [ "$CMM_ONLY" -eq 0 ]; then
         elif [ -n "$(ls -A "$neg_work/p" 2>/dev/null)" ]; then
             # a rejected program leaves no .asm or table behind (#94 N)
             echo "FAIL ($name): rejected, but left $(ls "$neg_work/p" | tr '\n' ' ')in its output folder"
+            fail=$((fail+1)); failed_names+=("$name")
+        elif command -v python3 >/dev/null 2>&1 \
+             && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/tmp/log.sarif" "$neg_work/tmp/said.txt" 2>&1)"; then
+            echo "FAIL ($name): rejected, but its --sarif log: $(printf '%s' "$msg" | tail -1)"
             fail=$((fail+1)); failed_names+=("$name")
         else
             echo "PASS ($name): rejected (exit $rc) -- \"$expect\""
@@ -2477,7 +2483,31 @@ printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <=
     && grep -q '^entity proc_sim_single is' "$drv/lean/proc_sim_single.vhd" \
     && grep -q '^entity proc_sim_lean is' "$drv/lean/proc_sim_lean.vhd"
 r11=$?
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL"; do
+# --sarif: a warning of the source and an error of a header, in a folder with
+# accents and spaces, are in the log as on the terminal, in both languages; a
+# program that compiles gives a log without errors; the log never goes over the
+# source; and it is for C++ with -S only
+sar="$drv/Erro ü"
+mkdir -p "$sar/inc"
+printf '#warning "a" \\ b\n#include "inc/h.h"\nvoid main() { }\n' > "$sar/w.cpp"
+printf 'int f()\n{\n    return nada;\n}\n' > "$sar/inc/h.h"
+printf '#warning only this\nvoid main() { }\n' > "$sar/ok.cpp"
+cp "$sar/w.cpp" "$drv/w.orig"
+r12=0
+for l in en pt; do
+    ( cd "$drv" && ! "$YANC" -S --lang=$l --sarif w.sarif "Erro ü/w.cpp" > w.txt 2>&1 \
+        && "$YANC" -S --lang=$l --sarif ok.sarif "Erro ü/ok.cpp" > ok.txt 2>&1 ) \
+        && grep -q '"startLine": 3' "$drv/w.sarif" && grep -q "\"language\": \"$l\"" "$drv/w.sarif" \
+        && ! grep -q '"error"' "$drv/ok.sarif" && grep -q '"warning"' "$drv/ok.sarif" || r12=1
+    if command -v python3 >/dev/null 2>&1; then
+        python3 "$ROOT/Scripts/check_sarif.py" "$drv/w.sarif" "$drv/w.txt" "$drv" \
+            && python3 "$ROOT/Scripts/check_sarif.py" "$drv/ok.sarif" "$drv/ok.txt" "$drv" || r12=1
+    fi
+done
+( cd "$sar" && ! "$CPPC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig \
+    && ! "$YANC" --sarif x.sarif ok.cpp >/dev/null 2>&1 && ! "$YANC" -S --sarif x.sarif ../sw_test/sw_test.cmm >/dev/null 2>&1 \
+    && [ ! -e x.sarif ] ) || r12=1
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors of C++ as data"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

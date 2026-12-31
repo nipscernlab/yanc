@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // CPPComp — compiler entry point -----------------------------------------------
 // ----------------------------------------------------------------------------
-// usage: cppcomp [-o <dir>] [-I <dir>]... [-E] <file.cpp>
+// usage: cppcomp [-o <dir>] [-I <dir>]... [-E] [--sarif <file>] <file.cpp>
 // Preprocesses the source in memory (cpppp.c), then compiles it, as gcc runs
 // cpp and cc1. Mirrors cmmcomp: the processor takes the name of the source
 // file, and <name>.asm and the tables go to one output folder, -o or the source's.
@@ -26,6 +26,7 @@
 #include "../../common/exe_dir.h"
 #include "../../common/yanc_lang.h"
 #include "../../common/proc_name.h"
+#include "../../common/sarif.h"
 
 /* asm_reach dropped `gone` instructions the pc map covered: prog_log.txt's
  * "num_ins" line, already written by codegen, drops by as much (a negative
@@ -99,12 +100,14 @@ int main(int argc, char **argv)
     yanc_lang(&argc, argv, "cppcomp");   // --lang and YANC_LANG: the messages' language (messages.h)
     const char *in_path  = NULL;
     const char *out_dir  = NULL;
+    const char *sarif    = NULL;         // the log of errors and warnings, as data (#269)
     int         only_pp  = 0;
     int         no_pipeln = 0;           // yanc --lean: the dedicated circuit takes no #PIPELN (#266)
 
     for (int i = 1; i < argc; i++) {
         if      ((!strcmp(argv[i], "-o") || !strcmp(argv[i], "--output"  )) && i+1 < argc) out_dir  = argv[++i];
         else if ( !strcmp(argv[i], "-I") && i+1 < argc) pp_add_incdir(argv[++i]);
+        else if ( !strcmp(argv[i], "--sarif") && i+1 < argc) sarif = argv[++i];
         else if ( !strcmp(argv[i], "-E")) only_pp = 1;
         else if ( !strcmp(argv[i], "--no-pipeln")) no_pipeln = 1;
         else if ( !strcmp(argv[i], "-h") || !strcmp(argv[i], "--help"    )) usage(0);
@@ -115,16 +118,17 @@ int main(int argc, char **argv)
         else if (argv[i][0] != '-' && !in_path) in_path = argv[i];   // the source
         // what went wrong, said as it is (#132: both were "unknown option")
         else if (argv[i][0] != '-') { fprintf(stderr, MSG_ERR_TWO_SOURCES, in_path, argv[i]); usage(1); }
-        else if (!strcmp(argv[i], "-o") || !strcmp(argv[i], "--output") || !strcmp(argv[i], "-I"))
+        else if (!strcmp(argv[i], "-o") || !strcmp(argv[i], "--output") || !strcmp(argv[i], "-I") || !strcmp(argv[i], "--sarif"))
             { fprintf(stderr, MSG_ERR_OPTION_VALUE, argv[i]); usage(1); }
         else { fprintf(stderr, MSG_ERR_UNKNOWN_OPTION, argv[i]); usage(1); }
     }
     if (!in_path) usage(1);
 
     msg_set_file(in_path);
+    if (sarif) sarif_open(sarif, in_path, "cppcomp", YANC_VERSION);
 
     const char *text = pp_run(in_path);  // the source, preprocessed
-    if (only_pp) { fputs(text, stdout); return 0; }
+    if (only_pp) { fputs(text, stdout); sarif_done(); return 0; }
 
     // the file's name becomes a Verilog module's: refuse one that cannot be
     {
@@ -190,5 +194,6 @@ int main(int argc, char **argv)
         fclose(fl);
     }
     out_done = 1;                        // compiled: what this run wrote stays
+    sarif_done();
     return 0;
 }

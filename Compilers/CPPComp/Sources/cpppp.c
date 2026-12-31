@@ -41,11 +41,16 @@ static MSG_FMT(1, 2) MSG_NORET void pp_fail(const char *fmt, ...);
 static void pp_fail(const char *fmt, ...)
 {
     va_list ap;
-    if (pp_at_file) fprintf(stderr, "%s:%d: %s", pp_at_file, pp_at_line, MSG_PREFIX_ERROR);
-    else            fprintf(stderr, "cppcomp: %s", MSG_PREFIX_ERROR);
-    va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
-    fputc('\n', stderr);
+    va_start(ap, fmt); msg_say(1, pp_at_file, pp_at_file ? pp_at_line : 0, fmt, ap); va_end(ap);
     exit(1);
+}
+
+// #warning
+static MSG_FMT(1, 2) void pp_warn(const char *fmt, ...);
+static void pp_warn(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt); msg_say(0, pp_at_file, pp_at_line, fmt, ap); va_end(ap);
 }
 
 static const char **incdirs;           // the -I folders, then the YANC headers
@@ -972,7 +977,7 @@ static void directive(char *p, const char *path, const char *dir, int cond_base)
         }
     } else if (!strcmp(name, "error") || !strcmp(name, "warning")) {
         if (name[0] == 'e') pp_fail("#%s %s", name, p);   // the place, "error:", the text
-        fprintf(stderr, "%s:%d: %s: #%s %s\n", pp_at_file, pp_at_line, MSG_WORD_WARNING, name, p);
+        pp_warn("#%s %s", name, p);
     } else if (n > 0 || *p) {                      // a lone '#' is the null directive
         pp_fail(MSG_ERR_DIRECTIVE_UNKNOWN, n > 0 ? name : p);
     }

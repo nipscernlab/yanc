@@ -1,8 +1,8 @@
 // shared_messages -- what the code shared by the three compilers prints: the
 // passes of asm_share.c, which cmmcomp, cppcomp and asmcomp run on an .asm,
-// and xstr.c's allocation failure. Each text in both languages, as
-// CONTRIBUTING.md asks of every message a user sees; MSG_WHY_* are the
-// reasons asm_depth gives, which a compiler's own message prints.
+// xstr.c's allocation failure and the log of sarif.c. Each text in both
+// languages, as CONTRIBUTING.md asks of every message a user sees; MSG_WHY_*
+// are the reasons asm_depth gives, which a compiler's own message prints.
 
 #ifndef SHARED_MESSAGES_H
 #define SHARED_MESSAGES_H
@@ -14,6 +14,15 @@
 #define MSG_ERR_OUT_OF_MEMORY \
     M("Erro: memória insuficiente.\n", \
       "Error: out of memory.\n")
+#define MSG_ERR_SARIF_WRITE \
+    M("%s: erro: não foi possível escrever '%s'\n", \
+      "%s: error: cannot write '%s'\n")
+#define MSG_ERR_SARIF_SOURCE \
+    M("%s: erro: '%s' é o fonte, e o --sarif escreveria por cima dele\n", \
+      "%s: error: '%s' is the source, and --sarif would write over it\n")
+#define MSG_ERR_SARIF_STOPPED \
+    M("a compilação parou antes do fim, por um motivo que só está na saída de erro", \
+      "the compilation stopped before the end, for a reason that is only on the standard error")
 #define MSG_INFO_SHARED_WORDS \
     M("Info: %d variáveis dividem %d palavras de dados (%d economizadas)\n", \
       "Info: %d variables share %d data words (%d saved)\n")

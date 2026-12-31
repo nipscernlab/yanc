@@ -11,6 +11,8 @@
 #ifndef CPPCOMP_MESSAGES_H
 #define CPPCOMP_MESSAGES_H
 
+#include <stdarg.h>
+
 #include "../../common/yanc_lang.h"     // yanc_lang_en, set by --lang and YANC_LANG
 
 // the language of the messages: English unless --lang or YANC_LANG says pt
@@ -31,6 +33,8 @@ void msg_error    (int line, const char *fmt, ...) MSG_FMT(2, 3) MSG_NORET;   //
 void msg_fatal    (int code, const char *fmt, ...) MSG_FMT(2, 3) MSG_NORET;   // an error of the run, not of a
                                                                               // line: prints fmt, exits(code)
 void msg_warning  (int line, const char *fmt, ...) MSG_FMT(2, 3);
+void msg_say      (int is_error, const char *file, int line, const char *fmt, va_list ap);   // prints one, and puts it
+                                                        // in the log of --sarif; file NULL: cppcomp itself
 void msg_internal (const char *fmt, ...) MSG_FMT(1, 2) MSG_NORET;           // compiler-internal bug; abort
 void msg_on_internal(void (*fn)(void));                // runs before msg_internal aborts
 
@@ -606,9 +610,6 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
     M("é uma palavra reservada do Verilog", \
       "is a Verilog keyword")
 
-#define MSG_WORD_WARNING \
-    M("atenção", \
-      "warning")
 
 // bison's two texts (yyerror) -------------------------------------------------
 
@@ -634,6 +635,8 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "  -I <pasta>              acrescenta uma pasta de #include (pode repetir); a\n" \
       "                          pasta do fonte vem primeiro, a Header ao lado de bin/ por último\n" \
       "  -E                      imprime o fonte pré-processado e para\n" \
+      "  --sarif <arq>           escreve também os erros e avisos em <arq>, como dados\n" \
+      "                          (SARIF 2.1.0), para outro programa ler\n" \
       "  --no-pipeln             ignora o pipeln do programa (o yanc --lean usa)\n" \
       "  --lang=en|pt            a língua das mensagens (também YANC_LANG); padrão en\n" \
       "  -h, --help              esta ajuda\n" \
@@ -646,6 +649,8 @@ void msg_on_internal(void (*fn)(void));                // runs before msg_intern
       "  -I <dir>                add an #include folder (repeatable); the source's\n" \
       "                          folder comes first, the Header folder next to bin/ last\n" \
       "  -E                      print the preprocessed source and stop\n" \
+      "  --sarif <file>          also write the errors and warnings to <file>, as data\n" \
+      "                          (SARIF 2.1.0), for another program to read\n" \
       "  --no-pipeln             ignore the program's pipeln (yanc --lean uses it)\n" \
       "  --lang=en|pt            the language of the messages (also YANC_LANG); default en\n" \
       "  -h, --help              this help\n" \

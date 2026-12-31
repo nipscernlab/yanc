@@ -18,6 +18,45 @@ The complete list, generated from the compilers' sources, is in
   the information is in the first half of the sentence. `--lang=pt` gives
   them in Portuguese (see [The command line](command-line.md)).
 
+## Errors and warnings as data
+
+A program that runs the compiler (an editor, a script) should not search the
+text for the line. In C++, `--sarif <file>` also writes the errors and the
+warnings to a file, in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
+a JSON format for such lists:
+
+```sh
+yanc -S --sarif filter.sarif filter.cpp
+```
+
+```json
+{"version": "2.1.0", "runs": [{
+    "tool": {"driver": {"name": "cppcomp", "version": "10.0"}},
+    "language": "en",
+    "results": [
+      {"level": "error", "message": {"text": "undefined 'gain'"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "file:///C:/work/filter.cpp"}, "region": {"startLine": 12}}}]}
+    ]
+}]}
+```
+
+- `level` is `error` or `warning`. The Info lines are not in the file.
+- `uri` is the absolute path, percent-encoded: a header's when the problem is
+  in a header. `region` is left out when the problem has no line, and
+  `locations` is empty when it has no file.
+- `text` is what the terminal says after `error:`, in the language of
+  `--lang`. It may change from one version to the next.
+- The compiler stops at the first error, so there is at most one; the
+  warnings before it are there too.
+- With no error and no warning, `results` is empty. The terminal and the exit
+  code are the same with the option and without it.
+- An end the compiler could not describe (out of memory) is an error with no
+  file, whose text sends the reader to the terminal.
+- A command line that `cppcomp` or `yanc` refuses (an unknown option, no
+  source) writes no file.
+
+`yanc` takes the option only with `-S` and a `.cpp`: the other tools do not
+write such a file yet ([#269](https://github.com/nipscernlab/yanc/issues/269)).
+
 ## Syntax error
 
 `Syntax error on line N` in C± (or `syntax error` in C++) means the line

@@ -57,6 +57,8 @@ static void usage(FILE *f)
         "  -o <dir>         pasta de saída (padrão: a pasta do fonte)\n"
         "  -S               só compila, para no <nome>.asm\n"
         "  -I <dir>         pasta extra de #include (C++; repetível)\n"
+        "  --sarif <arq>    com -S, em C++: escreve também os erros e avisos em <arq>,\n"
+        "                   como dados (SARIF 2.1.0), para outro programa ler\n"
         "  -f <MHz>         clock do testbench (padrão: 100)\n"
         "  -c <n>           clocks que o testbench simula (padrão: 10000)\n"
         "  --wave-arrays    cada elemento de vetor vira um sinal na forma de onda (C±)\n"
@@ -84,6 +86,8 @@ static void usage(FILE *f)
         "  -o <dir>         output folder (default: the source's folder)\n"
         "  -S               compile only, stop at <name>.asm\n"
         "  -I <dir>         extra #include folder (C++; repeatable)\n"
+        "  --sarif <file>   with -S, in C++: also write the errors and warnings to\n"
+        "                   <file>, as data (SARIF 2.1.0), for another program to read\n"
         "  -f <MHz>         testbench clock (default: 100)\n"
         "  -c <n>           clocks the testbench simulates (default: 10000)\n"
         "  --wave-arrays    each array element as its own waveform signal (C±)\n"
@@ -255,7 +259,7 @@ int main(int argc, char **argv)
     lang_en = yanc_lang(&argc, argv, "yanc");
     const char *lang = lang_en ? "--lang=en" : "--lang=pt";
 
-    const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL;
+    const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL, *sarif = NULL;
     const char *inc[MAX_ARGS / 4]; int ninc = 0;
     int only_asm = 0, wave = 0, lean = 0, single = 0, no_measure = 0, vhdl = 0;
 
@@ -266,6 +270,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "-I") && has) { if (ninc >= MAX_ARGS / 4) fail("-I demais", "too many -I", ""); inc[ninc++] = argv[++i]; }
         else if (!strcmp(a, "-f") && has)               freq   = argv[++i];
         else if (!strcmp(a, "-c") && has)               clocks = argv[++i];
+        else if (!strcmp(a, "--sarif") && has)          sarif  = argv[++i];
         else if (!strcmp(a, "-S"))                      only_asm = 1;
         else if (!strcmp(a, "--wave-arrays"))           wave = 1;
         else if (!strcmp(a, "--lean"))                  lean = 1;
@@ -293,6 +298,11 @@ int main(int argc, char **argv)
     if (vhdl && !lean && !single) fail("--vhdl é do --single ou do --lean (%s)", "--vhdl goes with --single or --lean (%s)", in);
     if (no_measure && !lean) fail("--no-measure é do --lean (%s)", "--no-measure goes with --lean (%s)", in);
 
+    // the log has the messages of one tool, and only cppcomp writes it so far:
+    // without -S it would leave out those of asmcomp
+    if (sarif && !is_cpp)    fail("--sarif por enquanto é só para C++ (%s)", "--sarif is for C++ only, for now (%s)", in);
+    if (sarif && !only_asm)  fail("--sarif por enquanto precisa do -S: só tem as mensagens do compilador (%s)", "--sarif needs -S for now: it has the compiler's messages only (%s)", in);
+
     char *name = path_stem(in);
     char  dir[4096], asm_file[2 * 4096 + 8];
     if (is_asm) {
@@ -310,6 +320,7 @@ int main(int argc, char **argv)
         snprintf(asm_file, sizeof(asm_file), "%s/%s.asm", dir, name);
 
         front_cmd(is_cmm, dir, wave, ninc, inc, lang, in, 0);
+        if (sarif) { arg("--sarif"); arg(sarif); }
         run();
         if (only_asm) {
             printf(M("Assembly pronto: %s\n", "Assembly ready: %s\n"), asm_file);

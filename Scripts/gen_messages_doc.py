@@ -6,7 +6,7 @@
 
 The source of truth is the code: the M("pt", "en") catalogs in
 Compilers/{CMMComp,CPPComp,ASMComp,LeanComp,VHDLComp}/Headers/messages.h and,
-for the passes the three share, Compilers/common/shared_messages.h. A tool with
+for the code the compilers share, Compilers/common/shared_messages.h. A tool with
 a catalog and no section here is an error, so a new one cannot be left out. A format's %d / %s / %f / %c become <n>, <name>, <x>,
 <c>. The page lists them; the hand-written docs/messages.md explains the
 common ones.
@@ -143,7 +143,7 @@ def render(root):
             catalog(os.path.join(root, 'Compilers', 'LeanComp', 'Headers', 'messages.h')), out)
     section('vhdlcomp (the one file in VHDL, yanc --vhdl)',
             catalog(os.path.join(root, 'Compilers', 'VHDLComp', 'Headers', 'messages.h')), out)
-    section('The passes the three share (asm_share.c)',
+    section('Shared by the compilers (Compilers/common)',
             catalog(os.path.join(root, 'Compilers', 'common', 'shared_messages.h')), out)
     return '\n'.join(out).rstrip('\n') + '\n'
 
