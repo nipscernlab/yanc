@@ -9,6 +9,11 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The one file in VHDL, `--vhdl` (#275).** With `--single` or `--lean`,
+  `yanc` also writes that file's circuit in VHDL-93 (`<name>_single.vhd`,
+  `<name>_lean.vhd`), for a project that must be VHDL only. The new tool
+  `vhdlcomp` translates the Verilog YANC generates and refuses what it does
+  not know.
 - **`#CKSTEP n`: the processor on a clock faster than its logic (#270).** An
   instruction takes `n` clocks (3 to 16), and the pins, the ports, the links
   and the bursts do on the fast clock what they do without it. The multicycle
@@ -132,17 +137,17 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
-- **The `toma` and `out` words from a register (#7).** `toma_dado` is a
-  register on every link now, `_sync` ones included, and the `out` pins'
-  word is the accumulator (or a burst's word from the data memory), so a
-  partner or a block that decodes the word no longer lengthens the path
-  through the SAPHO's ALU. No cycle changes: the register loads on the edge
 - **The data pins of a processor are `in_sig` and `out_sig` (#275).** They
   were `in` and `out`, reserved words in VHDL; now a processor and a
   dedicated circuit have the same pins in Verilog and in VHDL. **A top level
   that connects them by name has to be edited**: `.in(` is `.in_sig(` and
   `.out(` is `.out_sig(`. The other pins, and the programs' `in()` and
   `out()`, do not change.
+- **The `toma` and `out` words from a register (#7).** `toma_dado` is a
+  register on every link now, `_sync` ones included, and the `out` pins'
+  word is the accumulator (or a burst's word from the data memory), so a
+  partner or a block that decodes the word no longer lengthens the path
+  through the SAPHO's ALU. No cycle changes: the register loads on the edge
   T flips, and in `out_en`'s cycle `OUT` passes the accumulator. No
   flip-flop is added without `#ITRAD` or `TMB` (the accumulator is the
   register). Measured on Cyclone V, three seeds: a 32-bit C++ SAPHO with

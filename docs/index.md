@@ -133,6 +133,7 @@ design/pipeln-and-division
 design/pipeline
 design/counted-step
 design/lean-circuit
+design/vhdl
 design/iss
 design/normalisation-survey
 design/fadd-survey

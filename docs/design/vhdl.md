@@ -1,0 +1,128 @@
+# The single file in VHDL, `vhdlcomp` (#275)
+
+`yanc --single` and `yanc --lean` each write one Verilog file that needs no
+other. With `--vhdl`, `vhdlcomp` writes the same circuit in VHDL, beside it.
+Asked by Luciano on 2026-12-30.
+
+Quartus and Vivado take Verilog and VHDL in one project, so a VHDL design
+can instantiate the Verilog file as it is. The option is for a project that
+must be VHDL only.
+
+## What was tried first
+
+The VHDL target of Icarus Verilog 13.0 (`iverilog -tvhdl`), on 2026-12-30.
+On the `--single` file it does not finish. After Yosys 0.66 flattens the
+circuit it does, and with three repairs to its text GHDL runs the result:
+five integer programs gave the right values, and the two with float
+(`cmm_exp`, `cmm_fround2`) wrong ones, with no message. Signed comparisons
+came out unsigned. The numbers are in issue #275.
+
+That is the reason for the rule below: a converter that guesses gives a
+circuit that compiles and computes wrong.
+
+## Decisions
+
+1. **A translator of our own, for our Verilog only.** The Verilog of
+   `SAPHO/` and of `leancomp` is a small, regular subset: one clock, no
+   latch, no `casez`, constant functions only. `vhdlcomp` reads that subset
+   and **stops with the line** at anything else. It is not a general
+   converter and is not meant to become one. If a change to `SAPHO/` brings
+   a construct it does not know, `vhdl_all.sh` fails and the translator
+   learns it.
+2. **It reads the generated file, not the program.** One tool serves
+   `--single` and `--lean`, the arithmetic unit included, and Yosys is not
+   needed. `SAPHO/` stays written once, in Verilog.
+3. **Everything that can be resolved is resolved.** An entity is a module
+   with its parameters' values (named in the comment above it): there is no
+   generic, no generate and no loop in the VHDL. It is longer than the
+   Verilog would suggest, and each line is plain.
+4. **VHDL-93**, with `ieee.std_logic_1164` and `ieee.numeric_std` alone, so
+   that any tool takes it. Hence the sensitivity lists, and a signal behind
+   each output (VHDL-93 does not read an output).
+
+## How it works
+
+1. The file is read into a tree a module.
+2. From the top, each instance's parameters are evaluated and its module is
+   elaborated with them: generates chosen and repeated, constant functions
+   run, names of generate blocks flattened (`lv[2].cnt` is `lv_2_cnt`).
+   Modules asked for twice with the same values are one entity.
+3. Each expression is written at the width and with the sign that Verilog
+   gives it (IEEE 1364-2005, 5.4 and 5.5): the context's width goes down to
+   the operands, an expression is signed only when all its operands are, and
+   VHDL is told each extension (`zx`, `sx`) and each signed operation.
+
+A net of one bit is a `std_logic`, a wider one an `unsigned`. A small package
+at the start of the file (`<name>_pkg`) has the functions the expressions use.
+
+What Verilog and VHDL do differently, and what is written:
+
+| in Verilog | in the VHDL |
+|---|---|
+| a memory read past its end gives `x` | the memory has a word for every address its index can give |
+| a memory write past its end is dropped | the write is under a condition |
+| a bit read past the end of a net gives `x` | 0 |
+| `initial` gives a register its first value | the value is in the signal's declaration (a second process would be a second driver) |
+| a block with `=` and no clock | a process with variables, which start at 0 at each run |
+| a name may be a word VHDL reserves | `_sig` is added to it, as `next_sig` |
+
+**The pins have one name in the two languages** (Luciano, 2026-12-30). A
+processor's data pins were `in` and `out`, which VHDL reserves. Instead of
+other names in the VHDL alone, every processor and every dedicated circuit
+now has `in_sig` and `out_sig`, in Verilog too, so that a top level is the
+same whichever file it takes. The modules of `SAPHO/` do not change: inside,
+the two are `io_in` and `io_out`. A top level that connects the pins by name
+has to be edited once.
+
+The timing constraint of `#CKSTEP` (an `altera_attribute` on the top module)
+goes to the architecture of the top. The instances it names have the same
+names in the VHDL.
+
+## The check
+
+`Scripts/vhdl/vhdl_all.sh`, for each test program, the processor and the
+dedicated circuit:
+
+1. GHDL compiles the VHDL as VHDL-93 and as VHDL-2008;
+2. `ghdl --synth` turns it back into Verilog, and that and the file it came
+   from run under Icarus on the same testbench and files for 10,000 clocks:
+   the outputs must be the same files, and since the bench answers each
+   request when it comes, a value at another clock shows;
+3. a program with no input and no link also runs in GHDL itself, for 2,000
+   clocks.
+
+Step 3 is not a repetition: it found a one-word stack read outside its array,
+which stops a simulation and which synthesis does not see.
+
+Measured on 2026-12-30, on the 259 test programs (10 have no dedicated
+circuit), before the pins were renamed:
+
+- 252 give the same outputs in VHDL. Of these, 13 write nothing in 10,000
+  clocks (most wait on a link nobody feeds), so nothing was compared for
+  them; `Seno`, `Sqrt` and `ArcTan`, which pass since the script cuts the long
+  lines Icarus did not read, write nothing either.
+- The dedicated circuits of `cmm_cov_lib`, `cmm_cov_ops` and `cmm_cov_ops2`
+  came back from GHDL as more than 300 MB of Verilog each, because a memory
+  written in several places becomes gates. They are compared in GHDL's own
+  simulation alone (`ghdl only`).
+- `test50` is not compared: its processor writes nothing in that time, and
+  its dedicated circuit takes too long to simulate after GHDL.
+- With `#CKSTEP 5`, `cmm_exp`, `proc_sim`, `lk_count`, `cmm_burst_in` and
+  `sapho_all` pass; with `#PIPELN 7`, `cmm_exp`, `cmm_fround2` and
+  `sapho_all`.
+
+With the pins renamed, 16 programs were run again and pass: `ArcTan`,
+`Seno`, `Sqrt`, the three above, `cmm_exp`, `for_loop`, `test10`, `proc_sim`,
+`cmm_burst_in`, `link_recebe`, `lk_count`, `lkb_w`, `sapho_min` and `test89`.
+
+`Scripts/regress.sh` runs 18 of the programs.
+
+## Open
+
+- **No vendor tool has read it.** The VHDL was compiled and synthesized by
+  GHDL 6.0.0 only. Not done: a fit in Quartus of the same program from the
+  Verilog and from the VHDL, to compare the area, and to see that Quartus
+  applies the `#CKSTEP` constraint from an architecture.
+- **The comments of `SAPHO/` are not carried.** The header sends the reader to
+  the Verilog.
+- No testbench in VHDL is written: the one of the Verilog file serves for it.

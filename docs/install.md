@@ -34,7 +34,7 @@ it off). The package holds:
 
 | folder | contents |
 |---|---|
-| `bin/` | `yanc` and the tools under it (`cmmcomp`, `cppcomp`, `asmcomp`, `leancomp`), and the waveform helpers `gen_gtkw` and `comp2gtkw` |
+| `bin/` | `yanc` and the tools under it (`cmmcomp`, `cppcomp`, `asmcomp`, `leancomp`, `vhdlcomp`), and the waveform helpers `gen_gtkw` and `comp2gtkw` |
 | `SAPHO/` | the SAPHO processor in Verilog, which a simulator or a synthesizer reads with the generated `.v` |
 | `Macros/` | the assembly routines of the C± library |
 | `Header/` | the C++ headers |

@@ -1,6 +1,6 @@
 name: CI
 
-# Builds the seven tools (yanc, cmmcomp, cppcomp, asmcomp, leancomp, comp2gtkw, gen_gtkw)
+# Builds the eight tools (yanc, cmmcomp, cppcomp, asmcomp, leancomp, vhdlcomp, comp2gtkw, gen_gtkw)
 # on every push and pull request to catch breakages before they reach a
 # release tag. Mirrors the relevant parts of release.yml but skips the
 # packaging / release-creation steps.

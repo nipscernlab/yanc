@@ -38,6 +38,7 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `--lean` | also write `<name>_lean.v`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
 | `--no-measure` | with `--lean`: do not synthesize the two with Yosys for the comparison |
 | `--single` | also write `<name>_single.v`, the processor itself in one file that needs no other (see below) |
+| `--vhdl` | with `--single` or `--lean`: also write that one file in VHDL, `<name>_single.vhd` or `<name>_lean.vhd` (see below) |
 | `-v` | show each tool's command line before it runs |
 | `--lang=en\|pt` | the language of the messages (default English) |
 | `-h`, `-V` | help, version |
@@ -101,6 +102,7 @@ writes `filtro/filtro.v`. For `my_program.cpp`:
 | `data_map.txt` | asmcomp | where each array is in the data memory, which instructions use a pointer, which words have their address taken: what `leancomp` needs and the memories do not say |
 | `my_program_lean.v`, `my_program_lean_tb.v` | leancomp (`--lean`) | the dedicated circuit, in one file that needs no other, and a testbench for it |
 | `my_program_single.v`, `my_program_single_tb.v` | leancomp (`--single`) | the processor in one file that needs no other, and a testbench for it |
+| `my_program_single.vhd`, `my_program_lean.vhd` | vhdlcomp (`--vhdl`) | the same file in VHDL |
 | `output_N.txt`, `toma_k.txt`, `my_program_tb.fst` | the simulation | what the program wrote, and the waveform |
 
 `prog_log.txt`, `src_lines.txt`, `app_log.txt`, `trad_opcode.txt`,
@@ -230,6 +232,28 @@ reads files of the simulation: to look at a program running, simulate
 It is what to use when the dedicated circuit is not worth it and one file
 is still wanted. `--lean` and `--single` can be given together.
 
+## The one file in VHDL, `--vhdl`
+
+```
+yanc --single --vhdl filtro.cmm     filtro_single.v, and the same circuit in filtro_single.vhd
+yanc --lean --vhdl filtro.cmm       filtro_lean.v, and the same circuit in filtro_lean.vhd
+```
+
+Quartus and Vivado take Verilog and VHDL in one project, so a VHDL design
+can already instantiate the Verilog file. `--vhdl` is for a project that must
+be VHDL only. The file is VHDL-93, needs no other and no library beyond
+`ieee.std_logic_1164` and `ieee.numeric_std`; the entity to instantiate is
+`<name>_single` or `<name>_lean`, the last in the file:
+
+- the pins are those of the Verilog;
+- a pin of one bit is a `std_logic`, a wider one a `std_logic_vector`
+  (`out_en` and `req_in` of a program with one port are of one bit). The
+  numbers at `in_sig` and `out_sig` are signed, in two's complement, or SAPHO
+  floats;
+- the comments that explain the circuit are in the Verilog, not here.
+
+How it is made and checked is in [the design note](design/vhdl.md).
+
 ## The tools under `yanc`
 
 Each can be run alone; the source file is the argument without an option,
@@ -241,12 +265,13 @@ cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] <file.cpp>   the same for C+
 asmcomp [-f <MHz>] [-c <clocks>] <file.asm>           the Verilog, memories and testbench beside the .asm
 leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
 leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
+vhdlcomp <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)
 gen_gtkw --vcd <in.fst>                                 the whole FST as text VCD, on stdout
 ```
 
 `--lang`, `-h`/`--help` and `-V`/`--version` work in the three compilers
-and in `leancomp`;
+and in `leancomp` and `vhdlcomp`;
 `gen_gtkw` takes `-h` and `--lang`. In
 `cmmcomp`, `cppcomp` and `asmcomp`, `-o`, `-f` and `-c` also have the long
 forms `--output`, `--freq`, `--clocks`.

@@ -33,8 +33,8 @@
 //
 // The Verilog is written in a small fixed subset (wires with one expression,
 // registers, one clocked block with a case, trees of ternaries by state), so
-// that another tool can turn it into VHDL; the copy of SAPHO/ula.v a program
-// with float carries is outside it (docs/design/lean-circuit.md).
+// that another tool can turn it into VHDL: vhdlcomp (docs/design/vhdl.md),
+// which stops at what it does not know, so a new construct here is one there.
 // ----------------------------------------------------------------------------
 
 #include <stdint.h>
