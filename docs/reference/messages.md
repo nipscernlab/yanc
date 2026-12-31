@@ -477,6 +477,20 @@ value. What the common ones mean and how to get past them is in
 - The program reads inputs or a link inside a loop: if its time is the wait for that data, the extra speed does not show.
 - These are estimates: compare the two in your synthesis tool before choosing.
 
+## vhdlcomp (the one file in VHDL, yanc --vhdl)
+
+### Errors
+
+- Error: can't open <name>.
+- Error: <name> is not a .v file.
+- Error: <name>, line <n>: expected <name>, found '<name>'.
+- Error: <name>, line <n>: vhdlcomp does not translate this: <name>.
+- Error: <name>, line <n>: '<name>' is not declared.
+
+### Other
+
+- Circuit in VHDL: <name> entity        <name> entities      <n>, from <n> modules
+
 ## The passes the three share (asm_share.c)
 
 ### Errors
