@@ -29,40 +29,40 @@ wire rst_f = rf2, rst_s = rs2;
 wire [31:0] a_dado, b_dado, c_out, a_out, b_out;
 wire        a_t0, b_c0, b_t1, c_c0;
 wire [0:0]  c_en;
-lk_chain_a A (.clk(clk_f), .rst(rst_f), .out(a_out), .toma_0(a_t0), .valeu_0(b_c0), .toma_dado(a_dado));
-lk_chain_b B (.clk(clk_f), .rst(rst_f), .out(b_out),
+lk_chain_a A (.clk(clk_f), .rst(rst_f), .out_sig(a_out), .toma_0(a_t0), .valeu_0(b_c0), .toma_dado(a_dado));
+lk_chain_b B (.clk(clk_f), .rst(rst_f), .out_sig(b_out),
               .cade_0(b_c0), .taqui_0(a_t0), .cade_dado_0(a_dado),
               .toma_1(b_t1), .valeu_1(c_c0), .toma_dado(b_dado));
-lk_chain_c C (.clk(clk_s), .rst(rst_s), .out(c_out), .out_en(c_en),
+lk_chain_c C (.clk(clk_s), .rst(rst_s), .out_sig(c_out), .out_en(c_en),
               .cade_0(c_c0), .taqui_0(b_t1), .cade_dado_0(b_dado));
 
 // ---- chain2: the same with the C++ middle
 wire [31:0] a2_dado, b2_dado, c2_out, a2_out, b2_out;
 wire        a2_t0, b2_c0, b2_t1, c2_c0;
 wire [0:0]  c2_en;
-lk_chain_a     A2 (.clk(clk_f), .rst(rst_f), .out(a2_out), .toma_0(a2_t0), .valeu_0(b2_c0), .toma_dado(a2_dado));
-lk_cpp_chain_b B2 (.clk(clk_f), .rst(rst_f), .out(b2_out),
+lk_chain_a     A2 (.clk(clk_f), .rst(rst_f), .out_sig(a2_out), .toma_0(a2_t0), .valeu_0(b2_c0), .toma_dado(a2_dado));
+lk_cpp_chain_b B2 (.clk(clk_f), .rst(rst_f), .out_sig(b2_out),
                    .cade_0(b2_c0), .taqui_0(a2_t0), .cade_dado_0(a2_dado),
                    .toma_1(b2_t1), .valeu_1(c2_c0), .toma_dado(b2_dado));
-lk_chain_c     C2 (.clk(clk_s), .rst(rst_s), .out(c2_out), .out_en(c2_en),
+lk_chain_c     C2 (.clk(clk_s), .rst(rst_s), .out_sig(c2_out), .out_en(c2_en),
                    .cade_0(c2_c0), .taqui_0(b2_t1), .cade_dado_0(b2_dado));
 
 // ---- fan-out: D -> E (link 0, one clock), D -> F (link 1, another clock)
 wire [31:0] d_dado, d_out, e_out, f_out;
 wire        d_t0, d_t1, e_c0, f_c0;
 wire [0:0]  e_en, f_en;
-lk_fan_w D (.clk(clk_f), .rst(rst_f), .out(d_out),
+lk_fan_w D (.clk(clk_f), .rst(rst_f), .out_sig(d_out),
             .toma_0(d_t0), .valeu_0(e_c0), .toma_1(d_t1), .valeu_1(f_c0), .toma_dado(d_dado));
-lk_echo  E (.clk(clk_f), .rst(rst_f), .out(e_out), .out_en(e_en), .cade_0(e_c0), .taqui_0(d_t0), .cade_dado_0(d_dado));
-lk_echo  F (.clk(clk_s), .rst(rst_s), .out(f_out), .out_en(f_en), .cade_0(f_c0), .taqui_0(d_t1), .cade_dado_0(d_dado));
+lk_echo  E (.clk(clk_f), .rst(rst_f), .out_sig(e_out), .out_en(e_en), .cade_0(e_c0), .taqui_0(d_t0), .cade_dado_0(d_dado));
+lk_echo  F (.clk(clk_s), .rst(rst_s), .out_sig(f_out), .out_en(f_en), .cade_0(f_c0), .taqui_0(d_t1), .cade_dado_0(d_dado));
 
 // ---- fan-in: H (another clock) -> G link 0, I (one clock) -> G link 1
 wire [31:0] h_dado, i_dado, g_out, h_out, i_out;
 wire        h_t0, i_t0, g_c0, g_c1;
 wire [0:0]  g_en;
-lk_count  H (.clk(clk_s), .rst(rst_s), .out(h_out), .toma_0(h_t0), .valeu_0(g_c0), .toma_dado(h_dado));
-lk_count7 I (.clk(clk_f), .rst(rst_f), .out(i_out), .toma_0(i_t0), .valeu_0(g_c1), .toma_dado(i_dado));
-lk_merge  G (.clk(clk_f), .rst(rst_f), .out(g_out), .out_en(g_en),
+lk_count  H (.clk(clk_s), .rst(rst_s), .out_sig(h_out), .toma_0(h_t0), .valeu_0(g_c0), .toma_dado(h_dado));
+lk_count7 I (.clk(clk_f), .rst(rst_f), .out_sig(i_out), .toma_0(i_t0), .valeu_0(g_c1), .toma_dado(i_dado));
+lk_merge  G (.clk(clk_f), .rst(rst_f), .out_sig(g_out), .out_en(g_en),
              .cade_0(g_c0), .taqui_0(h_t0), .cade_dado_0(h_dado),
              .cade_1(g_c1), .taqui_1(i_t0), .cade_dado_1(i_dado));
 
@@ -70,8 +70,8 @@ lk_merge  G (.clk(clk_f), .rst(rst_f), .out(g_out), .out_en(g_en),
 wire [31:0] j_dado, j_out, k_out;
 wire        j_t0, k_c0;
 wire [0:0]  k_en;
-lk_flt_w J (.clk(clk_f), .rst(rst_f), .out(j_out), .toma_0(j_t0), .valeu_0(k_c0), .toma_dado(j_dado));
-lk_flt_r K (.clk(clk_s), .rst(rst_s), .out(k_out), .out_en(k_en), .cade_0(k_c0), .taqui_0(j_t0), .cade_dado_0(j_dado));
+lk_flt_w J (.clk(clk_f), .rst(rst_f), .out_sig(j_out), .toma_0(j_t0), .valeu_0(k_c0), .toma_dado(j_dado));
+lk_flt_r K (.clk(clk_s), .rst(rst_s), .out_sig(k_out), .out_en(k_en), .cade_0(k_c0), .taqui_0(j_t0), .cade_dado_0(j_dado));
 
 integer fc, fc2, fe, ff, fg, fk;
 integer nc = 0, nc2 = 0, ne = 0, nf = 0, ng = 0, nk = 0;

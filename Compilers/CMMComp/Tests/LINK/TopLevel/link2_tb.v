@@ -26,26 +26,26 @@ wire rst_f = rf2, rst_s = rs2;
 wire [31:0] e1_out, e1_dado, r1_out;
 wire        e1_toma, r1_cade;
 wire [0:0]  r1_out_en;
-link_envia  E1 (.clk(clk_f), .rst(rst_f), .out(e1_out), .toma_0(e1_toma), .valeu_0(r1_cade), .toma_dado(e1_dado));
-link_recebe R1 (.clk(clk_s), .rst(rst_s), .out(r1_out), .out_en(r1_out_en),
+link_envia  E1 (.clk(clk_f), .rst(rst_f), .out_sig(e1_out), .toma_0(e1_toma), .valeu_0(r1_cade), .toma_dado(e1_dado));
+link_recebe R1 (.clk(clk_s), .rst(rst_s), .out_sig(r1_out), .out_en(r1_out_en),
                               .cade_0(r1_cade), .taqui_0(e1_toma), .cade_dado_0(e1_dado));
 
 // envia (slow) -> recebe (fast)
 wire [31:0] e2_out, e2_dado, r2_out;
 wire        e2_toma, r2_cade;
 wire [0:0]  r2_out_en;
-link_envia  E2 (.clk(clk_s), .rst(rst_s), .out(e2_out), .toma_0(e2_toma), .valeu_0(r2_cade), .toma_dado(e2_dado));
-link_recebe R2 (.clk(clk_f), .rst(rst_f), .out(r2_out), .out_en(r2_out_en),
+link_envia  E2 (.clk(clk_s), .rst(rst_s), .out_sig(e2_out), .toma_0(e2_toma), .valeu_0(r2_cade), .toma_dado(e2_dado));
+link_recebe R2 (.clk(clk_f), .rst(rst_f), .out_sig(r2_out), .out_en(r2_out_en),
                               .cade_0(r2_cade), .taqui_0(e2_toma), .cade_dado_0(e2_dado));
 
 // ping (slow) <-> pong (fast): the same three wires each way
 wire [31:0] p_out, p_dado, q_out, q_dado;
 wire        p_toma, p_cade, q_toma, q_cade;
 wire [0:0]  p_out_en;
-link_ping P (.clk(clk_s), .rst(rst_s), .out(p_out), .out_en(p_out_en),
+link_ping P (.clk(clk_s), .rst(rst_s), .out_sig(p_out), .out_en(p_out_en),
                            .toma_0(p_toma), .valeu_0(q_cade), .cade_0(p_cade), .taqui_0(q_toma),
                            .cade_dado_0(q_dado), .toma_dado(p_dado));
-link_pong Q (.clk(clk_f), .rst(rst_f), .out(q_out),
+link_pong Q (.clk(clk_f), .rst(rst_f), .out_sig(q_out),
                            .toma_0(q_toma), .valeu_0(p_cade), .cade_0(q_cade), .taqui_0(p_toma),
                            .cade_dado_0(p_dado), .toma_dado(q_dado));
 

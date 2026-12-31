@@ -26,8 +26,8 @@ wire signed [31:0] out_proc;
 ProcDTW DTWv4_inst(
 								 .clk(clk),
 								 .rst(rst_geral),
-								 .in(in_proc),
-								 .out(out_proc),
+								 .in_sig(in_proc),
+								 .out_sig(out_proc),
 								 .req_in(req_in),
 								 .out_en(out_en),
 								 .itr(rst_proc)

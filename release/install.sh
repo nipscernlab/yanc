@@ -39,7 +39,7 @@ if [ "$MSYS2" = 1 ]; then
 else
     DEST=${PREFIX:-$HOME/.local}/bin
     mkdir -p "$DEST"
-    for t in yanc cmmcomp cppcomp asmcomp leancomp gen_gtkw comp2gtkw; do
+    for t in yanc cmmcomp cppcomp asmcomp leancomp vhdlcomp gen_gtkw comp2gtkw; do
         if [ "${1:-}" = "--uninstall" ]; then
             rm -f "$DEST/$t"
         else

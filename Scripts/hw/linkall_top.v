@@ -28,7 +28,7 @@ reg         [3:0]  b_q = 0;
 always @(posedge clk_a) if (a_en[0]) a_q <= a_out;
 always @(posedge clk_b) if (b_en[0]) b_q <= b_out[3:0];
 
-sapho_all_a A (.clk(clk_a), .rst(ra2), .in({28'd0, sw}), .out(a_out), .req_in(), .out_en(a_en),
+sapho_all_a A (.clk(clk_a), .rst(ra2), .in_sig({28'd0, sw}), .out_sig(a_out), .req_in(), .out_en(a_en),
                .itr(1'b0), .cheguei(),
                .toma_0(a_t[0]), .valeu_0(a_v[0]), .cade_0(a_c[0]), .taqui_0(a_w[0]), .cade_dado_0(a_d0),
                .toma_1(a_t[1]), .valeu_1(a_v[1]), .cade_1(a_c[1]), .taqui_1(a_w[1]), .cade_dado_1(a_d1),
@@ -36,7 +36,7 @@ sapho_all_a A (.clk(clk_a), .rst(ra2), .in({28'd0, sw}), .out(a_out), .req_in(),
                .toma_2(a_toma), .valeu_2(b_cade), .toma_dado(a_dado));
 link_partner #(.FIRST(1))  a_l0 (.clk(clk_a), .rst(ra2), .toma(a_t[0]), .valeu(a_v[0]), .cade(a_c[0]), .taqui(a_w[0]), .cade_dado(a_d0));
 link_partner #(.FIRST(11)) a_l1 (.clk(clk_a), .rst(ra2), .toma(a_t[1]), .valeu(a_v[1]), .cade(a_c[1]), .taqui(a_w[1]), .cade_dado(a_d1));
-sapho_all_b B (.clk(clk_b), .rst(rb2), .in(a_q), .out(b_out), .req_in(), .out_en(b_en),
+sapho_all_b B (.clk(clk_b), .rst(rb2), .in_sig(a_q), .out_sig(b_out), .req_in(), .out_en(b_en),
                .itr(1'b0), .cheguei(),
                .toma_0(b_t[0]), .valeu_0(b_v[0]), .cade_0(b_c[0]), .taqui_0(b_w[0]), .cade_dado_0(b_d0),
                .toma_1(b_t[1]), .valeu_1(b_v[1]), .cade_1(b_c[1]), .taqui_1(b_w[1]), .cade_dado_1(b_d1),

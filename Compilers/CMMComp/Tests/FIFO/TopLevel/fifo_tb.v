@@ -8,7 +8,7 @@ reg clk = 0; always #10 clk = ~clk;
 reg rst = 1;
 wire signed [15:0] out;
 wire [0:0] out_en;
-fifo_w P (.clk(clk), .rst(rst), .out(out), .out_en(out_en));
+fifo_w P (.clk(clk), .rst(rst), .out_sig(out), .out_en(out_en));
 
 reg rd = 0;
 wire ae, empty, full;

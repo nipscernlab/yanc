@@ -14,19 +14,21 @@ uses:
 | pin | direction | what |
 |---|---|---|
 | `clk`, `rst` | in | the clock and the reset (active high) |
-| `in` | in, `#NUBITS` | the word of the input port being read |
-| `req_in[p]` | out, one bit per input port | 1 in the clock cycle the program reads port `p`, when `in` must hold its word |
-| `out` | out, `#NUBITS` | the word being written |
+| `in_sig` | in, `#NUBITS` | the word of the input port being read |
+| `req_in[p]` | out, one bit per input port | 1 in the clock cycle the program reads port `p`, when `in_sig` must hold its word |
+| `out_sig` | out, `#NUBITS` | the word being written |
 | `out_en[p]` | out, one bit per output port | 1 in the clock cycle the program writes port `p` |
 | `itr` | in | the `#PRACA` restart (see [Directives](directives.md)) |
 | `cheguei` | out | the `#TOAQUI` marker |
 | link pins | | below |
 
-All input ports share `in`: the top level puts on it the word of the port
-whose `req_in` bit is 1. All output ports share `out`: a port's word is
-valid when its `out_en` bit is 1.
+All input ports share `in_sig`: the top level puts on it the word of the port
+whose `req_in` bit is 1. All output ports share `out_sig`: a port's word is
+valid when its `out_en` bit is 1. Until v10.0 the two were `in` and `out`,
+reserved words in VHDL: a top level made for an older processor needs the
+new names.
 
-The word on `out` (and on `toma_dado`, below) comes from a register of the
+The word on `out_sig` (and on `toma_dado`, below) comes from a register of the
 processor, the accumulator or the word a burst read from the data memory
 (GitHub issue #7), so a block may decode or compute on it without making
 the processor's longest path longer.
@@ -87,11 +89,11 @@ toma_sync(0, n * 3 + 1);   x = cade_sync(0);                out(0, cade(0));
 ```
 
 ```verilog
-lk_chain_a A (.clk(clk_f), .rst(rst_f), .out(a_out), .toma_0(a_t0), .valeu_0(b_c0), .toma_dado(a_dado));
-lk_chain_b B (.clk(clk_f), .rst(rst_f), .out(b_out),
+lk_chain_a A (.clk(clk_f), .rst(rst_f), .out_sig(a_out), .toma_0(a_t0), .valeu_0(b_c0), .toma_dado(a_dado));
+lk_chain_b B (.clk(clk_f), .rst(rst_f), .out_sig(b_out),
               .cade_0(b_c0), .taqui_0(a_t0), .cade_dado_0(a_dado),
               .toma_1(b_t1), .valeu_1(c_c0), .toma_dado(b_dado));
-lk_chain_c C (.clk(clk_s), .rst(rst_s), .out(c_out), .out_en(c_en),
+lk_chain_c C (.clk(clk_s), .rst(rst_s), .out_sig(c_out), .out_en(c_en),
               .cade_0(c_c0), .taqui_0(b_t1), .cade_dado_0(b_dado));
 ```
 

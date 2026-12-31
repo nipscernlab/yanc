@@ -87,6 +87,11 @@
 #      (yanc --single) writes its processor's outputs, for the same programs
 #      (lean_all.sh -s); skipped by --no-sim.
 #
+#   3g. The VHDL (vhdlcomp, #275): for the same programs and sapho_all, the
+#      processor and the circuit in VHDL give at every clock what their
+#      Verilog gives (Scripts/vhdl/vhdl_all.sh); skipped by --no-sim, and
+#      without GHDL.
+#
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
 #      malformed program with a clean non-zero exit and the expected diagnostic
@@ -417,6 +422,10 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" "$ROOT/Compilers/common/ck_step.c" \
         "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/exe_dir.c" "$ROOT/Compilers/common/yanc_lang.c" \
         "$ROOT/Compilers/common/xstr.c" $UTF8RES
+
+    # vhdlcomp, the one file in VHDL (#275): yanc --vhdl runs it
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/vhdlcomp$EXE" "$ROOT/Compilers/VHDLComp/Sources/vhdlcomp.c" \
+        "$ROOT/Compilers/common/console_utf8.c" "$ROOT/Compilers/common/yanc_lang.c" "$ROOT/Compilers/common/xstr.c" $UTF8RES
 
     # gen_gtkw, for its --vcd: the waveform checks below read the FST as text.
     # libfst is built as the Makefile builds it (-w, no -Werror, zlib).
@@ -2007,6 +2016,24 @@ if [ "$NO_SIM" -eq 0 ]; then
     fi
 fi
 
+# ---- 3g. the VHDL ------------------------------------------------------------
+echo "==> the one file in VHDL (vhdlcomp) against its Verilog"
+if [ "$NO_SIM" -eq 1 ]; then
+    echo "SKIP (vhdl): --no-sim, the circuits run under Icarus and GHDL"
+else
+    l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); rc=$?
+    if [ $rc -eq 0 ]; then
+        echo "PASS (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+        pass=$((pass + 1))
+    elif [ $rc -eq 2 ]; then
+        echo "SKIP (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+    else
+        echo "FAIL (vhdl):"
+        printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
+        fail=$((fail + 1)); failed_names+=("vhdl")
+    fi
+fi
+
 # ---- 4a. every SAPHO block ---------------------------------------------------
 # sapho_all is a program written to instantiate every optional block of the
 # processor. Its sim golden ran in the CMM phase; here: (1) the generated .v
@@ -2442,7 +2469,15 @@ r10=$?
     && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
     && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
 r9=$?
-for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN"; do
+# --vhdl writes that file in VHDL too, goes only with --single or --lean, and
+# vhdlcomp stops at what it does not know, naming the line, and writes nothing
+printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <= a;\nendmodule\n' > "$drv/lean/m.v"
+( cd "$drv/lean" && "$YANC" --single --lean --no-measure --vhdl proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --vhdl proc_sim.cmm >/dev/null 2>&1 \
+    && ! "$BIN_DIR/vhdlcomp$EXE" m.v >/dev/null 2>m.err && [ ! -e m.vhd ] && grep -q 'line 2' m.err ) \
+    && grep -q '^entity proc_sim_single is' "$drv/lean/proc_sim_single.vhd" \
+    && grep -q '^entity proc_sim_lean is' "$drv/lean/proc_sim_lean.vhd"
+r11=$?
+for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL"; do
     n="${t%% *}"; eval "r=\$r$n"
     if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

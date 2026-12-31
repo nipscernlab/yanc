@@ -32,7 +32,7 @@ wire rst = rs[1];
 // the processor: toma_sync(1, x) is the screen
 wire       toma_1, valeu_1;
 wire [7:0] toma_dado, out;
-hdmi_demo sapho (.clk(clk), .rst(rst), .out(out),
+hdmi_demo sapho (.clk(clk), .rst(rst), .out_sig(out),
                  .toma_1(toma_1), .valeu_1(valeu_1), .toma_dado(toma_dado));
 
 // the screen: 80 x 30 characters, white on black, and the ADV7513's set-up

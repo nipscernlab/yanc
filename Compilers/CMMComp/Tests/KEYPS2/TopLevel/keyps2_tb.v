@@ -19,14 +19,14 @@ wire [0:0] en_a, en_b;
 wire cade_a, taqui_a, cade_b, taqui_b;
 wire [7:0] dado_a, dado_b;
 
-kbd_cmm A (.clk(clk), .rst(rst), .out(out_a), .out_en(en_a),
+kbd_cmm A (.clk(clk), .rst(rst), .out_sig(out_a), .out_en(en_a),
            .cade_0(cade_a), .taqui_0(taqui_a), .cade_dado_0(dado_a));
 // KA as on the processor's clock (LINK_SYNC 1); KB with the default, C
 // through two flip-flops (#64), which works on one clock too, two cycles later
 myKeyPS2 #(.LAYOUT("US"), .NUBITS(8), .CLK_KHZ(CLK_KHZ), .LINK_SYNC(1)) KA (.clk(clk), .rst(rst),
            .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .taqui(taqui_a), .dado(dado_a), .cade(cade_a));
 
-kbd_cpp B (.clk(clk), .rst(rst), .out(out_b), .out_en(en_b),
+kbd_cpp B (.clk(clk), .rst(rst), .out_sig(out_b), .out_en(en_b),
            .cade_0(cade_b), .taqui_0(taqui_b), .cade_dado_0(dado_b));
 myKeyPS2 #(.LAYOUT("ABNT2"), .NUBITS(8), .CLK_KHZ(CLK_KHZ)) KB (.clk(clk), .rst(rst),
            .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .taqui(taqui_b), .dado(dado_b), .cade(cade_b));

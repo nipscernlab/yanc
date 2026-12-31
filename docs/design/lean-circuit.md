@@ -57,8 +57,8 @@ operator; operations chained in one cycle.
    it, and so is whatever it uses of `SAPHO/ula.v`.
 4. **Verilog first, VHDL by a separate tool.** The generator writes Verilog
    in a small fixed subset; a second tool, which only has to read that
-   subset, turns the file into VHDL. The copy of `ula.v` is outside the
-   subset: how the float units reach VHDL is open (below).
+   subset, turns the file into VHDL. That tool is `vhdlcomp`
+   ([vhdl.md](vhdl.md), #275), and it reads the copy of `ula.v` too.
 5. **The processor is still generated.** It is the reference the circuit is
    checked against, and what `leancomp` reads.
 
@@ -433,7 +433,3 @@ circuit is for the short program whose time goes in a loop.
 - **Blocks are scheduled one at a time.** A block that only jumps is
   skipped, but two blocks that always run one after the other are not
   joined.
-- **VHDL.** The converter is not written. The copy of `ula.v` uses
-  `generate` and parameters, outside the subset: either each float unit
-  gets a VHDL twin, checked by a test, or the generator writes the float
-  arithmetic itself.

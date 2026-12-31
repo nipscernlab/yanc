@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     }
 
     Vtop* top = new Vtop;
-    top->clk = 0; top->rst = 1; top->in = 0;
+    top->clk = 0; top->rst = 1; top->in_sig = 0;
     top->eval();
 
     int  in_reg = 0;        // mirrors the bench `in_0` register (starts at 0)
@@ -77,22 +77,22 @@ int main(int argc, char** argv) {
 
         // ---- negedge clk ----
         top->clk = 0;
-        if (top->req_in) top->in = in_reg;
+        if (top->req_in) top->in_sig = in_reg;
         top->eval();
         if (top->req_in) {            // negedge $fscanf: advance to the next word
             in_reg = (idx < inputs.size()) ? inputs[idx++] : 0;
-            top->in = in_reg;
+            top->in_sig = in_reg;
             top->eval();
         }
 
         // ---- posedge clk ----
         top->clk = 1;
-        if (top->req_in) top->in = in_reg;
+        if (top->req_in) top->in_sig = in_reg;
         top->eval();
         hist[(unsigned)top->rootp->PCSIG]++;
         if (top->out_en) {            // posedge write
-            printf("CYCLES %lld  value %d\n", cyc, (int)top->out);
-            outputs.push_back((int)top->out);
+            printf("CYCLES %lld  value %d\n", cyc, (int)top->out_sig);
+            outputs.push_back((int)top->out_sig);
             idle = 0;
             if (expected > 0 && (int)outputs.size() >= expected && drain < 0) drain = 50;
         } else if (!outputs.empty()) {
