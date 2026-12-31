@@ -85,6 +85,7 @@ ASMCOMP_COMMON := yanc_num.c xstr.c sarif.c ck_step.c asm_share.c proc_name.c co
 CPPCOMP_COMMON := xstr.c sarif.c asm_share.c proc_name.c console_utf8.c exe_dir.c yanc_lang.c
 LEANCOMP_COMMON := xstr.c sarif.c ck_step.c console_utf8.c exe_dir.c yanc_lang.c
 VHDLCOMP_COMMON := xstr.c sarif.c console_utf8.c exe_dir.c yanc_lang.c
+YANC_SRC        := yanc.c api.c json.c
 YANC_COMMON     := xstr.c sarif.c console_utf8.c exe_dir.c yanc_lang.c
 # cmmcomp's headers declare every function another file uses (each .c includes
 # its own .h, the rest is static), and a string literal is never passed where
@@ -187,8 +188,8 @@ $(BIN)/gen_gtkw$(EXE): $(SCR)/gen_gtkw.c $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xs
 	$(CC) $(CFLAGS) -o $@ $(SCR)/gen_gtkw.c $(COMMON)/exe_dir.c $(COMMON)/yanc_lang.c $(COMMON)/xstr.c $(LIBFST_O) $(UTF8) $(ZLIB) $(LDLIBS)
 
 # --- yanc, the driver (runs the tools next to it) ---------------------------
-$(BIN)/yanc$(EXE): Compilers/Driver/yanc.c $(COMMON)/sarif.c $(COMMON)/sarif.h $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -o $@ Compilers/Driver/yanc.c $(addprefix $(COMMON)/,$(YANC_COMMON)) $(UTF8) $(LDLIBS)
+$(BIN)/yanc$(EXE): $(addprefix Compilers/Driver/,$(YANC_SRC) api.h json.h) $(COMMON)/sarif.c $(COMMON)/sarif.h $(CONSOLE) $(EXEDIR) $(COMMON)/xstr.c $(COMMON)/xstr.h $(COMMON)/shared_messages.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -o $@ $(addprefix Compilers/Driver/,$(YANC_SRC)) $(addprefix $(COMMON)/,$(YANC_COMMON)) $(UTF8) $(LDLIBS)
 
 # --- the UTF-8 manifest (Windows) ----------------------------------------------
 Compilers/common/utf8_res.o: Compilers/common/utf8.rc Compilers/common/utf8.manifest

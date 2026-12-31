@@ -414,7 +414,7 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     popd >/dev/null
 
     rm -f "$YANC"
-    gcc -O2 -Wall -Werror -o "$YANC" "$ROOT/Compilers/Driver/yanc.c" \
+    gcc -O2 -Wall -Werror -o "$YANC" $(mk_list YANC_SRC "$ROOT/Compilers/Driver/") \
         $(mk_list YANC_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # leancomp, the dedicated circuit (#266): yanc --lean runs it
@@ -2545,6 +2545,23 @@ for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cp
     else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi
 done
 rm -rf "$drv"
+
+# ---- 4e. the API of yanc (#269) ----------------------------------------------
+# The conformance cases of the laboratory's standard, and yanc's own tests: with
+# the command that builds yanc, the deadline and the size of an output too.
+
+if [ "$CMM_ONLY" -eq 0 ] && [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
+    echo ""
+    echo "==> the API of yanc"
+    api_yanc="$YANC"; command -v cygpath >/dev/null 2>&1 && api_yanc="$(cygpath -m "$YANC")"
+    api_run() {   # api_run <name> <command...>
+        local name="$1" msg; shift
+        if msg="$("$@" 2>&1)"; then echo "PASS (api: $name)"; pass=$((pass+1))
+        else echo "FAIL (api: $name):"; printf '%s\n' "$msg" | grep -v -e '^ok ' -e '^skip ' | tail -8; fail=$((fail+1)); failed_names+=("api-$name"); fi
+    }
+    api_run conformance python3 "$ROOT/tests/conformance/run_cases.py" --program yanc -- "$api_yanc" serve --stdio
+    api_run "own tests" python3 "$ROOT/Scripts/check_api.py" "$api_yanc" -- gcc -O1 $(mk_list YANC_SRC "$ROOT/Compilers/Driver/") $(mk_list YANC_COMMON "$ROOT/Compilers/common/")
+fi
 
 # ---- 5. summary ------------------------------------------------------------
 

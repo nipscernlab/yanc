@@ -44,6 +44,9 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `--lang=en\|pt` | the language of the messages (default English) |
 | `-h`, `-V` | help, version |
 
+`yanc call`, `yanc serve --stdio` and `yanc manifest` are for another program:
+see [The API](CONTRACT.md).
+
 A `.asm` is only assembled, in its own folder: `yanc -S prog.cmm` and then
 `yanc prog.asm` do in two steps what `yanc prog.cmm` does in one (an
 IDE shows the two outputs apart that way). The `.asm`'s file name names the

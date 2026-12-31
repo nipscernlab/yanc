@@ -11,6 +11,8 @@
 //   yanc --single prog.cmm the same, then the processor in one file -> prog/prog_single.v
 //   yanc --single --vhdl prog.cmm   and that file in VHDL too -> prog/prog_single.vhd (#275)
 //
+//   yanc call|serve|manifest   the API, for another program (api.c, #269)
+//
 // It stops at the Verilog (no simulation) and at the first tool that fails,
 // returning that tool's exit code. -v shows each command before it runs.
 // ----------------------------------------------------------------------------
@@ -39,6 +41,7 @@
 #include "../common/console_utf8.h"
 #include "../common/sarif.h"
 #include "../common/xstr.h"
+#include "api.h"
 
 static int lang_en = 1;
 #define M(pt, en) (lang_en ? (en) : (pt))
@@ -50,6 +53,9 @@ static void usage(FILE *f)
         "\n"
         "Uso:\n"
         "  yanc [opções] <arq.cmm | arq.cpp | arq.asm>\n"
+        "  yanc call <método> [parâmetros | -]    uma chamada da API, para outro programa\n"
+        "  yanc serve --stdio                     uma sessão da API: um pedido por linha\n"
+        "  yanc manifest                          o que a API oferece, em JSON\n"
         "\n"
         "Compila o programa (cmmcomp ou cppcomp) e gera o processador (asmcomp):\n"
         "o Verilog, as memórias e o testbench, na pasta do fonte.\n"
@@ -79,6 +85,9 @@ static void usage(FILE *f)
         "\n"
         "Usage:\n"
         "  yanc [options] <file.cmm | file.cpp | file.asm>\n"
+        "  yanc call <method> [params | -]    one call of the API, for another program\n"
+        "  yanc serve --stdio                 a session of the API: a request a line\n"
+        "  yanc manifest                      what the API offers, in JSON\n"
         "\n"
         "Compiles the program (cmmcomp or cppcomp) and builds the processor\n"
         "(asmcomp): the Verilog, the memories and the testbench, in the source's\n"
@@ -272,6 +281,8 @@ int main(int argc, char **argv)
     console_utf8();
     lang_en = yanc_lang(&argc, argv, "yanc");
     const char *lang = lang_en ? "--lang=en" : "--lang=pt";
+    int api_rc = api_main(argc, argv);
+    if (api_rc >= 0) return api_rc;
 
     const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL, *sarif = NULL;
     const char *inc[MAX_ARGS / 4]; int ninc = 0;

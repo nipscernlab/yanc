@@ -1,0 +1,814 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "1.0.0",
+  "protocol": "nips-cern/1",
+  "program": "yanc",
+  "program_version": "10.0",
+  "capabilities": {
+    "notifications": false,
+    "batch": false,
+    "cancellation": {
+      "accepted": false,
+      "method": null
+    },
+    "idempotency": {
+      "accepted": false,
+      "retention_s": null
+    },
+    "transports": [
+      "stdio"
+    ],
+    "limits": {
+      "max_request_bytes": 1048576,
+      "max_nesting_depth": 64,
+      "max_id_string_bytes": 256,
+      "default_max_output_bytes": 1048576,
+      "default_timeout_ms": 5000
+    }
+  },
+  "errors": {
+    "statuses": [
+      {
+        "status": "INVALID_ARGUMENT",
+        "codes": [
+          -32700,
+          -32600,
+          -32602
+        ],
+        "exit_code": 10
+      },
+      {
+        "status": "NOT_FOUND",
+        "codes": [
+          -32601,
+          -32001
+        ],
+        "exit_code": 11
+      },
+      {
+        "status": "ALREADY_EXISTS",
+        "codes": [
+          -32002
+        ],
+        "exit_code": 12
+      },
+      {
+        "status": "FAILED_PRECONDITION",
+        "codes": [
+          -32003
+        ],
+        "exit_code": 13
+      },
+      {
+        "status": "UNAUTHENTICATED",
+        "codes": [
+          -32004
+        ],
+        "exit_code": 14
+      },
+      {
+        "status": "PERMISSION_DENIED",
+        "codes": [
+          -32005
+        ],
+        "exit_code": 15
+      },
+      {
+        "status": "RESOURCE_EXHAUSTED",
+        "codes": [
+          -32006
+        ],
+        "exit_code": 16
+      },
+      {
+        "status": "DEADLINE_EXCEEDED",
+        "codes": [
+          -32007
+        ],
+        "exit_code": 17
+      },
+      {
+        "status": "UNAVAILABLE",
+        "codes": [
+          -32008
+        ],
+        "exit_code": 18
+      },
+      {
+        "status": "UNIMPLEMENTED",
+        "codes": [
+          -32009
+        ],
+        "exit_code": 19
+      },
+      {
+        "status": "INTERNAL",
+        "codes": [
+          -32603
+        ],
+        "exit_code": 20
+      },
+      {
+        "status": "UNKNOWN",
+        "codes": [
+          -32010
+        ],
+        "exit_code": 21
+      },
+      {
+        "status": "CANCELLED",
+        "codes": [
+          -32011
+        ],
+        "exit_code": 22
+      },
+      {
+        "status": "ABORTED",
+        "codes": [
+          -32012
+        ],
+        "exit_code": 23
+      },
+      {
+        "status": "OUT_OF_RANGE",
+        "codes": [
+          -32013
+        ],
+        "exit_code": 24
+      },
+      {
+        "status": "DATA_LOSS",
+        "codes": [
+          -32014
+        ],
+        "exit_code": 25
+      }
+    ],
+    "reasons": [
+      {
+        "reason": "API_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "BATCH_NOT_SUPPORTED",
+        "status": "UNIMPLEMENTED"
+      },
+      {
+        "reason": "DUPLICATE_MEMBER",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "IDEMPOTENCY_NOT_SUPPORTED",
+        "status": "UNIMPLEMENTED"
+      },
+      {
+        "reason": "INVALID_ID",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_JSONRPC_VERSION",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_METHOD_TYPE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_TYPE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_UTF8",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "INVALID_VALUE",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "METHOD_NOT_FOUND",
+        "status": "NOT_FOUND"
+      },
+      {
+        "reason": "MISSING_FIELD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "MISSING_METHOD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "NESTING_TOO_DEEP",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "NOTIFICATION_NOT_ACCEPTED",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "NOT_AN_OBJECT",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "PANIC",
+        "status": "INTERNAL"
+      },
+      {
+        "reason": "PARAMS_NOT_OBJECT",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "PARSE_ERROR",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "REQUEST_TOO_LARGE",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "RESPONSE_TOO_LARGE",
+        "status": "RESOURCE_EXHAUSTED"
+      },
+      {
+        "reason": "TIMEOUT",
+        "status": "DEADLINE_EXCEEDED"
+      },
+      {
+        "reason": "UNKNOWN_FIELD",
+        "status": "INVALID_ARGUMENT"
+      },
+      {
+        "reason": "UNKNOWN_MEMBER",
+        "status": "INVALID_ARGUMENT"
+      }
+    ],
+    "warnings": [
+      "TRACEPARENT_IGNORED",
+      "TRACESTATE_IGNORED"
+    ]
+  },
+  "$defs": {
+    "ApiEntry": {
+      "type": "object",
+      "description": "One API as the manifest holds it, section 10 of the standard.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "side_effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "idempotent": {
+          "type": "boolean"
+        },
+        "stability": {
+          "enum": [
+            "experimental",
+            "stable",
+            "deprecated"
+          ]
+        },
+        "deprecation": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "since": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "integer"
+        },
+        "max_output_bytes": {
+          "type": "integer"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "summary",
+        "description",
+        "params",
+        "result",
+        "errors",
+        "side_effects",
+        "idempotent",
+        "stability",
+        "deprecation",
+        "since",
+        "timeout_ms",
+        "max_output_bytes",
+        "examples"
+      ]
+    },
+    "ApiSummary": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "stability": {
+          "enum": [
+            "experimental",
+            "stable",
+            "deprecated"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "summary",
+        "stability"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "apis": [
+    {
+      "name": "yanc.describe",
+      "version": "1.0.0",
+      "summary": "Returns the manifest entry of one API",
+      "description": "Returns the entry of the API named `api` exactly as the manifest holds it: its schemas, errors, side effects, limits and examples. It does not call the API. An unknown name gives NOT_FOUND with the closest registered names.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": "string",
+            "description": "the name of an API"
+          }
+        },
+        "required": [
+          "api"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$ref": "#/$defs/ApiEntry"
+      },
+      "errors": [
+        {
+          "status": "NOT_FOUND",
+          "reason": "API_NOT_FOUND"
+        }
+      ],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "The entry of yanc.list_apis. Its examples are left out here.",
+          "params": {
+            "api": "yanc.list_apis"
+          },
+          "result": {
+            "name": "yanc.list_apis",
+            "version": "1.0.0",
+            "summary": "Lists every API with its version, summary and stability",
+            "description": "Returns the short list a caller reads first to find the API it needs. It reads nothing but the program itself. For the parameters, the output and the errors of one API, call yanc.describe with its name.",
+            "params": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "apis": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ApiSummary"
+                  }
+                }
+              },
+              "required": [
+                "apis"
+              ],
+              "additionalProperties": false
+            },
+            "errors": [],
+            "side_effects": [
+              "none"
+            ],
+            "idempotent": true,
+            "stability": "stable",
+            "deprecation": null,
+            "since": "10.1",
+            "timeout_ms": 5000,
+            "max_output_bytes": 1048576,
+            "examples": []
+          },
+          "vary": [
+            "/examples"
+          ]
+        },
+        {
+          "description": "A name that no API has.",
+          "params": {
+            "api": "yanc.list_api"
+          },
+          "error": {
+            "status": "NOT_FOUND",
+            "reason": "API_NOT_FOUND"
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "yanc.list_apis",
+      "version": "1.0.0",
+      "summary": "Lists every API with its version, summary and stability",
+      "description": "Returns the short list a caller reads first to find the API it needs. It reads nothing but the program itself. For the parameters, the output and the errors of one API, call yanc.describe with its name.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "apis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ApiSummary"
+            }
+          }
+        },
+        "required": [
+          "apis"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "Every API of the program.",
+          "params": {},
+          "result": {
+            "apis": [
+              {
+                "name": "yanc.describe",
+                "version": "1.0.0",
+                "summary": "Returns the manifest entry of one API",
+                "stability": "stable"
+              },
+              {
+                "name": "yanc.list_apis",
+                "version": "1.0.0",
+                "summary": "Lists every API with its version, summary and stability",
+                "stability": "stable"
+              },
+              {
+                "name": "yanc.manifest",
+                "version": "1.0.0",
+                "summary": "Returns the whole manifest of the program",
+                "stability": "stable"
+              }
+            ]
+          },
+          "vary": []
+        }
+      ]
+    },
+    {
+      "name": "yanc.manifest",
+      "version": "1.0.0",
+      "summary": "Returns the whole manifest of the program",
+      "description": "Returns everything a caller needs in one object: the protocol, the capabilities, the limits, the errors and every API with its schemas. It is large. To find one API, call yanc.list_apis and then yanc.describe.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "description": "The manifest, section 10 of the standard."
+      },
+      "errors": [],
+      "side_effects": [
+        "none"
+      ],
+      "idempotent": true,
+      "stability": "stable",
+      "deprecation": null,
+      "since": "10.1",
+      "timeout_ms": 5000,
+      "max_output_bytes": 1048576,
+      "examples": [
+        {
+          "description": "The manifest. The shared schemas and the APIs are left out here.",
+          "params": {},
+          "result": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "schema_version": "1.0.0",
+            "protocol": "nips-cern/1",
+            "program": "yanc",
+            "program_version": "10.0",
+            "capabilities": {
+              "notifications": false,
+              "batch": false,
+              "cancellation": {
+                "accepted": false,
+                "method": null
+              },
+              "idempotency": {
+                "accepted": false,
+                "retention_s": null
+              },
+              "transports": [
+                "stdio"
+              ],
+              "limits": {
+                "max_request_bytes": 1048576,
+                "max_nesting_depth": 64,
+                "max_id_string_bytes": 256,
+                "default_max_output_bytes": 1048576,
+                "default_timeout_ms": 5000
+              }
+            },
+            "errors": {
+              "statuses": [
+                {
+                  "status": "INVALID_ARGUMENT",
+                  "codes": [
+                    -32700,
+                    -32600,
+                    -32602
+                  ],
+                  "exit_code": 10
+                },
+                {
+                  "status": "NOT_FOUND",
+                  "codes": [
+                    -32601,
+                    -32001
+                  ],
+                  "exit_code": 11
+                },
+                {
+                  "status": "ALREADY_EXISTS",
+                  "codes": [
+                    -32002
+                  ],
+                  "exit_code": 12
+                },
+                {
+                  "status": "FAILED_PRECONDITION",
+                  "codes": [
+                    -32003
+                  ],
+                  "exit_code": 13
+                },
+                {
+                  "status": "UNAUTHENTICATED",
+                  "codes": [
+                    -32004
+                  ],
+                  "exit_code": 14
+                },
+                {
+                  "status": "PERMISSION_DENIED",
+                  "codes": [
+                    -32005
+                  ],
+                  "exit_code": 15
+                },
+                {
+                  "status": "RESOURCE_EXHAUSTED",
+                  "codes": [
+                    -32006
+                  ],
+                  "exit_code": 16
+                },
+                {
+                  "status": "DEADLINE_EXCEEDED",
+                  "codes": [
+                    -32007
+                  ],
+                  "exit_code": 17
+                },
+                {
+                  "status": "UNAVAILABLE",
+                  "codes": [
+                    -32008
+                  ],
+                  "exit_code": 18
+                },
+                {
+                  "status": "UNIMPLEMENTED",
+                  "codes": [
+                    -32009
+                  ],
+                  "exit_code": 19
+                },
+                {
+                  "status": "INTERNAL",
+                  "codes": [
+                    -32603
+                  ],
+                  "exit_code": 20
+                },
+                {
+                  "status": "UNKNOWN",
+                  "codes": [
+                    -32010
+                  ],
+                  "exit_code": 21
+                },
+                {
+                  "status": "CANCELLED",
+                  "codes": [
+                    -32011
+                  ],
+                  "exit_code": 22
+                },
+                {
+                  "status": "ABORTED",
+                  "codes": [
+                    -32012
+                  ],
+                  "exit_code": 23
+                },
+                {
+                  "status": "OUT_OF_RANGE",
+                  "codes": [
+                    -32013
+                  ],
+                  "exit_code": 24
+                },
+                {
+                  "status": "DATA_LOSS",
+                  "codes": [
+                    -32014
+                  ],
+                  "exit_code": 25
+                }
+              ],
+              "reasons": [
+                {
+                  "reason": "API_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "BATCH_NOT_SUPPORTED",
+                  "status": "UNIMPLEMENTED"
+                },
+                {
+                  "reason": "DUPLICATE_MEMBER",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "IDEMPOTENCY_NOT_SUPPORTED",
+                  "status": "UNIMPLEMENTED"
+                },
+                {
+                  "reason": "INVALID_ID",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_JSONRPC_VERSION",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_METHOD_TYPE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_TYPE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_UTF8",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "INVALID_VALUE",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "METHOD_NOT_FOUND",
+                  "status": "NOT_FOUND"
+                },
+                {
+                  "reason": "MISSING_FIELD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "MISSING_METHOD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "NESTING_TOO_DEEP",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "NOTIFICATION_NOT_ACCEPTED",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "NOT_AN_OBJECT",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "PANIC",
+                  "status": "INTERNAL"
+                },
+                {
+                  "reason": "PARAMS_NOT_OBJECT",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "PARSE_ERROR",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "REQUEST_TOO_LARGE",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "RESPONSE_TOO_LARGE",
+                  "status": "RESOURCE_EXHAUSTED"
+                },
+                {
+                  "reason": "TIMEOUT",
+                  "status": "DEADLINE_EXCEEDED"
+                },
+                {
+                  "reason": "UNKNOWN_FIELD",
+                  "status": "INVALID_ARGUMENT"
+                },
+                {
+                  "reason": "UNKNOWN_MEMBER",
+                  "status": "INVALID_ARGUMENT"
+                }
+              ],
+              "warnings": [
+                "TRACEPARENT_IGNORED",
+                "TRACESTATE_IGNORED"
+              ]
+            },
+            "$defs": {},
+            "apis": []
+          },
+          "vary": [
+            "/$defs",
+            "/apis"
+          ]
+        }
+      ]
+    }
+  ]
+}

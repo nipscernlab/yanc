@@ -54,11 +54,15 @@ covers the processor and the AURORA IDE.
 - [Instructions](reference/instructions.md): the SAPHO instruction set,
   generated from `Compilers/common/isa.tsv` (the regress fails when the page
   falls behind the table).
+- [The API](CONTRACT.md): `yanc` for another program, over standard input and
+  output, by the standard of the laboratory.
+- [Errors of the API](ERRORS.md): every status and reason it answers with.
 
 ## Developing YANC
 
 - [Building and testing YANC](develop/building.md): the repository, building
   the tools, the regression, deploying to AURORA.
+- [Adding an API](ADDING_AN_API.md): the steps, from the table in the code to the tests.
 - [Design notes](design/README.md): why each feature is built the way it is, what was
   measured, what is open.
 
@@ -104,6 +108,8 @@ messages
 
 reference/messages
 reference/instructions
+CONTRACT
+ERRORS
 ```
 
 ```{toctree}
@@ -111,6 +117,7 @@ reference/instructions
 :caption: Developing YANC
 
 develop/building
+ADDING_AN_API
 design/README
 design/cli-v7.1
 design/toma-and-cade-links

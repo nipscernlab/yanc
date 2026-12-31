@@ -110,6 +110,14 @@ jobs:
         # Same shared Makefile as Windows, gated with -Werror (CI only).
         run: make CFLAGS="-O2 -Wall -Werror"
 
+      - name: The API, against the standard and yanc's own tests
+        # The conformance cases of the laboratory's API standard, with its own
+        # runner, and what the standard leaves to each program: the limits,
+        # the versioned manifest, the examples, the catalogue of errors.
+        run: |
+          python3 tests/conformance/run_cases.py --program yanc -- bin/yanc serve --stdio
+          python3 Scripts/check_api.py bin/yanc
+
       - name: Smoke test full pipeline on all examples
         # Same end-to-end check as the Windows job, against the Linux binaries
         # in bin/ (no .exe). Any non-zero exit or missing artifact fails.
@@ -216,6 +224,17 @@ jobs:
           cd "$(cygpath -u "$RUNNER_TEMP")/yanc"
           ./install.sh < /dev/null
           cat /etc/profile.d/yanc.sh
+
+      - name: The API, against the standard and yanc's own tests
+        shell: msys2 {0}
+        # The conformance cases of the laboratory's API standard, with its own
+        # runner, and what the standard leaves to each program: the limits,
+        # the versioned manifest, the examples, the catalogue of errors.
+        run: |
+          set -euo pipefail
+          yanc="$(cygpath -m "$RUNNER_TEMP")/yanc/bin/yanc.exe"
+          python3 tests/conformance/run_cases.py --program yanc -- "$yanc" serve --stdio
+          python3 Scripts/check_api.py "$yanc"
 
       - name: README Quick start, in a new UCRT64 terminal
         shell: msys2 {0}
