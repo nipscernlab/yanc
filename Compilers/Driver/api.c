@@ -1265,7 +1265,7 @@ static int serve(void)
     return rc < 0 ? EXIT_FAILURE : 0;
 }
 
-static int call_once(const char *method, const char *params)
+static int one_call(const char *method, const char *params)
 {
     text_in in = { NULL, 0, 0, 0 };
     size_t n, used;
@@ -1310,7 +1310,7 @@ int api_main(int argc, char **argv)
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
     if (is_serve) return serve();
-    if (is_call)  return call_once(argv[2], argc > 3 ? argv[3] : "{}");
+    if (is_call)  return one_call(argv[2], argc > 3 ? argv[3] : "{}");
 
     size_t n;
     char *t = json_pretty(manifest(), &n);
