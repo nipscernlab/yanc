@@ -21,7 +21,7 @@ literal, which is the part that stays true when the HDL is edited:
      base with a constant offset) and agree with the operand class,
   7. the copy in Compilers/common/asm_share.c (operand class, operand effect,
      flow, data stack, acc effect, I/O) is the table's,
-  8. every row of instr_dec.sv's decode table (`generate if ((NAME) != 0)`) carries its
+  8. every row of instr_dec.sv's decode table (`(NAME != 0 && opcode == 7'dN)`) carries its
      mnemonic's opcode, and every decoded mnemonic of the table has a row,
   9. asmcomp's usage totals (ISA_PARAMS, ULA_BLOCKS in opcodes.c) are the
      number of opcode parameters in ASMComp.l and of ALU blocks in opcodes.c,
@@ -291,12 +291,12 @@ def alu_name(mn):
     return b[:-2] if b.endswith('_V') else b
 
 
-# a row of instr_dec.sv: generate if ((NAME) != 0) ... (opcode == 7'dN) ? {6'dALU, ...}
-DEC_ROW = r"generate\s+if\s*\(\(\s*(\w+)\s*\)\s*!=\s*0\)\s*begin\s*:\s*\w+\s+assign\s+\w+\s*=\s*\(opcode\s*==\s*7'd(\d+)\s*\)\s*\?\s*\{6'd(\d+)"
+# a row of instr_dec.sv: (NAME != 0 && opcode == 7'dN) ? {6'dALU, ...}
+DEC_ROW = r"\(\s*(\w+)\s*!=\s*0\s*&&\s*opcode\s*==\s*7'd(\d+)\s*\)\s*\?\s*\{6'd(\d+)"
 
 
-# the same row with every field of its constant
-DEC_CTL = DEC_ROW + r"\s*,\s*" + r"\s*,\s*".join(["1'b([01])"] * 8) + r"\s*\}"
+# the same row with the eight control lines after the operation
+DEC_CTL = DEC_ROW + r"\s*,\s*8'b" + '_'.join(['([01])' * 4] * 2) + r"\s*\}"
 CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
 
 
@@ -553,7 +553,7 @@ def main():
                 bad.append(f'instr_dec.sv: {mn} has {name} = {int(g)}, its columns in isa.tsv say {int(w)}')
     if nrow != len(re.findall(DEC_ROW, dec_text)):
         bad.append(f'instr_dec.sv: {len(re.findall(DEC_ROW, dec_text)) - nrow} decode rows whose '
-                   "constant is not {6'dN, 1'bX x 8}: their control lines are not checked")
+                   "constant is not {6'dN, 8'bXXXX_XXXX}: their control lines are not checked")
 
     # 12: the dividers' cycle counts, in the HDL and in the compilers
     ash = open(os.path.join(root, 'Compilers', 'common', 'asm_share.h'),

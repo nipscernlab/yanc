@@ -2811,11 +2811,12 @@ static void put_assign(Buf *o, int in, Expr *lhs, Expr *rhs, Scope *sc, int line
         }
         add(o, "%s <=", l);
         for (x = rhs; x->k == E_TER;) {
-            if (is_const(x->c, sc)) {
-                x = eval(x->c, sc).v ? x->a : x->b;
+            const char *c = cond(x->c, sc);
+            if (!strcmp(c, "true") || !strcmp(c, "false")) {
+                x = *c == 't' ? x->a : x->b;
                 continue;
             }
-            add(o, " %s when %s else", ex(x->a, sc, we, se, w), cond(x->c, sc));
+            add(o, " %s when %s else", ex(x->a, sc, we, se, w), c);
             x = x->b;
         }
         add(o, " %s;\n", ex(x, sc, we, se, w));
