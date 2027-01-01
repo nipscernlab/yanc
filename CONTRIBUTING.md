@@ -26,9 +26,10 @@ clean checkout, `make` builds the eight tools into `bin/`.
 2. **Keep commits focused.** One logical change per commit is easier to
    review and easier to revert if something goes wrong.
 3. **Make sure CI passes.** Every push to `main` (and every PR) builds the
-   six tools with `-O2 -Wall -Werror` on Windows and on Linux, runs
+   eight tools with `-O2 -Wall -Werror` on Windows and on Linux, runs
    cmmcomp → asmcomp on every test in `Compilers/CMMComp/Tests/`, runs the
    README quick start and builds the manual with every warning an error.
+   It also fails on a C or C++ file that clang-format would change.
    If your change breaks any of these, the PR will be blocked. CI does not
    compare goldens or simulate: run `Scripts/regress.sh --no-sim` before
    you push, and the whole `Scripts/regress.sh` once for a batch of pull
@@ -44,6 +45,17 @@ clean checkout, `make` builds the eight tools into `bin/`.
    the change is needed, not just what it does.
 
 ## Code conventions
+
+### Layout
+
+C and C++ are laid out by clang-format 23.1.8 with the laboratory's
+configuration, `.clang-format`; `.clang-format-ignore` lists what is left as
+it is. Before you push:
+
+```sh
+python -m pip install clang-format==23.1.8
+git ls-files '*.c' '*.h' '*.cpp' | xargs clang-format -i
+```
 
 ### Comments
 
