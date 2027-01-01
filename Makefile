@@ -77,6 +77,9 @@ CMMCOMP_C := ast.c arrlife.c data_assign.c data_declar.c data_use.c interrupt.c 
 ASMCOMP_C := eval.c labels.c opcodes.c variaveis.c t2t.c hdl.c simulacao.c \
              array.c messages.c args.c pass1.c
 CPPCOMP_C := main.c messages.c types.c symtab.c ast.c codegen.c cpppp.c
+LEANCOMP_C := leancomp.c util.c processor.c isa.c memory.c graph.c blocks.c flow.c rotate.c \
+              variables.c range.c narrow.c schedule.c verilog.c mux.c single.c circuit.c \
+              testbench.c report.c
 # ... and the Compilers/common .c each one links. Scripts/regress.sh and
 # Scripts/cmm_cov.sh build with their own flags but read these lists
 # (make -s print-CMMCOMP_C, ...): this is the only place they are written.
@@ -163,8 +166,8 @@ $(BIN)/cppcomp$(EXE): $(addprefix $(CPP)/,$(CPPCOMP_C)) \
 
 # --- leancomp (the dedicated circuit of a program, #266) ----------------------
 LEAN := Compilers/LeanComp
-$(BIN)/leancomp$(EXE): $(LEAN)/Sources/leancomp.c $(LEAN)/Headers/messages.h $(COMMON)/sarif.c $(COMMON)/sarif.h $(COMMON)/shared_messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
-	$(CC) $(CFLAGS) -Wall -o $@ $(LEAN)/Sources/leancomp.c $(addprefix $(COMMON)/,$(LEANCOMP_COMMON)) $(UTF8) $(LDLIBS)
+$(BIN)/leancomp$(EXE): $(addprefix $(LEAN)/Sources/,$(LEANCOMP_C)) $(wildcard $(LEAN)/Headers/*.h) $(COMMON)/sarif.c $(COMMON)/sarif.h $(COMMON)/shared_messages.h $(CONSOLE) $(EXEDIR) $(COMMON)/ck_step.c $(COMMON)/ck_step.h $(COMMON)/xstr.c $(COMMON)/xstr.h $(VERSION_H) | $(BIN)
+	$(CC) $(CFLAGS) -Wall -Wmissing-prototypes -Wstrict-prototypes -o $@ $(addprefix $(LEAN)/Sources/,$(LEANCOMP_C)) $(addprefix $(COMMON)/,$(LEANCOMP_COMMON)) $(UTF8) $(LDLIBS)
 
 # --- vhdlcomp (the single file in VHDL, #275) ---------------------------------
 VHDL := Compilers/VHDLComp
