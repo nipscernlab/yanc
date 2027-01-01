@@ -196,22 +196,28 @@ static jval *diagnostics(places *p, const jval *found, const char *language, lon
 
 // ---- the files, section 6.3 -------------------------------------------------
 
-// in the order they are written; %s is the program's name
-static const struct { const char *name, *kind; int processor; } written[] = {
+// in the order they are written; %s is the program's name, and need what the
+// call has to ask for: a file of an earlier call may be there
+enum { PROCESSOR = 1, SINGLE = 2, LEAN = 4, VHDL = 8 };
+static const struct { const char *name, *kind; int need; } written[] = {
     {"%s.asm",          "assembly",           0}, {"prog_log.txt",    "variable_table",     0},
     {"pc_%s_mem.txt",   "line_table",         0}, {"src_lines.txt",   "source_text",        0},
     {"app_log.txt",     "label_table",        1}, {"%s_data.mif",     "data_memory",        1},
     {"%s_inst.mif",     "instruction_memory", 1}, {"data_map.txt",    "array_table",        1},
     {"%s.v",            "processor",          1}, {"%s_tb.v",         "testbench",          1},
     {"trad_opcode.txt", "instruction_table",  1},
+    {"%s_single.v",     "single_file",                 SINGLE}, {"%s_single_tb.v", "single_file_testbench",  SINGLE},
+    {"%s_single.vhd",   "single_file_vhdl",            SINGLE | VHDL},
+    {"%s_lean.v",       "dedicated_circuit",           LEAN},   {"%s_lean_tb.v",   "dedicated_circuit_testbench", LEAN},
+    {"%s_lean.vhd",     "dedicated_circuit_vhdl",      LEAN | VHDL},
 };
 
-static jval *files(const char *output_dir, const char *name, int processor)
+static jval *files(const char *output_dir, const char *name, int asked)
 {
     jval *list = j_array();
     for (size_t i = 0; i < sizeof written / sizeof written[0]; i++) {
         const char *s = strstr(written[i].name, "%s");
-        if (written[i].processor && !processor) continue;
+        if (written[i].need & ~asked) continue;
         jval *file = s ? j_fmt("%.*s%s%s", (int)(s - written[i].name), written[i].name, name, s + 2) : j_str(written[i].name);
         if (!is_file(j_fmt("%s/%s", output_dir, file->s)->s)) continue;
         j_add(list, j_put(j_put(j_put(j_object(), "path", file), "base", j_str("output_dir")), "kind", j_str(written[i].kind)));
@@ -229,7 +235,7 @@ static jval *refused(build_refusal *no, const char *reason, const char *param, c
 }
 
 // all of a file, as JSON; NULL when it is not there or is not JSON
-static jval *read_log(const char *path)
+static jval *read_json(const char *path)
 {
     char *text = NULL;
     size_t n = 0, cap = 0;
@@ -248,7 +254,7 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
     static const char a_folder[] = "the absolute path of a folder that exists";
     static int count = 0;
     const char *ext = strrchr(r->file, '.');
-    int is_cpp = ext && !strcmp(ext, ".cpp");
+    int is_cpp = ext && !strcmp(ext, ".cpp"), lean = r->processor && strcmp(r->circuit, "none") != 0;
     no->reason = NULL;
     *omitted = 0;
 
@@ -262,6 +268,11 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
         no->received = (jval *)r->include_dirs;
         return NULL;
     }
+    if (r->vhdl && !lean && !r->single_file)
+        refused(no, "INVALID_VALUE", "vhdl", "", "true only with `single_file` or a `dedicated_circuit`", j_str("`vhdl` has nothing to write in VHDL."));
+    else if (r->measure && !lean)
+        refused(no, "INVALID_VALUE", "measure", "", "true only with a `dedicated_circuit`", j_str("`measure` has no dedicated circuit to measure."));
+    if (no->reason) { no->received = j_bool(1); return NULL; }
     if (!is_folder(r->source_dir)) return refused(no, "PATH_NOT_FOUND", "source_dir", r->source_dir, a_folder, j_str("The folder named in `source_dir` does not exist."));
     if (!is_folder(r->output_dir)) return refused(no, "PATH_NOT_FOUND", "output_dir", r->output_dir, a_folder, j_str("The folder named in `output_dir` does not exist."));
 
@@ -273,13 +284,14 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
     fclose(f);
     // beside what is written, under a name of this call alone
     const char *log = j_fmt("%s/.yanc-%ld-%d.sarif", r->output_dir, (long)getpid(), ++count)->s;
+    const char *numbers = j_fmt("%s/.yanc-%ld-%d.json", r->output_dir, (long)getpid(), count)->s;
     if (!(f = fopen(log, "wb")))
         return refused(no, "PATH_NOT_USABLE", "output_dir", r->output_dir, "a folder the program can write in", j_str("Nothing can be written in the folder named in `output_dir`."));
     fclose(f);
     remove(log);
 
     size_t n = 0, ninc = r->include_dirs ? r->include_dirs->n : 0;
-    const char **argv = xmalloc((16 + 2 * ninc) * sizeof *argv);
+    const char **argv = xmalloc((24 + 2 * ninc) * sizeof *argv);
     argv[n++] = j_fmt("%s/yanc%s", exe_dir(), EXE)->s;
     if (!r->processor) argv[n++] = "-S";
     argv[n++] = "-o";      argv[n++] = r->output_dir;
@@ -287,6 +299,13 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
     argv[n++] = j_fmt("--lang=%s", r->language)->s;
     if (r->clock_mhz) { argv[n++] = "-f"; argv[n++] = r->clock_mhz; }
     if (r->cycles)    { argv[n++] = "-c"; argv[n++] = r->cycles; }
+    if (r->single_file) argv[n++] = "--single";
+    if (lean) {
+        argv[n++] = j_fmt("--lean=%s", r->circuit)->s;
+        argv[n++] = "--lean-report"; argv[n++] = numbers;
+        if (!r->measure) argv[n++] = "--no-measure";
+    }
+    if (r->vhdl) argv[n++] = "--vhdl";
     for (size_t i = 0; i < ninc; i++) {
         const char *dir = r->include_dirs->item[i]->s;
         argv[n++] = "-I";
@@ -298,8 +317,9 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
     free(argv);
 
     const jval *results = NULL, *runs = NULL;
-    jval *found = rc >= 0 ? read_log(log) : NULL;
+    jval *found = rc >= 0 ? read_json(log) : NULL, *circuit = rc >= 0 && lean ? read_json(numbers) : NULL;
     remove(log);
+    remove(numbers);
     remove(j_fmt("%s.part", log)->s);                     // a step that was stopped leaves its own
     if (found && (runs = j_get(found, "runs")) && runs->n) results = j_get(runs->item[0], "results");
     if (!results) return NULL;
@@ -312,7 +332,12 @@ jval *build(const build_request *r, build_refusal *no, long long *omitted)
         char *name = path_stem(file);
         data = j_put(j_object(), "succeeded", j_bool(!failed));
         j_put(data, "diagnostics", diagnostics(&p, results, r->language, omitted));
-        j_put(data, "files", failed ? j_array() : files(r->output_dir, name, r->processor));
+        int asked = r->processor * PROCESSOR | r->single_file * SINGLE | lean * LEAN | r->vhdl * VHDL;
+        j_put(data, "files", failed ? j_array() : files(r->output_dir, name, asked));
+        // a measure that failed leaves the log of Yosys, for who runs it by hand
+        remove(j_fmt("%s/%s_area_sapho.log", r->output_dir, name)->s);
+        remove(j_fmt("%s/%s_area_lean.log", r->output_dir, name)->s);
+        if (r->processor) j_put(data, "dedicated_circuit", failed || !circuit ? j_null() : circuit);
         free(name);
     }
     free(p.source); free(p.source_dir); free(p.output_dir); free(p.install);

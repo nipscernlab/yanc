@@ -76,6 +76,7 @@ static void usage(FILE *f)
         "  --lean=size      o mesmo, com o menor circuito; --lean=speed, o padrão, com o\n"
         "                   mais rápido\n"
         "  --no-measure     com --lean: não sintetiza os dois com o Yosys para comparar\n"
+        "  --lean-report <arq>  com --lean: escreve também a comparação em <arq>, em JSON\n"
         "  --vhdl           com --single ou --lean: escreve também em VHDL (.vhd) o arquivo\n"
         "                   único que cada um gera\n"
         "  --single         gera também <nome>_single.v: o processador num arquivo só,\n"
@@ -110,6 +111,7 @@ static void usage(FILE *f)
         "  --lean=size      the same, with the smallest circuit; --lean=speed, the default,\n"
         "                   with the fastest\n"
         "  --no-measure     with --lean: do not synthesize the two with Yosys to compare\n"
+        "  --lean-report <file>  with --lean: also write the comparison to <file>, as JSON\n"
         "  --vhdl           with --single or --lean: also write in VHDL (.vhd) the one\n"
         "                   file each of them makes\n"
         "  --single         also write <name>_single.v: the processor in one file,\n"
@@ -268,7 +270,7 @@ int main(int argc, char **argv)
     int api_rc = api_main(argc, argv);
     if (api_rc >= 0) return api_rc;
 
-    const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL, *sarif = NULL;
+    const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL, *sarif = NULL, *report = NULL;
     const char *inc[MAX_ARGS / 4]; int ninc = 0;
     int only_asm = 0, wave = 0, lean = 0, lean_size = 0, single = 0, no_measure = 0, vhdl = 0;
 
@@ -287,6 +289,7 @@ int main(int argc, char **argv)
         else if (!strncmp(a, "--lean=", 7))             fail("--lean=%s não existe: é --lean=speed ou --lean=size", "there is no --lean=%s: it is --lean=speed or --lean=size", a + 7);
         else if (!strcmp(a, "--single"))                single = 1;
         else if (!strcmp(a, "--no-measure"))            no_measure = 1;
+        else if (!strcmp(a, "--lean-report") && has)    report = argv[++i];
         else if (!strcmp(a, "--vhdl"))                  vhdl = 1;
         else if (!strcmp(a, "-v"))                      verbose = 1;
         else if (!strcmp(a, "-h") || !strcmp(a, "--help"))    { usage(stdout); return 0; }
@@ -370,6 +373,7 @@ int main(int argc, char **argv)
         }
         tool("leancomp");
         if (lean_size) arg("--size");
+        if (report) { arg("--report"); arg(report); }
         if (no_measure) arg("--no-measure");
         arg(lang); arg(top);
         rc = run_logged();

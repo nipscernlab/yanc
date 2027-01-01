@@ -29,6 +29,9 @@ tags consumed by Aurora.
   data; they are experimental, in the form nipscernlab/.github#38 proposes.
   `yanc.list_apis`, `yanc.describe` and `yanc.manifest` say what `yanc`
   offers. `docs/CONTRACT.md` has what is specific to `yanc`.
+  `sapho.build_processor` also makes the single file, the dedicated circuit and
+  their VHDL (#282), and gives the comparison of `--lean` in numbers, which
+  `--lean-report <file>` writes on the command line.
 - **The errors and warnings as data, `--sarif <file>` (#269).** `yanc` also
   writes what every tool it ran found to one SARIF 2.1.0 file, with the
   severity, the file, the line and the text apart, so that a program does not
@@ -196,6 +199,9 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`yanc --lean` did not measure in a folder with an accent in its path, on
+  Windows.** Yosys does not open such a path in its script. It now runs in the
+  folder, with the names alone.
 - **The dedicated circuit asked for an input word under reset.** When the
   program's first state reads a port, `req_in` was up while `rst` was, and the
   word was lost. The testbench `yanc --lean` writes also lost it: it dropped

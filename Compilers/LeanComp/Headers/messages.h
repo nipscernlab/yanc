@@ -34,6 +34,7 @@ extern int lang_en;
       "  --no-rotate      não troca o deslocamento de um vetor por um buffer circular\n" \
       "  --no-narrow      cada variável com a palavra inteira, sem tirar os bits que ela não usa\n" \
       "  --no-measure     não sintetiza o processador e o circuito com o Yosys para comparar\n" \
+      "  --report <arq>   escreve também a comparação em <arq>, como dados (JSON)\n" \
       "  --sarif <arq>    escreve também os erros em <arq>, como dados (SARIF 2.1.0)\n" \
       "  --lang=en|pt     idioma das mensagens (padrão: en, ou YANC_LANG)\n" \
       "  -h, --help       mostra esta ajuda e sai\n" \
@@ -58,6 +59,7 @@ extern int lang_en;
       "  --no-rotate      do not turn the shift of an array into a circular buffer\n" \
       "  --no-narrow      every variable with the whole word, the bits it never uses included\n" \
       "  --no-measure     do not synthesize the processor and the circuit with Yosys to compare\n" \
+      "  --report <file>  also write the comparison to <file>, as data (JSON)\n" \
       "  --sarif <file>   also write the errors to <file>, as data (SARIF 2.1.0)\n" \
       "  --lang=en|pt     message language (default: en, or YANC_LANG)\n" \
       "  -h, --help       show this help and exit\n" \

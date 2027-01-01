@@ -3599,10 +3599,15 @@ static void emit_tb(const char *path)
 // synthesized there and then. The verdict is a reading of those numbers.
 
 static int MEASURE = 1;                 // --no-measure: no Yosys run
+static const char *REPORT;              // --report: the file for these numbers as JSON, which the API of yanc reads
 
 #ifdef _WIN32
+#include <direct.h>
+#define chdir  _chdir
+#define getcwd _getcwd
 #define NULLDEV "NUL"
 #else
+#include <unistd.h>
 #define NULLDEV "/dev/null"
 #endif
 
@@ -3634,30 +3639,44 @@ static int ys_cells(const char *path, long *alut, long *ff, long *ram, long *dsp
     return *alut > 0 || *ff > 0;
 }
 
-// synthesizes `top` from `files` with Yosys, for Cyclone V cells; 1 and the counts when it worked
+// synthesizes `top` from `files` with Yosys, for Cyclone V cells; 1 and the counts when it worked.
+// It runs in the processor's folder, with the names alone: on Windows Yosys does not
+// open a path of its script that has an accent.
 static int ys_run(const char *tag, const char *files, const char *blackbox, const char *top, long *alut, long *ff, long *ram, long *dsp)
 {
-    char ys[4096], log[4096], cmd[9000];
+    char ys[1100], log[1100], cmd[2400], back[4096];
     FILE *f;
     int ok;
-    snprintf(ys, sizeof ys, "%s/%s_area_%s.ys", prdir, prname, tag);
-    snprintf(log, sizeof log, "%s/%s_area_%s.log", prdir, prname, tag);
-    if (!(f = fopen(ys, "w"))) return 0;
-    fprintf(f, "read_verilog -sv %s\n", files);
-    if (blackbox) fprintf(f, "blackbox %s\n", blackbox);
-    fprintf(f, "synth_intel_alm -family cyclonev -top %s\nstat\n", top);
-    fclose(f);
-    remove(log);
-    snprintf(cmd, sizeof cmd, "yosys -q -l \"%s\" \"%s\" > " NULLDEV " 2>&1", log, ys);
-    ok = system(cmd) == 0 && ys_cells(log, alut, ff, ram, dsp);
-    remove(ys);
+    snprintf(ys, sizeof ys, "%s_area_%s.ys", prname, tag);
+    snprintf(log, sizeof log, "%s_area_%s.log", prname, tag);
+    if (!getcwd(back, sizeof back) || chdir(prdir) != 0) return 0;
+    f = fopen(ys, "w");
+    ok = f != NULL;
+    if (ok) {
+        fprintf(f, "read_verilog -sv %s\n", files);
+        if (blackbox) fprintf(f, "blackbox %s\n", blackbox);
+        fprintf(f, "synth_intel_alm -family cyclonev -top %s\nstat\n", top);
+        fclose(f);
+        remove(log);
+        snprintf(cmd, sizeof cmd, "yosys -q -l \"%s\" \"%s\" > " NULLDEV " 2>&1", log, ys);
+        ok = system(cmd) == 0 && ys_cells(log, alut, ff, ram, dsp);
+        remove(ys);
+    }
     if (ok) remove(log);                // a run that failed keeps its log
-    return ok;
+    return chdir(back) == 0 && ok;
+}
+
+// one side's logic, null when nobody measured it
+static void json_logic(FILE *f, int measured, long luts, long ffs, long blocks, long mults)
+{
+    if (measured) fprintf(f, "\"luts\": %ld, \"flip_flops\": %ld, \"memory_blocks\": %ld, \"multipliers\": %ld}", luts, ffs, blocks, mults);
+    else          fprintf(f, "\"luts\": null, \"flip_flops\": null, \"memory_blocks\": null, \"multipliers\": null}");
 }
 
 static void report(void)
 {
     int *depth = zalloc(((size_t)nblk + 1) * sizeof *depth);
+    const char *verdict;
     int b, u, n, e, ops = 0, waits = 0, regbits, measured = 0;
     double wi = 0, ws = 0, speed, area = 0;
     long pa = 0, pf = 0, pr = 0, pd = 0, ca = 0, cf = 0, cr = 0, cd = 0;
@@ -3699,12 +3718,12 @@ static void report(void)
         char *dir = exe_find_dir(cand), files[8192];
         fflush(stdout);
         if (dir) {
-            snprintf(files, sizeof files, "\"%s/%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" \"%s/instr_dec.v\"",
-                     prdir, prname, dir, dir, dir, dir, dir);
+            snprintf(files, sizeof files, "\"%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" \"%s/instr_dec.v\"",
+                     prname, dir, dir, dir, dir, dir);
             measured = ys_run("sapho", files, "mem_instr mem_data", prname, &pa, &pf, &pr, &pd);
             if (measured) {
                 char top[1100];
-                snprintf(files, sizeof files, "\"%s/%s_lean.v\"", prdir, prname);
+                snprintf(files, sizeof files, "\"%s_lean.v\"", prname);
                 snprintf(top, sizeof top, "%s_lean", prname);
                 measured = ys_run("lean", files, NULL, top, &ca, &cf, &cr, &cd);
             }
@@ -3719,17 +3738,30 @@ static void report(void)
 
     // the verdict
     if (measured) {
-        if (area <= 1.1 && speed >= 1.5)      printf(MSG_LEAN_VERDICT_YES, speed);
-        else if (area <= 1.1)                 printf(MSG_LEAN_VERDICT_SAME, area, speed);
-        else if (speed >= area)               printf(MSG_LEAN_VERDICT_TRADE, area, speed);
-        else                                  printf(MSG_LEAN_VERDICT_NO, area, speed);
+        if (area <= 1.1 && speed >= 1.5) { verdict = "worth_it";       printf(MSG_LEAN_VERDICT_YES, speed); }
+        else if (area <= 1.1)            { verdict = "little_to_gain"; printf(MSG_LEAN_VERDICT_SAME, area, speed); }
+        else if (speed >= area)          { verdict = "area_for_speed"; printf(MSG_LEAN_VERDICT_TRADE, area, speed); }
+        else                             { verdict = "not_worth_it";   printf(MSG_LEAN_VERDICT_NO, area, speed); }
     } else {
         // no synthesis: a guess from what the circuit is made of
-        if (n_states <= 32 && ops <= 24)      printf(MSG_LEAN_GUESS_YES, speed);
-        else                                  printf(MSG_LEAN_GUESS_NO, speed);
+        if (n_states <= 32 && ops <= 24) { verdict = "likely_smaller"; printf(MSG_LEAN_GUESS_YES, speed); }
+        else                             { verdict = "likely_larger";  printf(MSG_LEAN_GUESS_NO, speed); }
     }
     if (waits) printf(MSG_LEAN_CMP_WAITS);
     printf(MSG_LEAN_CMP_FOOT);
+    if (REPORT) {
+        FILE *f = fopen(REPORT, "wb");
+        if (!f) fatal(MSG_LEAN_ERR_WRITE, REPORT);
+        fprintf(f, "{\"verdict\": \"%s\", \"measured\": %s, \"speedup\": %.1f, \"waits_for_input\": %s, \"clocks_per_step\": %d,\n",
+                verdict, measured ? "true" : "false", speed, waits ? "true" : "false", CKSTEP);
+        fprintf(f, " \"processor\": {\"instructions\": %d, \"data_words\": %d, ", MINSTS, MDATAS);
+        json_logic(f, measured, pa, pf, pr + 2, pd);
+        fprintf(f, ",\n \"circuit\": {\"states\": %d, \"register_bits\": %d, \"memories\": %d, \"memory_bits\": %ld, \"operations\": %d, ",
+                n_states, regbits, n_arr_used, (long)n_arr_bits, ops);
+        json_logic(f, measured, ca, cf, cr, cd);
+        fprintf(f, "}\n");
+        if (fclose(f) != 0) fatal(MSG_LEAN_ERR_WRITE, REPORT);
+    }
     free(depth);
 }
 
@@ -3756,6 +3788,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--no-narrow")) NARROW = 0;
         else if (!strcmp(argv[i], "--no-measure")) MEASURE = 0;
         else if (!strcmp(argv[i], "--size")) SIZE = 1;
+        else if (!strcmp(argv[i], "--report") && i + 1 < argc) REPORT = argv[++i];
         else if (!strcmp(argv[i], "--single")) single = 1;
         else if (!strcmp(argv[i], "--sarif") && i + 1 < argc) sarif = argv[++i];
         else if (argv[i][0] == '-' || vfile) { fprintf(stderr, MSG_LEAN_ERR_ARG, argv[i]); fprintf(stderr, MSG_LEAN_HELP, YANC_VERSION); return EXIT_FAILURE; }

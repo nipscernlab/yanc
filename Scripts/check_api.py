@@ -98,7 +98,7 @@ def fits(value, schema, defs, where):
         fits(value, defs[schema['$ref'].removeprefix('#/$defs/')], defs, where)
     kinds = schema.get('type', [])
     kinds = kinds if isinstance(kinds, list) else [kinds]
-    check(not kinds or any(isinstance(value, TYPES[k]) if k in TYPES else k == 'integer' and type(value) is int for k in kinds),
+    check(not kinds or any(isinstance(value, TYPES[k]) if k in TYPES else type(value) is int or k == 'number' and type(value) is float for k in kinds),
           f'{where}: not of the type {kinds}')
     check('enum' not in schema or value in schema['enum'], f'{where}: not one of {schema.get("enum")}')
     if type(value) is int:
@@ -215,6 +215,7 @@ def call_record(yanc):
 SOURCES = {
     'good.cmm': '#NUIOIN 1\n#NUIOOU 1\nvoid main()\n{\n    out(0, in(0) + 1);\n}\n',
     'wrong.cmm': 'void main()\n{\n    out(0, zz);\n}\n',
+    'interrupt.cmm': '#NUIOIN 1\n#NUIOOU 1\nvoid main()\n{\n    #PRACA\n    out(0, in(0));\n}\n',
     'sub/user.cpp': '#include "lib.h"\nvoid main() { out(0, f(in(0))); }\n',
     'sub/lost.cpp': 'void main() { out(0, foo); }\n',
     'inc/lib.h': 'inline int f(int x) { double d = x; return (int)d; }\n',
@@ -258,7 +259,7 @@ def compiling(yanc, manifest):
             on_disk = set(os.listdir(out))
             check(not any(name.startswith('.yanc-') for name in on_disk), f'{where}: a temporary file stayed')
             check({one['path'] for one in data['files']} == (on_disk if succeeded else set()), f'{where}: the files listed are not the ones there')
-            return {'results': log['results'], 'files': data['files'], 'warnings': message['result']['warnings'], 'run': log}
+            return {'circuit': data.get('dedicated_circuit'), 'results': log['results'], 'files': data['files'], 'warnings': message['result']['warnings'], 'run': log}
 
         def place(one):
             where = one['locations'][0]['physicalLocation'] if one['locations'] else {'artifactLocation': {}}
@@ -272,12 +273,25 @@ def compiling(yanc, manifest):
             'include': (build, 'sub/user.cpp', True, {'include_dirs': ['inc']}),
             'outside': (compile_, 'sub/user.cpp', True, {'include_dirs': [elsewhere]}),
             'many': (compile_, 'many.cpp', False), 'float': (build, 'float.cmm', False),
+            'speed': (build, 'good.cmm', True, {'dedicated_circuit': 'speed', 'single_file': True, 'vhdl': True}),
+            'size': (build, 'good.cmm', True, {'dedicated_circuit': 'size', 'measure': True}),
+            'none': (build, 'interrupt.cmm', False, {'dedicated_circuit': 'size'}),
         }
         with ThreadPoolExecutor(5) as pool:
             got = {name: pool.submit(call, name, job[0], job[1], *job[2:3], **(job[3] if len(job) > 3 else {})) for name, job in jobs.items()}
             got = {name: one.result() for name, one in got.items()}
         check([one['kind'] for one in got['asm']['files']] == ['assembly', 'variable_table', 'line_table', 'source_text'], 'the files of an assembly')
         check(len(got['all']['files']) == 11 and {'processor', 'testbench', 'data_memory'} <= {one['kind'] for one in got['all']['files']}, 'the files of a processor')
+        new = {'single_file', 'single_file_testbench', 'single_file_vhdl', 'dedicated_circuit', 'dedicated_circuit_testbench', 'dedicated_circuit_vhdl'}
+        kinds = {name: {one['kind'] for one in got[name]['files']} for name in ('all', 'speed', 'size')}
+        check(kinds['speed'] - kinds['all'] == new and kinds['size'] - kinds['all'] == {'dedicated_circuit', 'dedicated_circuit_testbench'}, f'the files of the circuits: {kinds}')
+        check(got['all']['circuit'] is None and got['none']['circuit'] is None, 'a dedicated circuit nobody asked for, or not made')
+        speed, size = got['speed']['circuit'], got['size']['circuit']
+        check(not speed['measured'] and speed['circuit']['luts'] is None and speed['verdict'].startswith('likely_'), f'the circuit with nothing measured: {speed}')
+        check(size['measured'] == (shutil.which('yosys') is not None) == isinstance(size['circuit']['luts'], int), f'the circuit measured: {size}')
+        # a file of an earlier call in the same folder is not one of this call
+        again = session(yanc, [request(build, {'source_dir': source, 'file': 'good.cmm', 'output_dir': os.path.join(top, 'outspeed')})])[0][0]
+        check({one['kind'] for one in again['result']['data']['files']} == kinds['all'], 'the files of an earlier call')
         check([place(one) for one in got['wrong']['results']] == [('source_dir', 'wrong.cmm', 3)], f'where an error is: {got["wrong"]["results"]}')
         check(got['wrong']['results'][0]['message'] != got['wrong_pt']['results'][0]['message'], '`language` does not change the text')
         uri = place(got['absolute']['results'][0])
@@ -300,6 +314,8 @@ def compiling(yanc, manifest):
                 ({'include_dirs': ['inc']}, 'INVALID_VALUE', '/include_dirs'), ({'include_dirs': ['inc', '']}, 'INVALID_VALUE', '/include_dirs/1'),
                 ({'include_dirs': ['inc', 1]}, 'INVALID_TYPE', '/include_dirs/1'), ({'include_dirs': 'inc'}, 'INVALID_TYPE', '/include_dirs'),
                 ({'cycles': 0}, 'INVALID_VALUE', '/cycles'), ({'cycles': 2000000001}, 'INVALID_VALUE', '/cycles'), ({'cycles': 1.5}, 'INVALID_TYPE', '/cycles'),
+                ({'dedicated_circuit': 'small'}, 'INVALID_VALUE', '/dedicated_circuit'), ({'vhdl': True}, 'INVALID_VALUE', '/vhdl'),
+                ({'measure': True, 'single_file': True}, 'INVALID_VALUE', '/measure'), ({'single_file': 1}, 'INVALID_TYPE', '/single_file'),
                 ({'clock_mhz': '50'}, 'INVALID_TYPE', '/clock_mhz'), ({'file': 'none.cmm'}, 'PATH_NOT_FOUND', '/file'),
                 ({'source_dir': os.path.join(top, 'none')}, 'PATH_NOT_FOUND', '/source_dir'), ({'output_dir': os.path.join(top, 'none')}, 'PATH_NOT_FOUND', '/output_dir')):
             message = session(yanc, [request(build, {**good, **change})])[0][0]
