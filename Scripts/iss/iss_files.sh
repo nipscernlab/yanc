@@ -7,7 +7,9 @@
 # outputs go to output_N.txt and toma_k.txt. Here each test the regression
 # built runs that way, and what it writes must be what the simulation wrote:
 #   - a C± test with a golden_sim/ folder (Compilers/CMMComp/Tests/<t>/):
-#     every output_N.txt of golden_sim/, and no other;
+#     every output_N.txt of golden_sim/, and no other. A test of
+#     Tests/sim_clocks.txt, which the regression simulates for two turns of
+#     its loop, runs here for its golden's 100,000 clocks;
 #   - a C++ test (Compilers/CPPComp/Tests/testN/): output_0.txt against
 #     golden.txt, and toma_k.txt against golden_toma_k.txt when there is one.
 #     A test with testN.in runs under the Verilator harness, which feeds
@@ -68,7 +70,8 @@ if [ "$WC" != "-" ]; then
         w="$WC/$t/$t"
         if [ ! -s "$w/$t.sv" ]; then verdict "$t" " not built in $WC" /dev/null; continue; fi
         o="$TMP/cmm/$t"; mkdir -p "$o"
-        "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$d" -o "$o" -q 2>"$o/err"
+        n=(); grep -q "^$t " Compilers/CMMComp/Tests/sim_clocks.txt && n=(-n 99998)     # the golden's 100,000 clocks
+        "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$d" -o "$o" -q "${n[@]}" 2>"$o/err"
         st=$?; why=""
         [ $st -ne 0 ] && why=" the ISS stopped (status $st)"
         for g in "$d"/golden_sim/output_*.txt; do

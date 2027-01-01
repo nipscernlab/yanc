@@ -111,6 +111,13 @@ when a statement leaves a word on it. A change to the instruction
 table or to a message regenerates its page:
 `python3 Scripts/gen_isa_doc.py`, `python3 Scripts/gen_messages_doc.py`.
 
+A C± test that never ends (a `while (1)`) is simulated for the clocks of
+`Compilers/CMMComp/Tests/sim_clocks.txt`, two turns of its loop, and the
+instruction-set simulator checks the golden's 100,000 clocks. When such a test
+changes, or a new one enters, `python3 Scripts/sim_clocks.py
+.smoke/bin/sapho_iss` writes the list again; the regression fails when a test
+needs more clocks than the list gives.
+
 ## The setup script
 
 You don't have to install and wire these up by hand. Run **once**:

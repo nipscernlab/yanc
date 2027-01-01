@@ -199,6 +199,7 @@ ASMCOMP="$BIN_DIR/asmcomp$EXE"
 YANC="$BIN_DIR/yanc$EXE"
 CMM_UNIT="$BIN_DIR/cmm_unit_test$EXE"
 GEN_GTKW="$BIN_DIR/gen_gtkw$EXE"
+ISS="$BIN_DIR/sapho_iss$EXE"
 HDL="$ROOT/SAPHO"
 CMM_ROOT="$ROOT/Compilers/CMMComp"
 SIZE_BASELINE_FILE="$CMM_ROOT/Tests/size_baseline.txt"
@@ -236,6 +237,16 @@ if [ -f "$SIZE_BASELINE_FILE" ]; then
     done < "$SIZE_BASELINE_FILE"
 fi
 declare -A SIZE_CURRENT
+
+# the clocks of each test that never ends and repeats its loop (test -> clocks,
+# Scripts/sim_clocks.py); with --update the goldens are written from whole runs
+declare -A SIM_CLOCKS
+if [ "$UPDATE" -eq 0 ]; then
+    while read -r name val || [ -n "$name" ]; do
+        case "$name" in ''|\#*) continue ;; esac
+        SIM_CLOCKS[$name]="${val%$'\r'}"
+    done < "$CMM_ROOT/Tests/sim_clocks.txt"
+fi
 
 # Up to two retries for a simulation that DIED. On a machine short of memory
 # vvp can die mid-run with no message, on a different heavy float test each
@@ -434,6 +445,9 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     gcc -O2 -Wall -Werror -o "$BIN_DIR/vhdlcomp$EXE" "$ROOT/Compilers/VHDLComp/Sources/vhdlcomp.c" \
         $(mk_list VHDLCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
+    # the instruction-set simulator, for the tests simulated for less than their golden
+    gcc -O2 -Wall -Werror -o "$ISS" "$ROOT/Scripts/iss/sapho_iss.c" -lm
+
     # gen_gtkw, for its --vcd: the waveform checks below read the FST as text.
     # libfst is built as the Makefile builds it (-w, no -Werror, zlib).
     for f in fstapi fastlz lz4; do
@@ -470,7 +484,13 @@ job_run() {   # job_run <n> <function> [argument]: in its own process
     # names no check uses: a check's own variables are the same shell's
     local job_file="$JOB_DIR/$1" job_start=$SECONDS job_x; shift
     pass=0; fail=0; failed_names=(); retried_names=(); SIZE_CURRENT=()
+    # a temporary folder of its own: on Windows, vvp processes that write their
+    # FST at the same time in one TMP crash (11 of 160; 0 of 320 apart)
+    mkdir -p "$job_file.tmp"; TMPDIR="$job_file.tmp"
+    command -v cygpath >/dev/null 2>&1 && TMPDIR="$(cygpath -m "$TMPDIR")"
+    export TMPDIR TMP="$TMPDIR" TEMP="$TMPDIR"
     "$@"
+    rm -rf "$job_file.tmp"
     {
         echo "count $pass $fail $((SECONDS - job_start))"
         for job_x in "${failed_names[@]}"; do echo "failed $job_x"; done
@@ -609,7 +629,7 @@ cmm_test() {   # cmm_test <file.cmm>
     # move them. wave_map.py checks the tables agree with each other and
     # with the .asm, and that each instruction is on a line that can have
     # produced it; golden_map.txt holds what they show.
-    if ! "$ASMCOMP" -f 100 -c 100000 "$asm_file" >>"$msgs" 2>&1; then
+    if ! "$ASMCOMP" -f 100 -c "${SIM_CLOCKS[$prname]:-100000}" "$asm_file" >>"$msgs" 2>&1; then
         echo "FAIL ($prname): asmcomp exited non-zero"
         fail=$((fail + 1)); failed_names+=("$prname"); return
     fi
@@ -710,10 +730,25 @@ cmm_test() {   # cmm_test <file.cmm>
         fail=$((fail + 1)); failed_names+=("$prname"); return
     fi
 
+    # a shortened run has the golden's first lines: as many as the
+    # instruction-set simulator writes in the same clocks, so a processor that
+    # stops writing is seen too
+    golden_dir="$golden_sim"
+    if [ -n "${SIM_CLOCKS[$prname]:-}" ]; then
+        golden_dir="$work_proc/golden_short"; mkdir -p "$golden_dir"
+        if ! "$ISS" "$uproc.sv" "${uproc}_inst.mif" "${uproc}_data.mif" -d "$proc_dir_rel" -o "$golden_dir" -q 2>/dev/null; then
+            echo "FAIL ($prname): the instruction-set simulator does not run it"
+            fail=$((fail + 1)); failed_names+=("$prname"); return
+        fi
+        for f in "$golden_dir"/output_*.txt; do
+            head -n "$(grep -c '' "$f")" "$golden_sim/$(basename "$f")" > "$f.golden" && mv "$f.golden" "$f"
+        done
+    fi
+
     sim_fail=0
     for f in "${out_files[@]}"; do
         base="$(basename "$f")"
-        if ! same "$f" "$golden_sim/$base"; then
+        if ! same "$f" "$golden_dir/$base"; then
             echo "FAIL ($prname): $base differs from sim golden"
             sim_fail=1
         fi
@@ -1998,6 +2033,17 @@ check_iss_diff_vl() {
     fi
 }
 
+# ---- the clocks of the tests that never end -----------------------------------
+# Each test of Compilers/CMMComp/Tests/sim_clocks.txt still shows two turns of
+# its loop in the clocks the list gives (Scripts/sim_clocks.py).
+check_sim_clocks() {
+    if python3 "$ROOT/Scripts/sim_clocks.py" "$ISS" "$WORK_DIR" --check; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1)); failed_names+=("sim_clocks")
+    fi
+}
+
 # ---- 4a0j. every test program on the ISS with its own files ----------------
 # Scripts/iss/iss_files.sh (#226): each test the CMM and CPP phases built runs
 # on the instruction-set simulator as its testbench runs it (input_N.txt and
@@ -2762,6 +2808,7 @@ if on $CMM; then
     fi
 fi
 job iss_files check_iss_files
+on $CMM $PY        && job sim_clocks check_sim_clocks
 on $CMM $PY        && job sapho_all-blocks check_sapho_all
 on $CMM            && job sapho_min check_sapho_min
 job_wait
