@@ -15,8 +15,11 @@
 #     in the file is above the one in <base>. A limit only goes down.
 #
 # The count is Yosys's for a Cyclone V, not Quartus's, and depends on its
-# version: the file says which one it was made with, and with another the
-# script stops with status 2. Exit status 1 on any failure.
+# version and on its build: for the same circuit, the 0.66 of MSYS2 and the one
+# of YoWASP (Yosys in WebAssembly, `pip install yowasp-yosys`) differ by about
+# 7% in LUTs (2026-12-31). The limits are YoWASP's, which CI installs; with any
+# other Yosys the script says the two sizes, holds them to nothing and ends
+# with status 2. Exit status 1 on any failure.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
@@ -25,11 +28,11 @@ LIMITS=Scripts/lean/area_limit.txt
 OUT="$ROOT/.smoke/lean_area"
 BASE=$1
 
-want=$(tr -d '\r' < "$LIMITS" | sed -n 's/^yosys //p')
-have=$(yosys -V 2>/dev/null | sed -n 's/^Yosys \([0-9.]*\).*/\1/p')
-if [ "$have" != "$want" ]; then
-    echo "lean_area: the limits are for Yosys $want, and here it is ${have:-missing}"; exit 2
-fi
+command -v yosys >/dev/null || { echo "lean_area: no Yosys here"; exit 2; }
+# YoWASP's is yosys as a link to yowasp-yosys, as CI makes it
+want=$(tr -d '\r' < "$LIMITS" | sed -n 's/^yowasp-yosys //p')
+have=
+[ "$(basename "$(readlink -f "$(command -v yosys)")")" = yowasp-yosys ] && have=$(yosys -V 2>/dev/null | sed -n 's/^Yosys \([0-9.]*\).*/\1/p')
 
 limit() { tr -d '\r' | sed -n "s/^$1 //p"; }
 
@@ -40,12 +43,14 @@ for m in size speed; do
 done
 wait
 
-fail=0
+fail=0; told=
 for m in size speed; do
     # logic (Yosys)  <processor's> LUTs, <n> flip-flops   <circuit's> LUTs, <n> flip-flops: ...
     set -- $(grep 'logic (Yosys)' "$OUT/$m.log" | grep -oE '[0-9]+ (LUTs|flip-flops)' | grep -oE '^[0-9]+')
     if [ $# -ne 4 ]; then echo "FAIL (lean_area $m): no measure"; tail -5 "$OUT/$m.log"; fail=1; continue; fi
     n=$(($3 + $4)); max=$(limit $m < "$LIMITS")
+    told="$told${told:+, }$m $n"
+    if [ "$have" != "$want" ]; then continue; fi
     if [ "$n" -gt "$max" ]; then
         echo "FAIL (lean_area $m): $n logic elements ($3 LUTs, $4 flip-flops), and the limit is $max"; fail=1
     elif [ "$n" -lt "$max" ]; then
@@ -64,5 +69,8 @@ if [ -n "$BASE" ]; then
             echo "FAIL (lean_area $m): $LIMITS raises the limit from $was to $now, and it only goes down"; fail=1
         fi
     done
+fi
+if [ $fail -eq 0 ] && [ "$have" != "$want" ]; then
+    echo "lean_area: $told logic elements by this Yosys; the limits are for YoWASP's $want, in CI"; exit 2
 fi
 exit $fail

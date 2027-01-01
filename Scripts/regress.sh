@@ -1995,7 +1995,7 @@ else
     printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
     fail=$((fail + 1)); failed_names+=("lean_size")
 fi
-# the circuit of a real program, which may only shrink (needs the Yosys its limits were made with)
+# the circuit of a real program, which may only shrink (CI holds it: the limits are for its Yosys)
 l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_area.sh" 2>&1); l_rc=$?
 case $l_rc in
     0) echo "PASS (lean_area): $(printf '%s\n' "$l_out" | grep -oE '[0-9]+ logic elements' | paste -sd, | sed 's/,/, /')"; pass=$((pass + 1)) ;;

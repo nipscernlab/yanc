@@ -240,7 +240,9 @@ RAM are the ones to compare with it. It also starts an operation every clock, an
 `#CKSTEP 5` one every five: the script's circuit is the faster of the two.
 
 `Scripts/lean/lean_area.sh`, which CI runs, holds the size of this program's
-circuits: the LUTs and flip-flops Yosys counts may only go down.
+circuits: the LUTs and flip-flops Yosys counts may only go down. The limits are
+for one build of Yosys, YoWASP's 0.66: MSYS2's, of the same version, counts about
+7% otherwise for the same file (2026-12-31).
 
 ## What it assumes
 
