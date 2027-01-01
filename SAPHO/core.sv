@@ -1207,7 +1207,8 @@ module core #(
                 // so; an exception code of its own is left to #36.
                 if (ITRADD > 0) begin : itr_warn
                     logic itr_q = 1'b0;
-                    always_ff @(posedge clk)
+                    // not an always_ff: Icarus warns of a $display in one, on every run
+                    always @(posedge clk)
                         if (ce) begin
                             itr_q <= itr;
                             if (!rst && itr && !itr_q && rW)

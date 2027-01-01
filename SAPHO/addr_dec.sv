@@ -6,7 +6,8 @@ module addr_dec #(
     output logic [        NPORT-1:0] valid_out
 );
 
-    always_comb
-        for (int i = 0; i < NPORT; i++) valid_out[i] = valid_in & (index == i[$clog2(NPORT)-1:0]);
+    localparam int IW = $clog2(NPORT);
+
+    always_comb for (int i = 0; i < NPORT; i++) valid_out[i] = valid_in & (index == IW'(i));
 
 endmodule
