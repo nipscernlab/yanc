@@ -286,6 +286,4 @@ void initz_add(initz *z, initz *item, init_desig d);
 func *ast_func(type *ret, char *n, decl *params, int np, stmt *body, int line);
 unit *ast_unit(void);
 
-const char *op_name(op_kind o);
-
 #endif

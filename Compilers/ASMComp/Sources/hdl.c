@@ -1252,7 +1252,6 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     // writes FST with vvp -fst (or IVERILOG_DUMPER=fst), Verilator with
     // --trace-fst; without them the file holds a text VCD
     fprintf(f_veri, "    $dumpfile(\"%s_tb.fst\");\n\n", prname);
-    // fprintf(f_veri, "    $dumpvars(0,%s_tb);\n\n"    , prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.clk);\n", prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.rst);\n", prname);
 

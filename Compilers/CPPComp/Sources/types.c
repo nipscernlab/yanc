@@ -300,9 +300,6 @@ int type_is_int(const type *t) {
 int type_is_float(const type *t) {
     return t && t->kind == TY_FLOAT;
 }
-int type_is_arith(const type *t) {
-    return type_is_int(t) || type_is_float(t);
-}
 int type_is_ptr_or_arr(const type *t) {
     return t && (t->kind == TY_PTR || t->kind == TY_ARRAY);
 }
@@ -367,38 +364,4 @@ char type_code(const type *t) {
     default:
         return 'i'; // int / char / bool / enum all fold to one word
     }
-}
-
-int type_compatible(const type *a, const type *b) {
-    if (a == b) {
-        return 1;
-    }
-    if (!a || !b) {
-        return 0;
-    }
-    if (a->kind == b->kind) {
-        if (a->kind == TY_PTR) {
-            return type_compatible(a->base, b->base);
-        }
-        if (a->kind == TY_ARRAY) {
-            return type_compatible(a->base, b->base);
-        }
-        return 1;
-    }
-    // pointer ↔ array decay
-    if ((a->kind == TY_PTR && b->kind == TY_ARRAY) || (a->kind == TY_ARRAY && b->kind == TY_PTR)) {
-        return type_compatible(a->base, b->base);
-    }
-    // int ↔ float silently coerce (we'll add casts on demand)
-    if (type_is_arith(a) && type_is_arith(b)) {
-        return 1;
-    }
-    // int ↔ pointer freely (C allows with warnings)
-    if ((a->kind == TY_INT && (b->kind == TY_PTR || b->kind == TY_ARRAY))) {
-        return 1;
-    }
-    if ((b->kind == TY_INT && (a->kind == TY_PTR || a->kind == TY_ARRAY))) {
-        return 1;
-    }
-    return 0;
 }
