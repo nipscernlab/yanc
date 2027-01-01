@@ -1041,7 +1041,7 @@ static jval *examples_of_build(void) {
             j_put(
                 built(1, log_example("[]", 0),
                       "[" PROCESSOR_FILES ", {'path': 'gain_lean.sv', 'base': 'output_dir', "
-                                          "'kind': 'dedicated_circuit'}, "
+                      "'kind': 'dedicated_circuit'}, "
                       "{'path': 'gain_lean_tb.sv', 'base': 'output_dir', 'kind': "
                       "'dedicated_circuit_testbench'}]"),
                 "dedicated_circuit",
