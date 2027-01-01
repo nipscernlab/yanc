@@ -59,32 +59,33 @@ integer         pf = 0;           // 1: the partner comes from a file (+P)
 wire [2:0]      pq = (pf != 0) ? ~lc : pt;   // a partner file offers always
 
 // a top has an itr port only with #ITRAD (define ITR then)
-`PROC dut (.clk(clk), .rst(rst), .in_sig(in_w[`NU-1:0]), .out_sig(out), .req_in(req_in), .out_en(out_en)
+// the optional ports first: the formatter reads no list that ends inside an `ifdef
+`PROC dut (
 `ifdef ITR
-           , .itr(itr)
+           .itr(itr),
 `endif
 `ifdef T0
-           , .toma_0(lt[0]), .valeu_0(pc[0])
+           .toma_0(lt[0]), .valeu_0(pc[0]),
 `endif
 `ifdef T1
-           , .toma_1(lt[1]), .valeu_1(pc[1])
+           .toma_1(lt[1]), .valeu_1(pc[1]),
 `endif
 `ifdef T2
-           , .toma_2(lt[2]), .valeu_2(pc[2])
+           .toma_2(lt[2]), .valeu_2(pc[2]),
 `endif
 `ifdef C0
-           , .cade_0(lc[0]), .taqui_0(pq[0]), .cade_dado_0(pd0)
+           .cade_0(lc[0]), .taqui_0(pq[0]), .cade_dado_0(pd0),
 `endif
 `ifdef C1
-           , .cade_1(lc[1]), .taqui_1(pq[1]), .cade_dado_1(pd1)
+           .cade_1(lc[1]), .taqui_1(pq[1]), .cade_dado_1(pd1),
 `endif
 `ifdef C2
-           , .cade_2(lc[2]), .taqui_2(pq[2]), .cade_dado_2(pd2)
+           .cade_2(lc[2]), .taqui_2(pq[2]), .cade_dado_2(pd2),
 `endif
 `ifdef TOMD
-           , .toma_dado(tdado)
+           .toma_dado(tdado),
 `endif
-          );
+           .clk(clk), .rst(rst), .in_sig(in_w[`NU-1:0]), .out_sig(out), .req_in(req_in), .out_en(out_en));
 
 // the input: the k-th read of the run at port p, as sapho_iss.c's iss_in
 function [31:0] iss_in (input [31:0] k, input [31:0] p);

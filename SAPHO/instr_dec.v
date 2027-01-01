@@ -182,6 +182,8 @@ generate if (NBOPCO != 7) begin : nbopco_check
     instr_dec_NBOPCO_must_be_7 nbopco_rule ();
 end endgenerate
 // memory and stack
+    // One row per operation, which the formatter would spread over nine lines.
+    // verilog_format: off
 wire [13:0] d1  ; generate if ((LOD     ) != 0) begin : g1   assign d1   = (opcode == 7'd1  ) ? {6'd1 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g1   assign d1   = 14'd0; end endgenerate
 wire [13:0] d2  ; generate if ((P_LOD   ) != 0) begin : g2   assign d2   = (opcode == 7'd2  ) ? {6'd1 , 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g2   assign d2   = 14'd0; end endgenerate
 wire [13:0] d3  ; generate if ((LDI     ) != 0) begin : g3   assign d3   = (opcode == 7'd3  ) ? {6'd1 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0} : 14'd0; end else begin : g3   assign d3   = 14'd0; end endgenerate
@@ -315,6 +317,7 @@ wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opco
 // the burst out (#242): its controller (core.v) drives the read, the output
 // enable and the pop itself, and the ALU keeps the acc, so the row is all 0
 wire [13:0] d116; generate if ((BOT     ) != 0) begin : g116 assign d116 = (opcode == 7'd116) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g116 assign d116 = 14'd0; end endgenerate
+    // verilog_format: on
 
 wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d13 | d14 | d15 | d23 | d24 | d25 | d26 | d27 | d28 | d29 | d30 | d31 |

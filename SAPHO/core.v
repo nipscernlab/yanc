@@ -28,11 +28,12 @@ module pc
 )(
 	 input                 clk , ce, rst,
 	 input     [NBITS-1:0] data,       // the address fetched this cycle
+`ifdef YANC_SIM_VIS
+	output reg [NBITS-1:0] addr = 0,
+	output     [NBITS-1:0] sim
+`else
 	output reg [NBITS-1:0] addr = 0
-
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
-  , output     [NBITS-1:0] sim
-`endif // ---------------------------------------------------------------------
+`endif
 );
 
 wire [NBITS-1:0] um  = 1'b1;   // zero-extended; {{NBITS-1{..}}, ..} was a zero-width
@@ -333,11 +334,12 @@ module instr_fetch
 
 	input               acc_nz,
 	output [NBOPCO-1:0] opcode,
+`ifdef YANC_SIM_VIS
+	output [NBOPER-1:0] operand,
+	output [MINSTW-1:0] pc_sim_val
+`else
 	output [NBOPER-1:0] operand
-
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
- , output [MINSTW-1:0] pc_sim_val
-`endif // ---------------------------------------------------------------------
+`endif
 );
 
 // Program Counter
@@ -882,11 +884,13 @@ module core
 	output                    toma_vld,   // a burst word on toma_dado this cycle (_sync links)
 	output                    toma_fim,   // the word offered, or on toma_dado with toma_vld, is the block's last
 	input  [NLINK       -1:0] cade_vld,   // the partners' toma_vld, one per link
-	input  [NLINK       -1:0] cade_fim    // the partners' toma_fim, one per link
-
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
- , output [MINSTW-1:0] pc_sim_val
-`endif // ---------------------------------------------------------------------
+	// the partners' toma_fim, one per link
+`ifdef YANC_SIM_VIS
+	input  [NLINK       -1:0] cade_fim,
+	output [MINSTW-1:0] pc_sim_val
+`else
+	input  [NLINK       -1:0] cade_fim
+`endif
 );
 
 // Instruction fetch ----------------------------------------------------------
@@ -927,11 +931,12 @@ instr_fetch #(
 	                                .addr   (instr_addr),
 	                                .acc_nz (acc_nz    ),
 	                                .opcode (if_opcode ),
+`ifdef YANC_SIM_VIS
+	                                .operand(if_operand),
+	                                .pc_sim_val(pc_sim_val)
+`else
 	                                .operand(if_operand)
-	
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
-                               , .pc_sim_val(pc_sim_val)
-`endif // ---------------------------------------------------------------------
+`endif
 );
 
 // toma / cade: the links to partner processors ------------------------------

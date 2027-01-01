@@ -105,6 +105,8 @@ wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52))   // NO
 wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};   //   NOP (and every instruction that keeps the accumulator)
 wire [NUBITS-1:0] t1 = (op == 6'd1) ? in1 : {NUBITS{1'b0}};   //   LOD
 
+    // One row per operation, which the formatter would spread over nine lines.
+    // verilog_format: off
 wire [NUBITS-1:0] t2 ; generate if ((ADD) != 0) begin : g2  assign t2  = (op == 6'd2 ) ? add   : {NUBITS{1'b0}}; end else begin : g2  assign t2  = {NUBITS{1'b0}}; end endgenerate   // ADD
 wire [NUBITS-1:0] t4 ; generate if ((MLT) != 0 && (MLT2) == 0) begin : g4  assign t4  = (op == 6'd4 ) ? mlt   : {NUBITS{1'b0}}; end else begin : g4  assign t4  = {NUBITS{1'b0}}; end endgenerate   // MLT
 wire [NUBITS-1:0] t6 ; generate if ((DIV) != 0) begin : g6  assign t6  = (op == 6'd6 ) ? div   : {NUBITS{1'b0}}; end else begin : g6  assign t6  = {NUBITS{1'b0}}; end endgenerate   // DIV
@@ -149,6 +151,7 @@ wire [NUBITS-1:0] t49; generate if ((F_SCL) != 0) begin : g49 assign t49 = (op =
 wire [NUBITS-1:0] t50; generate if ((XPO) != 0) begin : g50 assign t50 = (op == 6'd50) ? xpo   : {NUBITS{1'b0}}; end else begin : g50 assign t50 = {NUBITS{1'b0}}; end endgenerate   // XPO
 wire [NUBITS-1:0] t51; generate if ((XPO_M) != 0) begin : g51 assign t51 = (op == 6'd51) ? xpom  : {NUBITS{1'b0}}; end else begin : g51 assign t51 = {NUBITS{1'b0}}; end endgenerate   // XPO_M
 wire [NUBITS-1:0] t53; generate if ((MLH) != 0 && (MLT2) == 0) begin : g53 assign t53 = (op == 6'd53) ? mlh   : {NUBITS{1'b0}}; end else begin : g53 assign t53 = {NUBITS{1'b0}}; end endgenerate   // MLH
+    // verilog_format: on
 
 assign out_fast = t0 | t1 | t2 | t4 | t6 | t8 | t9 | t10 | t11 | t12 | t13 | t14 | t15 |
                   t16 | t17 | t18 | t19 | t20 | t21 | t22 | t23 | t24 | t27 | t28 | t29 | t30 |
@@ -454,6 +457,8 @@ localparam W2 = NUBITS+G+2;
 // always take the direct path (use_d below), so their legs here exist only at
 // level 0: they sat in front of the count, on the float add's critical path,
 // read by nothing (#158)
+    // One row per operation, which the formatter would spread over nine lines.
+    // verilog_format: off
 wire [W2-1:0] l3 ; generate if ((F_ADD) != 0) begin : gl3  assign l3  = (op == 6'd3 ) ? fadd : {W2{1'b0}}; end else begin : gl3  assign l3  = {W2{1'b0}}; end endgenerate   // F_ADD
 wire [W2-1:0] l5 ; generate if ((F_MLT) != 0 && FROUND == 0) begin : gl5  assign l5  = (op == 6'd5 ) ? fmlt : {W2{1'b0}}; end else begin : gl5  assign l5  = {W2{1'b0}}; end endgenerate   // F_MLT
 wire [W2-1:0] l7 ; generate if ((F_DIV) != 0 && FROUND == 0) begin : gl7  assign l7  = (op == 6'd7 ) ? fdiv : {W2{1'b0}}; end else begin : gl7  assign l7  = {W2{1'b0}}; end endgenerate   // F_DIV
@@ -461,6 +466,7 @@ wire [W2-1:0] l25; generate if ((I2F  ) != 0 && I2F_D == 0) begin : gl25 assign 
 wire [W2-1:0] l26; generate if ((I2F_M) != 0 && I2F_D == 0) begin : gl26 assign l26 = (op == 6'd26) ? i2fm : {W2{1'b0}}; end else begin : gl26 assign l26 = {W2{1'b0}}; end endgenerate   //   I2F_M
 wire [W2-1:0] l47; generate if ((F_SU1) != 0) begin : gl47 assign l47 = (op == 6'd47) ? fadd : {W2{1'b0}}; end else begin : gl47 assign l47 = {W2{1'b0}}; end endgenerate   // F_SU1 (the same addition circuit)
 wire [W2-1:0] l48; generate if ((F_SU2) != 0) begin : gl48 assign l48 = (op == 6'd48) ? fadd : {W2{1'b0}}; end else begin : gl48 assign l48 = {W2{1'b0}}; end endgenerate   // F_SU2 (the same addition circuit)
+    // verilog_format: on
 
 wire [W2-1:0] imux_l = l3 | l5 | l7 | l25 | l26 | l47 | l48;
 
@@ -470,10 +476,13 @@ wire [W2-1:0] imux_l = l3 | l5 | l7 | l25 | l26 | l47 | l48;
 wire               use_d = (FROUND != 0) & ((op == 6'd5) | (op == 6'd7) |   // F_MLT, F_DIV
                            ((I2F_D != 0) & ((op == 6'd25) | (op == 6'd26))));  // I2F, I2F_M
 
+    // One row per operation, which the formatter would spread over nine lines.
+    // verilog_format: off
 wire [W2-1:0] d5 ; generate if ((F_MLT) != 0) begin : gd5  assign d5  = (op == 6'd5 ) ? fmlt : {W2{1'b0}}; end else begin : gd5  assign d5  = {W2{1'b0}}; end endgenerate   // F_MLT
 wire [W2-1:0] d7 ; generate if ((F_DIV) != 0) begin : gd7  assign d7  = (op == 6'd7 ) ? fdiv : {W2{1'b0}}; end else begin : gd7  assign d7  = {W2{1'b0}}; end endgenerate   // F_DIV
 wire [W2-1:0] d25; generate if ((I2F  ) != 0 && I2F_D != 0) begin : gd25 assign d25 = (op == 6'd25) ? i2f  : {W2{1'b0}}; end else begin : gd25 assign d25 = {W2{1'b0}}; end endgenerate   //   I2F
 wire [W2-1:0] d26; generate if ((I2F_M) != 0 && I2F_D != 0) begin : gd26 assign d26 = (op == 6'd26) ? i2fm : {W2{1'b0}}; end else begin : gd26 assign d26 = {W2{1'b0}}; end endgenerate   //   I2F_M
+    // verilog_format: on
 
 wire [W2-1:0] imux_d = d5 | d7 | d25 | d26;
 
@@ -1957,14 +1966,20 @@ wire signed [NUBITS+G+1:0] fdiv;
 generate if (DIV_SH) begin : op_div_sh
 	ula_div_sh #(.NUBITS(NUBITS), .MAN(NBMANT), .EXP(NBEXPO), .FROUND(FROUND), .G(G), .STG(IDIV_STG),
 	             .BOTH((DIV != 0) && (MOD != 0)))
-	    my_div(in1, in2, op == 6'd52, div, mod, fdiv, clk, ce, op == 6'd8);   // F_DIV starts it (52); REM reads the remainder (MOD, 8)
+	    my_div(in1, in2,
+	           op == 6'd52,   // F_DIV starts it
+	           div, mod, fdiv, clk, ce,
+	           op == 6'd8     // REM reads the remainder (MOD)
+	          );
 end else begin : op_div_sh
 end endgenerate
 
 generate if (DIV_SH) begin : op_idiv                           // the shared divider above gives div and mod
 end else if ((DIV | MOD) != 0) begin : op_idiv
 	ula_idiv #(.NUBITS(NUBITS), .STG(IDIV_STG), .BOTH((DIV != 0) && (MOD != 0)))
-	    my_idiv(in1, in2, div, mod, clk, ce, op == 6'd8);                // REM reads the remainder (MOD, 8)
+	    my_idiv(in1, in2, div, mod, clk, ce,
+	            op == 6'd8     // REM reads the remainder (MOD)
+	           );
 end else begin : op_idiv
 	assign div = {NUBITS{1'b0}};
 	assign mod = {NUBITS{1'b0}};
@@ -2145,7 +2160,8 @@ wire signed [NUBITS+G+1:0] i2fm = i2f_out;
 wire signed [NUBITS-1:0] f2i_in, f2i_out;
 
 generate
-	if      ((F2I) != 0 && (F2I_M) != 0) begin : f2i_src assign f2i_in = (op == 6'd28) ? in1 : in2; end
+	if      ((F2I) != 0 && (F2I_M) != 0) begin : f2i_src assign f2i_in = (op == 6'd28) ? in1 : in2;   // F2I_M
+	end
 	else if ((F2I_M) != 0)               begin : f2i_src assign f2i_in = in1;                       end
 	else                                 begin : f2i_src assign f2i_in = in2;                       end
 endgenerate

@@ -538,24 +538,23 @@ module processor
 	output                    toma_vld,     // the link bursts (#262): a stream word on toma_dado (_sync links)
 	output                    toma_fim,     // the word offered is a block's last
 	input  [NLINK       -1:0] cade_vld,     // the partners' toma_vld, one per link
-	input  [NLINK       -1:0] cade_fim      // the partners' toma_fim, one per link
-
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
-
-	, output              mem_wr,
-	  output [MDATAW-1:0] mem_addr_wr,
-	  output [NUBITS-1:0] mem_data_wr,  // the word written, for the waveform's mirrors (#242)
-	  output [MINSTW-1:0] pc_sim_val);
-
+	// the partners' toma_fim, one per link
+`ifdef YANC_SIM_VIS
+	input  [NLINK       -1:0] cade_fim,
+	output              mem_wr,
+	output [MDATAW-1:0] mem_addr_wr,
+	output [NUBITS-1:0] mem_data_wr,  // the word written, for the waveform's mirrors (#242)
+	output [MINSTW-1:0] pc_sim_val
 `else
-
+	input  [NLINK       -1:0] cade_fim
+`endif
 );
 
+`ifndef YANC_SIM_VIS
 wire                     mem_wr;
 wire        [MDATAW-1:0] mem_addr_wr;
 wire        [NUBITS-1:0] mem_data_wr;
-
-`endif // ---------------------------------------------------------------------
+`endif
 
 wire        [MDATAW-1:0] mem_addr_rd;
 
@@ -759,13 +758,12 @@ core #(.NBOPCO ( NBOPCO ),
                                 mem_wr, mem_addr_rd, mem_addr_wr, mem_data_rd, mem_data_wr,
                                 c_in, c_addr_in, c_addr_out, c_req, c_out_en, core_io_out, c_itr, c_cheguei,
                                 toma, cade, c_valeu, c_taqui, c_cade_dado, toma_dado,
-                                c_vld, toma_fim, c_cade_vld, c_cade_fim
-
-`ifdef YANC_SIM_VIS // --------------------------------------------------------
-
-                             , pc_sim_val
-
-`endif // ---------------------------------------------------------------------
+                                c_vld, toma_fim, c_cade_vld,
+`ifdef YANC_SIM_VIS
+                                c_cade_fim, pc_sim_val
+`else
+                                c_cade_fim
+`endif
 );
 
 // instruction memory ---------------------------------------------------------
