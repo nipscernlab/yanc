@@ -140,8 +140,9 @@ void opc_add(char *mne) {
             }
 
             // if the int2float circuit isn't there yet, write the info
-            if ((find_opc("F_INN") == -1) && (find_opc("F_INN") == -1) && (find_opc("I2F") == -1) &&
-                (find_opc("I2F_M") == -1) && (find_opc("P_I2F_M") == -1)) {
+            if ((find_opc("F_INN") == -1) && (find_opc("PF_INN") == -1) &&
+                (find_opc("I2F") == -1) && (find_opc("I2F_M") == -1) &&
+                (find_opc("P_I2F_M") == -1)) {
                 printf(MSG_INFO_INT2FLOAT);
                 u_count++;
             }
@@ -161,8 +162,9 @@ void opc_add(char *mne) {
             }
 
             // if the int2float circuit isn't there yet, write the info
-            if ((find_opc("F_INN") == -1) && (find_opc("F_INN") == -1) && (find_opc("I2F") == -1) &&
-                (find_opc("I2F_M") == -1) && (find_opc("P_I2F_M") == -1)) {
+            if ((find_opc("F_INN") == -1) && (find_opc("PF_INN") == -1) &&
+                (find_opc("I2F") == -1) && (find_opc("I2F_M") == -1) &&
+                (find_opc("P_I2F_M") == -1)) {
                 printf(MSG_INFO_INT2FLOAT);
                 u_count++;
             }
@@ -563,8 +565,9 @@ void opc_add(char *mne) {
 
         if (strcmp(mne, "I2F") == 0) {
             // if the int2float circuit isn't there yet, write the info
-            if ((find_opc("F_INN") == -1) && (find_opc("F_INN") == -1) && (find_opc("I2F") == -1) &&
-                (find_opc("I2F_M") == -1) && (find_opc("P_I2F_M") == -1)) {
+            if ((find_opc("F_INN") == -1) && (find_opc("PF_INN") == -1) &&
+                (find_opc("I2F") == -1) && (find_opc("I2F_M") == -1) &&
+                (find_opc("P_I2F_M") == -1)) {
                 printf(MSG_INFO_INT2FLOAT);
                 u_count++;
             }
@@ -572,8 +575,9 @@ void opc_add(char *mne) {
 
         if (strcmp(mne, "I2F_M") == 0) {
             // if the int2float circuit isn't there yet, write the info
-            if ((find_opc("F_INN") == -1) && (find_opc("F_INN") == -1) && (find_opc("I2F") == -1) &&
-                (find_opc("I2F_M") == -1) && (find_opc("P_I2F_M") == -1)) {
+            if ((find_opc("F_INN") == -1) && (find_opc("PF_INN") == -1) &&
+                (find_opc("I2F") == -1) && (find_opc("I2F_M") == -1) &&
+                (find_opc("P_I2F_M") == -1)) {
                 printf(MSG_INFO_INT2FLOAT);
                 u_count++;
             }
@@ -581,8 +585,9 @@ void opc_add(char *mne) {
 
         if (strcmp(mne, "P_I2F_M") == 0) {
             // if the int2float circuit isn't there yet, write the info
-            if ((find_opc("F_INN") == -1) && (find_opc("F_INN") == -1) && (find_opc("I2F") == -1) &&
-                (find_opc("I2F_M") == -1) && (find_opc("P_I2F_M") == -1)) {
+            if ((find_opc("F_INN") == -1) && (find_opc("PF_INN") == -1) &&
+                (find_opc("I2F") == -1) && (find_opc("I2F_M") == -1) &&
+                (find_opc("P_I2F_M") == -1)) {
                 printf(MSG_INFO_INT2FLOAT);
                 u_count++;
             }
