@@ -9,6 +9,12 @@ tags consumed by Aurora.
 ## [Unreleased]
 
 ### Added
+- **The smallest dedicated circuit, `--lean=size`.** The states share one adder,
+  every memory is read through a register, and the registers, the operands and
+  the states are cut to what the program needs. `--lean` alone, or
+  `--lean=speed`, still makes the fastest circuit, and it is smaller than before
+  too: an array, a word with negative values and the multiplier's operands now
+  have only the bits they use.
 - **Words of up to 64 bits, for int (`#NUBITS`, `#pragma yanc nubits`).** The
   limit was 32. Literals, constant folding, initial values, data files, ports
   and links take the whole word, in C±, C++ and the assembler. With float or

@@ -29,6 +29,8 @@ extern int lang_en;
       "                   processador num arquivo só, com os módulos de SAPHO/ e as memórias\n" \
       "  --chain <n>      quanta lógica cabe num ciclo, em somadores (padrão: 6, ou 5 com #CKSTEP)\n" \
       "  --async <n>      vetores de até n palavras são lidos sem registrador (padrão: 32)\n" \
+      "  --size           o menor circuito em vez do mais rápido: os estados dividem um\n" \
+      "                   somador e toda memória é lida com registrador\n" \
       "  --no-rotate      não troca o deslocamento de um vetor por um buffer circular\n" \
       "  --no-narrow      cada variável com a palavra inteira, sem tirar os bits que ela não usa\n" \
       "  --no-measure     não sintetiza o processador e o circuito com o Yosys para comparar\n" \
@@ -51,6 +53,8 @@ extern int lang_en;
       "                   processor itself in one file, with SAPHO/'s modules and the memories\n" \
       "  --chain <n>      how much logic fits in a cycle, in adders (default: 6, or 5 with #CKSTEP)\n" \
       "  --async <n>      arrays of up to n words are read with no register (default: 32)\n" \
+      "  --size           the smallest circuit instead of the fastest: the states share one\n" \
+      "                   adder, and every memory is read through a register\n" \
       "  --no-rotate      do not turn the shift of an array into a circular buffer\n" \
       "  --no-narrow      every variable with the whole word, the bits it never uses included\n" \
       "  --no-measure     do not synthesize the processor and the circuit with Yosys to compare\n" \

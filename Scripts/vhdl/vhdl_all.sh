@@ -1,7 +1,7 @@
 #!/bin/bash
 # The VHDL vhdlcomp writes against the Verilog it was written from (#275).
 #
-# Usage:  bash Scripts/vhdl/vhdl_all.sh [-q] [-c cycles] [-p directives] [test ...]
+# Usage:  bash Scripts/vhdl/vhdl_all.sh [-q] [-z] [-c cycles] [-p directives] [test ...]
 #
 # Each test named (a folder of Compilers/CMMComp/Tests or
 # Compilers/CPPComp/Tests; with none, every one) is built with
@@ -30,6 +30,7 @@
 # simulator by Scripts/lean/lean_all.sh.
 #
 #   -q   print only the failures and the summary
+#   -z   the dedicated circuit is the smallest one (yanc --lean=size)
 #   -c   clocks to run (default 10000)
 #   -p   lines put at the start of the program, as '#CKSTEP 5'
 #
@@ -37,10 +38,11 @@
 # Exit status 1 on any failure, 2 without ghdl or iverilog.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
-QUIET=0; PRE=; CYC=10000; SIM=2000
+QUIET=0; SIZE=; PRE=; CYC=10000; SIM=2000
 while :; do
     case "$1" in
         -q) QUIET=1; shift ;;
+        -z) SIZE=--size; shift ;;
         -c) CYC=$2; shift 2 ;;
         -p) PRE=$2; shift 2 ;;
         *)  break ;;
@@ -147,7 +149,7 @@ one() {
     w="$OUT/$t"; mkdir -p "$w"; cp "$d"* "$w/" 2>/dev/null
     [ -z "$PRE" ] || { printf '%s\n' "$PRE"; cat "$src"; } > "$w/$(basename "$src")"
     "$BIN/yanc$EXE" --single "$w/$(basename "$src")" > "$w/yanc.log" 2>&1 || { echo "FAIL (vhdl:$t): yanc did not build it"; return; }
-    "$BIN/leancomp$EXE" --no-measure "$w/$t.v" > "$w/lean.log" 2>&1 || rm -f "$w/${t}_lean.v"
+    "$BIN/leancomp$EXE" $SIZE --no-measure "$w/$t.v" > "$w/lean.log" 2>&1 || rm -f "$w/${t}_lean.v"
     for k in single lean; do
         [ -f "$w/${t}_$k.v" ] || { res="$res, no dedicated circuit"; continue; }
         r=$(check "$w" "${t}_$k")

@@ -37,6 +37,7 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-c <n>` | how many clocks the testbench simulates (default 10000) |
 | `--wave-arrays` | every array element as its own waveform signal (C±) |
 | `--lean` | also write `<name>_lean.v`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
+| `--lean=size`, `--lean=speed` | the smallest dedicated circuit, or the fastest, which is what `--lean` alone makes |
 | `--no-measure` | with `--lean`: do not synthesize the two with Yosys for the comparison |
 | `--single` | also write `<name>_single.v`, the processor itself in one file that needs no other (see below) |
 | `--vhdl` | with `--single` or `--lean`: also write that one file in VHDL, `<name>_single.vhd` or `<name>_lean.vhd` (see below) |
@@ -204,13 +205,39 @@ variable in the waveform: for that, simulate the processor.
 `leancomp --chain <n>` sets how much logic may sit in one clock, on a rough
 scale in adders of the word (6 by default, 5 with `#CKSTEP`; less gives a
 faster clock and more states), `--async <n>` up to how many words an array is read with
-no register (32 by default; `--async 0` puts every array in a block of
+no register (32 by default, 0 with `--size`; `--async 0` puts every array in a block of
 memory, which takes fewer registers and a clock more for each read),
 `--no-narrow` gives every variable the whole word (without it, a variable
 that only holds 0 to 255 gets 8 bits), and `--no-rotate` keeps a delay line as the
 program has it: without it, an array the program shifts whole by one word
 in a loop (`x[k] = x[k-1]`) and then writes at the free end is not moved;
 a base moves and the loop takes one clock.
+
+### The smallest circuit, `--lean=size`
+
+`--lean` makes the fastest circuit: operations chain in one clock and each has
+its own operator. `--lean=size` makes the smallest one, from the same program:
+
+```
+yanc --lean=size filtro.cmm
+```
+
+- The sums of 16 bits or more share one adder, one a step, as the products
+  share the multiplier. A sum of a product, or of a word shifted by a constant,
+  is one operation, `base + A x B`.
+- Every memory is read through a register, and one of up to 64 words asks for
+  the small memories of the chip (`ramstyle = "MLAB"`). An Agilex 5 takes them
+  only in this form: without the register each bit is a flip-flop.
+- Variables of one size that are never in use together share a register.
+- A block that only gives variables constants takes no clock of its own.
+
+The outputs are the same, in the same order. It usually takes more clocks than
+`--lean=speed`, and its critical path, a product and a sum in one clock, is
+long: for a fast clock add [`#CKSTEP`](directives.md). Say how many bits a port
+really brings, since `in()` gives a whole word: `(in(0) << 29) >>> 29` tells the
+circuit that a word of 40 bits has a sample of 11, and what depends on it
+narrows too. What was measured is in
+[the design note](design/lean-circuit.md#the-smallest-circuit---leansize).
 
 ## The processor in one file, `--single`
 
@@ -267,7 +294,7 @@ and `-h` lists the options.
 cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] [--sarif <file>] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] [--sarif <file>] <file.cpp>   the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] [--sarif <file>] <file.asm>           the Verilog, memories and testbench beside the .asm
-leancomp [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
+leancomp [--size] [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
 leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
 vhdlcomp [--sarif <file>] <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)

@@ -174,6 +174,9 @@ circuit took 10. `Scripts/lean/lean_fir.sh` holds it: the circuit's 332
 outputs in 4000 clocks are those of `ref.py`, which computes the filter in
 Python, and the processor's with the buffer and with `--no-rotate`.
 
+In the smallest circuit the operands' muxes are another form
+([below](#the-smallest-circuit---leansize)).
+
 **The bits a variable needs.** A variable that only holds 0 to 255 gets a
 register of 8 bits, read with zeros above, and the adders and comparators
 it feeds lose in synthesis the bits that are always 0. The range of each
@@ -182,11 +185,59 @@ changes: the operations of a block give each value its interval, a jump on
 a comparison narrows the variable on each way out (`k < 256` on the way
 that stays in the loop), a variable that still grows after 8,192 changes
 gets the whole word, and a reset is taken to find the registers with any
-value they ever had. Only a range from 0 up narrows a register. A word two
-variables share (`#SHARE`) has the range of both. `--no-narrow` turns it
-off. Measured with Yosys 0.66 (`synth_intel_alm`, Cyclone V cells,
+value they ever had. Since 2026-12-31 a range with negative values narrows a
+register too, with its top bit as the sign, and so do an array's words, the
+multiplier's operands and the registers of the values that cross a step. What
+nobody reads narrows as well: a word of which only the low bits reach something
+keeps those. The words the compiler made two variables share (`#SHARE`) are
+taken apart, a register for each life, so that a short one does not take the
+width of a long one. `--no-narrow` turns it all off. The first form measured
+with Yosys 0.66 (`synth_intel_alm`, Cyclone V cells,
 2026-12-28): `fir8` 162 to 122 ALUTs; the 85-classes program below 1,975
 to 1,891, where 3 of its 13 variables narrow.
+
+## The smallest circuit, `--lean=size`
+
+Asked for by Luciano on 2026-12-31, after LASP translated one of its programs by
+a script into a circuit much smaller than `--lean`'s: every value of the program
+is `base + A x B`, one a clock, in a pipeline of nine stages. The script fits
+that program and refuses others; `--lean=size` takes from it what holds for any
+program, and nothing in it knows the program.
+
+What it does beyond the steps above:
+
+- **One adder.** A sum or a subtraction of 16 bits or more goes to one adder,
+  one a step. Nothing may go from the adder to the multiplier, to the arithmetic
+  unit or to the adder again in one step: the wires would make a loop.
+- **`base + A x B`.** Where the program has a product, a word shifted by a
+  constant and then added is a product by a power of two, and subtracted, by its
+  negative, while the operands fit the 27 bits of one DSP block.
+- **Memories read through a register,** and `ramstyle = "MLAB, no_rw_check"` on
+  those of up to 64 words. Quartus Pro left the arrays read with no register as
+  flip-flops on Agilex 5 ("uninferred due to asynchronous read logic"), which
+  Yosys's count for a Cyclone V does not show. A write is never in the step of a
+  read's address, so what a memory gives for the word it is writing is not used.
+- **Muxes with no zero.** An operand is read only in its states, so in the others
+  its value does not matter; the states that give the same word are one entry.
+- **One wire for one operation:** two states that compute the same words from the
+  same registers share it.
+- **Fewer states:** a block that only gives constants is done by the blocks that
+  go to it. A state goes to the next one unless it says another.
+
+Measured on `Scripts/lean/weights` with Quartus Pro 26.3 on the Agilex 5
+A5ED065AB32AE1VR0, asked for 480 MHz, one seed (2026-12-31). Each has 1 DSP block:
+
+| Circuit | ALMs | Registers | Block RAMs | Meets 480 MHz |
+|---|---|---|---|---|
+| the script's | 495 to 501 (three seeds) | 849 to 873 | 0 | yes |
+| `--lean=size` | 433 | 273 | 1 | no |
+| the same, the coefficients in logic | 550 | 310 | 0 | no |
+| `--lean=size`, `#CKSTEP 5` | 474 | 331 | 1 | yes |
+| the same, the coefficients in logic | 597 | 346 | 0 | yes |
+
+The script keeps the table of coefficients in logic, so the rows with no block
+RAM are the ones to compare with it. It also starts an operation every clock, and
+`#CKSTEP 5` one every five: the script's circuit is the faster of the two.
 
 ## What it assumes
 
@@ -224,17 +275,18 @@ Each output file must agree line by line as far as the shorter goes, and
 the circuit's must not be the shorter one unless it halted.
 
 `Scripts/lean/lean_all.sh` does it for every test program, or for the ones
-named. Measured on 2026-12-30, on the 259 programs of
+named, and with `-z` for their smallest circuits. Measured on 2026-12-31, each
+with `--lean=speed` and with `--lean=size`, on the 263 programs of
 `Compilers/CMMComp/Tests` and `Compilers/CPPComp/Tests` that have a source of
-their name: 249 circuits write their processor's outputs, none differs, and
+their name: in both, 253 circuits write their processor's outputs, none differs, and
 10 are left out: 6 with the interrupt (`cmm_itr`, `ProcDTW`, `ZeroCross`,
 `sapho_all`, `sapho_all_a`, `sapho_all_b`) and 4 with `#PIPELN` (`cmm_pipe1`,
 `cmm_pipe2`, `cmm_pipe4`, `cmm_ckstep`): the suite gives leancomp the
 processor as it is, and `yanc --lean` takes them. The count of 2026-12-28 (246) took an empty output
 file for an equal one and left out the three programs of LINKB, whose link
-bursts the simulator did not run then. Some of the 249 write nothing
+bursts the simulator did not run then. Some of the 253 write nothing
 on a port (`Sqrt`, `test50`), and a reader of a link has no `cade_k.txt` in
-its folder: for those the check says nothing. None of the 259 has a loop
+its folder: for those the check says nothing. None of the 263 has a loop
 that shifts an array, so the circular buffer is exercised by
 `Scripts/lean/fir8` alone; what the suite shows of it is that it takes
 nothing it should not. Words past 32 bits (2026-12-31): `cmm_nubits40`,
@@ -242,7 +294,7 @@ nothing it should not. Words past 32 bits (2026-12-31): `cmm_nubits40`,
 list, and nine integer programs of the suite widened to 40 and 64 bits and 20
 random integer programs of 33, 40, 48, 63 and 64 bits also gave their
 processors' outputs. The whole suite takes about 20
-minutes on the lab machine, so `Scripts/regress.sh` runs the seventeen programs
+minutes on the lab machine, so `Scripts/regress.sh` runs the programs
 of `Scripts/lean/regress_list.txt`, and the whole suite is for a change to
 `leancomp` or to `data_map.txt`.
 
@@ -432,9 +484,7 @@ circuit is for the short program whose time goes in a loop.
   set the loop variables, not joined to their neighbours.
 - **The circular buffer needs a power of two.** An array of another size
   would wrap by a comparison; not done.
-- **Only a range from 0 up narrows a variable.** One that can be negative
-  keeps the word's width, and so does one that still grows after 8,192
-  changes.
+- **A variable that still grows after 8,192 changes** keeps the word's width.
 - **Blocks are scheduled one at a time.** A block that only jumps is
   skipped, but two blocks that always run one after the other are not
   joined.
