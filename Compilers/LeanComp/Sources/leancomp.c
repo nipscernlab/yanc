@@ -3601,8 +3601,12 @@ static void emit_tb(const char *path)
 static int MEASURE = 1;                 // --no-measure: no Yosys run
 
 #ifdef _WIN32
+#include <direct.h>
+#define chdir  _chdir
+#define getcwd _getcwd
 #define NULLDEV "NUL"
 #else
+#include <unistd.h>
 #define NULLDEV "/dev/null"
 #endif
 
@@ -3634,25 +3638,31 @@ static int ys_cells(const char *path, long *alut, long *ff, long *ram, long *dsp
     return *alut > 0 || *ff > 0;
 }
 
-// synthesizes `top` from `files` with Yosys, for Cyclone V cells; 1 and the counts when it worked
+// synthesizes `top` from `files` with Yosys, for Cyclone V cells; 1 and the counts when it worked.
+// It runs in the processor's folder, with the names alone: on Windows Yosys does not
+// open a path of its script that has an accent.
 static int ys_run(const char *tag, const char *files, const char *blackbox, const char *top, long *alut, long *ff, long *ram, long *dsp)
 {
-    char ys[4096], log[4096], cmd[9000];
+    char ys[1100], log[1100], cmd[2400], back[4096];
     FILE *f;
     int ok;
-    snprintf(ys, sizeof ys, "%s/%s_area_%s.ys", prdir, prname, tag);
-    snprintf(log, sizeof log, "%s/%s_area_%s.log", prdir, prname, tag);
-    if (!(f = fopen(ys, "w"))) return 0;
-    fprintf(f, "read_verilog -sv %s\n", files);
-    if (blackbox) fprintf(f, "blackbox %s\n", blackbox);
-    fprintf(f, "synth_intel_alm -family cyclonev -top %s\nstat\n", top);
-    fclose(f);
-    remove(log);
-    snprintf(cmd, sizeof cmd, "yosys -q -l \"%s\" \"%s\" > " NULLDEV " 2>&1", log, ys);
-    ok = system(cmd) == 0 && ys_cells(log, alut, ff, ram, dsp);
-    remove(ys);
+    snprintf(ys, sizeof ys, "%s_area_%s.ys", prname, tag);
+    snprintf(log, sizeof log, "%s_area_%s.log", prname, tag);
+    if (!getcwd(back, sizeof back) || chdir(prdir) != 0) return 0;
+    f = fopen(ys, "w");
+    ok = f != NULL;
+    if (ok) {
+        fprintf(f, "read_verilog -sv %s\n", files);
+        if (blackbox) fprintf(f, "blackbox %s\n", blackbox);
+        fprintf(f, "synth_intel_alm -family cyclonev -top %s\nstat\n", top);
+        fclose(f);
+        remove(log);
+        snprintf(cmd, sizeof cmd, "yosys -q -l \"%s\" \"%s\" > " NULLDEV " 2>&1", log, ys);
+        ok = system(cmd) == 0 && ys_cells(log, alut, ff, ram, dsp);
+        remove(ys);
+    }
     if (ok) remove(log);                // a run that failed keeps its log
-    return ok;
+    return chdir(back) == 0 && ok;
 }
 
 static void report(void)
@@ -3699,12 +3709,12 @@ static void report(void)
         char *dir = exe_find_dir(cand), files[8192];
         fflush(stdout);
         if (dir) {
-            snprintf(files, sizeof files, "\"%s/%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" \"%s/instr_dec.v\"",
-                     prdir, prname, dir, dir, dir, dir, dir);
+            snprintf(files, sizeof files, "\"%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" \"%s/instr_dec.v\"",
+                     prname, dir, dir, dir, dir, dir);
             measured = ys_run("sapho", files, "mem_instr mem_data", prname, &pa, &pf, &pr, &pd);
             if (measured) {
                 char top[1100];
-                snprintf(files, sizeof files, "\"%s/%s_lean.v\"", prdir, prname);
+                snprintf(files, sizeof files, "\"%s_lean.v\"", prname);
                 snprintf(top, sizeof top, "%s_lean", prname);
                 measured = ys_run("lean", files, NULL, top, &ca, &cf, &cr, &cd);
             }

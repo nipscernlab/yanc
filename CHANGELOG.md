@@ -196,6 +196,9 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`yanc --lean` did not measure in a folder with an accent in its path, on
+  Windows.** Yosys does not open such a path in its script. It now runs in the
+  folder, with the names alone.
 - **The dedicated circuit asked for an input word under reset.** When the
   program's first state reads a port, `req_in` was up while `rst` was, and the
   word was lost. The testbench `yanc --lean` writes also lost it: it dropped
