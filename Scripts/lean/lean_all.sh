@@ -1,7 +1,7 @@
 #!/bin/bash
 # The dedicated circuit of the test programs against their processors (#266).
 #
-# Usage:  bash Scripts/lean/lean_all.sh [-q] [-s] [test ...]
+# Usage:  bash Scripts/lean/lean_all.sh [-q] [-s] [-z] [test ...]
 #
 # Each test named (a folder of Compilers/CMMComp/Tests or
 # Compilers/CPPComp/Tests with <test>.cmm or <test>.cpp; with none, every
@@ -14,6 +14,7 @@
 #   -q   print only the failures and the summary
 #   -s   check <test>_single.v, the processor in one file (yanc --single), in
 #        place of the dedicated circuit
+#   -z   check the smallest circuit (yanc --lean=size)
 #
 # The tools come from BIN (default: bin/, what `make` builds); the
 # simulator is built here. The whole suite takes about 20 minutes on the lab
@@ -23,9 +24,10 @@
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 QUIET=0; SINGLE=
-while [ "$1" = "-q" ] || [ "$1" = "-s" ]; do
+while [ "$1" = "-q" ] || [ "$1" = "-s" ] || [ "$1" = "-z" ]; do
     [ "$1" = "-q" ] && QUIET=1
     [ "$1" = "-s" ] && SINGLE=--single
+    [ "$1" = "-z" ] && SINGLE=--size
     shift
 done
 if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
@@ -61,7 +63,7 @@ done
 
 if [ $fail -eq 0 ]; then
     rm -rf "$OUT"
-    if [ -n "$SINGLE" ]; then echo "lean_all: $pass single files give their processors' outputs; $skip programs are not checked this way"
+    if [ "$SINGLE" = "--single" ]; then echo "lean_all: $pass single files give their processors' outputs; $skip programs are not checked this way"
     else echo "lean_all: $pass circuits give their processors' outputs; leancomp does not cover $skip programs"; fi
     exit 0
 fi

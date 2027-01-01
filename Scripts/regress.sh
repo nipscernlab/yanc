@@ -85,12 +85,14 @@
 #      circular buffer gives what a Python reference computes
 #      (Scripts/lean/lean_fir.sh); and the processor in one file
 #      (yanc --single) writes its processor's outputs, for the same programs
-#      (lean_all.sh -s); skipped by --no-sim.
+#      (lean_all.sh -s); skipped by --no-sim. The same programs with
+#      --lean=size (lean_all.sh -z), and the size of the circuit of
+#      Scripts/lean/weights, which only goes down (Scripts/lean/lean_area.sh).
 #
 #   3g. The VHDL (vhdlcomp, #275): for the same programs and sapho_all, the
 #      processor and the circuit in VHDL give at every clock what their
 #      Verilog gives (Scripts/vhdl/vhdl_all.sh); skipped by --no-sim, and
-#      without GHDL.
+#      without GHDL. Four of them with --lean=size too.
 #
 #   4. CMM negative phase: for every fixture in Compilers/CMMComp/NegTests/
 #      (listed in NegTests/manifest.txt) run cmmcomp and assert it REJECTS the
@@ -1981,6 +1983,25 @@ else
     printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
     fail=$((fail + 1)); failed_names+=("lean")
 fi
+# the smallest circuit of the same programs (yanc --lean=size)
+if [ "$NO_SIM" -eq 1 ]; then
+    echo "SKIP (lean=size): --no-sim, the circuit runs under Icarus"
+elif l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_all.sh" -q -z $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') test97 2>&1) \
+     && ! printf '%s\n' "$l_out" | tail -1 | grep -q 'not cover [1-9]'; then
+    echo "PASS (lean=size): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^lean_all: //')"
+    pass=$((pass + 1))
+else
+    echo "FAIL (lean=size):"
+    printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
+    fail=$((fail + 1)); failed_names+=("lean_size")
+fi
+# the circuit of a real program, which may only shrink (CI holds it: the limits are for its Yosys)
+l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_area.sh" 2>&1); l_rc=$?
+case $l_rc in
+    0) echo "PASS (lean_area): $(printf '%s\n' "$l_out" | grep -oE '[0-9]+ logic elements' | paste -sd, | sed 's/,/, /')"; pass=$((pass + 1)) ;;
+    2) echo "SKIP (lean_area): $(printf '%s\n' "$l_out" | tail -1)" ;;
+    *) echo "FAIL (lean_area):"; printf '%s\n' "$l_out" | sed 's/^/    /'; fail=$((fail + 1)); failed_names+=("lean_area") ;;
+esac
 # the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then
@@ -2030,6 +2051,18 @@ else
         printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
         fail=$((fail + 1)); failed_names+=("vhdl")
     fi
+fi
+
+# the smallest circuits (yanc --lean=size) in VHDL: four short programs
+if [ "$NO_SIM" -eq 1 ]; then
+    echo "SKIP (vhdl=size): --no-sim, the circuits run under Icarus and GHDL"
+else
+    l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q -z -c 2000 cmm_switch cmm_arr_stat cmm_burst lk_count 2>&1); rc=$?
+    case $rc in
+        0) echo "PASS (vhdl=size): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"; pass=$((pass + 1)) ;;
+        2) echo "SKIP (vhdl=size): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')" ;;
+        *) echo "FAIL (vhdl=size):"; printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'; fail=$((fail + 1)); failed_names+=("vhdl_size") ;;
+    esac
 fi
 
 # ---- 4a. every SAPHO block ---------------------------------------------------
@@ -2497,6 +2530,11 @@ printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <=
     && grep -q '^entity proc_sim_single is' "$drv/lean/proc_sim_single.vhd" \
     && grep -q '^entity proc_sim_lean is' "$drv/lean/proc_sim_lean.vhd"
 r11=$?
+# --lean=speed is --lean, --lean=size another circuit, and any other value an error
+( cd "$drv/lean" && cp proc_sim_lean.v speed.txt \
+    && "$YANC" --lean=speed --no-measure proc_sim.cmm >/dev/null 2>&1 && cmp -s proc_sim_lean.v speed.txt \
+    && "$YANC" --lean=size --no-measure proc_sim.cmm >/dev/null 2>&1 && ! cmp -s proc_sim_lean.v speed.txt \
+    && ! "$YANC" --lean=small proc_sim.cmm >/dev/null 2>small.err && grep -q 'lean=small' small.err ) || r11=1
 # --sarif: a warning of the source and an error of a header, in a folder with
 # accents and spaces, are in the log as on the terminal, in both languages; a
 # program that compiles gives a log without errors; the log never goes over the

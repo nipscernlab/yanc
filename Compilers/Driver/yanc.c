@@ -73,6 +73,8 @@ static void usage(FILE *f)
         "  --wave-arrays    cada elemento de vetor vira um sinal na forma de onda (C±)\n"
         "  --lean           gera também <nome>_lean.v, o circuito dedicado do programa,\n"
         "                   sem processador (leancomp), e compara os dois\n"
+        "  --lean=size      o mesmo, com o menor circuito; --lean=speed, o padrão, com o\n"
+        "                   mais rápido\n"
         "  --no-measure     com --lean: não sintetiza os dois com o Yosys para comparar\n"
         "  --vhdl           com --single ou --lean: escreve também em VHDL (.vhd) o arquivo\n"
         "                   único que cada um gera\n"
@@ -105,6 +107,8 @@ static void usage(FILE *f)
         "  --wave-arrays    each array element as its own waveform signal (C±)\n"
         "  --lean           also write <name>_lean.v, the program's dedicated circuit,\n"
         "                   with no processor (leancomp), and compare the two\n"
+        "  --lean=size      the same, with the smallest circuit; --lean=speed, the default,\n"
+        "                   with the fastest\n"
         "  --no-measure     with --lean: do not synthesize the two with Yosys to compare\n"
         "  --vhdl           with --single or --lean: also write in VHDL (.vhd) the one\n"
         "                   file each of them makes\n"
@@ -266,7 +270,7 @@ int main(int argc, char **argv)
 
     const char *in = NULL, *out = NULL, *freq = NULL, *clocks = NULL, *sarif = NULL;
     const char *inc[MAX_ARGS / 4]; int ninc = 0;
-    int only_asm = 0, wave = 0, lean = 0, single = 0, no_measure = 0, vhdl = 0;
+    int only_asm = 0, wave = 0, lean = 0, lean_size = 0, single = 0, no_measure = 0, vhdl = 0;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -278,7 +282,9 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--sarif") && has)          sarif  = argv[++i];
         else if (!strcmp(a, "-S"))                      only_asm = 1;
         else if (!strcmp(a, "--wave-arrays"))           wave = 1;
-        else if (!strcmp(a, "--lean"))                  lean = 1;
+        else if (!strcmp(a, "--lean") || !strcmp(a, "--lean=speed")) { lean = 1; lean_size = 0; }
+        else if (!strcmp(a, "--lean=size"))             lean = lean_size = 1;
+        else if (!strncmp(a, "--lean=", 7))             fail("--lean=%s não existe: é --lean=speed ou --lean=size", "there is no --lean=%s: it is --lean=speed or --lean=size", a + 7);
         else if (!strcmp(a, "--single"))                single = 1;
         else if (!strcmp(a, "--no-measure"))            no_measure = 1;
         else if (!strcmp(a, "--vhdl"))                  vhdl = 1;
@@ -363,6 +369,7 @@ int main(int argc, char **argv)
             if (rc != 0) fail("não compilei %s sem o #PIPELN", "can't compile %s without #PIPELN", in);
         }
         tool("leancomp");
+        if (lean_size) arg("--size");
         if (no_measure) arg("--no-measure");
         arg(lang); arg(top);
         rc = run_logged();

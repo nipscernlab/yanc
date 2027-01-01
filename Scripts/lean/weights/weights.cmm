@@ -1,0 +1,120 @@
+// The program whose dedicated circuit may only shrink (Scripts/lean/lean_area.sh).
+//
+// For each of 12 channels it adds up a sample and its past ones over 100 turns,
+// makes from the sums the matrix of a filter, and solves it by iteration for the
+// filter's weights. It came from a real use (LASP, 2026-12-31); the pulses in
+// u.txt are invented, Gaussian, and are not those of any detector.
+// Ports: in 0 the sample of the channel; in 1 whether a turn ended since the last
+// read; out 0 a weight; out 1 a channel is ready; out 2 the channel to add up;
+// out 3 its limit.
+#NUBITS 40
+#NUIOIN 2
+#NUIOOU 4
+
+int S[6];
+int L[32];
+int Z[32];
+int U[384] "u.txt";
+int G[12];
+
+void main()
+{
+    int c; int g; int o; int k; int f; int e; int u; int w; int s; int q; int b; int ov; int p; int a;
+    int h; int x; int y;
+    p = 1;
+    while (1)
+    {
+        u = 0;
+        for (c = 0; c < 12; c++)
+        {
+            out(2, c);
+            if (p != 0) out(3, 8);
+            else out(3, G[c]);
+            for (k = 0; k < 6; k++) S[k] = 0;
+            s = 5;
+            w = 0;
+            e = 0;
+            while (e < 100)
+            {
+                a = (in(0) << 29) >>> 29;    // the sample has 11 bits
+                e = e + (in(1) & 1);
+                L[w] = a;
+                if (s != 0) s = s - 1;
+                else for (k = 5; k >= 0; k--) S[k] = S[k] + a * L[(w - k) & 15];
+                w = (w + 1) & 15;
+            }
+            for (s = 0; s < 39; s++)
+            {
+                h = S[0];
+                if (((h >> 38) & 1) != 0) break;
+                for (k = 0; k < 6; k++) S[k] = S[k] << 1;
+            }
+            for (k = 0; k < 6; k++)
+            {
+                L[21 + k] = S[k] >>> 26;
+                L[21 - k] = S[k] >>> 26;
+            }
+            q = 26 - s;
+            if (q < 10) q = 10;
+            if (q > 21) q = 21;
+            G[c] = q >> 1;
+            out(1, c);
+            for (g = 0; g < 2; g++)
+            {
+                ov = s == 39;
+                for (k = 0; k < 16; k++) Z[k] = 0;
+                for (e = 2047; e >= 0; e--)
+                {
+                    w = 0;
+                    for (f = 0; f < 2; f++)
+                    {
+                        for (o = 0; o < 6; o++)
+                        {
+                            h = 16384;
+                            for (k = 0; k < 6; k++) h = h + Z[w + k] * L[21 - o + k];
+                            x = (h - (Z[w + o] << 15)) >>> 15;
+                            y = (x << 20) >>> 20;
+                            Z[16 + o] = y;
+                            if (x != y) ov = 1;
+                        }
+                        b = u;
+                        for (o = 0; o <= f; o++)
+                        {
+                            h = 16384;
+                            for (k = 0; k < 6; k++) h = h + ((Z[16 + k] * U[b + k]) << 2);
+                            if (o == f) h = h + (U[u + 6 + f] << 20);
+                            x = h >>> 15;
+                            y = (x << 20) >>> 20;
+                            Z[24 + o] = y;
+                            if (x != y) ov = 1;
+                            b = b + 8;
+                        }
+                        for (o = 0; o < 6; o++)
+                        {
+                            if (e == 0) h = 131072;
+                            else h = 16384;
+                            b = u + o;
+                            for (k = 0; k <= f; k++)
+                            {
+                                h = h + ((Z[24 + k] * U[b]) << 2);
+                                b = b + 8;
+                            }
+                            x = (h - (Z[16 + o] << 15)) >>> 15;
+                            y = (x << 20) >>> 20;
+                            Z[w + o] = y;
+                            if (x != y) ov = 1;
+                        }
+                        w = w + 8;
+                    }
+                }
+                if (ov == 0) for (w = 0; w < 16; w = w + 8) for (k = 0; k < 6; k++)
+                {
+                    out(0, Z[w + k] >>> 3);
+                    for (o = 0; o < 13; o++) ;
+                }
+                u = u + 16;
+            }
+        }
+        p = 0;
+    }
+}

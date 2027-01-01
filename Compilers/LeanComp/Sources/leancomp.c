@@ -26,6 +26,12 @@
 //      burst has a step to itself;
 //   5. write the Verilog: a state per step.
 //
+// With --size the circuit is the smallest instead of the fastest
+// (docs/design/lean-circuit.md, "The smallest circuit"): one adder for the
+// wide sums, start + A x B in one operation, every array read through a
+// register, registers shared by variables never in use together, and a state
+// that only loads constants done by the ones that go to it.
+//
 // ASSUMED: an array index stays inside its array, and a pointer inside the
 // object whose address was taken. The processor has one data memory, so an
 // index past the end reaches the next variable; here each array is a memory
@@ -209,7 +215,7 @@ static const char *const MNE[NOPCODES] = {
 
 // the operations of the graph: an instruction without its P_, S_ or _M, which
 // only say where the operands come from. FFTREV and none other is not an opcode
-enum { O_FFTREV = NOPCODES, O_QUO, O_REM, O_FQUO };
+enum { O_FFTREV = NOPCODES, O_QUO, O_REM, O_FQUO, O_SUB };
 
 // how an instruction takes its operands
 enum { F_NONE, F_BIN_M, F_BIN_S, F_UN_A, F_UN_M, F_UN_PM };
@@ -365,7 +371,9 @@ static int *arr_of;      // by data address: its array, -1 for a scalar
 static char *v_written;  // by data address: a scalar some instruction writes
 static char *v_read;     // ... some instruction reads
 
+static int async_given = 0;             // --async was in the command
 static int ASYNC_MAX = 32;
+static int SIZE = 0;                    // --size: the smallest circuit, not the fastest
 static double CHAIN = 0;         // --chain; 0: 6, or 5 with #CKSTEP
 static double unit_cost;         // with #CKSTEP, the slowest operation of the arithmetic unit (0: each its own)
 
@@ -623,9 +631,19 @@ static int *arr_lastw;   // by array: the last write's effect in the block (-1)
 static int acc_now, acc_in;
 static int *sstk, nsstk, csstk, npop_in;
 
+// The arguments of a call. The program pushes them and the function's first
+// block stores each in its parameter: here the caller writes the parameter
+// itself, and that word never goes through the stack. By block: the variables
+// its words of the stack are for (by how far below the top; -1: the word
+// comes on the stack), how many, and the one the accumulator is for (-1); by
+// a block that calls: the block whose parameters it writes (-1: none).
+static int **par_x, *par_n, *par_acc, *par_of;
+static int npop_all;                    // the pops of this block so far, those words included
+
 static int get_acc(void)
 {
     if (acc_now < 0) {
+        if (par_acc && par_acc[cur_blk] >= 0) return acc_now = new_node(K_VAR, 0, -1, -1, (u64)par_acc[cur_blk], -1, 0);
         if (acc_in < 0) acc_in = new_node(K_ACCIN, 0, -1, -1, 0, -1, 0);
         acc_now = acc_in;
     }
@@ -641,6 +659,8 @@ static void s_push(int n)
 static int s_pop(void)
 {
     if (nsstk > 0) return sstk[--nsstk];
+    if (par_x && npop_all < par_n[cur_blk] && par_x[cur_blk][npop_all] >= 0) return new_node(K_VAR, 0, -1, -1, (u64)par_x[cur_blk][npop_all++], -1, 0);
+    npop_all++;
     return new_node(K_STKIN, 0, -1, -1, (u64)npop_in++, -1, 0);
 }
 
@@ -664,6 +684,11 @@ static int n_rot;
 
 // a variable that is not in the data memory: the base of array a
 static int base_var(int a) { return MDATAS + a; }
+
+// The variables of the circuit: the data words, a base per array, and the
+// parts split_vars makes of a word (from MDATAS + narr + 2 up; v_orig: the word)
+static int NVARS, *v_orig;
+static int NARROW = 1;                  // --no-narrow turns it off
 
 static int scalar_rd(int x)
 {
@@ -756,7 +781,7 @@ static void run_block(int b)
 
     cur_blk = b;
     B->n0 = nnode; B->e0 = neff;
-    acc_now = -1; acc_in = -1; nsstk = 0; npop_in = 0;
+    acc_now = -1; acc_in = -1; nsstk = 0; npop_in = 0; npop_all = 0;
     B->term = T_FALL; B->target = -1; B->cond = -1;
     B->next = (B->last + 1 < MINSTS) ? blk_at[B->last + 1] : -1;
 
@@ -861,6 +886,17 @@ static void run_block(int b)
             default: refuse(i);
             }
         }
+    }
+    if (par_of && par_of[b] >= 0) {
+        // the arguments of this call, each into its parameter
+        int f = par_of[b], p, top = nsstk, keep = 0;
+        int *arg = zalloc((size_t)(par_n[f] + 1) * sizeof *arg), ac = (par_acc[f] >= 0) ? get_acc() : -1;
+        for (p = 0; p < par_n[f]; p++) if (par_x[f][p] >= 0) { arg[p] = sstk[top - 1 - p]; sstk[top - 1 - p] = -1; }
+        for (p = 0; p < top; p++) if (sstk[p] >= 0) sstk[keep++] = sstk[p];
+        nsstk = keep;
+        for (p = 0; p < par_n[f]; p++) if (par_x[f][p] >= 0) scalar_wr(par_x[f][p], arg[p], B->last);
+        if (ac >= 0) scalar_wr(par_acc[f], ac, B->last);
+        free(arg);
     }
     if (dv_k) refuse(B->last);                          // a division read in another block
     if (B->term == T_FALL && B->next < 0) { B->term = T_JMP; B->target = b; }   // past the end: stay
@@ -1023,6 +1059,122 @@ static void analyse(void)
 }
 
 // ----------------------------------------------------------------------------
+// the stack: arguments that need none, and a place known beforehand -----------------
+// ----------------------------------------------------------------------------
+
+// the variable the last write of which, in block b, is node n, when b does
+// not read what the variable had before (-1: none)
+static int param_of(int b, int n)
+{
+    Blk *B = &blks[b];
+    int e, m;
+    for (e = B->e0; e < B->e1; e++) {
+        if (effs[e].k != E_VARW || !effs[e].live || effs[e].val != n) continue;
+        for (m = B->n0; m < B->n1; m++) if (nodes[m].k == K_VAR && (int)nodes[m].val == effs[e].at) break;
+        if (m == B->n1) return effs[e].at;
+    }
+    return -1;
+}
+
+// Finds the functions whose first block only calls reach, and which of its
+// words every caller pushes in the block that calls. Returns how many
+// arguments go straight to their parameters: the blocks are then run again.
+static int find_params(void)
+{
+    char *other = zalloc((size_t)nblk + 1);     // reached by something that is not a call
+    int *callers = zalloc((size_t)nblk * sizeof *callers), *least = zalloc((size_t)nblk * sizeof *least);
+    int b, f, n, p, found = 0;
+
+    par_x = zalloc((size_t)nblk * sizeof *par_x);
+    par_n = zalloc((size_t)nblk * sizeof *par_n);
+    par_acc = zalloc((size_t)nblk * sizeof *par_acc);
+    par_of = zalloc((size_t)nblk * sizeof *par_of);
+    other[0] = 1;
+    for (b = 0; b < nblk; b++) {
+        Blk *B = &blks[b];
+        par_acc[b] = par_of[b] = -1;
+        if (!B->reach) continue;
+        if (B->term == T_JMP || B->term == T_COND) other[thread_of(B->target)] = 1;
+        if (B->term != T_JMP && B->term != T_RET && B->next >= 0) other[thread_of(B->next)] = 1;
+        if (B->term == T_CALL) {
+            f = thread_of(B->target);
+            if (!callers[f]++ || B->npush < least[f]) least[f] = B->npush;
+        }
+    }
+    for (f = 0; f < nblk; f++) {
+        Blk *F = &blks[f];
+        int any = 0;
+        if (!F->reach || other[f] || !callers[f]) continue;
+        par_n[f] = (F->npop < least[f]) ? F->npop : least[f];
+        par_x[f] = zalloc((size_t)(par_n[f] + 1) * sizeof **par_x);
+        for (p = 0; p < par_n[f]; p++) par_x[f][p] = -1;
+        for (n = F->n0; n < F->n1; n++)
+            if (nodes[n].k == K_STKIN && (p = (int)nodes[n].val) < par_n[f] && (par_x[f][p] = param_of(f, n)) >= 0) any++;
+        if (F->accin >= 0 && (par_acc[f] = param_of(f, F->accin)) >= 0) any++;
+        if (any) for (b = 0; b < nblk; b++) if (blks[b].reach && blks[b].term == T_CALL && thread_of(blks[b].target) == f) par_of[b] = f;
+        found += any;
+    }
+    free(other); free(callers); free(least);
+    return found;
+}
+
+// How many words the stack has at the start of each block. When every block
+// always starts with the same number (no recursive function, and each function
+// called with as much on the stack), a word of the stack is a register the
+// circuit names, sk<k>, and there is no pointer.
+static int *sk_at;
+static int sk_fixed, sk_max;
+
+static int *sk_fn, *sk_ret;             // by block: the function it is in (its first block); by function: the words when it returns
+static int sk_ch;
+
+static int sk_set(int b, int d, int f)
+{
+    if (b < 0) return 1;
+    b = thread_of(b);
+    if (sk_at[b] < 0) { sk_at[b] = d; sk_fn[b] = f; sk_ch = 1; return 1; }
+    return sk_at[b] == d && sk_fn[b] == f;
+}
+
+static void find_depth(void)
+{
+    int b, ok = 1;
+    sk_at = zalloc((size_t)nblk * sizeof *sk_at);
+    sk_fn = zalloc((size_t)nblk * sizeof *sk_fn);
+    sk_ret = zalloc((size_t)nblk * sizeof *sk_ret);
+    for (b = 0; b < nblk; b++) sk_at[b] = sk_fn[b] = sk_ret[b] = -1;
+    sk_at[0] = 0; sk_fn[0] = 0; sk_ch = 1; sk_max = 0;
+    while (ok && sk_ch) {
+        sk_ch = 0;
+        for (b = 0; ok && b < nblk; b++) {
+            Blk *B = &blks[b];
+            int d, f = sk_fn[b];
+            if (!B->reach || sk_at[b] < 0) continue;
+            if (sk_at[b] < B->npop) { ok = 0; break; }
+            d = sk_at[b] - B->npop + B->npush;
+            if (d > sk_max) sk_max = d;
+            switch (B->term) {
+            case T_FALL: ok = sk_set(B->next, d, f); break;
+            case T_JMP:  ok = sk_set(B->target, d, f); break;
+            case T_COND: ok = sk_set(B->target, d, f) && sk_set(B->next, d, f); break;
+            case T_CALL: {
+                int g = thread_of(B->target);
+                ok = sk_set(g, d, g) && (sk_ret[g] < 0 || sk_set(B->next, sk_ret[g], f));
+                break;
+            }
+            case T_RET:
+                if (sk_ret[f] < 0) { sk_ret[f] = d; sk_ch = 1; }
+                else ok = sk_ret[f] == d;
+                break;
+            }
+        }
+    }
+    for (b = 0; b < nblk; b++) if (blks[b].reach && sk_at[b] < 0) ok = 0;
+    sk_fixed = ok;
+    free(sk_fn); free(sk_ret);
+}
+
+// ----------------------------------------------------------------------------
 // the delay line as a circular buffer ----------------------------------------------
 // ----------------------------------------------------------------------------
 
@@ -1157,6 +1309,179 @@ static void find_rot(void)
 }
 
 // ----------------------------------------------------------------------------
+// a word of the memory that holds several variables ----------------------------------
+// ----------------------------------------------------------------------------
+// The compilers put variables whose lives never meet in one word of the data
+// memory (#SHARE), and a program reuses a variable for one thing after another.
+// A memory gains from that; a circuit loses, since the register is as wide as
+// the widest of them and every one adds to the selection of what enters it.
+// Here each life becomes a register of its own: the value a block starts with
+// and the value the block before it ends with are the same register where
+// something reads it later, and what is never joined is apart. A word that is
+// read before it is written stays whole: after a reset the program finds in it
+// what the last run left.
+
+static int *uf;
+static int uf_find(int i) { while (uf[i] != i) { uf[i] = uf[uf[i]]; i = uf[i]; } return i; }
+static void uf_join(int a, int b) { uf[uf_find(a)] = uf_find(b); }
+
+// the blocks that may follow b
+static int succs(int b, int *to)
+{
+    Blk *B = &blks[b];
+    int i, n = 0;
+    if (B->term == T_RET) {
+        for (i = 0; i < nblk; i++) if (blks[i].reach && blks[i].term == T_CALL && blks[i].next >= 0) to[n++] = thread_of(blks[i].next);
+        return n;
+    }
+    if (B->term == T_FALL) { if (B->next >= 0) to[n++] = thread_of(B->next); return n; }
+    to[n++] = thread_of(B->target);
+    if (B->term == T_COND && B->next >= 0) to[n++] = thread_of(B->next);
+    return n;
+}
+
+// What is live where: by block and by variable that has a register (sc_ix: its
+// place in a row, -1: none; sc_var: back), read before a write of the block,
+// written, live at the start, live at the end
+static int *sc_ix, *sc_var, nsc;
+static char *lv_rd, *lv_wr, *lv_in, *lv_ou;
+#define AT(m, b, x) m[(size_t)(b) * (size_t)nsc + (size_t)(x)]
+
+static void live_free(void) { free(lv_rd); free(lv_wr); free(lv_in); free(lv_ou); free(sc_ix); free(sc_var); }
+
+// the variables 0 to nx - 1 are the words that are not in an array, or, with
+// split, those split_vars made as well
+static void live_vars(int nx, int split)
+{
+    int *to = zalloc(((size_t)nblk + 2) * sizeof *to);
+    size_t sz;
+    int b, e, i, k, n, x, changed;
+
+    sc_ix = zalloc((size_t)nx * sizeof *sc_ix); sc_var = zalloc((size_t)nx * sizeof *sc_var); nsc = 0;
+    for (x = 0; x < nx; x++) {
+        int o = split ? v_orig[x] : x;
+        sc_ix[x] = -1;
+        if (o < MDATAS && arr_of[o] < 0 && v_written[o] && v_read[o]) { sc_ix[x] = nsc; sc_var[nsc++] = x; }
+    }
+    sz = (size_t)nblk * (size_t)nsc + 1;
+    lv_rd = zalloc(sz); lv_wr = zalloc(sz); lv_in = zalloc(sz); lv_ou = zalloc(sz);
+    for (b = 0; b < nblk; b++) {
+        if (!blks[b].reach) continue;
+        for (n = blks[b].n0; n < blks[b].n1; n++) if (nodes[n].need && nodes[n].k == K_VAR && (int)nodes[n].val < nx && sc_ix[nodes[n].val] >= 0) AT(lv_rd, b, sc_ix[nodes[n].val]) = 1;
+        for (e = blks[b].e0; e < blks[b].e1; e++) if (effs[e].k == E_VARW && effs[e].live && effs[e].at < nx && sc_ix[effs[e].at] >= 0) AT(lv_wr, b, sc_ix[effs[e].at]) = 1;
+    }
+    for (changed = 1; changed; ) {
+        changed = 0;
+        for (b = nblk - 1; b >= 0; b--) {
+            if (!blks[b].reach) continue;
+            k = succs(b, to);
+            for (x = 0; x < nsc; x++) {
+                char o = AT(lv_ou, b, x), j;
+                for (i = 0; i < k && !o; i++) o = AT(lv_in, to[i], x);
+                j = AT(lv_rd, b, x) || (o && !AT(lv_wr, b, x));
+                if (o != AT(lv_ou, b, x) || j != AT(lv_in, b, x)) { AT(lv_ou, b, x) = o; AT(lv_in, b, x) = j; changed = 1; }
+            }
+        }
+    }
+    free(to);
+}
+
+// marks again what the blocks need, after something stopped being needed
+static void need_again(void)
+{
+    int b, e, i, n;
+    for (n = 0; n < nnode; n++) nodes[n].need = 0;
+    for (b = 0; b < nblk; b++) {
+        Blk *B = &blks[b];
+        for (e = B->e0; e < B->e1; e++) {
+            if (effs[e].k == E_VARW && !effs[e].live) continue;
+            if (effs[e].idx >= 0) need(effs[e].idx);
+            need(effs[e].val);
+        }
+        if (B->cond >= 0) need(B->cond);
+        if (B->live_out && B->accout >= 0) need(B->accout);
+        for (i = 0; i < B->npush; i++) need(B->push[i]);
+    }
+}
+
+// x + (0 - y) is one subtraction: SAPHO has no instruction for it, a circuit has
+static void find_subs(void)
+{
+    int n;
+    for (n = 0; n < nnode; n++) {
+        Node *N = &nodes[n];
+        int t;
+        if (N->k != K_OP2 || N->op != ADD) continue;
+        if (nodes[N->a].k == K_OP1 && nodes[N->a].op == NEG && !(nodes[N->b].k == K_OP1 && nodes[N->b].op == NEG)) { t = N->a; N->a = N->b; N->b = t; }
+        if (nodes[N->b].k == K_OP1 && nodes[N->b].op == NEG) { N->op = O_SUB; N->b = nodes[N->b].a; }
+    }
+    need_again();
+}
+
+static void split_vars(void)
+{
+    int *to = zalloc(((size_t)nblk + 2) * sizeof *to), *id = zalloc(2 * (size_t)nblk * sizeof *id);
+    int b, e, i, k, n, x, c, again = 1;
+
+    while (again) {
+        again = 0;
+        live_vars(MDATAS, 0);
+        // a value nobody reads later is not written, nor what only it needed
+        for (b = 0; b < nblk; b++)
+            if (blks[b].reach) for (e = blks[b].e0; e < blks[b].e1; e++)
+                if (effs[e].k == E_VARW && effs[e].live && effs[e].at < MDATAS && !AT(lv_ou, b, sc_ix[effs[e].at])) { effs[e].live = 0; again = 1; }
+        if (!again) break;
+        live_free();
+        need_again();
+    }
+
+    NVARS = MDATAS + narr + 2;
+    v_orig = zalloc((size_t)NVARS * sizeof *v_orig);
+    for (x = 0; x < NVARS; x++) v_orig[x] = x;
+    uf = zalloc(2 * (size_t)nblk * sizeof *uf);
+    for (c = 0; c < nsc && NARROW; c++) {
+        int parts = 0;
+        x = sc_var[c];
+        if (AT(lv_in, 0, c)) continue;
+        for (i = 0; i < 2 * nblk; i++) { uf[i] = i; id[i] = -1; }           // 2b: the start of block b; 2b+1: its end
+        for (b = 0; b < nblk; b++) {
+            if (!blks[b].reach) continue;
+            if (!AT(lv_wr, b, c)) uf_join(2 * b, 2 * b + 1);
+            k = succs(b, to);
+            for (i = 0; i < k; i++) if (AT(lv_in, to[i], c)) uf_join(2 * b + 1, 2 * to[i]);
+        }
+        for (b = 0; b < nblk; b++) {
+            if (!blks[b].reach) continue;
+            for (n = blks[b].n0; n < blks[b].n1; n++)
+                if (nodes[n].k == K_VAR && (int)nodes[n].val == x && nodes[n].need) {
+                    int u = uf_find(2 * b);
+                    if (id[u] < 0) id[u] = parts++ ? NVARS + parts - 2 : x;
+                    nodes[n].val = (u64)id[u];
+                }
+            for (e = blks[b].e0; e < blks[b].e1; e++)
+                if (effs[e].k == E_VARW && effs[e].at == x && effs[e].live) {
+                    int u = uf_find(2 * b + 1);
+                    if (id[u] < 0) id[u] = parts++ ? NVARS + parts - 2 : x;
+                    effs[e].at = id[u];
+                }
+        }
+        if (parts < 2) continue;
+        v_orig = xgrow(v_orig, (size_t)(NVARS + parts) * sizeof *v_orig);
+        for (i = 1; i < parts; i++) v_orig[NVARS++] = x;
+    }
+    free(to); free(id); free(uf); live_free();
+}
+
+// a variable that has a register, and what the memory has in it at the start
+static int is_reg(int x)
+{
+    int o = v_orig[x];
+    if (o < 0) return 0;                // joined to another
+    return (o < MDATAS) ? (arr_of[o] < 0 && v_written[o] && v_read[o]) : (o - MDATAS < narr && rot_dir[o - MDATAS]);
+}
+static u64 v_init(int x) { return (x < MDATAS) ? dmem[x] : 0; }
+
+// ----------------------------------------------------------------------------
 // the bits a variable needs ---------------------------------------------------------
 // ----------------------------------------------------------------------------
 // A variable that only ever holds 0 to 255 gets a register of 8 bits, read
@@ -1171,7 +1496,11 @@ static void find_rot(void)
 
 typedef struct { i64 lo, hi; } Iv;      // lo > hi: no value yet
 static int *v_bits;                     // by variable: the bits of its register (0: the whole word)
-static int NARROW = 1;                  // --no-narrow turns it off
+static Iv *nd_iv;                       // by node: the values it takes (NULL: not known)
+static int *a_bits;                     // by array: the bits of its words (0: the whole word)
+static char *a_neg;                     // the word's top bit is the sign
+static char *v_cut;                    // the register lacks bits of the value: nobody who reads the variable wants them
+static char *v_neg;                     // the register's top bit is the sign: it fills the word above
 static i64 IMIN, IMAX;
 
 static Iv iv_full(void) { Iv r; r.lo = IMIN; r.hi = IMAX; return r; }
@@ -1187,6 +1516,10 @@ static Iv iv_join(Iv a, Iv b)
     return a;
 }
 static int iv_bits(i64 v) { int b = 0; while (v > 0) { b++; v >>= 1; } return b; }
+static int w_bits(u64 v)  { int b = 0; while (v) { b++; v >>= 1; } return b; }
+
+// the bits of a two's complement word that holds every value of a
+static int iv_width(Iv a) { return iv_bits(a.lo >= 0 ? a.hi : (a.hi > ~a.lo ? a.hi : ~a.lo)) + 1; }
 
 // a is the memory word or the stack's top, b the accumulator, as in fold2
 static Iv iv_op2(int op, Iv a, Iv b)
@@ -1196,6 +1529,7 @@ static Iv iv_op2(int op, Iv a, Iv b)
     if (iv_none(a) || iv_none(b) || ula_code(op, NULL, NULL)) return iv_full();
     switch (op) {
     case ADD: return iv_fit((i128)a.lo + b.lo, (i128)a.hi + b.hi);
+    case O_SUB: return iv_fit((i128)a.lo - b.hi, (i128)a.hi - b.lo);
     case MLT:
         c[0] = (i128)a.lo * b.lo; c[1] = (i128)a.lo * b.hi; c[2] = (i128)a.hi * b.lo; c[3] = (i128)a.hi * b.hi;
         lo = hi = c[0];
@@ -1211,10 +1545,12 @@ static Iv iv_op2(int op, Iv a, Iv b)
         break;
     case LES: case GRE: case EQU: case LAN: case LOR: return iv_fit(0, 1);
     case SHR: case SRS:                 // in1 shifted right by the accumulator
-        if (a.lo >= 0) return iv_fit(0, a.hi);
+        if (op == SRS && b.lo == b.hi && b.lo >= 0 && b.lo < NU) return iv_fit(a.lo >> b.lo, a.hi >> b.lo);
+        if (a.lo >= 0) return iv_fit((b.lo == b.hi && b.lo >= 0 && b.lo < NU) ? a.lo >> b.lo : 0, (b.lo == b.hi && b.lo >= 0 && b.lo < NU) ? a.hi >> b.lo : a.hi);
+        if (b.lo == b.hi && b.lo > 0 && b.lo < NU) return iv_fit(0, (i64)(MASK >> b.lo));       // SHR of a word that may be negative
         break;
     case SHL:
-        if (a.lo >= 0 && b.lo == b.hi && b.lo >= 0 && b.lo < NU) return iv_fit((i128)a.lo << b.lo, (i128)a.hi << b.lo);
+        if (b.lo == b.hi && b.lo >= 0 && b.lo < NU) return iv_fit((i128)a.lo * ((i128)1 << b.lo), (i128)a.hi * ((i128)1 << b.lo));
         break;
     }
     return iv_full();
@@ -1297,14 +1633,15 @@ static void find_bits(void)
     char *dirty, *seen;                 // by block: to run again; reached at all (its registers have ranges)
     int b, e, n, i, x, changed = 1, round = 0;
 
-    v_bits = zalloc(((size_t)MDATAS + (size_t)narr + 2) * sizeof *v_bits);
+    v_bits = zalloc((size_t)NVARS * sizeof *v_bits);
+    v_neg  = zalloc((size_t)NVARS);
+    v_cut  = zalloc((size_t)NVARS);
+    a_bits = zalloc(((size_t)narr + 1) * sizeof *a_bits);
+    a_neg  = zalloc((size_t)narr + 1);
     if (!NARROW) return;
     IMIN = (i64)(~0ull << (NU - 1)); IMAX = ~IMIN;
-    vd = zalloc(((size_t)MDATAS + (size_t)narr + 2) * sizeof *vd);
-    for (x = 0; x < MDATAS + narr + 2; x++) {
-        int reg = (x < MDATAS) ? (arr_of[x] < 0 && v_written[x] && v_read[x]) : (x - MDATAS < narr && rot_dir[x - MDATAS]);
-        vd[x] = reg ? nvd++ : -1;
-    }
+    vd = zalloc((size_t)NVARS * sizeof *vd);
+    for (x = 0; x < NVARS; x++) vd[x] = is_reg(x) ? nvd++ : -1;
     if (nvd == 0) return;
     in = zalloc((size_t)nblk * (size_t)nvd * sizeof *in);
     cnt = zalloc((size_t)nblk * (size_t)nvd * sizeof *cnt);
@@ -1318,7 +1655,7 @@ static void find_bits(void)
     for (i = 0; i < nblk * nvd; i++) { in[i].lo = 1; in[i].hi = 0; }
     for (i = 0; i < nvd; i++) { g[i].lo = 1; g[i].hi = 0; }
     // the reset finds the memory's contents; an array has had every word it starts with
-    for (x = 0; x < MDATAS + narr + 2; x++) if (vd[x] >= 0) in[vd[x]] = iv_c(x < MDATAS ? sx(dmem[x]) : 0);
+    for (x = 0; x < NVARS; x++) if (vd[x] >= 0) in[vd[x]] = iv_c(sx(v_init(x)));
     for (i = 0; i < narr; i++) {
         int k;
         aiv[i].lo = 1; aiv[i].hi = 0;
@@ -1400,15 +1737,226 @@ static void find_bits(void)
             }
         }
     }
-    for (x = 0; x < MDATAS + narr + 2; x++) {
+    for (x = 0; x < NVARS; x++) {
         Iv r;
         if (vd[x] < 0) continue;
         r = g[vd[x]];
-        if (!iv_none(r) && r.lo >= 0 && iv_bits(r.hi) < NU) v_bits[x] = iv_bits(r.hi) ? iv_bits(r.hi) : 1;
+        if (iv_none(r)) continue;
+        if (r.lo >= 0) { if (iv_bits(r.hi) < NU) v_bits[x] = iv_bits(r.hi) ? iv_bits(r.hi) : 1; }
+        else {
+            int w = iv_bits(r.hi > ~r.lo ? r.hi : ~r.lo) + 1;
+            if (w < NU) { v_bits[x] = w; v_neg[x] = 1; }
+        }
+    }
+    for (i = 0; i < narr; i++) {
+        Iv r = aiv[i];
+        int w;
+        if (iv_none(r)) continue;
+        w = iv_width(r);
+        if (r.lo >= 0) w = (w > 1) ? w - 1 : 1;
+        if (w < NU) { a_bits[i] = w; a_neg[i] = r.lo < 0; }
     }
     // the base of a circular buffer wraps: only the bits of the index count
     for (i = 0; i < narr; i++) if (rot_dir[i]) v_bits[base_var(i)] = clog2(arrs[i].size) ? clog2(arrs[i].size) : 1;
-    free(in); free(cnt); free(out); free(g); free(aiv); free(acnt); free(niv); free(dirty); free(seen);
+    nd_iv = niv;
+    free(in); free(cnt); free(out); free(g); free(aiv); free(acnt); free(dirty); free(seen);
+}
+
+// ----------------------------------------------------------------------------
+// the bits something reads ---------------------------------------------------------
+// ----------------------------------------------------------------------------
+
+// How many bits of a node, from bit 0 up, something reads: an index reads
+// those of its array's address, a sum, a product or a shift left pass on to
+// their operands what is read of them, everything else reads whole words. A
+// variable that is only ever an address then has a register of that size,
+// whatever values it takes.
+static int *nd_bits;                    // by node
+static int *sk_bits;                    // by word of the stack, when each has its place
+static int *t_bits;                     // by register of a value that crosses a step
+static char *t_sg;                      // the register's top bit is the sign
+
+// --size: a wide sum is written as base + A x B wherever one of its sides is a
+// product or a word shifted by a constant: a shift is a product by a power of
+// two, and a subtraction of it one by its negative. The multiplier is there
+// already, and the adder then takes the product alone on that side, with no
+// selection of a whole word. It stays within what one DSP block multiplies.
+enum { MUL_MAX = 27 };
+
+static int iv_of(int n) { return (nodes[n].k == K_CONST) ? iv_width(iv_c(sx(nodes[n].val))) : (nd_iv && !iv_none(nd_iv[n])) ? iv_width(nd_iv[n]) : NU; }
+
+static void fuse_sums(void)
+{
+    int b, n, any = 0, side, total = nnode, made = 0, *uses;
+    if (!nd_iv) return;
+    for (n = 0; n < nnode; n++) if (nodes[n].need && nodes[n].k == K_OP2 && nodes[n].op == MLT) any = 1;
+    if (!any) return;                   // no product: no multiplier for the sums alone
+    uses = zalloc((size_t)nnode * sizeof *uses);
+    for (n = 0; n < nnode; n++) if (nodes[n].need) { if (nodes[n].a >= 0) uses[nodes[n].a]++; if (nodes[n].b >= 0) uses[nodes[n].b]++; }
+    for (n = 0; n < neff; n++) if (effs[n].k != E_VARW || effs[n].live) { if (effs[n].val >= 0) uses[effs[n].val]++; if (effs[n].idx >= 0) uses[effs[n].idx]++; }
+    for (b = 0; b < nblk; b++) {
+        if (blks[b].cond >= 0) uses[blks[b].cond]++;
+        if (blks[b].accout >= 0) uses[blks[b].accout]++;
+        for (n = 0; n < blks[b].npush; n++) uses[blks[b].push[n]]++;
+    }
+    nd_iv = xgrow(nd_iv, (size_t)(2 * total + 1) * sizeof *nd_iv);      // a constant more by sum, at most
+    for (n = 0; n < total; n++) {
+        Node *N = &nodes[n];
+        if (!N->need || N->k != K_OP2 || (N->op != ADD && N->op != O_SUB) || iv_of(n) < 16) continue;
+        for (side = 1; side >= (N->op == ADD ? 0 : 1); side--) {
+            int y = side ? N->b : N->a, x, k, neg = (N->op == O_SUB);
+            if (nodes[y].k != K_OP2 || nodes[y].op != SHL || nodes[nodes[y].b].k != K_CONST || uses[y] != 1) continue;
+            x = nodes[y].a;
+            if (nodes[nodes[y].b].val >= (u64)MUL_MAX) continue;
+            k = (int)nodes[nodes[y].b].val;
+            if (nodes[x].k == K_OP2 && nodes[x].op == MLT) {        // (p x q) << k is p x (q << k)
+                int p = nodes[x].a, q = nodes[x].b;
+                if (neg || uses[x] != 1) continue;
+                if (iv_of(p) < iv_of(q)) { int t = p; p = q; q = t; }
+                if (iv_of(p) > MUL_MAX || iv_of(q) + k > MUL_MAX) continue;
+                nodes[x].op = SHL; nodes[x].a = q; nodes[x].b = nodes[y].b;
+                nodes[y].op = MLT; nodes[y].a = p; nodes[y].b = x;
+                nd_iv[x] = iv_op2(SHL, nd_iv[q], iv_c(k));
+                break;
+            }
+            if (iv_of(x) > MUL_MAX || k + 2 > MUL_MAX) continue;
+            {
+                u64 w = neg ? wd(-((i128)1 << k)) : 1ull << k;
+                int c = new_node(K_CONST, 0, -1, -1, w, -1, 0);
+                if (c >= total + made) made++;
+                nd_iv[c] = iv_c(sx(w));
+                nodes[y].op = MLT; nodes[y].b = c;
+                if (neg) { nodes[n].op = ADD; nd_iv[y] = iv_op2(MLT, nd_iv[x], nd_iv[c]); }
+            }
+            break;
+        }
+    }
+    free(uses);
+    need_again();
+}
+
+static void rd_bits(int n, int w)
+{
+    if (n >= 0 && w > nd_bits[n]) nd_bits[n] = (w > NU) ? NU : w;
+}
+
+static int abits(int a) { return clog2(arrs[a].size) ? clog2(arrs[a].size) : 1; }
+
+static void find_reads(void)
+{
+    int *vr = zalloc((size_t)NVARS * sizeof *vr);     // by variable
+    int *ar = zalloc(((size_t)narr + 1) * sizeof *ar);                      // by array
+    int b, e, i, n, x, changed = 1;
+
+    nd_bits = zalloc(((size_t)nnode + 1) * sizeof *nd_bits);
+    sk_bits = zalloc(((size_t)sk_max + 1) * sizeof *sk_bits);
+    while (changed) {
+        changed = 0;
+        for (b = 0; b < nblk; b++) {
+            Blk *B = &blks[b];
+            if (!B->reach) continue;
+            for (e = B->e0; e < B->e1; e++) {
+                Eff *E = &effs[e];
+                if (E->k == E_VARW) { if (E->live) rd_bits(E->val, vr[E->at]); continue; }
+                rd_bits(E->idx, (E->k == E_AWR) ? abits(E->at) : NU);
+                rd_bits(E->val, (E->k == E_AWR) ? ar[E->at] : NU);
+                if ((E->k == E_BOT || E->k == E_TMB) && ar[E->arr] < NU) { ar[E->arr] = NU; changed = 1; }
+            }
+            rd_bits(B->cond, NU);
+            if (B->live_out) rd_bits(B->accout, NU);
+            for (i = 0; i < B->npush; i++) rd_bits(B->push[i], sk_fixed ? sk_bits[sk_at[b] - B->npop + i] : NU);
+            for (n = B->n1 - 1; n >= B->n0; n--) {          // a node comes after its operands
+                Node *N = &nodes[n];
+                int w = nd_bits[n], ka = NU, kb = NU;
+                if (!N->need || w == 0) continue;
+                if (N->k == K_VAR) { if (w > vr[N->val]) { vr[N->val] = w; changed = 1; } continue; }
+                if (N->k == K_STKIN && sk_fixed) { x = sk_at[b] - 1 - (int)N->val; if (w > sk_bits[x]) { sk_bits[x] = w; changed = 1; } continue; }
+                if (N->k == K_ARD) { rd_bits(N->a, abits(N->arr)); if (w > ar[N->arr]) { ar[N->arr] = w; changed = 1; } continue; }
+                if (N->k == K_OP1) { rd_bits(N->a, (N->op == NEG || N->op == INV) ? w : NU); continue; }
+                if (N->k != K_OP2) continue;
+                switch (N->op) {
+                case ADD: case O_SUB: case MLT: case ORR: case XOR: ka = kb = w; break;
+                case AND:
+                    ka = kb = w;
+                    if (nodes[N->b].k == K_CONST && w_bits(nodes[N->b].val) < ka) ka = w_bits(nodes[N->b].val);
+                    if (nodes[N->a].k == K_CONST && w_bits(nodes[N->a].val) < kb) kb = w_bits(nodes[N->a].val);
+                    break;
+                case SHL:
+                    if (nodes[N->b].k == K_CONST) ka = (nodes[N->b].val < (u64)w) ? w - (int)nodes[N->b].val : 0;
+                    else ka = w;
+                    break;
+                case SHR: case SRS:
+                    if (nodes[N->b].k == K_CONST && nodes[N->b].val < (u64)NU) ka = w + (int)nodes[N->b].val;
+                    break;
+                }
+                rd_bits(N->a, ka); rd_bits(N->b, kb);
+            }
+        }
+    }
+    for (x = 0; x < NVARS; x++)
+        if (vr[x] > 0 && vr[x] < NU && (v_bits[x] == 0 || vr[x] < v_bits[x])) { v_bits[x] = vr[x]; v_neg[x] = 0; v_cut[x] = 1; }
+    for (x = 0; x < narr; x++)
+        if (ar[x] > 0 && ar[x] < NU && (a_bits[x] == 0 || ar[x] < a_bits[x])) { a_bits[x] = ar[x]; a_neg[x] = 0; }
+    free(vr); free(ar);
+}
+
+// Registers whose lives never meet become one again, once their sizes are
+// known: those of the same size, so that none is wider for it. What the
+// states write to them and compute from them is then written and computed in
+// one place. Two are apart when both are live at one block's start, or at its
+// end; inside a block the schedule writes a register after its last reader.
+
+static void join_vars(void)
+{
+    int *to, *ord, i, j, b, n, e, x, y, z;
+    char *clash;
+    live_vars(NVARS, 1);
+    to = zalloc((size_t)NVARS * sizeof *to); ord = zalloc((size_t)(nsc + 1) * sizeof *ord);
+    clash = zalloc((size_t)nsc * (size_t)nsc + 1);
+    for (b = 0; b < nblk; b++) {
+        if (!blks[b].reach) continue;
+        for (i = 0; i < nsc; i++) {
+            int in = AT(lv_in, b, i), ou = AT(lv_ou, b, i);
+            if (in | ou) for (j = 0; j < nsc; j++) if ((in && AT(lv_in, b, j)) || (ou && AT(lv_ou, b, j))) clash[(size_t)i * nsc + j] = 1;
+        }
+    }
+    for (x = 0; x < NVARS; x++) to[x] = x;
+    for (i = 0; i < nsc; i++) ord[i] = i;
+    for (i = 1; i < nsc; i++)           // the widest first
+        for (j = i; j > 0; j--) {
+            int p = v_bits[sc_var[ord[j]]], q = v_bits[sc_var[ord[j - 1]]], t;
+            if ((p ? p : NU) <= (q ? q : NU)) break;
+            t = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = t;
+        }
+    for (i = 0; i < nsc; i++) {
+        x = ord[i];
+        if (AT(lv_in, 0, x) || to[sc_var[x]] != sc_var[x]) continue;
+        for (j = i + 1; j < nsc; j++) {
+            int wx, wy;
+            y = ord[j];
+            if (AT(lv_in, 0, y) || to[sc_var[y]] != sc_var[y] || clash[(size_t)x * nsc + y]) continue;
+            wx = v_bits[sc_var[x]] ? v_bits[sc_var[x]] : NU; wy = v_bits[sc_var[y]] ? v_bits[sc_var[y]] : NU;
+            if (wx != wy || (wx < NU && v_neg[sc_var[x]] != v_neg[sc_var[y]])) continue;
+            to[sc_var[y]] = sc_var[x];
+            if (wy < NU && v_cut[sc_var[y]]) v_cut[sc_var[x]] = 1;
+            for (z = 0; z < nsc; z++) if (clash[(size_t)y * nsc + z]) clash[(size_t)x * nsc + z] = clash[(size_t)z * nsc + x] = 1;
+        }
+    }
+    for (n = 0; n < nnode; n++) if (nodes[n].k == K_VAR && nodes[n].val < (u64)NVARS) nodes[n].val = (u64)to[nodes[n].val];
+    for (e = 0; e < neff; e++) if (effs[e].k == E_VARW) effs[e].at = to[effs[e].at];
+    for (x = 0; x < NVARS; x++) if (to[x] != x) v_orig[x] = -1;
+    free(to); free(ord); free(clash); live_free();
+}
+
+static int aw_of(int a) { return (a_bits && a_bits[a] > 0) ? a_bits[a] : NU; }
+
+// the bits of node n as a two's complement operand of a product of which something reads the w lowest
+static int op_width(int n, int w)
+{
+    int k = NU;
+    if (nodes[n].k == K_CONST) k = iv_width(iv_c(sx(nodes[n].val)));
+    else if (nd_iv && !iv_none(nd_iv[n])) k = iv_width(nd_iv[n]);
+    return (k < w) ? k : w;
 }
 
 // ----------------------------------------------------------------------------
@@ -1417,9 +1965,10 @@ static void find_bits(void)
 
 typedef struct { int arr, step, idx; } Port;
 static Port *rports; static int nrport, crport;     // the array reads of the block being scheduled
-static int *mul_steps, nmul, cmul;                   // the steps its products take
+typedef struct { int step, a, b; } Mul;
+static Mul *mul_steps; static int nmul, cmul;        // the steps its products take, and of what
 static int *sch_lastw, *sch_maxr, *sch_stamp;        // by array, in the block being scheduled
-static int has_mul, has_burst;
+static int has_mul, has_mlh, has_burst;
 static int *ula_steps, nula, cula;                   // the steps SAPHO's arithmetic unit is taken
 static char ula_has[NOPCODES + 8];                   // the unit's operations the circuit uses
 static int has_ula;
@@ -1470,11 +2019,41 @@ static void port_take(int a, int step, int idx)
     rports[nrport].arr = a; rports[nrport].step = step; rports[nrport].idx = idx; nrport++;
 }
 
-static int mul_free(int step)
+// the multiplier is one: MLT is the low word of its product and MLH the high
+// one, so the two of the same operands are one product, in one step
+static int mul_free(int step, int a, int b)
 {
     int i;
-    for (i = 0; i < nmul; i++) if (mul_steps[i] == step) return 0;
+    for (i = 0; i < nmul; i++) if (mul_steps[i].step == step && (mul_steps[i].a != a || mul_steps[i].b != b)) return 0;
     return 1;
+}
+
+// --size: the sums and subtractions of wide words share one adder, one a step,
+// as the products share the multiplier. The adder may take the product of its
+// step, but nothing may go from the adder to the multiplier, to the unit, to
+// an address or to the adder again in one step: the wires would make a loop.
+enum { ADDW = 16 };                                 // the narrowest sum that goes to the shared adder
+static int *add_steps, nadd, cadd, has_add;
+
+static int add_shared(int n)
+{
+    Node *N = &nodes[n];
+    return SIZE && N->k == K_OP2 && (N->op == ADD || N->op == O_SUB) && op_width(n, nd_bits[n] > 0 ? nd_bits[n] : NU) >= ADDW;
+}
+
+static int add_free(int step)
+{
+    int i;
+    for (i = 0; i < nadd; i++) if (add_steps[i] == step) return 0;
+    return 1;
+}
+
+// whether node n, read in step s, comes from the adder through wires alone
+static int from_add(int n, int s)
+{
+    if (n < 0 || nodes[n].step != s || (nodes[n].k != K_OP1 && nodes[n].k != K_OP2)) return 0;
+    if (ula_code(nodes[n].op, NULL, NULL)) return 0;
+    return add_shared(n) || from_add(nodes[n].a, s) || from_add(nodes[n].b, s);
 }
 
 // the step and the delay an operand of a node of step s gives it
@@ -1494,7 +2073,7 @@ static void sch_node(int n)
         sch_arr(a);
         as = nodes[N->a].step;
         if (as < sch_lastw[a] + 1) as = sch_lastw[a] + 1;          // after the write before it
-        if (arg_t(N->a, as) > CHAIN - 1.0) as++;
+        if (arg_t(N->a, as) > CHAIN - 1.0 || from_add(N->a, as)) as++;
         while (!port_free(a, as, N->a) || is_wait(arrs[a].async ? as : as + 1)) as++;
         port_take(a, as, N->a);
         N->astep = as;
@@ -1506,10 +2085,11 @@ static void sch_node(int n)
     }
     s = nodes[N->a].step;
     if (N->b >= 0 && nodes[N->b].step > s) s = nodes[N->b].step;
-    c = (unit_cost > 0 && ula_code(N->op, NULL, NULL)) ? unit_cost : op_cost(N->op);
+    c = ((N->op == SHL || N->op == SHR || N->op == SRS) && nodes[N->b].k == K_CONST) ? 0 : (unit_cost > 0 && ula_code(N->op, NULL, NULL)) ? unit_cost : op_cost(N->op);
     t = arg_t(N->a, s);
     if (arg_t(N->b, s) > t) t = arg_t(N->b, s);
     if (t > 0 && t + c > CHAIN) { s++; t = 0; }
+    if ((from_add(N->a, s) || from_add(N->b, s)) && (N->op == MLT || N->op == MLH || add_shared(n) || ula_code(N->op, NULL, NULL))) { s++; t = 0; }
     if (ula_code(N->op, NULL, NULL)) {
         int lat, k;
         (void)ula_code(N->op, NULL, &lat);
@@ -1523,11 +2103,18 @@ static void sch_node(int n)
         return;
     }
     while (is_wait(s)) { s++; t = 0; }
-    if (N->k == K_OP2 && N->op == MLT) {
-        while (!mul_free(s) || is_wait(s)) { s++; t = 0; }
+    if (N->k == K_OP2 && (N->op == MLT || N->op == MLH)) {
+        while (!mul_free(s, N->a, N->b) || is_wait(s)) { s++; t = 0; }
         if (nmul == cmul) { cmul = cmul ? 2 * cmul : 64; mul_steps = xgrow(mul_steps, (size_t)cmul * sizeof *mul_steps); }
-        mul_steps[nmul++] = s;
+        mul_steps[nmul].step = s; mul_steps[nmul].a = N->a; mul_steps[nmul].b = N->b; nmul++;
         has_mul = 1;
+        if (N->op == MLH) has_mlh = 1;
+    }
+    if (add_shared(n)) {
+        while (!add_free(s) || is_wait(s)) { s++; t = 0; }
+        if (nadd == cadd) { cadd = cadd ? 2 * cadd : 64; add_steps = xgrow(add_steps, (size_t)cadd * sizeof *add_steps); }
+        add_steps[nadd++] = s;
+        has_add = 1;
     }
     N->step = s; N->t = t + c;
 }
@@ -1541,7 +2128,7 @@ static void schedule(int b)
     int top = -1;               // the last step with a value or an effect in it so far
 
     cur_blk = b;
-    nrport = 0; nmul = 0; nula = 0; nwait = 0;
+    nrport = 0; nmul = 0; nadd = 0; nula = 0; nwait = 0;
     for (n = B->n0; n <= B->n1; n++) {
         // the effects that happened before node n was made
         while (e < B->e1 && effs[e].pos <= n) {
@@ -1663,6 +2250,7 @@ static void schedule(int b)
         for (e = B->e0; e < B->e1; e++) {
             Eff *E = &effs[e];
             if (E->k != E_VARW || !E->live || stable(E->val)) continue;
+            if (v_cut[E->at] && nd_bits[E->val] > v_bits[E->at]) continue;      // the block itself reads more of it
             if (nodes[E->val].alias < 0) nodes[E->val].alias = e;
             else if (E->step < effs[nodes[E->val].alias].step) nodes[E->val].alias = e;
         }
@@ -1678,8 +2266,19 @@ static int dry;          // the first pass: only finds which nodes need a regist
 static int STW;          // bits of the state
 static int n_states;
 
+enum { CAP = 512 };
+static char *cap;
+
 static void P(const char *fmt, ...)
 {
+    if (cap) {                          // what is written goes to a string
+        va_list aq;
+        size_t at = strlen(cap);
+        va_start(aq, fmt);
+        vsnprintf(cap + at, CAP - at, fmt, aq);
+        va_end(aq);
+        return;
+    }
     va_list ap;
     if (dry) return;
     va_start(ap, fmt);
@@ -1699,6 +2298,10 @@ static const char *lit(u64 w)
 }
 
 // node n as read in step s of its block
+// --size: the wire of an operation that is written as an earlier one is that
+// one: the same words in two states are computed once. (NULL: each has its own)
+static int *wire_of;
+
 static const char *ref(int n, int s)
 {
     static char buf[16][48];
@@ -1710,7 +2313,7 @@ static const char *ref(int n, int s)
     case K_VAR:   snprintf(buf[k], sizeof buf[k], "v%d", (int)N->val); return buf[k];
     case K_ACCIN: return "acc";
     }
-    if (N->k == K_STKIN || N->step == s) { snprintf(buf[k], sizeof buf[k], "n%d", n); return buf[k]; }
+    if (N->k == K_STKIN || N->step == s) { snprintf(buf[k], sizeof buf[k], "n%d", wire_of ? wire_of[n] : n); return buf[k]; }
     if (N->alias >= 0 && effs[N->alias].step < s) { snprintf(buf[k], sizeof buf[k], "v%d", effs[N->alias].at); return buf[k]; }
     N->temp = 1;
     if (s > N->last) N->last = s;
@@ -1740,6 +2343,8 @@ static void node_expr(int n)
     if (ula_code(N->op, NULL, NULL)) { P("fpu_y"); return; }   // its operands go to the unit, in its first step
     a = N->a >= 0 ? ref(N->a, s) : ""; b = N->b >= 0 ? ref(N->b, s) : "";
     na = N->a >= 0 ? sgn(N->a, s) : ""; nb = N->b >= 0 ? sgn(N->b, s) : "";
+    // x + y and y + x are written the same way, so that two states share them
+    if (SIZE && N->k == K_OP2 && (N->op == ADD || N->op == AND || N->op == ORR || N->op == XOR || N->op == EQU) && strcmp(a, b) > 0) { const char *t = a; a = b; b = t; }
     if (N->k == K_OP1) {
         switch (N->op) {
         case NEG: P("%s - %s", lit(0), a); break;
@@ -1760,7 +2365,8 @@ static void node_expr(int n)
         return;
     }
     switch (N->op) {
-    case ADD: P("%s + %s", a, b); break;
+    case ADD: if (add_shared(n)) P("add_p"); else P("%s + %s", a, b); break;
+    case O_SUB: if (add_shared(n)) P("add_p"); else P("%s - %s", a, b); break;
     case MLT: P("mul_p"); break;
     case SGN: P("%s ? (%s - (%s ? (%s - %s) : %s)) : (%s ? (%s - %s) : %s)", na, lit(0), nb, lit(0), b, b, nb, lit(0), b, b); break;
     case AND: P("%s & %s", a, b); break;
@@ -1774,7 +2380,7 @@ static void node_expr(int n)
     case SHL: P("%s << %s", a, b); break;
     case SHR: P("%s >> %s", a, b); break;
     case SRS: P("$signed(%s) >>> %s", a, b); break;
-    case MLH: P("mh%d[%d:%d]", n, 2 * NU - 1, NU); break;
+    case MLH: P("mul_w[%d:%d]", 2 * NU - 1, NU); break;
     }
 }
 
@@ -1784,9 +2390,126 @@ static void node_expr(int n)
 // of a state is shared by every mux that has it, and a synthesizer packs the
 // terms three to a 6-input LUT. Past a dozen terms the OR is cut into wires of
 // a dozen each: one expression of 4,000 terms was more than Icarus would parse.
-typedef struct { int blk, step; int n1, n2; int st; int burst; int e; } Site;
+typedef struct { int blk, step; int n1, n2; int st; int burst; int e; int inv; } Site;
 enum { N_BPTR = -2, N_IN = -3, N_CADW = -4 };    // in place of a node: the burst's pointer, the input pins, the word on a link (of effect e)
-enum { M_N1, M_N2, M_CODE, M_ONE };
+// --size: a block that only gives registers constants takes no state: the
+// blocks that go to it do its work as they leave
+static char *absorbed;
+
+static void find_absorbed(void)
+{
+    int b, e, k;
+    absorbed = zalloc((size_t)nblk + 1);
+    if (!SIZE) return;
+    for (b = 1; b < nblk; b++) {
+        Blk *B = &blks[b];
+        int ok = B->reach && B->nsteps == 1 && (B->term == T_FALL || B->term == T_JMP) && !B->npush && !B->npop && !(B->live_out && B->accout >= 0 && B->accout != B->accin);
+        for (e = B->e0; ok && e < B->e1; e++) if (effs[e].k != E_VARW || (effs[e].live && nodes[effs[e].val].k != K_CONST)) ok = 0;
+        absorbed[b] = (char)ok;
+    }
+    absorbed[thread_of(0)] = 0;
+    for (b = 0; b < nblk; b++) {        // a call and a return go to a state
+        if (!blks[b].reach || blks[b].term != T_CALL) continue;
+        absorbed[thread_of(blks[b].target)] = 0;
+        if (blks[b].next >= 0) absorbed[thread_of(blks[b].next)] = 0;
+    }
+    for (b = 0; b < nblk; b++) {        // a loop of them keeps one
+        int at = b;
+        for (k = 0; k <= nblk && absorbed[at]; k++) at = thread_of(blks[at].term == T_JMP ? blks[at].target : blks[at].next);
+        if (absorbed[at]) absorbed[b] = 0;
+    }
+}
+
+// the change to state t at the end of state from
+static void go_to(int t, int from)
+{
+    if (!SIZE || t != from + 1) P("        st <= %d'd%d;\n", STW, t);
+}
+
+// a word that is only another's wire goes by that one's name
+static const char *plain(int n, int step)
+{
+    Node *N = &nodes[n];
+    const char *t = ref(n, step);
+    if (t[0] != 'n' || !N->need) return t;
+    if (N->k == K_OP2 && N->op == MLT) return "mul_p";
+    if (add_shared(n)) return "add_p";
+    return t;
+}
+
+// bits hi to lo of node n in a step, taken from where they are: a shift by a
+// constant and the sign that follows it are wires
+static void bits_of(int n, int step, int hi, int lo, char *t, size_t size)
+{
+    Node *N = &nodes[n];
+    if (N->k == K_OP2 && N->step == step && nodes[N->b].k == K_CONST && nodes[N->b].val < (u64)NU) {
+        int k = (int)nodes[N->b].val;
+        if ((N->op == SHR || N->op == SRS) && hi + k < NU) { bits_of(N->a, step, hi + k, lo + k, t, size); return; }
+        if (N->op == SHL && lo >= k) { bits_of(N->a, step, hi - k, lo - k, t, size); return; }
+        if (N->op == SHL && hi >= k) {
+            char u[CAP - 32];
+            bits_of(N->a, step, hi - k, 0, u, sizeof u);
+            snprintf(t, size, "{%s, %d'd0}", u, k - lo);
+            return;
+        }
+        if (N->op == SHL) { snprintf(t, size, "%d'd0", hi - lo + 1); return; }
+    }
+    if (N->k == K_CONST) { int w = hi - lo + 1; snprintf(t, size, "%d'h%llx", w, (unsigned long long)((N->val >> lo) & (w >= 64 ? ~0ull : (1ull << w) - 1))); return; }
+    snprintf(t, size, "%s[%d:%d]", plain(n, step), hi, lo);
+}
+
+// the low w bits of node n
+static const char *low_bits(int n, int step, int w)
+{
+    static char t[4][CAP];
+    static int k;
+    k = (k + 1) & 3;
+    if (SIZE && nodes[n].k != K_CONST) bits_of(n, step, w - 1, 0, t[k], CAP);
+    else snprintf(t[k], CAP, "%s[%d:0]", ref(n, step), w - 1);
+    return t[k];
+}
+
+// the register of effect e takes its value
+static void put_var(int e, int s)
+{
+    Eff *E = &effs[e];
+    int w = v_bits[E->at];
+    if (w <= 0 || w >= NU) P("        v%d <= %s;\n", E->at, ref(E->val, s));
+    else if (nodes[E->val].k == K_CONST) P("        r%d <= %d'h%llx;\n", E->at, w, (unsigned long long)(nodes[E->val].val & ((1ull << w) - 1)));
+    else P("        r%d <= %s;\n", E->at, low_bits(E->val, s, w));
+}
+
+// --size: the bits of the register of the output ports, with the sign
+static int out_width(void)
+{
+    int e, w = 1;
+    if (!SIZE || !NARROW) return NU;
+    for (e = 0; e < neff; e++) {
+        if (effs[e].k == E_BOT) return NU;
+        if (effs[e].k == E_OUT && op_width(effs[e].val, NU) > w) w = op_width(effs[e].val, NU);
+    }
+    return w;
+}
+
+// what the state from does as it leaves for block b
+static void leave_to(int b, int from)
+{
+    int e;
+    b = thread_of(b);
+    while (absorbed[b]) {
+        for (e = blks[b].e0; e < blks[b].e1; e++) if (effs[e].k == E_VARW && effs[e].live) put_var(e, 0);
+        b = thread_of(blks[b].term == T_JMP ? blks[b].target : blks[b].next);
+    }
+    go_to(state_of(b, 0), from);
+}
+
+// closes what a state that waits does once the wait is over
+static const char *wait_end(int waits)
+{
+    return !waits ? "" : SIZE ? "        end else st <= st;\n" : "        end\n";
+}
+
+enum { M_N1, M_N2, M_CODE, M_ONE, M_CIN };
 
 static int site_ord(const void *a, const void *b) { return ((const Site *)a)->st - ((const Site *)b)->st; }
 
@@ -1794,14 +2517,39 @@ static void mux_leaf(Site *s, int which, int addr_bits)
 {
     int n = (which == M_N2) ? s->n2 : s->n1;
     if (which == M_ONE)  { if (s->burst == 2) P("bt%d", s->e); else P(s->burst ? "b_act" : "1'b1"); return; }
-    if (n == N_CADW) { P("cade_dado_%d", effs[s->e].at); return; }
+    if (n == N_CADW) { if (addr_bits) P("cade_dado_%d[%d:0]", effs[s->e].at, addr_bits - 1); else P("cade_dado_%d", effs[s->e].at); return; }
     if (n == N_BPTR) { if (addr_bits) P("b_ptr[%d:0]", addr_bits - 1); else P("b_ptr"); return; }
-    if (n == N_IN)   { P("in_sig"); return; }
+    if (n == N_IN)   { if (addr_bits) P("in_sig[%d:0]", addr_bits - 1); else P("in_sig"); return; }
     if (which == M_CODE) { P("6'd%d", s->n1); return; }
+    if (which == M_CIN) { P(s->inv ? "1'b1" : "1'b0"); return; }
+    if (which == M_N2 && s->inv) P("~");
     if (n < 0) P("%s", lit(0));
     else if (addr_bits && nodes[n].k == K_CONST) P("%d'd%llu", addr_bits, (unsigned long long)(nodes[n].val & ((1ull << addr_bits) - 1)));
-    else if (addr_bits) P("%s[%d:0]", ref(n, s->step), addr_bits - 1);
-    else P("%s", ref(n, s->step));
+    else if (addr_bits) P("%s", low_bits(n, s->step, addr_bits));
+    else P("%s", SIZE ? plain(n, s->step) : ref(n, s->step));
+}
+
+static int BPW, BCW;                     // the bits of the bursts' pointer and count
+
+// the pointer has the bits of an address; the count, when every burst's is a
+// number, those of the largest and a sign
+static void burst_bits(void)
+{
+    int b, e, var = 0;
+    i64 most = 0;
+    BPW = 1;
+    for (b = 0; b < nblk; b++) {
+        if (!blks[b].reach) continue;
+        for (e = blks[b].e0; e < blks[b].e1; e++) {
+            if (effs[e].k < E_BOT) continue;
+            if (abits(effs[e].arr) > BPW) BPW = abits(effs[e].arr);
+            if (nodes[effs[e].val].k != K_CONST) var = 1;
+            else if (sx(nodes[effs[e].val].val) > most) most = sx(nodes[effs[e].val].val);
+            else if (sx(nodes[effs[e].val].val) < 0) var = 1;
+        }
+    }
+    BCW = (var || !NARROW || iv_bits(most) + 1 > NU) ? NU : iv_bits(most) + 1;
+    if (!NARROW) BPW = NU;
 }
 
 static int mux_n;                       // the group wires made so far
@@ -1819,6 +2567,41 @@ static void mux_terms(Site *s, int i, int j, int w, int which, int addr_bits)
     }
 }
 
+// --size: the operands of what the states share. Nothing reads them in the
+// other states, so they need no zero there; the states that give the same word
+// are one entry, and the entries are chosen by their number, not by the state.
+static void mux_words(const char *lhs, Site *s, int ns, int which, int addr_bits)
+{
+    char (*v)[CAP] = zalloc((size_t)ns * sizeof *v);
+    int *g = zalloc((size_t)ns * sizeof *g), *cnt = zalloc((size_t)ns * sizeof *cnt), *at = zalloc((size_t)ns * sizeof *at);
+    int i, j, k, ng = 0, bits;
+    for (i = 0; i < ns; i++) {
+        char t[CAP];
+        t[0] = 0; cap = t; mux_leaf(&s[i], which, addr_bits); cap = NULL;
+        for (j = 0; j < ng; j++) if (!strcmp(v[j], t)) break;
+        if (j == ng) strcpy(v[ng++], t);
+        g[i] = j; cnt[j]++;
+    }
+    for (j = 0; j < ng; j++) {          // at: the number of each entry, the one of most states 0
+        at[j] = 0;
+        for (k = 0; k < ng; k++) if (cnt[k] > cnt[j] || (cnt[k] == cnt[j] && k < j)) at[j]++;
+    }
+    bits = clog2(ng);
+    if (ng > 1) {
+        P("wire [%d:0] %s_s;\n", bits - 1, lhs);
+        for (k = 0; k < bits; k++) {
+            int any = 0;
+            P("assign %s_s[%d] = ", lhs, k);
+            for (i = 0; i < ns; i++) if ((at[g[i]] >> k) & 1) { P("%s(st == %d'd%d)", any ? " | " : "", STW, s[i].st); any = 1; }
+            P(";\n");
+        }
+    }
+    P("assign %s = ", lhs);
+    for (k = 1; k < ng; k++) for (j = 0; j < ng; j++) if (at[j] == k) P("(%s_s == %d'd%d) ? %s : ", lhs, bits, k, v[j]);
+    for (j = 0; j < ng; j++) if (at[j] == 0) P("%s;\n", v[j]);
+    free(v); free(g); free(cnt); free(at);
+}
+
 // "assign <lhs> = <pre>(the value of the state);" for the ns sites of s, w bits wide
 static void mux(const char *lhs, const char *pre, int w, Site *s, int ns, int which, int addr_bits)
 {
@@ -1827,6 +2610,7 @@ static void mux(const char *lhs, const char *pre, int w, Site *s, int ns, int wh
     for (i = 0; i < ns; i++) s[i].st = blks[s[i].blk].s0 + s[i].step;
     qsort(s, (size_t)ns, sizeof *s, site_ord);
     if (ns == 0) { P("assign %s = %s%d'd0;\n", lhs, pre, w); return; }
+    if (SIZE && (which == M_N1 || which == M_N2)) { mux_words(lhs, s, ns, which, addr_bits); return; }
     if (ns <= CH) { P("assign %s = %s(", lhs, pre); mux_terms(s, 0, ns, w, which, addr_bits); P(");\n"); return; }
     first = mux_n;
     for (i = 0; i < ns; i += CH) {
@@ -1856,7 +2640,60 @@ static int site_cmp(Site *a, int na, int blk, int step, int n1)
     return 0;
 }
 
+// The multiplier's operands, the wider one on its side A, and the bits each
+// side needs: those of the widest operand any product puts there
+static int MAW, MBW, AAW;
+
+static void mul_order(int n, int *a, int *b)
+{
+    int w = (nodes[n].op == MLH || !nd_bits || nd_bits[n] <= 0) ? NU : nd_bits[n];
+    *a = nodes[n].a; *b = nodes[n].b;
+    if (op_width(*a, w) < op_width(*b, w)) { *a = nodes[n].b; *b = nodes[n].a; }
+}
+
+// the other half of a product already seen in the same step
+static int mul_seen(int b, int n)
+{
+    int i;
+    for (i = blks[b].n0; i < n; i++)
+        if (nodes[i].need && nodes[i].k == K_OP2 && (nodes[i].op == MLT || nodes[i].op == MLH) && nodes[i].step == nodes[n].step) return 1;
+    return 0;
+}
+
+static void mul_widths(void)
+{
+    int b, n;
+    MAW = MBW = 1;
+    for (b = 0; b < nblk; b++) {
+        if (!blks[b].reach) continue;
+        for (n = blks[b].n0; n < blks[b].n1; n++) {
+            int x, y, w;
+            if (!nodes[n].need || nodes[n].k != K_OP2 || (nodes[n].op != MLT && nodes[n].op != MLH)) continue;
+            w = (nodes[n].op == MLH || !nd_bits || nd_bits[n] <= 0) ? NU : nd_bits[n];
+            mul_order(n, &x, &y);
+            if (op_width(x, w) > MAW) MAW = op_width(x, w);
+            if (op_width(y, w) > MBW) MBW = op_width(y, w);
+        }
+    }
+    if (has_mlh || !NARROW) MAW = MBW = NU;
+}
+
+enum { TEMP_SLACK = 1 };                // --size: two values share a register when their sizes differ by this at most
 static int n_temps, n_vars, n_arr_used, n_arr_bits;
+
+// the bits a register needs for node n: those something reads, or those of its
+// values. *sg: the top one is the sign, and fills the word above
+static int node_bits(int n, int *sg)
+{
+    int w = (nd_bits && nd_bits[n] > 0) ? nd_bits[n] : NU;
+    *sg = 0;
+    if (nd_iv && !iv_none(nd_iv[n]) && w > 0) {
+        int k = iv_width(nd_iv[n]);
+        if (nd_iv[n].lo >= 0) { if (k - 1 < w) w = (k > 1) ? k - 1 : 1; }
+        else if (k < w) { w = k; *sg = 1; }
+    }
+    return w;
+}
 
 // The values that cross a step share registers: one is free again after the
 // last step that reads it, and a block's values are all read inside the block
@@ -1866,18 +2703,30 @@ static void share_temps(void)
     n_temps = 0;
     for (b = 0; b < nblk; b++) {
         Blk *B = &blks[b];
-        int s;
+        int s, i, w, sg;
         if (!B->reach) continue;
         for (r = 0; r < n_temps; r++) busy[r] = -1;
         for (s = 0; s < B->nsteps; s++)
             for (n = B->n0; n < B->n1; n++) {
                 Node *N = &nodes[n];
                 if (!N->temp || N->step != s) continue;
-                for (r = 0; r < n_temps; r++) if (busy[r] <= s) break;
+                w = node_bits(n, &sg);
+                for (r = n_temps, i = 0; i < n_temps; i++) {
+                    if (busy[i] > s) continue;
+                    if (!SIZE) { r = i; break; }                        // --size: the free one nearest in size, or one more
+                    if (sg != t_sg[i] || abs(t_bits[i] - w) > TEMP_SLACK) continue;
+                    if (r == n_temps || abs(t_bits[i] - w) < abs(t_bits[r] - w)) r = i;
+                }
                 if (r == n_temps) {
                     if (n_temps == cap) { cap = cap ? 2 * cap : 16; busy = xgrow(busy, (size_t)cap * sizeof *busy); }
+                    t_bits = xgrow(t_bits, ((size_t)n_temps + 1) * sizeof *t_bits); t_bits[n_temps] = 1;
+                    t_sg = xgrow(t_sg, (size_t)n_temps + 1); t_sg[n_temps] = (char)sg;
                     n_temps++;
                 }
+                if (sg && !t_sg[r]) { t_bits[r]++; t_sg[r] = 1; }        // what it had from 0 up needs a sign of 0
+                else if (!sg && t_sg[r]) w++;
+                if (w > t_bits[r]) t_bits[r] = w;
+                if (t_bits[r] > NU) t_bits[r] = NU;
                 N->treg = r; busy[r] = N->last;
             }
     }
@@ -2184,6 +3033,10 @@ static void copy_step(void)
     free(raw); free(t);
 }
 
+enum { WH = 4096 };
+static int wh_head[WH], *wh_next;       // the wires by their text
+static char **wh_text;
+
 static void emit(void)
 {
     int b, n, e, i, a, s;
@@ -2222,8 +3075,8 @@ static void emit(void)
     if (TOMS || CADS) P("\n");
     // the bursts: where the next word is, how many are left, the last one read
     if (has_burst) {
-        P("reg [%d:0] b_ptr = 0;\nreg [%d:0] b_cnt = 0;\nreg [%d:0] b_word = 0;\nreg b_vld = 1'b0;\nwire b_act = (b_cnt != %s) & ~b_cnt[%d];\n",
-          NU - 1, NU - 1, NU - 1, lit(0), NU - 1);
+        P("reg [%d:0] b_ptr = 0;\nreg [%d:0] b_cnt = 0;\nreg [%d:0] b_word = 0;\nreg b_vld = 1'b0;\nwire b_act = (b_cnt != %d'd0) & ~b_cnt[%d];\n",
+          BPW - 1, BCW - 1, NU - 1, BCW, BCW - 1);
         // the link bursts: a word offered and not taken yet; the first word
         // went and, on a _sync link, the rest stream; the word at the pointer
         // is out of a registered memory; the reader takes no more; the
@@ -2246,55 +3099,84 @@ static void emit(void)
     // the state, the registers ---------------------------------------------
     P("reg [%d:0] st = 0;\n", STW - 1);
     if (has_acc) P("reg [%d:0] acc = 0;\n", NU - 1);
-    if (has_stk) { P("reg [%d:0] stk [0:%d];\nreg [%d:0] sp = 0;\n", NU - 1, DDEPTH - 1, SPW - 1); }
+    if (sk_fixed) { for (i = 0; i < sk_max; i++) P("reg [%d:0] sk%d = 0;\n", (sk_bits && sk_bits[i] > 0) ? sk_bits[i] - 1 : NU - 1, i); }
+    else if (has_stk) { P("reg [%d:0] stk [0:%d];\nreg [%d:0] sp = 0;\n", NU - 1, DDEPTH - 1, SPW - 1); }
     if (has_ret) {
         if (SDEPTH > 1) P("reg [%d:0] rstk [0:%d];\nreg [%d:0] rsp = 0;\n", STW - 1, SDEPTH - 1, RPW - 1);
         else            P("reg [%d:0] ret0 = 0;\n", STW - 1);
     }
-    P("reg [%d:0] out_r = 0;\n", NU - 1);
+    if (out_width() < NU) P("reg [%d:0] out_q = 0;\nwire [%d:0] out_r = {{%d{out_q[%d]}}, out_q};\n", out_width() - 1, NU - 1, NU - out_width(), out_width() - 1);
+    else P("reg [%d:0] out_r = 0;\n", NU - 1);
     if (NOUT > 0) P("reg [%d:0] out_en_r = 0;\n", NOUT - 1);
     // A variable is v<address>. One that needs fewer bits than the word has
     // a register r<address> of those bits, and v<address> is it with zeros above
     n_vars = 0;
-    for (i = 0; i < MDATAS + narr; i++) {
+    for (i = 0; i < NVARS; i++) {
         int w = v_bits[i];
-        u64 init = (i < MDATAS) ? dmem[i] : 0;
-        if (i < MDATAS ? !(arr_of[i] < 0 && v_written[i] && v_read[i]) : !rot_dir[i - MDATAS]) continue;
-        if (w > 0 && w < NU) P("reg [%d:0] r%d = %d'h%llx;\nwire [%d:0] v%d = {%d'd0, r%d};", w - 1, i, w, (unsigned long long)(init & ((1ull << w) - 1)), NU - 1, i, NU - w, i);
+        u64 init = v_init(i);
+        if (!is_reg(i)) continue;
+        if (w > 0 && w < NU && v_neg[i]) P("reg [%d:0] r%d = %d'h%llx;\nwire [%d:0] v%d = {{%d{r%d[%d]}}, r%d};", w - 1, i, w, (unsigned long long)(init & ((1ull << w) - 1)), NU - 1, i, NU - w, i, w - 1, i);
+        else if (w > 0 && w < NU) P("reg [%d:0] r%d = %d'h%llx;\nwire [%d:0] v%d = {%d'd0, r%d};", w - 1, i, w, (unsigned long long)(init & ((1ull << w) - 1)), NU - 1, i, NU - w, i);
         else                 P("reg [%d:0] v%d = %s;", NU - 1, i, lit(init));
-        if (i >= MDATAS) P("   // the base of %s", arrs[i - MDATAS].name);
+        if (v_orig[i] >= MDATAS) P("   // the base of %s", arrs[i - MDATAS].name);
         P("\n");
         n_vars += (w > 0 && w < NU) ? w : NU;
     }
-    for (n = 0; n < n_temps; n++) P("reg [%d:0] t%d = 0;\n", NU - 1, n);
+    for (n = 0; n < n_temps; n++)
+        if (t_bits[n] < NU && t_sg[n]) P("reg [%d:0] q%d = 0;\nwire [%d:0] t%d = {{%d{q%d[%d]}}, q%d};\n", t_bits[n] - 1, n, NU - 1, n, NU - t_bits[n], n, t_bits[n] - 1, n);
+        else if (t_bits[n] < NU) P("reg [%d:0] q%d = 0;\nwire [%d:0] t%d = {%d'd0, q%d};\n", t_bits[n] - 1, n, NU - 1, n, NU - t_bits[n], n);
+        else                P("reg [%d:0] t%d = 0;\n", NU - 1, n);
     P("\n");
 
     // the memories ---------------------------------------------------------
     n_arr_used = 0; n_arr_bits = 0;
     for (a = 0; a < narr; a++) {
         Arr *A = &arrs[a];
-        int aw = clog2(A->size) ? clog2(A->size) : 1, zero = 1;
+        int aw = clog2(A->size) ? clog2(A->size) : 1, zero = 1, dw;
         if (!A->used) continue;
-        n_arr_used++; n_arr_bits += A->size * NU;
-        P("reg [%d:0] %s [0:%d];\n", NU - 1, A->name, A->size - 1);
+        dw = aw_of(a);
+        n_arr_used++; n_arr_bits += A->size * dw;
+        // a write is never in the step of a read's address: what a memory gives
+        // for the address it is writing does not matter
+        if (SIZE && !A->async && A->size <= 64) P("(* ramstyle = \"MLAB, no_rw_check\" *) ");
+        P("reg [%d:0] %s [0:%d];\n", dw - 1, A->name, A->size - 1);
         P("wire [%d:0] %s_ra;\n", aw - 1, A->name);
-        if (A->async) P("wire [%d:0] %s_rd = %s[%s_ra];\n", NU - 1, A->name, A->name, A->name);
-        else          P("reg [%d:0] %s_rd = 0;\nalways @(posedge clk) %s%s_rd <= %s[%s_ra];\n", NU - 1, A->name, ce_if(), A->name, A->name, A->name);
+        if (dw == NU) {
+            if (A->async) P("wire [%d:0] %s_rd = %s[%s_ra];\n", NU - 1, A->name, A->name, A->name);
+            else          P("reg [%d:0] %s_rd = 0;\nalways @(posedge clk) %s%s_rd <= %s[%s_ra];\n", NU - 1, A->name, ce_if(), A->name, A->name, A->name);
+        } else {
+            if (A->async) P("wire [%d:0] %s_rw = %s[%s_ra];\n", dw - 1, A->name, A->name, A->name);
+            else          P("reg [%d:0] %s_rw = 0;\nalways @(posedge clk) %s%s_rw <= %s[%s_ra];\n", dw - 1, A->name, ce_if(), A->name, A->name, A->name);
+            if (a_neg[a]) P("wire [%d:0] %s_rd = {{%d{%s_rw[%d]}}, %s_rw};\n", NU - 1, A->name, NU - dw, A->name, dw - 1, A->name);
+            else          P("wire [%d:0] %s_rd = {%d'd0, %s_rw};\n", NU - 1, A->name, NU - dw, A->name);
+        }
         for (i = 0; i < A->size; i++) if (dmem[A->base + i] != 0) zero = 0;
-        if (zero) P("integer %s_i;\ninitial for (%s_i = 0; %s_i < %d; %s_i = %s_i + 1) %s[%s_i] = %s;\n",
-                    A->name, A->name, A->name, A->size, A->name, A->name, A->name, A->name, lit(0));
+        if (zero) P("integer %s_i;\ninitial for (%s_i = 0; %s_i < %d; %s_i = %s_i + 1) %s[%s_i] = %d'd0;\n",
+                    A->name, A->name, A->name, A->size, A->name, A->name, A->name, A->name, dw);
         else {
             P("initial begin\n");
-            for (i = 0; i < A->size; i++) P("    %s[%d] = %s;\n", A->name, i, lit(dmem[A->base + i]));
+            for (i = 0; i < A->size; i++) P("    %s[%d] = %d'h%llx;\n", A->name, i, dw, (unsigned long long)(dmem[A->base + i] & (~0ull >> (64 - dw))));
             P("end\n");
         }
         if (A->written) {
-            P("wire %s_we;\nwire [%d:0] %s_wa;\nwire [%d:0] %s_wd;\n", A->name, aw - 1, A->name, NU - 1, A->name);
+            P("wire %s_we;\nwire [%d:0] %s_wa;\nwire [%d:0] %s_wd;\n", A->name, aw - 1, A->name, dw - 1, A->name);
             P("always @(posedge clk) %sif (%s_we) %s[%s_wa] <= %s_wd;\n", ce_if(), A->name, A->name, A->name, A->name);
         }
         P("\n");
     }
-    if (has_mul) P("wire [%d:0] mul_a;\nwire [%d:0] mul_b;\nwire [%d:0] mul_p = mul_a * mul_b;\n\n", NU - 1, NU - 1, NU - 1);
+    if (has_mul) {
+        mul_widths();
+        P("wire [%d:0] mul_a;\nwire [%d:0] mul_b;\n", MAW - 1, MBW - 1);
+        if (has_mlh) P("wire signed [%d:0] mul_w = $signed(mul_a) * $signed(mul_b);\nwire [%d:0] mul_p = mul_w[%d:0];\n\n", 2 * NU - 1, NU - 1, NU - 1);
+        else if (MAW < NU || MBW < NU) P("wire signed [%d:0] mul_w = $signed(mul_a) * $signed(mul_b);\nwire signed [%d:0] mul_p = mul_w;\n\n", MAW + MBW - 1, NU - 1);
+        else         P("wire [%d:0] mul_p = mul_a * mul_b;\n\n", NU - 1);
+    }
+    if (has_add) {
+        AAW = 1;
+        for (b = 0; b < nblk; b++) if (blks[b].reach) for (n = blks[b].n0; n < blks[b].n1; n++)
+            if (nodes[n].need && add_shared(n) && op_width(n, nd_bits[n]) > AAW) AAW = op_width(n, nd_bits[n]);
+        P("wire [%d:0] add_a;\nwire [%d:0] add_b;\nwire add_ci;\nwire signed [%d:0] add_y = add_a + add_b + add_ci;\nwire signed [%d:0] add_p = add_y;\n\n", AAW - 1, AAW - 1, AAW - 1, NU - 1);
+    }
     if (has_ula) {
         P("wire [5:0] fpu_op;\nwire [%d:0] fpu_a;\nwire [%d:0] fpu_b;\nwire [%d:0] fpu_y;\n", NU - 1, NU - 1, NU - 1);
         P("%s_lean_ula #(.NUBITS(%d), .NBMANT(%d), .NBEXPO(%d), .NUGAIN(1), .FROUND(%d)", prname, NU, NBMANT, NBEXPO, FROUND);
@@ -2303,6 +3185,13 @@ static void emit(void)
     }
 
     // the operations -------------------------------------------------------
+    if (SIZE) {
+        wire_of = zalloc(((size_t)nnode + 1) * sizeof *wire_of);
+        wh_next = zalloc(((size_t)nnode + 1) * sizeof *wh_next);
+        wh_text = zalloc(((size_t)nnode + 1) * sizeof *wh_text);
+        for (n = 0; n < nnode; n++) wire_of[n] = n;
+        for (n = 0; n < WH; n++) wh_head[n] = -1;
+    }
     for (b = 0; b < nblk; b++) {
         Blk *B = &blks[b];
         if (!B->reach) continue;
@@ -2310,15 +3199,34 @@ static void emit(void)
             Node *N = &nodes[n];
             if (!N->need && N->k != K_IN && N->k != K_CAD && N->k != K_BWORD) continue;
             switch (N->k) {
-            case K_STKIN: P("wire [%d:0] n%d = stk[sp - %d'd%d];\n", NU - 1, n, SPW, (int)N->val + 1); break;
+            case K_STKIN: if (sk_fixed) P("wire [%d:0] n%d = sk%d;\n", NU - 1, n, sk_at[b] - 1 - (int)N->val);
+                          else          P("wire [%d:0] n%d = stk[sp - %d'd%d];\n", NU - 1, n, SPW, (int)N->val + 1);
+                          break;
             case K_IN:    P("wire [%d:0] n%d = in_sig;\n", NU - 1, n); break;
             case K_CAD:   P("wire [%d:0] n%d = cade_dado_%d;\n", NU - 1, n, (int)N->val); break;
             case K_BWORD: P("wire [%d:0] n%d = b_word;\n", NU - 1, n); break;
-            case K_ARD:   P("wire [%d:0] n%d = %s_rd;\n", NU - 1, n, arrs[N->arr].name); break;
+            case K_ARD:
+                if (SIZE) {             // one wire for every read of the array
+                    int x;
+                    for (x = 0; x < n; x++) if (nodes[x].k == K_ARD && nodes[x].arr == N->arr && nodes[x].need) break;
+                    if (x < n) { wire_of[n] = x; break; }
+                }
+                P("wire [%d:0] n%d = %s_rd;\n", NU - 1, n, arrs[N->arr].name); break;
             case K_OP2:
-                if (N->op == MLH) P("wire signed [%d:0] mh%d = $signed(%s) * $signed(%s);\n", 2 * NU - 1, n, ref(N->a, N->step), ref(N->b, N->step));
-                /* fall through */
             case K_OP1:
+                if (SIZE) {
+                    char *t = zalloc(CAP);
+                    unsigned h = 5381;
+                    int x;
+                    cap = t; node_expr(n); cap = NULL;
+                    for (x = 0; t[x]; x++) h = h * 33 + (unsigned char)t[x];
+                    h %= WH;
+                    for (x = wh_head[h]; x >= 0; x = wh_next[x]) if (!strcmp(wh_text[x], t)) break;
+                    if (x >= 0 && strlen(t) < CAP - 1) { wire_of[n] = x; free(t); break; }
+                    wh_text[n] = t; wh_next[n] = wh_head[h]; wh_head[h] = n;
+                    P("wire [%d:0] n%d = %s;\n", NU - 1, n, t);
+                    break;
+                }
                 P("wire [%d:0] n%d = ", NU - 1, n); node_expr(n); P(";\n");
                 break;
             }
@@ -2353,17 +3261,39 @@ static void emit(void)
         }
         snprintf(lhs, sizeof lhs, "%s_we", A->name); mux(lhs, "~rst & ", 1, st, ns, M_ONE, 0);
         snprintf(lhs, sizeof lhs, "%s_wa", A->name); mux(lhs, "", aw, st, ns, M_N1, aw);
-        snprintf(lhs, sizeof lhs, "%s_wd", A->name); mux(lhs, "", NU, st, ns, M_N2, 0);
+        snprintf(lhs, sizeof lhs, "%s_wd", A->name); mux(lhs, "", aw_of(a), st, ns, M_N2, aw_of(a) < NU ? aw_of(a) : 0);
     }
     if (has_mul) {
         ns = 0;
         for (b = 0; b < nblk; b++) {
             if (!blks[b].reach) continue;
             for (n = blks[b].n0; n < blks[b].n1; n++)
-                if (nodes[n].need && nodes[n].k == K_OP2 && nodes[n].op == MLT) { st[ns].burst = 0; st[ns].blk = b; st[ns].step = nodes[n].step; st[ns].n1 = nodes[n].a; st[ns].n2 = nodes[n].b; ns++; }
+                if (nodes[n].need && nodes[n].k == K_OP2 && (nodes[n].op == MLT || nodes[n].op == MLH) && !mul_seen(b, n)) { st[ns].burst = 0; st[ns].blk = b; st[ns].step = nodes[n].step; mul_order(n, &st[ns].n1, &st[ns].n2); ns++; }
         }
-        mux("mul_a", "", NU, st, ns, M_N1, 0);
-        mux("mul_b", "", NU, st, ns, M_N2, 0);
+        mux("mul_a", "", MAW, st, ns, M_N1, MAW < NU ? MAW : 0);
+        mux("mul_b", "", MBW, st, ns, M_N2, MBW < NU ? MBW : 0);
+    }
+    if (has_add) {
+        Site *sc = zalloc(((size_t)nnode + 2) * sizeof *sc);
+        int nc = 0;
+        ns = 0;
+        for (b = 0; b < nblk; b++) {
+            if (!blks[b].reach) continue;
+            for (n = blks[b].n0; n < blks[b].n1; n++) {
+                Node *N = &nodes[n];
+                int x = N->a, y = N->b;
+                if (!N->need || !add_shared(n)) continue;
+                if (N->op == ADD && ((nodes[y].k == K_VAR && nodes[x].k != K_VAR) || (nodes[x].k == K_OP2 && nodes[x].op == MLT))) { x = N->b; y = N->a; }     // the products on one side
+                st[ns].burst = 0; st[ns].blk = b; st[ns].step = N->step; st[ns].n1 = x; st[ns].n2 = y; st[ns].inv = N->op == O_SUB;
+                if (st[ns].inv) sc[nc++] = st[ns];
+                ns++;
+            }
+        }
+        mux("add_a", "", AAW, st, ns, M_N1, AAW < NU ? AAW : 0);
+        mux("add_b", "", AAW, st, ns, M_N2, AAW < NU ? AAW : 0);
+        mux("add_ci", "", 1, sc, nc, M_CIN, 0);
+        for (i = 0; i < ns; i++) st[i].inv = 0;
+        free(sc);
     }
     if (has_ula) {
         // the unit's operation by state (0 where nothing uses it), and its
@@ -2415,18 +3345,21 @@ static void emit(void)
     if (PIN_TMB)  P("    toma_vld_r <= 1'b0;\n");
     P("    if (rst) begin\n        st <= %d'd%d;\n", STW, state_of(0, 0));
     if (has_acc) P("        acc <= %s;\n", lit(0));
-    if (has_stk) P("        sp <= %d'd0;\n", SPW);
+    if (has_stk && !sk_fixed) P("        sp <= %d'd0;\n", SPW);
     if (has_ret && SDEPTH > 1) P("        rsp <= %d'd0;\n", RPW);
     for (i = 0; i < 64; i++) {
         if (BIT(TOMS, i)) P("        rT%d <= 1'b0;\n", i);
         if (BIT(CADS, i)) P("        rC%d <= 1'b0;\n", i);
     }
-    if (has_burst) P("        b_cnt <= %s;\n        b_vld <= 1'b0;\n", lit(0));
+    if (has_burst) P("        b_cnt <= %d'd0;\n        b_vld <= 1'b0;\n", BCW);
     if (PIN_TMB) P("        toma_fim_r <= 1'b0;\n");
-    P("    end else case (st)\n");
+    // --size: a state goes to the one after it unless it says another, which
+    // is a counter and a few jumps instead of a word chosen among every state
+    if (SIZE) P("    end else begin st <= st + %d'd1; case (st)\n", STW);
+    else      P("    end else case (st)\n");
     for (b = 0; b < nblk; b++) {
         Blk *B = &blks[b];
-        if (!B->reach) continue;
+        if (!B->reach || absorbed[b]) continue;
         for (s = 0; s < B->nsteps; s++) {
             int last = (s == B->nsteps - 1), waits = 0;
             P("    %d'd%d: begin   // instructions %d to %d", STW, state_of(b, s), B->first, B->last);
@@ -2441,7 +3374,7 @@ static void emit(void)
                 // the step ends when the last one is through
                 if ((E->k == E_BOT || E->k == E_BIN) && E->wstep == s) {
                     int sync = (E->k == E_BOT) && !arrs[E->arr].async;
-                    P("        if (b_act) begin\n            b_ptr <= b_ptr + %d'd1;\n            b_cnt <= b_cnt - %d'd1;\n", NU, NU);
+                    P("        if (b_act) begin\n            b_ptr <= b_ptr + %d'd1;\n            b_cnt <= b_cnt - %d'd1;\n", BPW, BCW);
                     if (E->k == E_BIN) P("            b_word <= in_sig;\n");
                     if (E->k == E_BOT && !sync) { P("            out_r <= %s_rd;\n", arrs[E->arr].name); if (E->at < NOUT) P("            out_en_r[%d] <= 1'b1;\n", E->at); }
                     P("        end\n");
@@ -2461,20 +3394,20 @@ static void emit(void)
                     int k = E->at, sync = !arrs[E->arr].async, ls = BIT(LSYNC, k);
                     const char *rd = arrs[E->arr].name;
                     P("        if (~b_hs) begin\n            if (b_wt) begin\n                if (pc%d == rT%d) begin\n", k, k);
-                    P("                    b_wt <= 1'b0;\n                    b_cnt <= b_cnt - %d'd1;\n                    b_ptr <= b_ptr + %d'd1;\n                    b_rdy <= 1'b0;\n", NU, NU);
-                    if (ls) P("                    if (b_cnt != %d'd1) b_hs <= 1'b1;\n", NU);
+                    P("                    b_wt <= 1'b0;\n                    b_cnt <= b_cnt - %d'd1;\n                    b_ptr <= b_ptr + %d'd1;\n                    b_rdy <= 1'b0;\n", BCW, BPW);
+                    if (ls) P("                    if (b_cnt != %d'd1) b_hs <= 1'b1;\n", BCW);
                     P("                end\n            end else if (b_act) begin\n");
                     if (sync) P("                if (~b_rdy) b_rdy <= 1'b1; else begin\n");
                     else      P("                begin\n");
-                    P("                    toma_dado_r <= %s_rd;\n                    toma_fim_r <= (b_cnt == %d'd1);\n                    rT%d <= ~rT%d;\n                    b_wt <= 1'b1;\n                end\n", rd, NU, k, k);
+                    P("                    toma_dado_r <= %s_rd;\n                    toma_fim_r <= (b_cnt == %d'd1);\n                    rT%d <= ~rT%d;\n                    b_wt <= 1'b1;\n                end\n", rd, BCW, k, k);
                     P("            end\n        end else begin\n");
                     if (sync) {
-                        P("            b_vld <= b_act;\n            b_lst <= (b_cnt == %d'd1);\n", NU);
-                        P("            if (b_act) begin\n                b_ptr <= b_ptr + %d'd1;\n                b_cnt <= b_cnt - %d'd1;\n            end\n", NU, NU);
+                        P("            b_vld <= b_act;\n            b_lst <= (b_cnt == %d'd1);\n", BCW);
+                        P("            if (b_act) begin\n                b_ptr <= b_ptr + %d'd1;\n                b_cnt <= b_cnt - %d'd1;\n            end\n", BPW, BCW);
                         P("            if (b_vld) begin\n                toma_dado_r <= %s_rd;\n                toma_vld_r <= 1'b1;\n                toma_fim_r <= b_lst;\n            end\n", rd);
                     } else {
-                        P("            if (b_act) begin\n                toma_dado_r <= %s_rd;\n                toma_vld_r <= 1'b1;\n                toma_fim_r <= (b_cnt == %d'd1);\n", rd, NU);
-                        P("                b_ptr <= b_ptr + %d'd1;\n                b_cnt <= b_cnt - %d'd1;\n            end\n", NU, NU);
+                        P("            if (b_act) begin\n                toma_dado_r <= %s_rd;\n                toma_vld_r <= 1'b1;\n                toma_fim_r <= (b_cnt == %d'd1);\n", rd, BCW);
+                        P("                b_ptr <= b_ptr + %d'd1;\n                b_cnt <= b_cnt - %d'd1;\n            end\n", BPW, BCW);
                     }
                     P("        end\n        if (~b_wt & ~b_act%s) begin\n", sync ? " & ~b_vld" : "");
                     waits = 1;
@@ -2483,10 +3416,10 @@ static void emit(void)
                 // at its count or at the partner's last word
                 if (E->k == E_CDB && E->wstep == s) {
                     int k = E->at, ls = BIT(LSYNC, k);
-                    P("        if (bt%d) begin\n            b_ptr <= b_ptr + %d'd1;\n            b_cnt <= b_cnt - %d'd1;\n            b_word <= cade_dado_%d;\n", e, NU, NU, k);
+                    P("        if (bt%d) begin\n            b_ptr <= b_ptr + %d'd1;\n            b_cnt <= b_cnt - %d'd1;\n            b_word <= cade_dado_%d;\n", e, BPW, BCW, k);
                     P("            if (pt%d != rC%d) begin\n                rC%d <= ~rC%d;\n", k, k, k, k);
                     if (ls) P("                b_hs <= 1'b1;\n");
-                    P("            end\n            if (cade_fim_%d | (b_cnt == %d'd1)) b_stop <= 1'b1;\n        end\n", k, NU);
+                    P("            end\n            if (cade_fim_%d | (b_cnt == %d'd1)) b_stop <= 1'b1;\n        end\n", k, BCW);
                     P("        if (b_stop | ~b_act");
                     if (ls) P(" | (b_hs & cade_fim_%d & ~cade_vld_%d)", k, k);
                     P(") begin\n");
@@ -2494,18 +3427,22 @@ static void emit(void)
                 }
             }
             for (n = B->n0; n < B->n1; n++)
-                if (nodes[n].temp && nodes[n].step == s) P("        t%d <= n%d;\n", nodes[n].treg, n);
+                if (nodes[n].temp && nodes[n].step == s) {
+                    int w = dry ? NU : t_bits[nodes[n].treg];
+                    if (w < NU) P("        q%d <= %s;\n", nodes[n].treg, low_bits(n, s, w));
+                    else        P("        t%d <= n%d;\n", nodes[n].treg, wire_of ? wire_of[n] : n);
+                }
             for (e = B->e0; e < B->e1; e++) {
                 Eff *E = &effs[e];
                 if (E->step != s) continue;
                 if (E->k == E_VARW && E->live) {
-                    int w = v_bits[E->at];
-                    if (w <= 0 || w >= NU) P("        v%d <= %s;\n", E->at, ref(E->val, s));
-                    else if (nodes[E->val].k == K_CONST) P("        r%d <= %d'h%llx;\n", E->at, w, (unsigned long long)(nodes[E->val].val & ((1ull << w) - 1)));
-                    else P("        r%d <= %s[%d:0];\n", E->at, ref(E->val, s), w - 1);
+                    put_var(e, s);
                 }
                 if (E->k == E_OUT) {
-                    P("        out_r <= %s;\n", ref(E->val, s));
+                    int w = out_width();
+                    if (w >= NU) P("        out_r <= %s;\n", ref(E->val, s));
+                    else if (nodes[E->val].k == K_CONST) P("        out_q <= %d'h%llx;\n", w, (unsigned long long)(nodes[E->val].val & ((1ull << w) - 1)));
+                    else P("        out_q <= %s;\n", low_bits(E->val, s, w));
                     if (NOUT > 0 && E->at < NOUT) P("        out_en_r[%d] <= 1'b1;\n", E->at);
                 }
                 if (E->k == E_TOM) {
@@ -2513,46 +3450,61 @@ static void emit(void)
                     if (PIN_TMB) P("        toma_fim_r <= 1'b0;\n");
                 }
                 if (E->k >= E_BOT) {
-                    P("        b_ptr <= %s;\n        b_cnt <= %s;\n        b_vld <= 1'b0;\n", ref(E->idx, s), ref(E->val, s));
+                    P("        b_ptr <= %d'd%llu;\n", BPW, (unsigned long long)(nodes[E->idx].val & (~0ull >> (64 - BPW))));
+                    if (BCW < NU) P("        b_cnt <= %d'd%llu;\n", BCW, (unsigned long long)nodes[E->val].val);
+                    else          P("        b_cnt <= %s;\n", ref(E->val, s));
+                    P("        b_vld <= 1'b0;\n");
                     if (E->k == E_BIN || E->k == E_CDB) P("        b_word <= %s;\n", lit(nodes[E->aux].val));
                     if (E->k == E_TMB || E->k == E_CDB) P("        b_wt <= 1'b0;\n        b_hs <= 1'b0;\n        b_rdy <= 1'b0;\n        b_stop <= 1'b0;\n");
                 }
             }
-            if (!last) { P("        st <= %d'd%d;\n%s    end\n", STW, state_of(b, s + 1), waits ? "        end\n" : ""); continue; }
+            if (!last) { go_to(state_of(b, s + 1), state_of(b, s)); P("%s    end\n", wait_end(waits)); continue; }
             if (has_acc && B->live_out && B->accout >= 0 && B->accout != B->accin) P("        acc <= %s;\n", ref(B->accout, s));
             if (B->npush || B->npop) {
                 for (i = 0; i < B->npush; i++) {
                     int d = i - B->npop;
+                    if (sk_fixed) { P("        sk%d <= %s;\n", sk_at[b] + d, ref(B->push[i], s)); continue; }
                     if (d < 0) P("        stk[sp - %d'd%d] <= %s;\n", SPW, -d, ref(B->push[i], s));
                     else       P("        stk[sp + %d'd%d] <= %s;\n", SPW, d, ref(B->push[i], s));
                 }
-                if (B->npush > B->npop)      P("        sp <= sp + %d'd%d;\n", SPW, B->npush - B->npop);
+                if (sk_fixed) ;
+                else if (B->npush > B->npop) P("        sp <= sp + %d'd%d;\n", SPW, B->npush - B->npop);
                 else if (B->npush < B->npop) P("        sp <= sp - %d'd%d;\n", SPW, B->npop - B->npush);
             }
             switch (B->term) {
-            case T_FALL: P("        st <= %d'd%d;\n", STW, state_of(thread_of(B->next), 0)); break;
-            case T_JMP:  P("        st <= %d'd%d;\n", STW, state_of(thread_of(B->target), 0)); break;
+            case T_FALL: leave_to(B->next, state_of(b, s)); break;
+            case T_JMP:  leave_to(B->target, state_of(b, s)); break;
             case T_COND: {
+                if (absorbed[thread_of(B->target)] || absorbed[thread_of(B->next)]) {
+                    P("        if (%s == %s) begin\n", ref(B->cond, s), lit(0));
+                    leave_to(B->condz ? B->target : B->next, state_of(b, s));
+                    P("        end else begin\n");
+                    leave_to(B->condz ? B->next : B->target, state_of(b, s));
+                    P("        end\n");
+                    break;
+                }
                 int tz = state_of(thread_of(B->target), 0), tn = state_of(thread_of(B->next), 0);
-                P("        st <= (%s == %s) ? %d'd%d : %d'd%d;\n", ref(B->cond, s), lit(0), STW, B->condz ? tz : tn, STW, B->condz ? tn : tz);
+                if (!B->condz) { int t = tz; tz = tn; tn = t; }         // tz: when the word is 0
+                if (SIZE && tn == state_of(b, s) + 1)      P("        if (%s == %s) st <= %d'd%d;\n", ref(B->cond, s), lit(0), STW, tz);
+                else if (SIZE && tz == state_of(b, s) + 1) P("        if (%s != %s) st <= %d'd%d;\n", ref(B->cond, s), lit(0), STW, tn);
+                else P("        st <= (%s == %s) ? %d'd%d : %d'd%d;\n", ref(B->cond, s), lit(0), STW, tz, STW, tn);
                 break;
             }
             case T_CALL:
                 if (SDEPTH > 1) P("        rstk[rsp] <= %d'd%d;\n        rsp <= rsp + %d'd1;\n", STW, state_of(thread_of(B->next), 0), RPW);
                 else            P("        ret0 <= %d'd%d;\n", STW, state_of(thread_of(B->next), 0));
-                P("        st <= %d'd%d;\n", STW, state_of(thread_of(B->target), 0));
+                go_to(state_of(thread_of(B->target), 0), state_of(b, s));
                 break;
             case T_RET:
                 if (SDEPTH > 1) P("        st <= rstk[rsp - %d'd1];\n        rsp <= rsp - %d'd1;\n", RPW, RPW);
                 else            P("        st <= ret0;\n");
                 break;
             }
-            if (waits) P("        end\n");
-            P("    end\n");
+            P("%s    end\n", wait_end(waits));
         }
     }
     P("    default: st <= %d'd%d;\n", STW, state_of(0, 0));
-    P("    endcase\nend\n\nendmodule\n");
+    P("    endcase\n%send\n\nendmodule\n", SIZE ? "    end\n" : "");
     if (has_ula) copy_ula();
     if (CKSTEP > 1) copy_step();
     free(st);
@@ -2733,7 +3685,7 @@ static void report(void)
         if (depth[b] > 0) for (e = B->e0; e < B->e1; e++) if (effs[e].k == E_IN || effs[e].k == E_CAD || effs[e].k == E_TOM || effs[e].k >= E_BOT) waits = 1;
     }
     speed = ws > 0 ? wi / ws : 1;
-    regbits = n_vars + n_temps * NU + (has_stk ? DDEPTH * NU : 0) + (has_ret ? SDEPTH * STW : 0) + (has_burst ? 3 * NU : 0);
+    regbits = n_vars + n_temps * NU + (sk_fixed ? sk_max * NU : has_stk ? DDEPTH * NU : 0) + (has_ret ? SDEPTH * STW : 0) + (has_burst ? BPW + BCW + NU : 0);
 
     printf(MSG_LEAN_CMP_HEAD, prname);
     printf(MSG_LEAN_CMP_PROG, MINSTS, n_states);
@@ -2799,10 +3751,11 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) { printf(MSG_LEAN_HELP, YANC_VERSION); return 0; }
         else if (!strcmp(argv[i], "-V") || !strcmp(argv[i], "--version")) { printf("leancomp %s\n", YANC_VERSION); return 0; }
         else if (!strcmp(argv[i], "--chain") && i + 1 < argc) CHAIN = atof(argv[++i]);
-        else if (!strcmp(argv[i], "--async") && i + 1 < argc) ASYNC_MAX = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--async") && i + 1 < argc) { ASYNC_MAX = atoi(argv[++i]); async_given = 1; }
         else if (!strcmp(argv[i], "--no-rotate")) ROTATE = 0;
         else if (!strcmp(argv[i], "--no-narrow")) NARROW = 0;
         else if (!strcmp(argv[i], "--no-measure")) MEASURE = 0;
+        else if (!strcmp(argv[i], "--size")) SIZE = 1;
         else if (!strcmp(argv[i], "--single")) single = 1;
         else if (!strcmp(argv[i], "--sarif") && i + 1 < argc) sarif = argv[++i];
         else if (argv[i][0] == '-' || vfile) { fprintf(stderr, MSG_LEAN_ERR_ARG, argv[i]); fprintf(stderr, MSG_LEAN_HELP, YANC_VERSION); return EXIT_FAILURE; }
@@ -2874,6 +3827,9 @@ int main(int argc, char **argv)
     snprintf(path, sizeof path, "%s/%s_data.mif", prdir, prname); dmem = read_mif(path, &nd);
     MINSTS = ni; MDATAS = nd;
     snprintf(path, sizeof path, "%s/data_map.txt", prdir); read_map(path);
+    // --size: every memory is read through a register, the one form the small
+    // memories of a recent FPGA (Agilex 5) take; without it they become registers
+    if (SIZE && !async_given) ASYNC_MAX = 0;
     for (i = 0; i < narr; i++) arrs[i].async = arrs[i].size <= ASYNC_MAX;
 
     make_blocks();
@@ -2902,7 +3858,22 @@ int main(int argc, char **argv)
         for (b = 0; b < nblk; b++) { free(blks[b].push); blks[b].push = NULL; run_block(b); }
         analyse();
     }
+    // the arguments that go straight to their parameters: the blocks are run
+    // again, the caller writing them
+    if (find_params() > 0) {
+        nnode = 0; neff = 0;
+        for (i = 0; i < MDATAS + narr + 2; i++) cur_stamp[i] = -1;
+        for (i = 0; i <= narr; i++) arr_vstamp[i] = -1;
+        for (b = 0; b < nblk; b++) { free(blks[b].push); blks[b].push = NULL; run_block(b); }
+        analyse();
+    }
+    find_depth();
+    split_vars();
+    if (NARROW) find_subs();
     find_bits();
+    if (NARROW && SIZE) fuse_sums();
+    if (NARROW) find_reads();
+    if (NARROW && SIZE) join_vars();
     n_states = 0;
     // The states share one arithmetic unit, and a synthesis tool times the path
     // from the operands of one through the operation of another to the jump of a
@@ -2915,10 +3886,11 @@ int main(int argc, char **argv)
     for (b = 0; b < nblk; b++) {
         if (!blks[b].reach) continue;
         schedule(b);
-        blks[b].s0 = n_states;
-        n_states += blks[b].nsteps;
     }
+    find_absorbed();
+    for (b = 0; b < nblk; b++) if (blks[b].reach && !absorbed[b]) { blks[b].s0 = n_states; n_states += blks[b].nsteps; }
     STW = clog2(n_states) ? clog2(n_states) : 1;
+    burst_bits();
 
     snprintf(path, sizeof path, "%s/%s_lean.v", prdir, prname);
     dry = 1; emit();                 // finds the values that cross a step

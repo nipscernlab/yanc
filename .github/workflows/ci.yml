@@ -118,6 +118,23 @@ jobs:
           python3 tests/conformance/run_cases.py --program yanc -- bin/yanc serve --stdio
           python3 Scripts/check_api.py bin/yanc
 
+      - name: The dedicated circuit may only shrink
+        # Scripts/lean/lean_area.sh: the logic of one real program's circuit
+        # against the limit in Scripts/lean/area_limit.txt, and that limit
+        # against the one in the pull request's base. The count depends on
+        # Yosys's version, so it is pinned (YoWASP, Yosys as a Python package).
+        run: |
+          python3 -m venv "$RUNNER_TEMP/yosys"
+          "$RUNNER_TEMP/yosys/bin/pip" install -q yowasp-yosys==0.66.0.0.post1165
+          ln -s yowasp-yosys "$RUNNER_TEMP/yosys/bin/yosys"
+          export PATH="$RUNNER_TEMP/yosys/bin:$PATH"
+          base=
+          if [ -n "$GITHUB_BASE_REF" ]; then
+            git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+            base=FETCH_HEAD
+          fi
+          bash Scripts/lean/lean_area.sh $base
+
       - name: Smoke test full pipeline on all examples
         # Same end-to-end check as the Windows job, against the Linux binaries
         # in bin/ (no .exe). Any non-zero exit or missing artifact fails.
