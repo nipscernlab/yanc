@@ -25,6 +25,7 @@ literal, which is the part that stays true when the HDL is edited:
      mnemonic's opcode, and every decoded mnemonic of the table has a row,
   9. asmcomp's usage totals (ISA_PARAMS, ULA_BLOCKS in opcodes.c) are the
      number of opcode parameters in ASMComp.l and of ALU blocks in opcodes.c,
+     and every opcode in that list of circuits is a parameter of ASMComp.l,
  10. every mnemonic is a three-character name, with at most a prefix
      (P_, F_, PF_, S_, SF_) and a suffix (_M, _V, _P), each after or before an
      underscore: JIZ, F_ADD, P_NEG_M, SF_MLT, LDI_V,
@@ -497,8 +498,14 @@ def main():
     opc_p = os.path.join(root, 'Compilers', 'ASMComp', 'Sources', 'opcodes.c')
     lex = open(lexer_p, encoding='utf-8', errors='replace').read()
     opc = open(opc_p, encoding='utf-8', errors='replace').read()
-    n_par = len(set(re.findall(r'eval_opcode\(\s*\d+\s*,\s*\d+\s*,\s*yytext\s*,\s*"(\w+)"', lex)))
-    n_blk = len(set(re.findall(r'printf\((MSG_INFO_\w+)\);\s*u_count\+\+', opc)))
+    params = set(re.findall(r'eval_opcode\(\s*\d+\s*,\s*\d+\s*,\s*yytext\s*,\s*"(\w+)"', lex))
+    n_par = len(params)
+    rows = re.findall(r'\{([01]),\s*(MSG_INFO_\w+),\s*\{([^}]*)\}\}', opc)
+    n_blk = len({msg for alu, msg, _ in rows if alu == '1'})
+    for _, msg, ops in rows:
+        for mn in re.findall(r'"(\w+)"', ops):
+            if mn not in params:
+                bad.append(f'opcodes.c has {mn} in {msg}, no opcode parameter of ASMComp.l')
     for name, want in (('ISA_PARAMS', n_par), ('ULA_BLOCKS', n_blk)):
         m = re.search(r'#define\s+' + name + r'\s+(\d+)', opc)
         if not m:
