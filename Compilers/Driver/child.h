@@ -6,7 +6,7 @@
 #define CHILD_H
 
 #define CHILD_NOT_STARTED (-1)
-#define CHILD_KILLED      (-2)
+#define CHILD_KILLED (-2)
 
 // argv[0] is the program, NULL ends the list. It has no terminal: it reads
 // nothing and what it prints is lost. Returns its exit code, CHILD_NOT_STARTED,

@@ -264,14 +264,14 @@ int asm_divseq(const char *asm_path, const char *pc_path);
 // program with an integer division (DIV, S_DIV, MOD, S_MOD) and a float one
 // (F_DIV, SF_DIV) has one array for both, and its F_DIV takes the integer's
 // words (#151): asm_div_program says which program the words are for.
-#define ASM_DIV_WORDS_INT 5                       // DIV / MOD
-#define ASM_DIV_WORDS_FLT 4                       // F_DIV, on its own array
+#define ASM_DIV_WORDS_INT 5 // DIV / MOD
+#define ASM_DIV_WORDS_FLT 4 // F_DIV, on its own array
 
-const char *asm_div_read (const char *mn);        // QUO / REM / F_QUO, NULL if mn is no division
-int         asm_div_kind (const char *mn);        // 1 an integer division, 2 a float one, 0 neither
-void        asm_div_program(int has_int, int has_flt);   // what the program divides (default: no sharing)
-int         asm_div_words(const char *mn);        // its words in that program, 0 if mn is no division
-int         asm_div_slot (const char *mn);        // 1 if mn may stand between a division and its read
+const char *asm_div_read(const char *mn);       // QUO / REM / F_QUO, NULL if mn is no division
+int asm_div_kind(const char *mn);               // 1 an integer division, 2 a float one, 0 neither
+void asm_div_program(int has_int, int has_flt); // what the program divides (default: no sharing)
+int asm_div_words(const char *mn);              // its words in that program, 0 if mn is no division
+int asm_div_slot(const char *mn);               // 1 if mn may stand between a division and its read
 
 // ****************************************************************************
 // asm_normnop -- a NOP between a normalised operation and a JIZ/JNZ/LDI/ILI --
@@ -303,7 +303,7 @@ int asm_normnop(const char *asm_path, const char *pc_path);
 // hand-written .asm. Returns the instructions added, counted as asm_normnop
 // counts them, -1 on an I/O error.
 int asm_mltslot(const char *asm_path, const char *pc_path);
-int asm_is_norm(const char *mn);                  // its ALU result goes through the normaliser
+int asm_is_norm(const char *mn); // its ALU result goes through the normaliser
 
 // ****************************************************************************
 // asm_depth -- each stack as deep as the program goes, not a fixed 128 -------
@@ -355,7 +355,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
 // asm_unread (NULL for none). Returns how many instructions the pc map lost,
 // net (asm_divseq and asm_mltslot add words): what the caller takes off its count.
 enum { ASM_P_FUSE = 1, ASM_P_DIVK = 2, ASM_P_TAIL = 4 };
-int asm_passes(const char *asm_path, const char *pc_path, int which,
-               void (*gone)(const char *name), int (*keep)(const char *name));
+int asm_passes(const char *asm_path, const char *pc_path, int which, void (*gone)(const char *name),
+               int (*keep)(const char *name));
 
 #endif

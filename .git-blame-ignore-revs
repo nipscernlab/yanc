@@ -1,0 +1,5 @@
+# The commits that only reformat, for git blame (GitHub reads this file; locally:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs)
+
+# clang-format on the C and C++ sources
+dfa9d4dc1067611bcc9b5c18b6d0846c3135fd2d

@@ -10,20 +10,20 @@
 #ifndef ARGS_H
 #define ARGS_H
 
-#include "../../yanc_version.h"   // version string reported by --version
+#include "../../yanc_version.h" // version string reported by --version
 
 // parsed command-line arguments for asmcomp
-typedef struct
-{
-    char *input;      //     the .asm (the argument without an option)
-    char *name;       //     the processor's name: the .asm's file name, as the compilers name it after the source
+typedef struct {
+    char *input; //     the .asm (the argument without an option)
+    char *name;  //     the processor's name: the .asm's file name, as the compilers name it after
+                 //     the source
     char *proc_dir;   //     the folder of the .asm, where everything goes
     char *hdl_dir;    //     the SAPHO folder next to the tool
     char *macros_dir; //     the Macros folder next to the tool
     char *temp_dir;   //     the same folder as proc_dir
     char *sarif;      // --sarif: the file for the errors and warnings, as data (or NULL)
-    int   freq;       // -f  processor operating frequency in MHz
-    int   clocks;     // -c  number of clocks to simulate
+    int freq;         // -f  processor operating frequency in MHz
+    int clocks;       // -c  number of clocks to simulate
 } cli_args;
 
 // parses argv into 'out'. on a missing/unknown/incomplete/non-numeric option

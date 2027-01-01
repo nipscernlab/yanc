@@ -19,45 +19,47 @@ typedef enum { J_NULL, J_FALSE, J_TRUE, J_NUMBER, J_STRING, J_ARRAY, J_OBJECT } 
 
 typedef struct jval jval;
 struct jval {
-    jtype  type;
-    char  *s;  size_t len;            // J_STRING: the text; J_NUMBER: as it was written
-    jval **item, **name;              // J_ARRAY, J_OBJECT: the values; J_OBJECT: their names
+    jtype type;
+    char *s;
+    size_t len;          // J_STRING: the text; J_NUMBER: as it was written
+    jval **item, **name; // J_ARRAY, J_OBJECT: the values; J_OBJECT: their names
     size_t n, cap;
 };
 
 // reading: NULL when the n bytes are not one JSON value. The nesting is the
 // caller's to limit first (json_depth): the parser calls itself for each level.
-jval  *json_parse (const char *text, size_t n);
-size_t json_depth (const char *text, size_t n);          // the most [ and { open at once, outside strings
-size_t json_utf8  (const char *text, size_t n);          // the offset of the first byte that is not UTF-8; n when all are
+jval *json_parse(const char *text, size_t n);
+size_t json_depth(const char *text, size_t n); // the most [ and { open at once, outside strings
+size_t json_utf8(const char *text,
+                 size_t n); // the offset of the first byte that is not UTF-8; n when all are
 
 // building
-jval *j_str   (const char *s);
-jval *j_strn  (const char *s, size_t n);
-jval *j_fmt   (const char *fmt, ...)
+jval *j_str(const char *s);
+jval *j_strn(const char *s, size_t n);
+jval *j_fmt(const char *fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 1, 2)))
 #endif
     ;
-jval *j_int   (long long v);
-jval *j_bool  (int v);
-jval *j_null  (void);
-jval *j_array (void);
+jval *j_int(long long v);
+jval *j_bool(int v);
+jval *j_null(void);
+jval *j_array(void);
 jval *j_object(void);
-jval *j_add   (jval *array, jval *v);                    // returns the array
-jval *j_put   (jval *object, const char *name, jval *v); // returns the object
-jval *j_lit   (const char *text);                        // a value written in this program's source, with ' for "
+jval *j_add(jval *array, jval *v);                    // returns the array
+jval *j_put(jval *object, const char *name, jval *v); // returns the object
+jval *j_lit(const char *text); // a value written in this program's source, with ' for "
 
 // looking
-jval *j_get   (const jval *object, const char *name);    // NULL when it has no such member
-int   j_is    (const jval *v, const char *s);            // is the string s
-int   j_cmp   (const jval *a, const jval *b);            // two strings, by code point
+jval *j_get(const jval *object, const char *name); // NULL when it has no such member
+int j_is(const jval *v, const char *s);            // is the string s
+int j_cmp(const jval *a, const jval *b);           // two strings, by code point
 
 // writing: ASCII, everything else as \uXXXX; on one line, or indented by two
 // spaces a level. The text is the caller's (malloc), its size in *n.
-char *json_text  (const jval *v, size_t *n);
+char *json_text(const jval *v, size_t *n);
 char *json_pretty(const jval *v, size_t *n);
 
-void  json_free_all(void);
+void json_free_all(void);
 
 #endif

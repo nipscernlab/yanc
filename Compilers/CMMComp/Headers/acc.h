@@ -14,7 +14,7 @@ extern int acc_live;
 void emit_peephole_reset(void);
 
 // true when the acc is known to hold `name`, a variable's or a key
-int  acc_holds(const char *name);
+int acc_holds(const char *name);
 
 // after an indexed store or read, names the acc by the element, "v[k]" (ast.c)
 void acc_holds_elem(const char *key);
@@ -27,7 +27,7 @@ void acc_now(const char *key);
 
 // add_instr's two questions: is this instruction a LOD of what the acc holds
 // (then it is dropped), and, once it is emitted, what does the acc hold
-int  acc_has_load(const char *str);
+int acc_has_load(const char *str);
 void acc_after(char *str);
 
 #endif // CMM_ACC_H
