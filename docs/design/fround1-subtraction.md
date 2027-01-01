@@ -35,7 +35,7 @@ The case that showed it, at 32/23/8: `1.0 - 0x7FFFFF * 2^-24`
 Level 1 on level 2's datapath: G = 3 at levels 1 and 2, and the normaliser
 drops the extra bits at level 1 instead of rounding them. With guard, round
 and sticky, the truncation toward zero is exact. The whole change, in
-`SAPHO/ula.v` (never committed; it would change `cmm_fround1`'s goldens):
+`SAPHO/ula.sv` (never committed; it would change `cmm_fround1`'s goldens):
 
 ```diff
 @@ module ula_norm (the ranged branch)

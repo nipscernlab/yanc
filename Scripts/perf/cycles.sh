@@ -38,7 +38,7 @@ verilator --cc --exe --build --top-module "$v" --prefix Vtop -o "sim_$v" $extra 
   -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH \
   -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY --no-timing --Mdir "$p/vl" \
   "$harness" "$o/$v.v" \
-  SAPHO/processor.v SAPHO/core.v SAPHO/ula.v SAPHO/addr_dec.v SAPHO/instr_dec.v \
+  SAPHO/processor.sv SAPHO/core.sv SAPHO/ula.sv SAPHO/addr_dec.sv SAPHO/instr_dec.sv \
   > "$p/vl.log" 2>&1 || { echo "verilator failed (see $p/vl.log)"; exit 1; }
 cd "$o"
 "$p/vl/sim_$v" "$D/in.txt" "$o/out.txt" 20000000 "$nout" 2>/dev/null | grep CYCLES

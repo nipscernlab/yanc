@@ -1,4 +1,4 @@
-# `SAPHO/myFIFO.v`: three defects, fixed 2026-10-09
+# `SAPHO/myFIFO.sv`: three defects, fixed 2026-10-09
 
 (The two-clock version, `myDCFIFO`, is the second half of this note.)
 
@@ -82,7 +82,7 @@ Other notes on this module (docs/design/hdl-architecture-audit.md): the read is
 combinational on a registered address (`q = mem[addr_r]`); Quartus folds
 that register into the RAM and builds block RAM (section "Memory" below).
 
-# `SAPHO/myDCFIFO.v`: the same FIFO between two clock domains (2026-10-09)
+# `SAPHO/myDCFIFO.sv`: the same FIFO between two clock domains (2026-10-09)
 
 Asked by Luciano on 2026-10-09: a FIFO with one clock per SAPHO. Choices he
 made: the same read as `myFIFO` (combinational, show-ahead) and the name
@@ -185,7 +185,7 @@ at 128 x 16:
   model of the RAM without it (the read address register absorbed into the
   RAM, the old word on a read and a write of one address) fails case C3 of
   `Scripts/hw/tb_fifo.v`, a word written into an empty FIFO and read in
-  the next cycle (it reads the word left there before), while `myFIFO.v`
+  the next cycle (it reads the word left there before), while `myFIFO.sv`
   passes all three. So `ramstyle "no_rw_check"` would break the FIFO, and
   the warning stays (docs/multiprocessor.md lists it).
 - **Vivado 2025.2, Zynq-7010:** distributed RAM, `RAM64M` x 12 each, the

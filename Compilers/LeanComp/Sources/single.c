@@ -174,10 +174,10 @@ static char *sapho_file(const char *name) {
 
 // SAPHO's arithmetic unit, for a dedicated circuit with float or a division
 void copy_ula(void) {
-    char *raw = sapho_file("ula.v"), *t = strip_sim(raw);
+    char *raw = sapho_file("ula.sv"), *t = strip_sim(raw);
     mod_names(t);
     P("\n// ----------------------------------------------------------------------------\n");
-    P("// SAPHO's arithmetic unit (SAPHO/ula.v of YANC %s), its modules renamed -------\n",
+    P("// SAPHO's arithmetic unit (SAPHO/ula.sv of YANC %s), its modules renamed -------\n",
       YANC_VERSION);
     P("// ----------------------------------------------------------------------------\n\n");
     put_renamed(t);
@@ -219,8 +219,8 @@ static char *inline_mem(char *t, const char *module, const u64 *words, int n, in
 }
 
 void emit_single(void) {
-    static const char *const files[] = {"processor.v", "core.v",     "ula.v",
-                                        "instr_dec.v", "addr_dec.v", NULL};
+    static const char *const files[] = {"processor.sv", "core.sv",     "ula.sv",
+                                        "instr_dec.sv", "addr_dec.sv", NULL};
     char path[4096], key[1100], *top, *t[8], *p;
     int i;
 
@@ -230,7 +230,7 @@ void emit_single(void) {
         free(raw);
         mod_names(t[i]);
     }
-    t[0] = inline_mem(t[0], "mem_instr", imem, MINSTS, 7 + NBOPER); // processor.v: NBOPCO is 7
+    t[0] = inline_mem(t[0], "mem_instr", imem, MINSTS, 7 + NBOPER); // processor.sv: NBOPCO is 7
     t[0] = inline_mem(t[0], "mem_data", dmem, MDATAS, NU);
 
     snprintf(path, sizeof path, "%s/%s.v", prdir, prname);
@@ -277,9 +277,9 @@ void emit_single(void) {
     free(top);
 }
 
-// the modules of the counted step, from SAPHO/processor.v
+// the modules of the counted step, from SAPHO/processor.sv
 void copy_step(void) {
-    char *raw = sapho_file("processor.v"), *t = strip_sim(raw), *a, *b;
+    char *raw = sapho_file("processor.sv"), *t = strip_sim(raw), *a, *b;
     a = strstr(t, "\nmodule step_fast");
     b = a ? strstr(a, "\nmodule processor") : NULL;
     if (!b) {
@@ -292,7 +292,7 @@ void copy_step(void) {
     }
     mod_names(a + 1);
     P("\n// ----------------------------------------------------------------------------\n");
-    P("// the counted step's modules (SAPHO/processor.v of YANC %s), renamed --------\n",
+    P("// the counted step's modules (SAPHO/processor.sv of YANC %s), renamed --------\n",
       YANC_VERSION);
     P("// ----------------------------------------------------------------------------\n");
     put_renamed(a);

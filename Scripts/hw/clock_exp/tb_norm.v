@@ -1,5 +1,5 @@
 // ula_norm on random inputs, biased to many leading zeros and to zero
-// mantissas; prints every output. Run once with the original ula.v and once
+// mantissas; prints every output. Run once with the original ula.sv and once
 // with the experiment's: the two prints must be identical.
 module tb_norm;
     parameter  MAN = 23, EXP = 8, FROUND = 0, G = 0, LZC = 1, DIR = 0, N = 200000;

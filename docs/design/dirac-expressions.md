@@ -354,7 +354,7 @@ Three ways were weighed:
    function calls included, are computed before the loops (requirement 2).
    The interrupt (`#PRACA`) saves no context and does not come back to the
    point it left (Luciano, 2026-10-25; fact: `itr` forces the program
-   counter to `ITRADD` and no return address is kept, `SAPHO/core.v`, the
+   counter to `ITRADD` and no return address is kept, `SAPHO/core.sv`, the
    `instr_addr` of module `prefetch`).
    So the compiler declares one global array,
    `__dirac_tmp`, whose size in words is the largest, over the statements
@@ -537,11 +537,11 @@ writes them by hand.
 
 ### 6.1 What the pipeline allows (fact)
 
-Read in `SAPHO/core.v`, `SAPHO/instr_dec.v` and `SAPHO/processor.v`:
+Read in `SAPHO/core.sv`, `SAPHO/instr_dec.sv` and `SAPHO/processor.sv`:
 
 - every instruction takes one clock, a jump or `JIZ` included: the jump is
   decided in the decode and the fetch takes the target in the same cycle
-  (`prefetch`, `core.v` 95-157);
+  (`prefetch`, `core.sv` 95-157);
 - the data memory has one read port and one write port, with their own
   addresses (`mem_addr_rd`, `mem_addr_wr`);
 - an instruction is decoded in cycle t (its read address leaves then), the
@@ -551,7 +551,7 @@ Read in `SAPHO/core.v`, `SAPHO/instr_dec.v` and `SAPHO/processor.v`:
   cycle is the result of the **previous** instruction: that is how `SET`
   works;
 - `LDI base` reads `mem[base + ula_fast]`; `STI base` writes the acc to
-  `mem[base + stack top]` and pops (`mem_ctrl`, `core.v` 448-481).
+  `mem[base + stack top]` and pops (`mem_ctrl`, `core.sv` 448-481).
 
 One ALU means one operation a clock. With one read port, an element of an
 inner product costs at least three instructions (load, multiply, add),
@@ -634,7 +634,7 @@ product included, so that the bits can be compared.
 | `c -> \|a⟩` | 32 -> 8 | 32 -> 21 | `LOD @0- >1-` |
 | `out(0, c\|a⟩)` | 64 -> 6 | 64 -> 66 | `LOD @0+; F_MLT c; F2I; OUT 0` |
 
-`F_SU2` is memory minus acc (`ula.v` 1626-1627: `F_SU1` turns the sign of
+`F_SU2` is memory minus acc (`ula.sv` 1626-1627: `F_SU1` turns the sign of
 the memory input, `F_SU2` that of the acc); `F_SU1` gave other bits. With
 `F_SU2` the bits are those of today's `F_NEG; F_ADD`, at `#FROUND 0`; not
 checked at levels 1 and 2. `|M|v⟩` is 15 % slower than unrolled: 7
@@ -713,7 +713,7 @@ software loop a row of `|P|x⟩` and of the update of P; a second level of
    into the `RPT` counter timed again (`proto/sta.sh`).
 2. Luciano decides: these instructions, and then decision 2 of section 5
    becomes a generator of its own for the Dirac loops.
-3. In the repository, if yes: `SAPHO/core.v` and `processor.v` from the
+3. In the repository, if yes: `SAPHO/core.sv` and `processor.sv` from the
    prototype (the diff to him first, as for every HDL change), the rows of
    `isa.tsv` and of the copies `check_isa.py` holds to it, asmcomp (the
    mnemonics `SETP` and `RPT`, the pointer syntax, the widened operand,

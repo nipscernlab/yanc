@@ -1,6 +1,6 @@
 // The whole ALU on the operations that go through the normaliser (F_ADD,
 // F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, F_ROT), with operands as programs
-// make them; prints every output. Run once with a reference ula.v and once
+// make them; prints every output. Run once with a reference ula.sv and once
 // with an experiment's: the two prints must be identical.
 //   RAW = 0: normalised floats (top mantissa bit set) or the zero word, with
 //            exponents often 0, 1 or 2 apart and mantissas often close

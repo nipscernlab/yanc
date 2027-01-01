@@ -12,13 +12,13 @@ set_global_assignment -name MAX_CORE_JUNCTION_TEMP 100
 set_global_assignment -name VERILOG_FILE de10nano_hdmi.v
 set_global_assignment -name VERILOG_FILE pll_pixel.v
 set_global_assignment -name VERILOG_FILE hdmi_demo/hdmi_demo.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/addr_dec.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/instr_dec.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/processor.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/core.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/ula.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/myVGAText.v
-set_global_assignment -name VERILOG_FILE ../../../SAPHO/myADV7513Text.v
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/addr_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/instr_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/processor.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/ula.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/myVGAText.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../SAPHO/myADV7513Text.sv
 set_global_assignment -name SDC_FILE de10nano_hdmi.sdc
 set_global_assignment -name SEARCH_PATH hdmi_demo
 

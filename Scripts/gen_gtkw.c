@@ -757,7 +757,7 @@ static void emit_proc_section(const Proc *p) {
         emit_group_begin("Stack");
         // pointeri is the words the stack holds, fl_top 1 while it is full
         // (a program at its deepest point), fl_overflow 1 from the first push
-        // past full or pop of an empty stack (core.v, stack; #145)
+        // past full or pop of an empty stack (core.sv, stack; #145)
         emit_flag(p->inst, ".sp", "pointeri", FMT_ANALOG_SIGNED, "Data Stack Words");
         emit_flag(p->inst, ".sp", "fl_max", FMT_DEC, "Data Stack Max");
         emit_flag(p->inst, ".sp", "fl_top", FMT_BIN, "Data Stack Full");

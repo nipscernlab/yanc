@@ -30,7 +30,7 @@ for p in lkb_w lkb_rs lkb_ra; do
     if [ $# -gt 0 ]; then "$BIN/leancomp$EXE" "$W/$p/$p.v" "$@" > "$W/$p/lean.log" 2>&1 || { echo "FAIL (lean_linkb): leancomp $* on $p"; exit 1; }; fi
     cp "$W/$p"/${p}_*.mif "$W/"
 done
-HDL="SAPHO/processor.v SAPHO/core.v SAPHO/ula.v SAPHO/addr_dec.v SAPHO/instr_dec.v"
+HDL="SAPHO/processor.sv SAPHO/core.sv SAPHO/ula.sv SAPHO/addr_dec.sv SAPHO/instr_dec.sv"
 fail=0; n=0
 for combo in 000 100 010 001 110 101 011 111; do
     tb="$W/tb_$combo.v"

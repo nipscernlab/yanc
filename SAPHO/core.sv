@@ -7,7 +7,7 @@
 // (predefines __ICARUS__) and for Verilator when the user passes
 // +define+YANC_TRACE, but never for synthesis. The stack's flags further down
 // (fl_overflow and fl_max, registers that keep the worst case seen) are gated
-// the same way (YANC_SIM_VIS), so they ride along with the harness; ula.v
+// the same way (YANC_SIM_VIS), so they ride along with the harness; ula.sv
 // gates its rounding-error block with its own copy of this guard.
 `ifdef __ICARUS__
 `ifndef YANC_SIM_VIS
@@ -794,7 +794,7 @@ module core #(
     parameter TOAQUIADDR = 0,
 
     // memories
-    // 6: $clog2 of processor.v's 64 words, the one default set (#185)
+    // 6: $clog2 of processor.sv's 64 words, the one default set (#185)
     parameter MDATAW = 6,               // Number of address bits for data memory
     parameter MINSTW = 6,               // Number of address bits for instruction memory
     parameter NBINST = NBOPCO + NBOPER, // Instruction-memory width (bits)
@@ -807,7 +807,7 @@ module core #(
     parameter NUBITS = 32,  // Data width (bits)
     parameter NBMANT = 23,  // Mantissa width (bits)
     parameter NBEXPO = 8,   // Exponent width (bits)
-    // defaults: the one set named at the top of processor.v
+    // defaults: the one set named at the top of processor.sv
 
     // memories
     parameter SDEPTH = 128,  // Instruction stack depth

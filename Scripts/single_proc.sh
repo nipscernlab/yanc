@@ -92,8 +92,8 @@ if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"
     # The testbench asmcomp generated (<proc>_tb.v, in the output folder).
     TB_MOD="${PROC}_tb"
-    ( cd "$HDL_DIR" && "$IVERILOG" -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
-        "$TMP_PRO/${PROC}_tb.v" "$UPROC.v" addr_dec.v instr_dec.v processor.v core.v ula.v )
+    ( cd "$HDL_DIR" && "$IVERILOG" -g2012 -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
+        "$TMP_PRO/${PROC}_tb.v" "$UPROC.v" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv )
 
     echo "#### Running VVP"
     cd "$TMP_PRO"
@@ -112,8 +112,8 @@ else
         -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP \
         --Mdir "$VL_DIR" \
         "$TMP_PRO/${PROC}_tb.v" "$UPROC.v" \
-        "$HDL_DIR/processor.v" "$HDL_DIR/core.v" "$HDL_DIR/ula.v" \
-        "$HDL_DIR/addr_dec.v" "$HDL_DIR/instr_dec.v"
+        "$HDL_DIR/processor.sv" "$HDL_DIR/core.sv" "$HDL_DIR/ula.sv" \
+        "$HDL_DIR/addr_dec.sv" "$HDL_DIR/instr_dec.sv"
 
     # cd into TMP_PRO: <proc>.v $readmemb("pc_<proc>_mem.txt") and the tb's
     # $dumpfile are relative to the CWD. The tb self-terminates at $finish.

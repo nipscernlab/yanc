@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the font ROM of SAPHO/myVGAText.v from the Modern DOS 8x16 font.
+"""Writes the font ROM of SAPHO/myVGAText.sv from the Modern DOS 8x16 font.
 
 The font: "Modern DOS" by Jayvee Enaguas, version 20190101.02, CC0 1.0
 (public domain dedication). The original repository (notabug.org/HarvettFox96/
@@ -20,7 +20,7 @@ Quartus, Vivado and Yosys put in a memory block (a `case` with a registered
 output stayed in logic on Quartus 24.1, 2026-10-20); only the non-zero rows
 are listed, the loop before them zeroes the rest.
 
-Usage:  python3 Scripts/gen_vga_font.py <ModernDOS8x16.ttf> [SAPHO/myVGAText.v]
+Usage:  python3 Scripts/gen_vga_font.py <ModernDOS8x16.ttf> [SAPHO/myVGAText.sv]
 Rewrites the lines between "// FONT BEGIN" and "// FONT END" in the .v.
 Needs Pillow.
 """
@@ -50,7 +50,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     ttf = sys.argv[1]
-    vfile = sys.argv[2] if len(sys.argv) > 2 else "SAPHO/myVGAText.v"
+    vfile = sys.argv[2] if len(sys.argv) > 2 else "SAPHO/myVGAText.sv"
     data = open(ttf, "rb").read()
     if hashlib.sha256(data).hexdigest() != SHA256:
         sys.exit(f"{ttf}: not the Modern DOS 8x16 of version 20190101.02 (sha256 differs)")

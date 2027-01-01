@@ -211,8 +211,8 @@ void report(void) {
         fflush(stdout);
         if (dir) {
             snprintf(files, sizeof files,
-                     "\"%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" "
-                     "\"%s/instr_dec.v\"",
+                     "\"%s.v\" \"%s/processor.sv\" \"%s/core.sv\" \"%s/ula.sv\" \"%s/addr_dec.sv\" "
+                     "\"%s/instr_dec.sv\"",
                      prname, dir, dir, dir, dir, dir);
             measured = ys_run("sapho", files, "mem_instr mem_data", prname, &pa, &pf, &pr, &pd);
             if (measured) {

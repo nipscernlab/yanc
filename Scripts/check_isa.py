@@ -2,8 +2,8 @@
 """Hold the hand-written copies of the instruction set to Compilers/common/isa.tsv.
 
 The ISA is written down in four places that nothing keeps in step: the
-assembler's lexer (mnemonic -> opcode + operand class), `instr_dec.v` and
-`ula.v` (opcode -> control signals and ALU operation) and `core.v` (which
+assembler's lexer (mnemonic -> opcode + operand class), `instr_dec.sv` and
+`ula.sv` (opcode -> control signals and ALU operation) and `core.sv` (which
 names the four flow-control opcodes in localparams). A disagreement
 between them is silent: a program assembles and then runs as a different
 program. GitHub issue #33.
@@ -15,13 +15,13 @@ literal, which is the part that stays true when the HDL is edited:
   2. with the same opcode and the same operand class,
   3. the opcodes form a gap-free range starting at 0,
   4. mnemonics that share an opcode differ only in operand class,
-  5. core.v's OP_JMP/OP_JIZ/OP_JNZ/OP_CAL/OP_RET/OP_TOM/OP_CAD are the table's,
+  5. core.sv's OP_JMP/OP_JIZ/OP_JNZ/OP_CAL/OP_RET/OP_TOM/OP_CAD are the table's,
   6. every row's effect columns follow the naming convention (prefix P_/PF_
      pushes, S_/SF_ pops, suffix _M reads the operand from memory, _V is its
      base with a constant offset) and agree with the operand class,
   7. the copy in Compilers/common/asm_share.c (operand class, operand effect,
      flow, data stack, acc effect, I/O) is the table's,
-  8. every row of instr_dec.v's decode table (`generate if ((NAME) != 0)`) carries its
+  8. every row of instr_dec.sv's decode table (`generate if ((NAME) != 0)`) carries its
      mnemonic's opcode, and every decoded mnemonic of the table has a row,
   9. asmcomp's usage totals (ISA_PARAMS, ULA_BLOCKS in opcodes.c) are the
      number of opcode parameters in ASMComp.l and of ALU blocks in opcodes.c,
@@ -29,30 +29,30 @@ literal, which is the part that stays true when the HDL is edited:
  10. every mnemonic is a three-character name, with at most a prefix
      (P_, F_, PF_, S_, SF_) and a suffix (_M, _V, _P), each after or before an
      underscore: JIZ, F_ADD, P_NEG_M, SF_MLT, LDI_V,
- 12. the cycles of the two dividers agree: ula.v's IDIV_STG and FDIV_ALONE,
+ 12. the cycles of the two dividers agree: ula.sv's IDIV_STG and FDIV_ALONE,
      the STG defaults of ula_idiv, ula_div_sh and ula_fdiv, and the words the compilers
      give a division (ASM_DIV_WORDS_INT, ASM_DIV_WORDS_FLT in asm_share.h).
      A divider one stage longer than the compilers think makes QUO, REM and
      F_QUO read the result a cycle early, with nothing to say so (#185),
- 13. the ALU operation numbers agree: each row of instr_dec.v runs the ALU
+ 13. the ALU operation numbers agree: each row of instr_dec.sv runs the ALU
      operation its mnemonic names (PF_X and SF_X run F_X, P_X and S_X run X,
      X_V runs X, a few listed in ULA_IRREGULAR, a division's start the
      operation of DIV_START), the names being those of
-     ula.v's output muxes, and every other 6'dN in ula.v names operation N on
-     its line, in the code or in the comment (#174). core.v's flow opcodes
+     ula.sv's output muxes, and every other 6'dN in ula.sv names operation N on
+     its line, in the code or in the comment (#174). core.sv's flow opcodes
      are checked in every module that writes them (OP_TOM and OP_CAD are in
      two),
- 14. the control lines of each row of instr_dec.v, {ula_op, push, pop,
+ 14. the control lines of each row of instr_dec.sv, {ula_op, push, pop,
      mem_wr, req_in, out_en, ldi, sti, fft}, are what the row's effect
      columns say: push and pop the stack column, mem_wr an operand written
-     (w, base_w; INC's rw is written by core.v a cycle later, not by the
+     (w, base_w; INC's rw is written by core.sv a cycle later, not by the
      row), req_in and out_en the io column, ldi an indirect read (base_r),
      sti an indirect write (base_w), fft a row whose description says
      "(FFT)" (#33). With 8 and 13, every field of a decode row is held to
      the table: adding an instruction is a row of the table, its ALU
-     operation in ula.v, and a decode row this check holds to both.
+     operation in ula.sv, and a decode row this check holds to both.
 
-It does NOT verify what ula.v computes or what the processor does with the
+It does NOT verify what ula.sv computes or what the processor does with the
 lines: that is execution, which Scripts/iss/iss_diff.sh checks (issue #32:
 the instruction-set simulator against the RTL on random programs) and
 Scripts/hw/tb_ula.sh for the ALU.
@@ -226,7 +226,7 @@ def read_lexer(path):
 
 
 def read_core_flow(path):
-    """core.v: its flow-control opcode localparams, name -> every value given.
+    """core.sv: its flow-control opcode localparams, name -> every value given.
 
     OP_TOM and OP_CAD are written in two modules (prefetch and core): each
     copy is returned, so a wrong one cannot hide behind the other (#174)."""
@@ -238,9 +238,9 @@ def read_core_flow(path):
 
 
 # ---- the ALU operation numbers (#174) ----------------------------------------
-# instr_dec.v gives each row an ALU operation, {6'dN, ...}, and ula.v selects
+# instr_dec.sv gives each row an ALU operation, {6'dN, ...}, and ula.sv selects
 # on op == 6'dN in many places. The names come from ula_mux and norm_mux in
-# ula.v: each line `wire [..] tN ... // NAME` (lN, dN in norm_mux) is
+# ula.sv: each line `wire [..] tN ... // NAME` (lN, dN in norm_mux) is
 # operation N, and NAME is the parameter that gates it (NOP and LOD have none).
 ULA_LINE = re.compile(r"^\s*wire\s*\[[^\]]*\]\s*([tld])(\d+)\s*[;=](.*?)//\s*(\w+)")
 # the mnemonics whose ALU operation is not the one their name gives: the
@@ -252,7 +252,7 @@ ULA_IRREGULAR = {'LDI': 'LOD', 'ILI': 'LOD', 'SET_P': 'LOD', 'POP': 'LOD',
 # a division only starts its divider and keeps the accumulator (#113): DIV,
 # MOD and their stack forms run operation 0 (NOP), F_DIV and SF_DIV 52, which
 # keeps the accumulator too and tells a divider shared with DIV/MOD that the
-# division is a float one. 52 has no output mux line of its own: ula.v names
+# division is a float one. 52 has no output mux line of its own: ula.sv names
 # it F_DIV on the lines that test it.
 DIV_START_OP = 52
 DIV_START = {'DIV': 0, 'S_DIV': 0, 'MOD': 0, 'S_MOD': 0,
@@ -260,7 +260,7 @@ DIV_START = {'DIV': 0, 'S_DIV': 0, 'MOD': 0, 'S_MOD': 0,
 
 
 def read_ula_ops(text, bad):
-    """ula.v: ALU operation number -> its name, from the output muxes."""
+    """ula.sv: ALU operation number -> its name, from the output muxes."""
     ops = {}
     for line in text.splitlines():
         m = ULA_LINE.match(line)
@@ -269,12 +269,12 @@ def read_ula_ops(text, bad):
         n, body, name = int(m.group(2)), m.group(3), m.group(4)
         lit = re.findall(r"6'd(\d+)", body)
         if lit and any(int(x) != n for x in lit):
-            bad.append(f'ula.v: {m.group(1)}{n} ({name}) selects op {", ".join(lit)}')
+            bad.append(f'ula.sv: {m.group(1)}{n} ({name}) selects op {", ".join(lit)}')
         gate = re.search(r"if\s*\(\(\s*(\w+)\s*\)\s*!=\s*0", body)
         if gate and gate.group(1) != name:
-            bad.append(f'ula.v: {m.group(1)}{n} is gated by {gate.group(1)} but named {name}')
+            bad.append(f'ula.sv: {m.group(1)}{n} is gated by {gate.group(1)} but named {name}')
         if ops.setdefault(n, name) != name:
-            bad.append(f'ula.v: op {n} is {ops[n]} in one mux and {name} in another')
+            bad.append(f'ula.sv: op {n} is {ops[n]} in one mux and {name} in another')
     return ops
 
 
@@ -291,7 +291,7 @@ def alu_name(mn):
     return b[:-2] if b.endswith('_V') else b
 
 
-# a row of instr_dec.v: generate if ((NAME) != 0) ... (opcode == 7'dN) ? {6'dALU, ...}
+# a row of instr_dec.sv: generate if ((NAME) != 0) ... (opcode == 7'dN) ? {6'dALU, ...}
 DEC_ROW = r"generate\s+if\s*\(\(\s*(\w+)\s*\)\s*!=\s*0\)\s*begin\s*:\s*\w+\s+assign\s+\w+\s*=\s*\(opcode\s*==\s*7'd(\d+)\s*\)\s*\?\s*\{6'd(\d+)"
 
 
@@ -300,7 +300,7 @@ DEC_CTL = DEC_ROW + r"\s*,\s*" + r"\s*,\s*".join(["1'b([01])"] * 8) + r"\s*\}"
 CTL_NAMES = ('push', 'pop', 'mem_wr', 'req_in', 'out_en', 'ldi', 'sti', 'fft')
 
 
-# the rows whose control lines core.v drives itself, not the decoder: the
+# the rows whose control lines core.sv drives itself, not the decoder: the
 # bursts' controller pops the size once, at the end, and raises out_en (BOT,
 # #242) or req_in (BIN, #260) once a word, or work the link (TMB, CDB,
 # #262); their rows are all 0
@@ -318,7 +318,7 @@ def ctl_from_table(mn):
 
 
 def read_decoder(path):
-    """instr_dec.v: its decode table, mnemonic -> the opcode of its row."""
+    """instr_dec.sv: its decode table, mnemonic -> the opcode of its row."""
     text = open(path, encoding='utf-8', errors='replace').read()
     rows = {}
     for m in re.finditer(DEC_ROW, text):
@@ -331,8 +331,8 @@ def main():
         os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     table_p = os.path.join(root, 'Compilers', 'common', 'isa.tsv')
     lexer_p = os.path.join(root, 'Compilers', 'ASMComp', 'Sources', 'ASMComp.l')
-    core_p = os.path.join(root, 'SAPHO', 'core.v')
-    dec_p = os.path.join(root, 'SAPHO', 'instr_dec.v')
+    core_p = os.path.join(root, 'SAPHO', 'core.sv')
+    dec_p = os.path.join(root, 'SAPHO', 'instr_dec.sv')
     for p in (table_p, lexer_p, core_p, dec_p):
         if not os.path.exists(p):
             sys.exit(f'check_isa: missing {p}')
@@ -371,39 +371,39 @@ def main():
             bad.append(f'opcode {op}: {names} share an opcode AND an operand '
                        f'class, so the assembler cannot tell them apart')
 
-    # 5: core.v's flow-control localparams
+    # 5: core.sv's flow-control localparams
     got = read_core_flow(core_p)
     for m in FLOW:
         if m not in table:
             bad.append(f'the table is missing {m}')
         elif not got.get(m):
-            bad.append(f'core.v has no OP_{m}, the table puts {m} at {table[m][0]}')
+            bad.append(f'core.sv has no OP_{m}, the table puts {m} at {table[m][0]}')
         else:
             for v in got[m]:
                 if v != table[m][0]:
-                    bad.append(f'core.v has OP_{m} = {v}, the table puts {m} at {table[m][0]}')
+                    bad.append(f'core.sv has OP_{m} = {v}, the table puts {m} at {table[m][0]}')
     # an opcode must fit the 7 bits of the instruction word (NBITS_OPC in
-    # asmcomp's eval.c, NBOPCO in SAPHO/): core.v compares the flow opcodes
+    # asmcomp's eval.c, NBOPCO in SAPHO/): core.sv compares the flow opcodes
     # NBOPCO bits wide, so any number that fits is safe there
     for m, (op, _) in table.items():
         if op >= 128:
             bad.append(f'{m} is opcode {op}: it does not fit the 7-bit opcode field')
 
-    # 8: instr_dec.v's decode table
+    # 8: instr_dec.sv's decode table
     rows = read_decoder(dec_p)
     for mn, ops in sorted(rows.items()):
         if mn not in table:
-            bad.append(f'instr_dec.v decodes {mn}, which is not in the table')
+            bad.append(f'instr_dec.sv decodes {mn}, which is not in the table')
         elif len(ops) != 1:
-            bad.append(f'instr_dec.v has {len(ops)} rows for {mn}')
+            bad.append(f'instr_dec.sv has {len(ops)} rows for {mn}')
         elif ops[0] != table[mn][0]:
-            bad.append(f'instr_dec.v decodes {mn} at {ops[0]}, the table puts it at {table[mn][0]}')
+            bad.append(f'instr_dec.sv decodes {mn} at {ops[0]}, the table puts it at {table[mn][0]}')
     decoded_in_core = set(FLOW) | {'NOP'}
     for mn, (op, cls) in sorted(table.items()):
         if cls in ('lea', 'offset') or mn in decoded_in_core:
-            continue                       # share a base opcode / decoded in core.v
+            continue                       # share a base opcode / decoded in core.sv
         if mn not in rows:
-            bad.append(f'{mn} (opcode {op}) has no row in instr_dec.v')
+            bad.append(f'{mn} (opcode {op}) has no row in instr_dec.sv')
 
     # 6: the effect columns must be what the mnemonic's own name implies, and
     # must agree with the operand class
@@ -453,11 +453,11 @@ def main():
 
     # 11: asm_share.c's list of the mnemonics whose ALU operation goes through
     # the float normaliser (asm_normnop puts a NOP between one of them and a
-    # JIZ, LDI or ILI right after it): every mnemonic whose opcode has an instr_dec.v row with
-    # ALU operation 3, 5, 7, 25, 26, 47 or 48, aliases included (ula.v is_norm;
+    # JIZ, LDI or ILI right after it): every mnemonic whose opcode has an instr_dec.sv row with
+    # ALU operation 3, 5, 7, 25, 26, 47 or 48, aliases included (ula.sv is_norm;
     # F_ROT, 46, skips the normaliser, #159)
     if os.path.exists(share_p):
-        dec_text = open(os.path.join(root, 'SAPHO', 'instr_dec.v'), encoding='utf-8', errors='replace').read()
+        dec_text = open(os.path.join(root, 'SAPHO', 'instr_dec.sv'), encoding='utf-8', errors='replace').read()
         norm_ops = {int(m.group(2)) for m in re.finditer(DEC_ROW, dec_text)
             if int(m.group(3)) in (3, 5, 7, 25, 26, 47, 48)}
         want = {mn for mn in table if table[mn][0] in norm_ops}
@@ -513,31 +513,31 @@ def main():
         elif int(m.group(1)) != want:
             bad.append(f'opcodes.c has {name} {m.group(1)}, the code has {want}')
 
-    # 13: the ALU operation numbers: instr_dec.v's {6'dN, ...} and every
-    # 6'dN in ula.v, against the output muxes' names (#174)
-    ula = open(os.path.join(root, 'SAPHO', 'ula.v'), encoding='utf-8', errors='replace').read()
+    # 13: the ALU operation numbers: instr_dec.sv's {6'dN, ...} and every
+    # 6'dN in ula.sv, against the output muxes' names (#174)
+    ula = open(os.path.join(root, 'SAPHO', 'ula.sv'), encoding='utf-8', errors='replace').read()
     ops = read_ula_ops(ula, bad)
     by_name = {v: k for k, v in ops.items()}
     if DIV_START_OP in ops:
-        bad.append(f'ula.v: op {DIV_START_OP} has an output mux line, but it is the start of F_DIV')
+        bad.append(f'ula.sv: op {DIV_START_OP} has an output mux line, but it is the start of F_DIV')
     ops[DIV_START_OP] = 'F_DIV'
     dec_text = open(dec_p, encoding='utf-8', errors='replace').read()
     for m in re.finditer(DEC_ROW, dec_text):
         mn, n = m.group(1), int(m.group(3))
         want = DIV_START[mn] if mn in DIV_START else by_name.get(alu_name(mn), 0)
         if n != want:
-            bad.append(f'instr_dec.v: {mn} runs ALU op {n} ({ops.get(n, "unknown")}), '
+            bad.append(f'instr_dec.sv: {mn} runs ALU op {n} ({ops.get(n, "unknown")}), '
                        f'its name says {want} ({ops.get(want, "?")})')
-    # every other 6'dN in ula.v names its operation on the same line (in the
+    # every other 6'dN in ula.sv names its operation on the same line (in the
     # code or in the comment), so a wrong number shows as a name that is not
     # there
     for k, line in enumerate(ula.splitlines(), 1):
         for lit in re.findall(r"6'd(\d+)", line):
             name = ops.get(int(lit))
             if name is None:
-                bad.append(f'ula.v:{k}: op 6\'d{lit} is no ALU operation')
+                bad.append(f'ula.sv:{k}: op 6\'d{lit} is no ALU operation')
             elif not re.search(r'(?<![A-Z_])' + name + r'(?![A-Z_0-9])', line):
-                bad.append(f'ula.v:{k}: op 6\'d{lit} is {name}, which the line does not name')
+                bad.append(f'ula.sv:{k}: op 6\'d{lit} is {name}, which the line does not name')
 
     # 14: the control lines of every decode row, against the effect columns
     nrow = 0
@@ -550,9 +550,9 @@ def main():
         want = ctl_from_table(mn)
         for name, g, w in zip(CTL_NAMES, got, want):
             if g != w:
-                bad.append(f'instr_dec.v: {mn} has {name} = {int(g)}, its columns in isa.tsv say {int(w)}')
+                bad.append(f'instr_dec.sv: {mn} has {name} = {int(g)}, its columns in isa.tsv say {int(w)}')
     if nrow != len(re.findall(DEC_ROW, dec_text)):
-        bad.append(f'instr_dec.v: {len(re.findall(DEC_ROW, dec_text)) - nrow} decode rows whose '
+        bad.append(f'instr_dec.sv: {len(re.findall(DEC_ROW, dec_text)) - nrow} decode rows whose '
                    "constant is not {6'dN, 1'bX x 8}: their control lines are not checked")
 
     # 12: the dividers' cycle counts, in the HDL and in the compilers
@@ -564,10 +564,10 @@ def main():
                                    ('float', 'FDIV_ALONE', ('ula_fdiv',), 'ASM_DIV_WORDS_FLT')):
         got = {}
         m = re.search(r'localparam\s+' + lp + r'\s*=\s*(\d+)\s*;', ula)
-        got[f'ula.v {lp}'] = m and int(m.group(1))
+        got[f'ula.sv {lp}'] = m and int(m.group(1))
         for mod in mods:
             m = re.search(r'module\s+' + mod + r'\b.*?parameter\s+STG\s*=\s*(\d+)', ula, re.S)
-            got[f'ula.v {mod} STG default'] = m and int(m.group(1))
+            got[f'ula.sv {mod} STG default'] = m and int(m.group(1))
         m = re.search(r'#define\s+' + define + r'\s+(\d+)', ash)
         got[f'asm_share.h {define}'] = m and int(m.group(1))
         missing = [k for k, v in got.items() if v is None]
@@ -583,7 +583,7 @@ def main():
             print(f'  {b}', file=sys.stderr)
         return 1
     print(f'check_isa: {len(table)} mnemonics, {len(opcodes)} opcodes '
-          f'(0..{opcodes[-1]}); ASMComp.l, core.v, instr_dec.v, asm_share.c, the effect columns, '
+          f'(0..{opcodes[-1]}); ASMComp.l, core.sv, instr_dec.sv, asm_share.c, the effect columns, '
           f"the ALU operation numbers, the decode rows' control lines and the dividers' cycles agree")
     return 0
 

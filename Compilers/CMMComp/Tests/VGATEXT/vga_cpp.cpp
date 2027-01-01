@@ -1,5 +1,5 @@
-// The two peripherals on a C++ SAPHO with an 8-bit word: SAPHO/myKeyPS2.v on
-// link 0 (cade_sync) and SAPHO/myVGAText.v on link 1 (toma_sync). A message
+// The two peripherals on a C++ SAPHO with an 8-bit word: SAPHO/myKeyPS2.sv on
+// link 0 (cade_sync) and SAPHO/myVGAText.sv on link 1 (toma_sync). A message
 // from a string literal, a cursor move (command -127, line, column), then
 // every key echoed to the screen. Built and run by the regress project pass
 // VGATEXT (TopLevel/vgatext_tb.v).

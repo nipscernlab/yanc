@@ -15,15 +15,15 @@ for `C:\path\to\SAPHO`; see [Installing YANC](install.md)):
 
 ```sh
 export SAPHO=/path/to/yanc/SAPHO
-iverilog -s my_program_tb -o sim.vvp -y "$SAPHO" my_program_tb.v my_program.v
+iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.v my_program.v
 vvp sim.vvp -fst
 cat output_0.txt
 ```
 
 `-y "$SAPHO"` makes the simulator look in `SAPHO/` for each module it is
-missing, in the file of the same name: `processor` in `processor.v`, and
-from there `core.v`, `ula.v`, `addr_dec.v`, `instr_dec.v`, and `myFIFO.v`
-or `myDCFIFO.v` when a project uses them. Listing the files instead works
+missing, in the file of the same name: `processor` in `processor.sv`, and
+from there `core.sv`, `ula.sv`, `addr_dec.sv`, `instr_dec.sv`, and `myFIFO.sv`
+or `myDCFIFO.sv` when a project uses them. Listing the files instead works
 too.
 
 The testbench simulates as many clocks as `yanc -c` said (10000 by

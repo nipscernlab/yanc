@@ -55,8 +55,8 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         echo "lint: $top does not build ($src)"; cat "$TMP/yanc.log"; exit 2
     fi
     if ! "$VL" --lint-only -Wall --top-module "$top" Scripts/hw/lint.vlt \
-            "$out/$top.v" $H/processor.v $H/core.v $H/ula.v \
-            $H/addr_dec.v $H/instr_dec.v >"$TMP/lint.log" 2>&1; then
+            "$out/$top.v" $H/processor.sv $H/core.sv $H/ula.sv \
+            $H/addr_dec.sv $H/instr_dec.sv >"$TMP/lint.log" 2>&1; then
         grep -E "^%(Warning|Error)" "$TMP/lint.log"
         rc=1
     fi
@@ -74,7 +74,7 @@ if ! awk '
         else if ($0 !~ /@\(posedge clk\) if \(ce\)/) { print where; bad = 1 }
     }
     END           { if (!n) print "no clocked block found"; exit bad || !n }' \
-        $H/core.v $H/ula.v $H/instr_dec.v $H/processor.v; then
+        $H/core.sv $H/ula.sv $H/instr_dec.sv $H/processor.sv; then
     echo "lint: the clocked blocks above do not take the step's enable, ce (#CKSTEP)"; rc=1
 fi
 [ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, at #CKSTEP 5, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"

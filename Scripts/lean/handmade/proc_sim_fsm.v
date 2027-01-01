@@ -1,8 +1,8 @@
 // The experiment of docs/design/lean-circuit.md (2026-12-28):
 // Compilers/CMMComp/Tests/proc_sim written by hand with no processor. One float
-// multiplier, one adder and one normaliser, those of SAPHO/ula.v (#FROUND 0),
+// multiplier, one adder and one normaliser, those of SAPHO/ula.sv (#FROUND 0),
 // so that the results are the processor's bit for bit. r1..r7 are a circular
-// buffer (r0 is x, then xl): the seven copies are gone. Needs SAPHO/ula.v,
+// buffer (r0 is x, then xl): the seven copies are gone. Needs SAPHO/ula.sv,
 // ene_rom.v, ram_ar.v and the first 512 lines of proc_sim_data.mif as ene.mif.
 module proc_sim_fsm (
     input clk,

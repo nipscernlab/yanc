@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Testbench of SAPHO/myKeyPS2.v (docs/design/ps2-keyboard.md). A keyboard
+// Testbench of SAPHO/myKeyPS2.sv (docs/design/ps2-keyboard.md). A keyboard
 // model sends PS/2 frames with a real keyboard's timing (12.5 kHz clock,
 // odd parity); a reader plays the SAPHO's side of the cade link (it takes a
 // word when T != C and flips C, after a random 0-3 cycle delay, as CAD does
@@ -29,7 +29,7 @@
 // on the block's clock. A simulation with no delays shows the function, not
 // the race the synchronizer is for.
 //
-// Run:  iverilog -g2012 -s tb -Ptb.LAYOUT=\"ABNT2\" -o k.vvp Scripts/hw/tb_keyps2.v SAPHO/myKeyPS2.v && vvp -n k.vvp
+// Run:  iverilog -g2012 -s tb -Ptb.LAYOUT=\"ABNT2\" -o k.vvp Scripts/hw/tb_keyps2.v SAPHO/myKeyPS2.sv && vvp -n k.vvp
 //       (Scripts/hw/tb_keyps2.sh runs both layouts at two clocks)
 module tb;
 

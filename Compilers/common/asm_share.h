@@ -47,7 +47,7 @@ int asm_writes_data(const char *mn);
 // S_ORR, S_XOR, SF_ADD, SF_MLT) is the memory form on x: the pushed value op x
 // is the acc's value op x. PSH; LOD x is P_LOD x. Neither when a label lands on
 // the second line. The float sum and product of the ALU are symmetric in their two
-// operands (SAPHO/ula.v orders them by exponent), so SF_ADD and F_ADD x give
+// operands (SAPHO/ula.sv orders them by exponent), so SF_ADD and F_ADD x give
 // the same word. On anything the pass does not understand it leaves the file
 // untouched.
 //
@@ -238,7 +238,7 @@ int asm_divk(const char *asm_path, const char *pc_path);
 // asm_divseq -- a division takes as many words as its divider has stages -----
 // ****************************************************************************
 //
-// The dividers (SAPHO/ula.v) are cut by registers into STG stages: the
+// The dividers (SAPHO/ula.sv) are cut by registers into STG stages: the
 // result of a division started at cycle t is at the end of the array at
 // t+STG-1, while the ALU executes the division's last word. So every DIV /
 // S_DIV becomes `DIV x; NOP; NOP; NOP; QUO` (ula_idiv, 5 stages), MOD / S_MOD
@@ -259,7 +259,7 @@ int asm_divk(const char *asm_path, const char *pc_path);
 // grows by that much), -1 on an I/O error.
 int asm_divseq(const char *asm_path, const char *pc_path);
 
-// The words of a division: the STG of its divider in SAPHO/ula.v (IDIV_STG,
+// The words of a division: the STG of its divider in SAPHO/ula.sv (IDIV_STG,
 // FDIV_ALONE); Scripts/check_isa.py fails when the two disagree (#185). A
 // program with an integer division (DIV, S_DIV, MOD, S_MOD) and a float one
 // (F_DIV, SF_DIV) has one array for both, and its F_DIV takes the integer's
@@ -279,7 +279,7 @@ int asm_div_slot(const char *mn);               // 1 if mn may stand between a d
 //
 // JIZ and JNZ (the jump decision) and LDI/ILI (the read index) take the ALU output of
 // the instruction right before them, and read it before the float normaliser
-// (SAPHO/ula.v, out_fast): the normaliser is the longest path, and leaving it
+// (SAPHO/ula.sv, out_fast): the normaliser is the longest path, and leaving it
 // out of the jump and of the read address raises the clock. So a JIZ, JNZ,
 // LDI or ILI right after an operation whose ALU result goes through the normaliser
 // (asm_is_norm) gets a NOP in between: the NOP's ALU output is the
@@ -316,7 +316,7 @@ int asm_is_norm(const char *mn); // its ALU result goes through the normaliser
 // same on every path into an instruction (isa.tsv's stack column: push / pop),
 // a callee's net effect is its depth at RET (negative: it pops its
 // arguments), and a call adds the callee's peak to the caller's depth there.
-// A #PRACA pulse empties both stacks (core.v, #188), so the code after the
+// A #PRACA pulse empties both stacks (core.sv, #188), so the code after the
 // #ITRAD point starts from nothing and each stack is as deep as the deeper of
 // the two paths. Each depth written is the peak, at least 1: the
 // simulation's overflow flag rises only when a push finds the stack full

@@ -1412,9 +1412,9 @@ done:
 
 // ---- asm_normnop: a NOP between a normalised operation and a JIZ/JNZ/LDI/ILI --------
 // See asm_share.h. The mnemonics whose ALU operation goes through the
-// normaliser: the instr_dec.v rows with ALU operation 3, 5, 7, 25, 26, 47 or
+// normaliser: the instr_dec.sv rows with ALU operation 3, 5, 7, 25, 26, 47 or
 // 48, and their aliases (Scripts/check_isa.py holds the list to the decoder).
-// F_ROT (46) is not one: its result skips the normaliser (#159, ula.v is_norm).
+// F_ROT (46) is not one: its result skips the normaliser (#159, ula.sv is_norm).
 // A float division goes through it at F_QUO, which reads the quotient: F_DIV
 // and SF_DIV only start it (#113).
 
@@ -1503,7 +1503,7 @@ static int is_imlt(const char *mn) {
            strcmp(mn, "MLH") == 0 || strcmp(mn, "S_MLH") == 0;
 }
 
-// the instructions whose ALU operation goes through the normaliser (ula.v's
+// the instructions whose ALU operation goes through the normaliser (ula.sv's
 // is_norm: ops 3, 5, 7, 25, 26, 47, 48): with #PIPELN option 4 their result comes a
 // cycle late. F_ROT is not one (its result skips the normaliser, #159)
 static const char *nslot_mn[] = {"F_ADD",  "F_ADD_V", "SF_ADD",  "F_SU1",  "F_SU2", "SF_SU1",
@@ -2026,7 +2026,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
 
     if (!why && n > 0) {
         int d = c.maxd[0], s = c.maxc[0];
-        // the pulse empties both stacks (core.v, #188): the code after the
+        // the pulse empties both stacks (core.sv, #188): the code after the
         // #ITRAD point starts from nothing, so the deeper of the two paths
         // sizes each stack. Before, the pulse left whatever was held and its
         // peaks were added on top of the program's.
@@ -2040,7 +2040,7 @@ int asm_depth(const char *asm_path, int *sdepth, int *ddepth, int *itr_held, con
             }
         }
         // the deepest point, a word per word held: the simulation's flag
-        // (core.v, stack) rises on an overflow, a push with DEPTH words held.
+        // (core.sv, stack) rises on an overflow, a push with DEPTH words held.
         // It used to rise when the stack became full, and every depth was one
         // word more than the program needs (#145). At least 1: a stack exists
         // whether the program uses it or not.
@@ -3365,7 +3365,7 @@ int asm_inc(const char *asm_path, const char *pc_path) {
         }
 
         // the instruction right after the SET is the first to run after the
-        // INC: it must not write a data word nor name k (core.v, inc_wr), and
+        // INC: it must not write a data word nor name k (core.sv, inc_wr), and
         // it does not become an INC itself. Neither compiler reloads k there
         // (2026-11-12: the only LOD k after an increment in the tests has a
         // label, so a jump also reaches it), so nothing is done to make room.

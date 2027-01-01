@@ -20,7 +20,7 @@ for FMT in "16 10 5" "23 16 6" "32 23 8"; do
     for LA in "0 1" "1 1" "2 1" "0 0" "1 0" "2 0"; do
         set -- $FMT $LA; L=$4
         if iverilog -g2012 -s tb -Ptb.NUBITS=$1 -Ptb.MAN=$2 -Ptb.EXP=$3 -Ptb.FROUND=$L -Ptb.ADDS=$5 -Ptb.DIVS=$5 -Ptb.N=$N \
-                    -o "$TMP/tb.vvp" Scripts/hw/tb_ula.v SAPHO/ula.v 2>"$TMP/e.log"; then
+                    -o "$TMP/tb.vvp" Scripts/hw/tb_ula.v SAPHO/ula.sv 2>"$TMP/e.log"; then
             out=$(vvp -n "$TMP/tb.vvp" | grep -v '\$finish')
             echo "$out"
             case $out in *FAIL*|*operations\ listed*) rc=1 ;; esac

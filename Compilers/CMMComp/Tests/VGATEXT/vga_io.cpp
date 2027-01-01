@@ -1,5 +1,5 @@
-// <iostream> on the two peripherals: std::cin reads SAPHO/myKeyPS2.v on link
-// 0, std::cout writes SAPHO/myVGAText.v on link 1 (the defaults of
+// <iostream> on the two peripherals: std::cin reads SAPHO/myKeyPS2.sv on link
+// 0, std::cout writes SAPHO/myVGAText.sv on link 1 (the defaults of
 // <yanc_term>), a 32-bit C++ SAPHO. A name read with getline (typed with a
 // backspace that std::cin edits away), two numbers read with >>, then
 // integers, hex and floats as C++ prints them. Built and run by the regress

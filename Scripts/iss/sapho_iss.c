@@ -18,11 +18,11 @@
    of reset; words are hexadecimal, NUBITS wide.
 
    What each instruction does is written here from Compilers/common/isa.tsv
-   (its acc, stack, opnd, flow and io columns), not from instr_dec.v or
-   core.v, so a decoder or a core that does something else shows up as a
+   (its acc, stack, opnd, flow and io columns), not from instr_dec.sv or
+   core.sv, so a decoder or a core that does something else shows up as a
    difference. What the ALU computes is the meaning Scripts/hw/tb_ula.v checks
    the ALU against (its ref_* functions), ported to C. The timing is the
-   processor's own, as core.v documents it, because the trace is compared
+   processor's own, as core.sv documents it, because the trace is compared
    cycle by cycle: one instruction a cycle; a jump decided in decode, with no
    slot after it; the word at address 0 fetched on the reset edges and
    executed in cycle 0, the PC register then 1; OUT seen a cycle after its
@@ -50,7 +50,7 @@
    normalized (tb_ula.v leaves these undefined). The ISS stops with an error
    on the first two; the others are the generator's to avoid
    (Scripts/iss/rand_asm.py). An interrupt leaves the links as they are, as
-   core.v does (#188), but the generator never writes both, so that is not
+   core.sv does (#188), but the generator never writes both, so that is not
    checked.
 
    Usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt]
@@ -980,7 +980,7 @@ static int dsp, isp;
 static long cyc;
 static u32 nin; /* input reads so far */
 
-/* per link: my side (core.v) and the partner's; ts/cs are my two flip-flops
+/* per link: my side (core.sv) and the partner's; ts/cs are my two flip-flops
    on the partner's C (a TOM link) and T (a CAD link) */
 #define MAXLK 64
 static struct {
@@ -1494,7 +1494,7 @@ int main(int argc, char **argv) {
         static struct {
             int first, wt, rdy, hs, stop, snd, last, out, olast, vld, fim;
             word rd, w;
-        } lb; /* the link bursts (#262), core.v's registers */
+        } lb; /* the link bursts (#262), core.sv's registers */
         static word mlt_val;
         int nT[MAXLK], nW[MAXLK], nC[MAXLK], pC0[MAXLK], pT0[MAXLK];
 
@@ -1585,7 +1585,7 @@ int main(int argc, char **argv) {
             out_v = acc;
             break;
         case BOT:
-            /* the burst out (#242, core.v): the first cycle takes the pointer
+            /* the burst out (#242, core.sv): the first cycle takes the pointer
                (the acc) and N (the stack top) and waits; each cycle after
                reads a word, which goes out a cycle later as an OUT of it would,
                straight from the memory: the acc is not touched; the last goes
@@ -1600,7 +1600,7 @@ int main(int argc, char **argv) {
                 b_last = b_cnt <= 1;
                 b_zero = b_cnt <= 0;
                 b_cnt &= ((i64)1 << (MDATAW + 1 < NU ? MDATAW + 1 : NU)) -
-                         1; /* core.v's counter: MDATAW+1 bits, NUBITS at most */
+                         1; /* core.sv's counter: MDATAW+1 bits, NUBITS at most */
                 fetch = pc_reg - 1;
                 jump = 1;
             } else {
@@ -1623,7 +1623,7 @@ int main(int argc, char **argv) {
             }
             break;
         case BIN:
-            /* the burst in (#260, core.v): the first cycle takes the pointer
+            /* the burst in (#260, core.sv): the first cycle takes the pointer
                (the acc) and N (the stack top) and waits; each of the next N
                cycles reads a word from the port, as an INN, and the word is
                written a cycle later, as INC's word is (inc_c: the two never
@@ -1640,7 +1640,7 @@ int main(int argc, char **argv) {
                 b_last = b_cnt <= 1;
                 b_snd = b_cnt >= 1;
                 b_cnt &= ((i64)1 << (MDATAW + 1 < NU ? MDATAW + 1 : NU)) -
-                         1; /* core.v's counter: MDATAW+1 bits, NUBITS at most */
+                         1; /* core.sv's counter: MDATAW+1 bits, NUBITS at most */
                 fetch = pc_reg - 1;
                 jump = 1;
             } else {
@@ -1669,7 +1669,7 @@ int main(int argc, char **argv) {
             break;
         case TMB:
         case CDB:
-            /* the link bursts (#262, core.v): the first cycle takes the pointer
+            /* the link bursts (#262, core.sv): the first cycle takes the pointer
                and N; the rest is with the links, below. Only with -d: the
                seeded partner and tb_iss.v do not know the stream */
             if (!dmode) {
@@ -1722,7 +1722,7 @@ int main(int argc, char **argv) {
             break;
         case TOM:
         case CAD:
-            /* with one link of the kind the operand is not compared (core.v):
+            /* with one link of the kind the operand is not compared (core.sv):
                the link is the one there is */
             k = (int)x;
             if (!BIT(op == TOM ? TOMS : CADS, k)) {
@@ -1882,7 +1882,7 @@ int main(int argc, char **argv) {
            the cycle after it (the slot, asm_mltslot) gives its product,
            whatever the instruction there did with the acc it found; option 4
            (#240): likewise an instruction whose ALU operation goes through
-           the normaliser (ula.v's is_norm; F_ROT does not) */
+           the normaliser (ula.sv's is_norm; F_ROT does not) */
         {
             int nslot =
                 (PIPELN & 4) &&
@@ -1900,7 +1900,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* the links: my side, as core.v builds it, then the partner, both
+        /* the links: my side, as core.sv builds it, then the partner, both
            from this cycle's bits; the flip-flops all load at the cycle's end.
            A partner file offers on its CAD links always: its T is not my C */
         if (pf_on) {

@@ -1,8 +1,8 @@
 # The YANC instruction set: one row per mnemonic, and the source of truth that
 # Scripts/check_isa.py holds the hand-written copies to. The ISA is spelled out
 # in six places that nothing else keeps in step -- ASMComp.l (mnemonic ->
-# opcode + operand class), instr_dec.v and ula.v (opcode -> control signals
-# and ALU operation), core.v (which names the flow-control opcodes in
+# opcode + operand class), instr_dec.sv and ula.sv (opcode -> control signals
+# and ALU operation), core.sv (which names the flow-control opcodes in
 # localparams), asm_share.c (operand class, flow, stack, for the asm passes)
 # and asmcomp's pass1.l (the mnemonic list that counts the instructions) -- and
 # a disagreement between them is silent: a program assembles and then runs as

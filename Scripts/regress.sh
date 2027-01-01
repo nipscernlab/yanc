@@ -40,7 +40,7 @@
 #      source line, which are written for C± (GitHub issue #87).
 #
 #   3. ISA table: hold the hand-written copies of the instruction set
-#      (ASMComp.l, core.v) to Compilers/common/isa.tsv, so the four places
+#      (ASMComp.l, core.sv) to Compilers/common/isa.tsv, so the four places
 #      that spell the ISA out cannot drift apart silently. See
 #      Scripts/check_isa.py. In the same step, Scripts/check_changelog.py
 #      holds CHANGELOG.md's link lines to its version headings, and
@@ -326,7 +326,7 @@ hw_check() {   # hw_check <hardware.txt> <top.v>
     return 0
 }
 
-# A stack that overflows in an Icarus run: the simulation's fl_overflow (core.v,
+# A stack that overflows in an Icarus run: the simulation's fl_overflow (core.sv,
 # stack: a push with the stack full or a pop of an empty one, counted apart
 # from the pointer, which wraps at a full power-of-two depth) went to 1 in the
 # VCD. With the depths asmcomp works out (the peak itself, #145) it never
@@ -589,10 +589,10 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             fail=$((fail + 1)); failed_names+=("$prname"); continue
         fi
 
-        if ! "$IVERILOG" -s "${prname}_tb" -o "$tmp/$prname.vvp" \
+        if ! "$IVERILOG" -g2012 -s "${prname}_tb" -o "$tmp/$prname.vvp" \
                 "$tb" "$uproc.v" \
-                "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                "$HDL/core.v" "$HDL/ula.v" >/dev/null 2>&1; then
+                "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1; then
             echo "FAIL ($prname): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$prname"); continue
         fi
@@ -681,9 +681,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         if [ "$project_ok" -eq 1 ]; then
             cp "$proj_top"/*.txt "$proj_tmp/" 2>/dev/null || true
 
-            if ! "$IVERILOG" -s top_level_tb -o "$proj_tmp/$proj.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$HDL/myFIFO.v" \
+            if ! "$IVERILOG" -g2012 -s top_level_tb -o "$proj_tmp/$proj.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myFIFO.sv" \
                     "${proc_vs[@]}" \
                     "$proj_top"/*.v >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"
@@ -799,9 +799,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             cp "$cp_dir/${p}_data.mif" "$cp_dir/${p}_inst.mif" "$proj_tmp/"
         done
 
-        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -s link_tb -o "$proj_tmp/$proj.vvp" \
-                "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
+        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s link_tb -o "$proj_tmp/$proj.vvp" \
+                "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
                 "$proj_top/link_tb.v" >/dev/null 2>&1; then
             echo "FAIL ($proj): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
@@ -864,9 +864,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         # (docs/design/toma-and-cade.md section 8): checked against the sequences only
         if [ "$project_ok" -eq 1 ]; then
             name2="LINK2"
-            if ! "$IVERILOG" -s link2_tb -o "$proj_tmp/$name2.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
+            if ! "$IVERILOG" -g2012 -s link2_tb -o "$proj_tmp/$name2.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
                     "$proj_top/link2_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($name2): iverilog exited non-zero"
                 fail=$((fail + 1)); failed_names+=("$name2")
@@ -936,9 +936,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             proc_vs+=("$WORK_DIR/$p/$p/$p.v")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
-        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -s linkall_tb -o "$proj_tmp/$proj.vvp" \
-                "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
+        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" \
+                "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
                 "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v" >/dev/null 2>&1; then
             echo "FAIL ($proj): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
@@ -1017,9 +1017,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 cp "$cp_dir/${p}_data.mif" "$cp_dir/${p}_inst.mif" "$proj_tmp/"
             fi
         fi
-        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -s link3_tb -o "$proj_tmp/$proj.vvp" \
-                "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
+        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s link3_tb -o "$proj_tmp/$proj.vvp" \
+                "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
                 "$proj_top/link3_tb.v" >/dev/null 2>&1; then
             echo "FAIL ($proj): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
@@ -1081,9 +1081,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             proc_vs+=("$WORK_DIR/$p/$p/$p.v")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
-        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -s linkb_tb -o "$proj_tmp/$proj.vvp" \
-                "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                "$HDL/core.v" "$HDL/ula.v" "${proc_vs[@]}" \
+        if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkb_tb -o "$proj_tmp/$proj.vvp" \
+                "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
                 "$proj_top/linkb_tb.v" >/dev/null 2>&1; then
             echo "FAIL ($proj): iverilog exited non-zero"
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
@@ -1136,9 +1136,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         else
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
             sim_fail=0
-            if ! "$IVERILOG" -s itr_tb -o "$proj_tmp/$proj.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$WORK_DIR/$p/$p/$p.v" \
+            if ! "$IVERILOG" -g2012 -s itr_tb -o "$proj_tmp/$proj.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$WORK_DIR/$p/$p/$p.v" \
                     "$proj_top/itr_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; sim_fail=1
             else
@@ -1166,7 +1166,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
     fi
 
-    # ---- 3a. project pass FIFO: a SAPHO writes into SAPHO/myFIFO.v ---------
+    # ---- 3a. project pass FIFO: a SAPHO writes into SAPHO/myFIFO.sv ---------
     # fifo_w's out() feeds the FIFO (wrreq = out_en, data = out), back-to-back
     # OUTs and OUTs from loops; the tb drains it. Plus Scripts/hw/tb_fifo.v,
     # the FIFO alone (full refuses, read right after a write). Then the same
@@ -1185,9 +1185,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         else
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
             sim_fail=0
-            if ! "$IVERILOG" -s fifo_tb -o "$proj_tmp/$proj.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$HDL/myFIFO.v" \
+            if ! "$IVERILOG" -g2012 -s fifo_tb -o "$proj_tmp/$proj.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myFIFO.sv" \
                     "$WORK_DIR/$p/$p/$p.v" "$proj_top/fifo_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; sim_fail=1
             else
@@ -1207,7 +1207,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             # the FIFO alone (Scripts/hw/tb_fifo.v prints "0 of 3 failed")
             if [ $sim_fail -eq 0 ]; then
                 if ! "$IVERILOG" -g2012 -s tb_fifo -o "$proj_tmp/tb_fifo.vvp" \
-                        "$ROOT/Scripts/hw/tb_fifo.v" "$HDL/myFIFO.v" >/dev/null 2>&1; then
+                        "$ROOT/Scripts/hw/tb_fifo.v" "$HDL/myFIFO.sv" >/dev/null 2>&1; then
                     echo "FAIL ($proj): iverilog on tb_fifo.v exited non-zero"; sim_fail=1
                 else
                     vvp_capture "$proj" "$proj_tmp" "$proj_tmp/tb_fifo.vvp"; tbf=$VVP_OUT
@@ -1229,9 +1229,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 fi
             fi
             if [ $sim_fail -eq 0 ]; then
-                if ! "$IVERILOG" -s dcfifo_tb -o "$proj_tmp/dcfifo.vvp" \
-                        "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                        "$HDL/core.v" "$HDL/ula.v" "$HDL/myDCFIFO.v" \
+                if ! "$IVERILOG" -g2012 -s dcfifo_tb -o "$proj_tmp/dcfifo.vvp" \
+                        "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                        "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myDCFIFO.sv" \
                         "$WORK_DIR/$p/$p/$p.v" "$rd/$r.v" \
                         "$proj_top/dcfifo_tb.v" >/dev/null 2>&1; then
                     echo "FAIL ($proj): iverilog on dcfifo_tb.v exited non-zero"; sim_fail=1
@@ -1256,7 +1256,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 for ratio in "-Ptb_dcfifo.WH=10 -Ptb_dcfifo.RH=13.65" "-Ptb_dcfifo.WH=13.65 -Ptb_dcfifo.RH=10"; do
                     # shellcheck disable=SC2086
                     if ! "$IVERILOG" -g2012 -s tb_dcfifo $ratio -o "$proj_tmp/tb_dcfifo.vvp" \
-                            "$ROOT/Scripts/hw/tb_dcfifo.v" "$HDL/myDCFIFO.v" >/dev/null 2>&1; then
+                            "$ROOT/Scripts/hw/tb_dcfifo.v" "$HDL/myDCFIFO.sv" >/dev/null 2>&1; then
                         echo "FAIL ($proj): iverilog on tb_dcfifo.v exited non-zero"; sim_fail=1; break
                     fi
                     vvp_capture "$proj" "$proj_tmp" "$proj_tmp/tb_dcfifo.vvp"; tbf=$VVP_OUT
@@ -1274,7 +1274,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
     fi
 
-    # ---- 3a2. project pass KEYPS2: SAPHO/myKeyPS2.v on whole processors ------
+    # ---- 3a2. project pass KEYPS2: SAPHO/myKeyPS2.sv on whole processors ------
     # One simulated keyboard drives two blocks: US on the C+- SAPHO kbd_cmm and
     # ABNT2 on the C++ SAPHO kbd_cpp, both with an 8-bit word (a character
     # needs no more), both echoing cade_sync(0) to port 0. The testbench checks
@@ -1298,9 +1298,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             for p in kbd_cmm kbd_cpp; do
                 cp "$kt/$p/${p}_data.mif" "$kt/$p/${p}_inst.mif" "$kt/$p/pc_${p}_mem.txt" "$kt/"
             done
-            if ! "$IVERILOG" -s keyps2_tb -o "$kt/k.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$HDL/myKeyPS2.v" \
+            if ! "$IVERILOG" -g2012 -s keyps2_tb -o "$kt/k.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myKeyPS2.sv" \
                     "$kt/kbd_cmm/kbd_cmm.v" "$kt/kbd_cpp/kbd_cpp.v" \
                     "$kd/TopLevel/keyps2_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; k_fail=1
@@ -1350,8 +1350,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 cp "$vt/$p/${p}_data.mif" "$vt/$p/${p}_inst.mif" "$vt/$p/pc_${p}_mem.txt" "$vt/"
             done
             if ! "$IVERILOG" -g2012 -s vgatext_tb -o "$vt/v.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$HDL/myKeyPS2.v" "$HDL/myVGAText.v" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myKeyPS2.sv" "$HDL/myVGAText.sv" \
                     "$vt/vga_cmm/vga_cmm.v" "$vt/vga_cpp/vga_cpp.v" "$vt/vga_io/vga_io.v" \
                     "$vd/TopLevel/vgatext_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; v_fail=1
@@ -1373,7 +1373,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
 
     # ---- 3a4. project pass ADV7513TEXT: myADV7513Text on a whole processor ---
     # The DE10-Nano demonstration (Boards/DE10-Nano/hdmi_text/hdmi_demo.cpp,
-    # a C++ SAPHO of 8 bits on link 1, toma_sync) with SAPHO/myADV7513Text.v on
+    # a C++ SAPHO of 8 bits on link 1, toma_sync) with SAPHO/myADV7513Text.sv on
     # one 25 MHz clock, as the board's top wires them. The testbench reads the
     # screen memory and checks the test card the program writes
     # (Tests/ADV7513TEXT/TopLevel/adv7513text_tb.v). The block alone, with its I2C:
@@ -1391,8 +1391,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         else
             cp "$ht/hdmi_demo/hdmi_demo_data.mif" "$ht/hdmi_demo/hdmi_demo_inst.mif" "$ht/hdmi_demo/pc_hdmi_demo_mem.txt" "$ht/"
             if ! "$IVERILOG" -g2012 -s adv7513text_tb -o "$ht/h.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" "$HDL/myVGAText.v" "$HDL/myADV7513Text.v" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myVGAText.sv" "$HDL/myADV7513Text.sv" \
                     "$ht/hdmi_demo/hdmi_demo.v" "$hd/TopLevel/adv7513text_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; h_fail=1
             else
@@ -1438,9 +1438,9 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
 
         if [ "$reset_ok" -eq 1 ]; then
-            if ! "$IVERILOG" -s reset_tb -o "$rtmp/$rname.vvp" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" \
+            if ! "$IVERILOG" -g2012 -s reset_tb -o "$rtmp/$rname.vvp" \
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" \
                     "$rtmp/$rname.v" \
                     "$rtop/reset_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($rtest): iverilog exited non-zero"
@@ -1630,8 +1630,8 @@ if [ "$CMM_ONLY" -eq 0 ]; then
                         -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT \
                         -Wno-COMBDLY --no-timing --Mdir "$vldir" \
                         "$SIMMAIN" "$uproc.v" \
-                        "$HDL/processor.v" "$HDL/core.v" "$HDL/ula.v" \
-                        "$HDL/addr_dec.v" "$HDL/instr_dec.v" >/dev/null 2>&1 \
+                        "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" \
+                        "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" >/dev/null 2>&1 \
                    || [ ! -x "$vldir/sim_$prname" ]; then
                     echo "FAIL ($base): verilator"; fail=$((fail+1)); failed_names+=("$base"); continue
                 fi
@@ -1641,10 +1641,10 @@ if [ "$CMM_ONLY" -eq 0 ]; then
                 (cd "$od" && "$vldir/sim_$prname" "$infile" "$out" "$clocks" "$exp") >/dev/null 2>&1 || true
             fi
         else
-            if ! "$IVERILOG" -s "${prname}_tb" -o "$od/$prname.vvp" \
+            if ! "$IVERILOG" -g2012 -s "${prname}_tb" -o "$od/$prname.vvp" \
                     "$tb" "$uproc.v" \
-                    "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" \
-                    "$HDL/core.v" "$HDL/ula.v" >/dev/null 2>&1; then
+                    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
+                    "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1; then
                 echo "FAIL ($base): iverilog"; fail=$((fail+1)); failed_names+=("$base"); continue
             fi
 
@@ -1882,9 +1882,9 @@ fi
 # Scripts/hw/tb_fft_size.sh the FFT's
 # addressing with an array that is the whole data memory, and asmcomp's
 # refusal of a smaller one (#168). Scripts/hw/tb_keyps2.sh
-# checks SAPHO/myKeyPS2.v alone (both layouts, two clocks, three queue sizes);
-# Scripts/hw/tb_vgatext.sh 8, SAPHO/myVGAText.v alone with an 8-bit word;
-# Scripts/hw/tb_adv7513text.sh 8:1:11 8:1:11:600, SAPHO/myADV7513Text.v alone at
+# checks SAPHO/myKeyPS2.sv alone (both layouts, two clocks, three queue sizes);
+# Scripts/hw/tb_vgatext.sh 8, SAPHO/myVGAText.sv alone with an 8-bit word;
+# Scripts/hw/tb_adv7513text.sh 8:1:11 8:1:11:600, SAPHO/myADV7513Text.sv alone at
 # 640x480 and 800x600, its I2C writes
 # after a wait four times shorter than the block's own.
 if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
@@ -1913,7 +1913,7 @@ fi
 # stacks, memory, I/O, interrupt and links, where the unit testbenches above check
 # the ALU. About 2.5 seconds a seed; seeds 1 to 8 then under Verilator too
 # (#223), about 10 seconds a seed. Scripts/iss/iss_mutants.sh, not run here,
-# checks that this catches a broken core.v or instr_dec.v.
+# checks that this catches a broken core.sv or instr_dec.sv.
 if [ "$CPP_ONLY" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
     echo ""
     echo "==> the processor against the instruction-set simulator"
@@ -2085,7 +2085,7 @@ if [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
     elif [ ! -s "$sa_v" ]; then
         echo "FAIL (sapho_all-blocks): $sa_v missing - did its build pass?"
         fail=$((fail + 1)); failed_names+=("sapho_all-blocks")
-    elif python3 "$ROOT/Scripts/check_blocks.py" "$sa_v" "$HDL/processor.v" "$sa/blocks_except.txt"; then
+    elif python3 "$ROOT/Scripts/check_blocks.py" "$sa_v" "$HDL/processor.sv" "$sa/blocks_except.txt"; then
         pass=$((pass + 1))
     else
         echo "FAIL (sapho_all-blocks): a block is not instantiated (see above)"
@@ -2147,8 +2147,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         # flattened first: a module's register optimized before its enable is
         # known to be 1 (`ce` with no #CKSTEP) cost a LUT that is not there
         sm_dir="$TMP_DIR/sapho_min_cells"; mkdir -p "$sm_dir"
-        cp "$sm_v" "$HDL"/{processor,core,ula,addr_dec,instr_dec}.v "$sm_dir/"
-        printf '%s\n' "read_verilog -sv sapho_min.v processor.v core.v ula.v addr_dec.v instr_dec.v" \
+        cp "$sm_v" "$HDL"/{processor,core,ula,addr_dec,instr_dec}.sv "$sm_dir/"
+        printf '%s\n' "read_verilog -sv sapho_min.v processor.sv core.sv ula.sv addr_dec.sv instr_dec.sv" \
             "blackbox mem_instr mem_data" "hierarchy -top sapho_min" \
             "flatten" "synth -top sapho_min -noshare -lut 4" "stat" > "$sm_dir/cells.ys"
         ( cd "$sm_dir" && yosys -q -l cells.log cells.ys >/dev/null 2>&1 )
@@ -2470,8 +2470,8 @@ cp "$CMM_ROOT/Tests/cmm_bigin/input_0.txt"   "$acc/"
     && grep -q '"\./input_0\.txt"' "$acc/eco_tb.v"
 r5=$?
 if [ "$r5" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
-    ( cd "$acc" && "$IVERILOG" -s eco_tb -o eco.vvp eco_tb.v eco.v \
-          "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" "$HDL/core.v" "$HDL/ula.v" >/dev/null 2>&1 \
+    ( cd "$acc" && "$IVERILOG" -g2012 -s eco_tb -o eco.vvp eco_tb.v eco.v \
+          "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1 \
       && "$VVP" eco.vvp >/dev/null 2>&1 ) \
         && same "$acc/output_0.txt" "$CMM_ROOT/Tests/cmm_bigin/golden_sim/output_0.txt"
     r5=$?
@@ -2487,8 +2487,8 @@ cp "$CMM_ROOT/Tests/cmm_bigin/input_0.txt" "$hand/"
 ( cd "$drv" && "$YANC" hand/eco_hand.asm >/dev/null 2>&1 ) && [ -f "$hand/eco_hand_tb.v" ]
 r6=$?
 if [ "$r6" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
-    ( cd "$hand" && "$IVERILOG" -s eco_hand_tb -o h.vvp eco_hand_tb.v eco_hand.v \
-          "$HDL/addr_dec.v" "$HDL/instr_dec.v" "$HDL/processor.v" "$HDL/core.v" "$HDL/ula.v" >/dev/null 2>&1 \
+    ( cd "$hand" && "$IVERILOG" -g2012 -s eco_hand_tb -o h.vvp eco_hand_tb.v eco_hand.v \
+          "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1 \
       && "$VVP" h.vvp >/dev/null 2>&1 ) \
         && same "$hand/output_0.txt" "$CMM_ROOT/Tests/cmm_bigin/golden_sim/output_0.txt"
     r6=$?

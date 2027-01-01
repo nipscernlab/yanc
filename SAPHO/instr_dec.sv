@@ -304,8 +304,8 @@ wire [13:0] d105; generate if ((SHR     ) != 0) begin : g105 assign d105 = (opco
 wire [13:0] d106; generate if ((S_SHR   ) != 0) begin : g106 assign d106 = (opcode == 7'd106) ? {6'd44, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g106 assign d106 = 14'd0; end endgenerate
 wire [13:0] d107; generate if ((SRS     ) != 0) begin : g107 assign d107 = (opcode == 7'd107) ? {6'd45, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g107 assign d107 = 14'd0; end endgenerate
 wire [13:0] d108; generate if ((S_SRS   ) != 0) begin : g108 assign d108 = (opcode == 7'd108) ? {6'd45, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g108 assign d108 = 14'd0; end endgenerate
-// in place: the ADD of the data word and 1, which core.v puts in the
-// accumulator; the write comes a cycle later, from core.v (#203)
+// in place: the ADD of the data word and 1, which core.sv puts in the
+// accumulator; the write comes a cycle later, from core.sv (#203)
 wire [13:0] d109; generate if ((INC     ) != 0) begin : g109 assign d109 = (opcode == 7'd109) ? {6'd2 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g109 assign d109 = 14'd0; end endgenerate
 wire [13:0] d110; generate if ((P_INC   ) != 0) begin : g110 assign d110 = (opcode == 7'd110) ? {6'd2 , 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g110 assign d110 = 14'd0; end endgenerate
 // the read of a division's result, the last word of its sequence (#113): the
@@ -321,7 +321,7 @@ wire [13:0] d117; generate if ((BIN     ) != 0) begin : g117 assign d117 = (opco
 wire [13:0] d118; generate if ((TMB     ) != 0) begin : g118 assign d118 = (opcode == 7'd118) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g118 assign d118 = 14'd0; end endgenerate
 wire [13:0] d119; generate if ((CDB     ) != 0) begin : g119 assign d119 = (opcode == 7'd119) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g119 assign d119 = 14'd0; end endgenerate
 wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opcode == 7'd115) ? {6'd53, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g115 assign d115 = 14'd0; end endgenerate
-// the burst out (#242): its controller (core.v) drives the read, the output
+// the burst out (#242): its controller (core.sv) drives the read, the output
 // enable and the pop itself, and the ALU keeps the acc, so the row is all 0
 wire [13:0] d116; generate if ((BOT     ) != 0) begin : g116 assign d116 = (opcode == 7'd116) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g116 assign d116 = 14'd0; end endgenerate
     // verilog_format: on

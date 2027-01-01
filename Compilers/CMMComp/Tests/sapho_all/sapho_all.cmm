@@ -29,7 +29,7 @@
 //  - The links need a partner, or the program waits before its loop: on a
 //    board, Scripts/hw/link_partner.v on each.
 //  - The expected value is NOT blessed from a run: ../model.py computes it
-//    from the operator definitions in SAPHO/ula.v, and regress checks that the
+//    from the operator definitions in SAPHO/ula.sv, and regress checks that the
 //    sim golden equals the model's value for the input file's constant.
 //  - Floats go to s scaled by 2^22 (exact), so the whole mantissa of every
 //    value >= 1 reaches the integer sum.

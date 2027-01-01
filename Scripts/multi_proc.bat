@@ -136,7 +136,7 @@ cd %TMP_DIR%
 setlocal enabledelayedexpansion
 
 :: list HDL folder files
-dir %HDL_DIR%\*.v /b > f_list.txt
+dir %HDL_DIR%\*.sv /b > f_list.txt
 for /f "delims=" %%a in (%TMP_DIR%\f_list.txt) do set "HDL_V=!HDL_V!%HDL_DIR%\%%a "
 
 :: list TopLevel folder files
@@ -149,7 +149,7 @@ for %%a in (%PROC_LIST%) do set "PRO_V=!PRO_V!%TMP_DIR%\%%a\%%a.v "
 if /i "%SIM%"=="verilator" goto :proj_build_vl
 
 echo #### Running Icarus
-%IVERILOG% -s %TB% -o %TMP_DIR%\%PROJET%.vvp !HDL_V! !PRO_V! !TOP_V!
+%IVERILOG% -g2012 -s %TB% -o %TMP_DIR%\%PROJET%.vvp !HDL_V! !PRO_V! !TOP_V!
 endlocal
 goto :proj_run_icarus
 

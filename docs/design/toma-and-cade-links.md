@@ -60,7 +60,7 @@ the top level.
 #78): the operand is the link number. Each is still a jump to itself until link k lets it through.
 
 **Fact:** today the operand is the instruction's own address and the
-prefetch uses it as the jump target (`core.v`, `instr_fetch`: `instr_addr =
+prefetch uses it as the jump target (`core.sv`, `instr_fetch`: `instr_addr =
 ... (pc_load) ? operand : pc_instr`, with `wJMP = wJMPZ | wTOM | wCAD`).
 
 **Change:** the prefetch must re-fetch the current instruction without the
@@ -198,12 +198,12 @@ between formats maybe in the future. v7.1 stops at the links.
 
 ## 10. Implemented (2026-10-11)
 
-- `SAPHO/core.v`: the self-jump keeps the address of the instruction in
+- `SAPHO/core.sv`: the self-jump keeps the address of the instruction in
   decode (`r_self`) and re-fetches it; per link a `generate` slot with
   T/W (TOMS[k]), C (CADS[k]) and a synchronizer unless LSYNC[k]; the
   operand compare, `tom_go`/`cad_go` and the CAD word multiplexers only with
   two or more links of a kind; `toma_dado` a register as soon as one TOM link
-  is synchronized. `SAPHO/processor.v`: `NLINK`, `TOMS`, `CADS`, `LSYNC`
+  is synchronized. `SAPHO/processor.sv`: `NLINK`, `TOMS`, `CADS`, `LSYNC`
   among the fixed parameters (before `P_LOD`, so `check_blocks.py` does not
   take them for opcode blocks).
 - asmcomp: `TOM k` / `CAD k` (operand class `link`, checked against the
@@ -283,7 +283,7 @@ on a link where every `TOM` was `_sync`, `toma_dado` was `ula_out`, and the
 into whatever the partner or block did with the word (#6 found it with
 myVGAText).
 
-**Now** (`SAPHO/core.v`, `toma_reg` and the bursts' block):
+**Now** (`SAPHO/core.sv`, `toma_reg` and the bursts' block):
 - `toma_dado` is a register on every link. Without `#ITRAD` it is the
   accumulator, as on a synchronized link since #171: `racc` loads the same
   `ula_out` on the edge T flips, and `TOM` keeps it while it waits. With

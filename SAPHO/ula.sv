@@ -2003,7 +2003,7 @@ module ula #(
     parameter NUBITS = 32,
     parameter NBMANT = 23,
     parameter NBEXPO = 8,
-    // defaults: the one set named at the top of processor.v
+    // defaults: the one set named at the top of processor.sv
     parameter signed [NUBITS-1:0] NUGAIN = 128,
     // float rounding level (#FROUND): 0 legacy (truncate, exponent wraps, bit-identical
     // to the original datapath), 1 keep the LSB before normalization + saturate/flush
@@ -3177,7 +3177,7 @@ module ula #(
     // #PIPELN option 1 (#237): the producers a JIZ/JNZ or an LDI/ILI can follow
     // with no slot. A load (op 1: LOD, P_LOD, LDI, ILI, SET_P, POP) gives in1, a
     // compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
-    // producer, the registered acc (core.v), after a NOP asmcomp puts there
+    // producer, the registered acc (core.sv), after a NOP asmcomp puts there
     generate
         if ((PIPELN & 1) != 0) begin : short_test
             assign fj_ok = (op == 6'd1)  // LOD

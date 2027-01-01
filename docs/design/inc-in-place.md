@@ -24,18 +24,18 @@ The same probe, run on the programs with the INCs put in, gave those cycles
 exactly, the same outputs, and the same final data memory but for the
 constant 1 the ADD no longer reads.
 
-## The hardware (core.v, instr_dec.v)
+## The hardware (core.sv, instr_dec.sv)
 
 - **The adder is the ADD's.** INC decodes as an ADD of its data word and the
   accumulator (`ula_op` 2, `.ADD(... | INC | P_INC)`), and the accumulator's
   old value is dead, since INC overwrites it. So the cycle INC executes, the
   cycle after its decode (`ula_op` is registered in instr_dec), the integer
   adder takes 1 for its second input instead of the accumulator (`add_in2`
-  in ula.v); the selector is `id_inc` a cycle later (`ex_inc` in core.v,
+  in ula.sv); the selector is `id_inc` a cycle later (`ex_inc` in core.sv,
   one flip-flop). The mux is on `ula_add` only: the float add, the
   denormaliser and every other operation read `in2` as before, and the float
   add is the critical path of sapho_all. Both are generated only with INC
-  (ula's parameter `INC`, `inc_ex` in core.v), and sapho_min still maps to
+  (ula's parameter `INC`, `inc_ex` in core.sv), and sapho_min still maps to
   cells.txt's 12 flip-flops and 19 LUT4. `P_INC` pushes the old value in
   decode, from `ula_out`, as every push does.
 - **The first form loaded 1 into `racc`** the cycle INC was decoded

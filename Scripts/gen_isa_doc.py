@@ -6,7 +6,7 @@
 
 The table is the source of truth for the mnemonics, opcodes, operand classes
 and effects; this script only lays it out. The column "computes" comes from
-COMPUTES below, which was read off SAPHO/ula.v (2026-10-13): the ALU's input
+COMPUTES below, which was read off SAPHO/ula.sv (2026-10-13): the ALU's input
 in1 is the operand (the data word, or the stack top popped by an S_ form)
 and in2 is the accumulator; the result goes to the accumulator. A mnemonic
 missing from COMPUTES gets the table's description alone.

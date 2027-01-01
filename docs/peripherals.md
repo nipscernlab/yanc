@@ -322,7 +322,7 @@ program's bit and word in the same cycle, right only on one clock (GitHub
 issue #64).
 
 **The font** is "Modern DOS" 8x16 by Jayvee Enaguas (CC0 1.0), the ASCII
-characters only, inside `myVGAText.v` itself: the block is one file, with no
+characters only, inside `myVGAText.sv` itself: the block is one file, with no
 data file to point at. `Scripts/gen_vga_font.py` writes it from the original
 font file and says where that comes from.
 

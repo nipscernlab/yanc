@@ -73,7 +73,7 @@ static void emit_ports(void) {
 // The counted step (#CKSTEP, #270, docs/design/counted-step.md): the circuit on
 // a clock faster than its logic. It steps once every CKSTEP clocks, as the
 // processor does, between the modules the processor has at its pins
-// (SAPHO/processor.v, copied after the circuit). The top holds the timing
+// (SAPHO/processor.sv, copied after the circuit). The top holds the timing
 // constraint and one instance, p_<name>, which names the paths for it.
 static void emit_step_top(void) {
     char inst[1100];

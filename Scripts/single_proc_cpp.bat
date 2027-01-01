@@ -131,7 +131,7 @@ if /i "%SIM%"=="verilator" goto sim_verilator
 echo #### Running Icarus
 set TB_MOD=%PROC%_tb
 cd /d "%HDL_DIR%"
-"%IVERILOG%" -s %TB_MOD% -o "%TMP_PRO%\%PROC%.vvp" "%TMP_PRO%\%PROC%_tb.v" "%UPROC%.v" addr_dec.v instr_dec.v processor.v core.v ula.v
+"%IVERILOG%" -g2012 -s %TB_MOD% -o "%TMP_PRO%\%PROC%.vvp" "%TMP_PRO%\%PROC%_tb.v" "%UPROC%.v" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv
 if not exist "%TMP_PRO%\%PROC%.vvp" ( echo [single_proc_cpp] iverilog failed to build the .vvp. & goto fail )
 
 echo #### Running VVP
@@ -151,8 +151,8 @@ echo #### Running Verilator (+define+YANC_TRACE, --binary --timing --trace-fst)
     -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP ^
     --Mdir "%VL_DIR%" ^
     "%TMP_PRO%\%PROC%_tb.v" "%UPROC%.v" ^
-    "%HDL_DIR%\processor.v" "%HDL_DIR%\core.v" "%HDL_DIR%\ula.v" ^
-    "%HDL_DIR%\addr_dec.v" "%HDL_DIR%\instr_dec.v"
+    "%HDL_DIR%\processor.sv" "%HDL_DIR%\core.sv" "%HDL_DIR%\ula.sv" ^
+    "%HDL_DIR%\addr_dec.sv" "%HDL_DIR%\instr_dec.sv"
 
 echo #### Running the Verilator simulation
 cd /d "%TMP_PRO%"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Width sweep: does each simulator compute every integer operator right at a
 # given word width? Every operator of width_sweep/ops.v (continuous assigns, the
-# way ula.v writes them) and the same expressions in a procedural block, against
+# way ula.sv writes them) and the same expressions in a procedural block, against
 # an oracle of Python big integers. Decides whether YANC can go beyond 32 bits
 # (GitHub issue #29): re-run it when Icarus or Verilator is upgraded.
 #

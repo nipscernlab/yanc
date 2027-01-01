@@ -59,7 +59,7 @@
 // The program's T comes from another clock unless LINK_SYNC says otherwise:
 // with LINK_SYNC = 0 (the default) it goes through two flip-flops of this
 // block's clock before anything uses it, and the word, which the SAPHO holds
-// still from the cycle T flips (core.v, toma_reg), has settled by then. With
+// still from the cycle T flips (core.sv, toma_reg), has settled by then. With
 // LINK_SYNC = 1 (the SAPHO on this block's clock, toma_sync) the two
 // flip-flops are left out: two cycles less a word (GitHub issue #64).
 //
@@ -712,7 +712,7 @@ module myVGAText #(
     assign valeu = c;
 
     // The word is decoded as it comes, with no register of its own: the SAPHO
-    // offers it from a register loaded on the edge T flips (core.v, toma_reg,
+    // offers it from a register loaded on the edge T flips (core.sv, toma_reg,
     // GitHub issue #7), so the decode starts a path of its own. Until #7 the word
     // of a toma_sync link came straight out of the SAPHO's ALU, and this block
     // read it through a register (#6). With #7 that register made no difference

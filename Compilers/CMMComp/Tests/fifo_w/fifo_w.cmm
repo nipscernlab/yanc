@@ -6,7 +6,7 @@
 #NUGAIN 128
 
 // The writer of the FIFO project pass (Tests/FIFO, Scripts/regress.sh): its
-// out() feeds SAPHO/myFIFO.v (wrreq = out_en, data = out). 1..4 go back to
+// out() feeds SAPHO/myFIFO.sv (wrreq = out_en, data = out). 1..4 go back to
 // back, one OUT after another, then 5..8 and 11..14 from loops. With the
 // FIFO that stored the word of the cycle after wrreq the FIFO held
 // 2 3 4 5 5 6 7 8 11 12 13 14 (docs/design/myfifo.md); it must hold 1..8, 11..14.

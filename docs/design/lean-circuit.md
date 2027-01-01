@@ -17,7 +17,7 @@ written for the experiment, and `proc_sim`, the float filter of
 `Compilers/CMMComp/Tests/proc_sim` (23 bits). The same random inputs went to
 both, and the outputs were compared line by line under Icarus: 5,000 outputs
 for `fir8` and 8,000 for `proc_sim`, equal. The hand-made `proc_sim` used the
-float units of `SAPHO/ula.v` as they are. The hand-made circuits are in
+float units of `SAPHO/ula.sv` as they are. The hand-made circuits are in
 `Scripts/lean/handmade/`; nothing builds or checks them.
 
 Measured: Quartus Prime Lite 25.1, Cyclone V 5CSEMA5F31C6, a 10 ns clock
@@ -54,11 +54,11 @@ operator; operations chained in one cycle.
    was set aside: it removes area and almost no time.
 3. **One file.** `<name>_lean.v` needs nothing else: no `SAPHO/` folder and
    no `.mif`. The initial contents of the arrays and the variables are in
-   it, and so is whatever it uses of `SAPHO/ula.v`.
+   it, and so is whatever it uses of `SAPHO/ula.sv`.
 4. **Verilog first, VHDL by a separate tool.** The generator writes Verilog
    in a small fixed subset; a second tool, which only has to read that
    subset, turns the file into VHDL. That tool is `vhdlcomp`
-   ([vhdl.md](vhdl.md), #275), and it reads the copy of `ula.v` too.
+   ([vhdl.md](vhdl.md), #275), and it reads the copy of `ula.sv` too.
 5. **The processor is still generated.** It is the reference the circuit is
    checked against, and what `leancomp` reads.
 
@@ -141,7 +141,7 @@ the state stays for a number of clocks nobody knows. `TOM k` offers its
 word in one step (a register holds it, T flips) and waits in the next until
 the partner's C follows; `CAD k` waits until the partner's T differs and
 takes the word. The partner's bit comes through two flip-flops unless the
-link is `#LKSYNC`, as in `core.v`. A burst (`BOT`, `BIN`, `TMB`, `CDB`)
+link is `#LKSYNC`, as in `core.sv`. A burst (`BOT`, `BIN`, `TMB`, `CDB`)
 loads a pointer and a count in one step and runs in a step of its own: a
 word a clock to or from the port, or, on a link, the protocol of
 `burst.md` section 11 (each word by T with the last-word bit; on a `_sync`
@@ -420,7 +420,7 @@ on `__ICARUS__`, `YANC_TRACE` and `YANC_SIM_VIS` taken as not defined (what
 only the waveform needs reads files of the simulation), and in `mem_instr`
 and `mem_data` the block that reads the `.mif` replaced by an initial block
 with the words. Nothing is optimized: it is the same processor. A dedicated
-circuit with float carries its copy of `ula.v` the same way.
+circuit with float carries its copy of `ula.sv` the same way.
 
 Checked as the dedicated circuit is (`lean_check.sh --single`,
 `lean_all.sh -s`), and since it is the same processor the two sides must

@@ -1,7 +1,7 @@
 # HDL architecture audit
 
-Date: 2026-09-15 · Scope: `SAPHO/processor.v`, `core.v`, `instr_dec.v`, `ula.v`,
-`myFIFO.v`, `addr_dec.v`, the generated `<proc>.v`/`<proc>_tb.v` (`hdl.c`),
+Date: 2026-09-15 · Scope: `SAPHO/processor.sv`, `core.sv`, `instr_dec.sv`, `ula.sv`,
+`myFIFO.sv`, `addr_dec.sv`, the generated `<proc>.v`/`<proc>_tb.v` (`hdl.c`),
 and the two programs that use the interrupt (`ZeroCross`, `ProcDTW`).
 Companion to [`precision-and-width-review.md`](precision-and-width-review.md)
 (which covers the float datapath). Its work items were TODO item 10; on
@@ -64,7 +64,7 @@ Keep all four. Everything below fits inside them.
 fetch address is now one choice, `instr_addr` in `prefetch`. What the
 section says of the interrupt still holds.)
 
-`prefetch` (`core.v`): `pc_l = itr | pc_load; instr_addr = itr ? ITRADD : …`.
+`prefetch` (`core.sv`): `pc_l = itr | pc_load; instr_addr = itr ? ITRADD : …`.
 As long as `itr` is high the fetch address is forced to `ITRADD` **every
 cycle**: the instruction at the vector is fetched and executed once per cycle
 the level is held, the interrupted PC is not saved, nothing masks the input,
@@ -129,15 +129,15 @@ default.
 ### 1.5 The ISA lives in four places with no consistency check
 
 Opcode numbers are hard-coded in `ASMComp.l` (the `eval_opcode` order),
-`instr_dec.v` (`opcode == 7'dNN`, 108 of them), the hand-minimised 6-bit
-`ula_op` table (`instr_dec.v` `b5..b0`) and `core.v`'s
+`instr_dec.sv` (`opcode == 7'dNN`, 108 of them), the hand-minimised 6-bit
+`ula_op` table (`instr_dec.sv` `b5..b0`) and `core.sv`'s
 `{{NBOPCO-5{1'b0}}, 5'd15}` literals for `JMP`/`JIZ`/`CAL`/`RET` (which
 silently assume those four opcodes stay below 32 and `NBOPCO >= 5`). Adding an
 opcode means editing all four by hand; 108 of 128 codes are used.
 
 **Professional version:** one ISA table in the repo (`ISA.csv`/`.json`:
 mnemonic, opcode, ALU op, operand class, stack effect, I/O effect) from which
-a generator emits the `.l` rules, the `instr_dec.v` compares and `ula_op`
+a generator emits the `.l` rules, the `instr_dec.sv` compares and `ula_op`
 table, the `opcodes.c` names and the ISA reference — or, as a first step, a
 regress check that the four agree. Also lets `NBOPCO` grow to 8 when the
 table fills.
@@ -169,9 +169,9 @@ jump target past the program.
   exercised (all 81 C++ tests omit every `#pragma` and run on it, while every
   C± fixture writes its directives): `NUBITS 32 = NBMANT 23 + NBEXPO 8 + 1`,
   `NUGAIN 128`, `SDEPTH`/`DDEPTH` 128, `FFTSIZ 3`, `FROUND 0`. It is named in
-  one comment block at the top of `processor.v`; `asmcomp` dropped its 23/16/6
+  one comment block at the top of `processor.sv`; `asmcomp` dropped its 23/16/6
   (a second float format nobody reached) and `cmmcomp` its 16/6.
-- ~~`NUGAIN` is an untyped 32-bit parameter in `processor.v`/`core.v`~~ —
+- ~~`NUGAIN` is an untyped 32-bit parameter in `processor.sv`/`core.sv`~~ —
   **done**, typed `signed [NUBITS-1:0]` in all three.
   ~~`NBOPCO` is passed to `ula` and unused~~ — **done**, the parameter and the
   connection are gone.

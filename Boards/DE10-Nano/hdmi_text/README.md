@@ -1,7 +1,7 @@
 # DE10-Nano: the SAPHO's text screen on HDMI
 
 A C++ SAPHO of 8 bits writes a test card to the HDMI output through
-`SAPHO/myADV7513Text.v` (docs/peripherals.md, "Screen through an ADV7513"). Board:
+`SAPHO/myADV7513Text.sv` (docs/peripherals.md, "Screen through an ADV7513"). Board:
 Terasic DE10-Nano, Cyclone V SE 5CSEBA6U23I7, HDMI transmitter ADV7513.
 
 | file | what it is |

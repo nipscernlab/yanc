@@ -63,7 +63,7 @@ def fresh(name, src):
     dst = os.path.join(OUT, name)
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(src, dst)
-    return dst, os.path.join(dst, 'ula.v'), os.path.join(dst, 'core.v')
+    return dst, os.path.join(dst, 'ula.sv'), os.path.join(dst, 'core.sv')
 
 
 def stg4(src):
@@ -308,7 +308,7 @@ def pcase(src):
     """param with the fast mux in the instruction decoder's style:
     a function with one case row per non-normalised operation,
     each row guarded by its opcode parameter, default 0, driven by a
-    continuous assignment (as instr_dec.v: an always @ (*) would stay X in
+    continuous assignment (as instr_dec.sv: an always @ (*) would stay X in
     Icarus until an input changes)."""
     d, ula, core = fresh('pcase', src)
     nl = newline(ula)

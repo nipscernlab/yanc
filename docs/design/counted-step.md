@@ -14,7 +14,7 @@ runs at 480 MHz is another design, still to be tried.
 in those registers has `n` clocks. The program does not know: it is the same
 instruction words, in the same order.
 
-At the pins the two paces meet. Four small modules of `SAPHO/processor.v` turn
+At the pins the two paces meet. Four small modules of `SAPHO/processor.sv` turn
 one into the other, and they exist only with the directive:
 
 | module | what it does |

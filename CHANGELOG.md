@@ -166,6 +166,11 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
+- **The files of `SAPHO/` are `.sv`, no longer `.v` (#290).** SAPHO moves to
+  SystemVerilog. A project names the new files, and the tool has to read them as
+  SystemVerilog: `iverilog -g2012 -y "$SAPHO" -Y .sv`, `SYSTEMVERILOG_FILE` in
+  Quartus, `read_verilog -sv` in Vivado and Yosys. The modules, their ports and
+  their parameters have the names of before.
 - **The data pins of a processor are `in_sig` and `out_sig` (#275).** They
   were `in` and `out`, reserved words in VHDL; now a processor and a
   dedicated circuit have the same pins in Verilog and in VHDL. **A top level

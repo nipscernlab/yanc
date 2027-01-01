@@ -9,7 +9,7 @@
 // be 2-3 cycles old: they can say "full"/"empty" a little longer than true,
 // never shorter, so no word is overwritten or read twice.
 //
-// Same behaviour as myFIFO.v inside each domain: the word on `data` is
+// Same behaviour as myFIFO.sv inside each domain: the word on `data` is
 // stored in the cycle `wrreq` is high (a SAPHO's `out` bus holds it in its
 // `out_en` cycle only), a write into a full FIFO is refused, and the read is
 // show-ahead (`q` is the oldest word; `rdreq` moves to the next), read

@@ -95,7 +95,7 @@ for `C:\path\to\yanc\SAPHO`):
 <!-- quickstart-sh -->
 ```sh
 export SAPHO=/path/to/yanc/SAPHO
-iverilog -s my_program_tb -o sim.vvp -y "$SAPHO" my_program_tb.v my_program.v
+iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.v my_program.v
 vvp sim.vvp -fst
 cat output_0.txt
 ```

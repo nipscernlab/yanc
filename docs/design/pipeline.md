@@ -178,7 +178,7 @@ multiplier, which option 2 cuts at the cost of a slot after each `MLT` in
 those integer loops. The logic shrinks a little at each step.
 
 **The rounding monitor.** The waveform's `delta_int` and `delta_float`
-(`ula.v`, simulation only) compare the ALU's output with the operation's
+(`ula.sv`, simulation only) compare the ALU's output with the operation's
 inputs. With a slot they check the result in the slot's cycle against the
 inputs and the operation of the cycle before, and show 0 in the operation's
 own cycle; before #240 they compared the `MLT`'s own cycle with option 2 and

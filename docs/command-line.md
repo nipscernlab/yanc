@@ -117,8 +117,8 @@ folder overwrite each other's: keep one program per folder, or give each its
 own with `-o`.
 
 To synthesize, take `my_program.v` and the two `.mif` files, and the SAPHO
-modules in the `SAPHO/` folder that comes with YANC (`processor.v`,
-`core.v`, `ula.v`, `addr_dec.v`, `instr_dec.v`).
+modules in the `SAPHO/` folder that comes with YANC (`processor.sv`,
+`core.sv`, `ula.sv`, `addr_dec.sv`, `instr_dec.sv`).
 
 The generated Verilog writes no absolute path: it names its files relative
 to the output folder, where the simulation runs (see

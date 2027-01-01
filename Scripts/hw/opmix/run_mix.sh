@@ -10,7 +10,7 @@ one() {   # one <name> <prname> <tb.v> <proc.v> <rundir>
     local out=$(cygpath -m "$S_OUT/mix/$name.txt" 2>/dev/null || echo "$S_OUT/mix/$name.txt")
     iverilog -g2012 -s ${pr}_tb -s probe -DTB=${pr}_tb -DCORE=${pr}_tb.proc.p_${pr}.core \
         -DOUTF="\"$out\"" -DFIM=${fim:--1} -o $S_OUT/mix/$name.vvp "$S/probe.v" "$tb" "$pv" \
-        $H/addr_dec.v $H/instr_dec.v $H/processor.v $H/core.v $H/ula.v >/dev/null 2>&1 || { echo "$name BUILD-FAIL"; return; }
+        $H/addr_dec.sv $H/instr_dec.sv $H/processor.sv $H/core.sv $H/ula.sv >/dev/null 2>&1 || { echo "$name BUILD-FAIL"; return; }
     ( cd "$run" && vvp $S_OUT/mix/$name.vvp >/dev/null 2>&1 )
     [ -f "$S_OUT/mix/$name.txt" ] && echo "$name ok" || echo "$name NO-OUTPUT"
 }

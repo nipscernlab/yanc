@@ -2,8 +2,8 @@
 // CPPComp: the terminal under <iostream> and <cstdio>. Not a standard
 // header; a program includes those two, not this one.
 //
-// The keyboard is SAPHO/myKeyPS2.v on a cade link, the screen
-// SAPHO/myVGAText.v on a toma link (docs/peripherals.md). A program may say
+// The keyboard is SAPHO/myKeyPS2.sv on a cade link, the screen
+// SAPHO/myVGAText.sv on a toma link (docs/peripherals.md). A program may say
 // which links, before its first #include:
 //   #define YANC_STDIN_LINK  0   // the keyboard's link (default 0)
 //   #define YANC_STDOUT_LINK 1   // the screen's link (default 1)

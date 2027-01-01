@@ -1,11 +1,11 @@
-"""Replace mem_instr / mem_data in the working copy of processor.v by a timing
+"""Replace mem_instr / mem_data in the working copy of processor.sv by a timing
 model of a block RAM: the address ends in a register, the data starts at a
 register, and nothing in between. The read data mixes a free-running LFSR
 with the address (and, for the data memory, the write port), so no input is
 optimised away and no output is a constant."""
 import os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
-p = os.path.join(HERE, 'processor.v')
+p = os.path.join(HERE, 'processor.sv')
 s = open(p).read()
 
 instr = '''module mem_instr

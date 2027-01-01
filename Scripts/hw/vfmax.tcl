@@ -8,7 +8,7 @@ set part [lindex $argv 3]
 set out  [lindex $argv 4]
 
 read_verilog $top
-foreach f {processor.v core.v ula.v instr_dec.v addr_dec.v} { read_verilog [file join $hdl $f] }
+foreach f {processor.sv core.sv ula.sv instr_dec.sv addr_dec.sv} { read_verilog -sv [file join $hdl $f] }
 synth_design -top $proc -part $part -mode out_of_context
 create_clock -period 10.000 -name clk [get_ports clk]
 opt_design

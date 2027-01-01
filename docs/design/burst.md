@@ -45,7 +45,7 @@ instructions (pay only for what you use):
   instruction, which also computes, once, the **end** address
   (first + size);
 - a **burst out** instruction that waits in place, as `TOM`/`CAD` do
-  (**fact:** `pc_self` in `core.v` makes the fetch take the same address
+  (**fact:** `pc_self` in `core.sv` makes the fetch take the same address
   again), sending one word per clock until the pointer reaches the end;
 - symmetric, a **burst in** instruction that fills an array from an input
   port, with the same registers.
@@ -87,7 +87,7 @@ and a FIFO see), 2026-10-14:
 | 12 | 9 | 0 | 10 | 9 |
 | 14 | 11 | 0 | 01 | 11 |
 
-**Facts** behind it (`core.v`, `processor.v`): `out_en` is the decoder's
+**Facts** behind it (`core.sv`, `processor.sv`): `out_en` is the decoder's
 `id_out_en` through one register (`io_ctrl`: `en_out <= out_en`); the data
 pin `out` is `io_out = mem_data_out`, the ALU output (`ula_out`), with no
 register (as of 2026-10-14; since #242 the core's `io_out` is the ALU output
@@ -304,7 +304,7 @@ Luciano's two requirements (2026-12-25): a program with `BIN` and `BOT`
 has one burst circuit, not two, and only the circuit a program uses is
 built. Both wait in place, so they never run at the same time.
 
-**One controller** (`core.v`, the `burst` block). Pointer, counter,
+**One controller** (`core.sv`, the `burst` block). Pointer, counter,
 "a word this cycle" (`b_snd`), its copy a cycle later (`b_out`) and "this
 cycle has the last word" (`b_last`) are shared. What the second direction
 adds:

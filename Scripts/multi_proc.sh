@@ -103,13 +103,13 @@ done
 
 # --- Build + run the simulation ---------------------------------------------
 cd "$TMP_DIR"
-HDL_V=("$HDL_DIR"/*.v)
+HDL_V=("$HDL_DIR"/*.sv)
 TOP_V=("$TOPL_DIR"/*.v)
 PRO_V=(); for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.v"); done
 
 if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"
-    "$IVERILOG" -s "$TB" -o "$TMP_DIR/$PROJET.vvp" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
+    "$IVERILOG" -g2012 -s "$TB" -o "$TMP_DIR/$PROJET.vvp" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
 
     # Stage the files the run reads with relative paths into the CWD (= TMP_DIR).
     echo "#### Running VVP"

@@ -9,8 +9,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 V=${1:?variant}
 N=${2:-20000}
-REF="$ROOT/.smoke/hw/clock_exp/pnorm/ula.v"
-NEW="$ROOT/.smoke/hw/clock_exp/$V/ula.v"
+REF="$ROOT/.smoke/hw/clock_exp/pnorm/ula.sv"
+NEW="$ROOT/.smoke/hw/clock_exp/$V/ula.sv"
 TB="$ROOT/Scripts/hw/clock_exp/tb_fops.v"
 D="$ROOT/.smoke/hw/clock_exp/eqf_$V"
 CACHE="$ROOT/.smoke/hw/clock_exp/eqf_ref"

@@ -19,7 +19,7 @@ one() {      # one number of clocks a step
         echo "FAIL: ckstep.cmm does not build at #CKSTEP $n"; tail -5 "$TMP/$n/y.log"; return
     fi
     if ! iverilog -g2012 -s tb -P tb.STEP=$n -o "$TMP/$n/tb.vvp" Scripts/hw/tb_ckstep.v "$TMP/$n/ckstep.v" \
-            $H/processor.v $H/core.v $H/ula.v $H/addr_dec.v $H/instr_dec.v 2>"$TMP/$n/e.log"; then
+            $H/processor.sv $H/core.sv $H/ula.sv $H/addr_dec.sv $H/instr_dec.sv 2>"$TMP/$n/e.log"; then
         echo "FAIL: the bench does not elaborate at #CKSTEP $n"; head -10 "$TMP/$n/e.log"; return
     fi
     out=$(cd "$TMP/$n" && vvp -n tb.vvp | grep -v '\$finish')

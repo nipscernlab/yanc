@@ -41,7 +41,7 @@ with `%.20f` (`CPPComp/Sources/codegen.c:825`). The **only** encoder is
 `ASMComp/Sources/t2t.c:39 f2mf()`, and it is the 32-bit ceiling of the whole
 chain. The HDL itself has no literal 32 on the datapath.
 
-Format reminder (`SAPHO/ula.v`): value = `m · 2^e`, `m` an explicit `NBMANT`-bit
+Format reminder (`SAPHO/ula.sv`): value = `m · 2^e`, `m` an explicit `NBMANT`-bit
 magnitude normalised to `[2^(NBMANT-1), 2^NBMANT)`, `e` a two's-complement
 `NBEXPO`-bit exponent (no bias), sign-magnitude. There is **no hidden bit**, so
 the default 23/8 format carries 22 fractional bits where IEEE binary32 carries
@@ -61,11 +61,11 @@ to `ula_norm`, which left-shifts and fills the LSB with 0:
 
 | Op | Where | When the bit is lost |
 |---|---|---|
-| F_ADD/F_SU1/F_SU2 | `ula.v:322` `m_out = m[MAN:1]` | whenever the sum has no carry (same-sign add without overflow, every subtraction) |
-| F_MLT | `ula.v:373` `m_out = mult[2*MAN-1:MAN]` | whenever the top bit of the product is 0 (about half the cases) |
-| F_DIV | `ula.v:418` `m_out = div[MAN-1:0]` | whenever `m1 < m2` |
+| F_ADD/F_SU1/F_SU2 | `ula.sv:322` `m_out = m[MAN:1]` | whenever the sum has no carry (same-sign add without overflow, every subtraction) |
+| F_MLT | `ula.sv:373` `m_out = mult[2*MAN-1:MAN]` | whenever the top bit of the product is 0 (about half the cases) |
+| F_DIV | `ula.sv:418` `m_out = div[MAN-1:0]` | whenever `m1 < m2` |
 
-Measured with a testbench on `ula.v` (MAN=23):
+Measured with a testbench on `ula.sv` (MAN=23):
 
 | operation | YANC | exact |
 |---|---|---|
@@ -89,8 +89,8 @@ and normalises before slicing; F_DIV computes one extra quotient bit
 
 Even with 1.1 fixed the operators truncate toward zero; the error is biased and
 accumulates linearly. Needs guard/round/sticky bits out of `ula_denorm`
-(`ula.v:185-186`), the product low half (`ula.v:372`) and the division
-remainder (`ula.v:414`), then round-to-nearest-even *after* normalisation,
+(`ula.sv:185-186`), the product low half (`ula.sv:372`) and the division
+remainder (`ula.sv:414`), then round-to-nearest-even *after* normalisation,
 with carry-out handling (mantissa 1000…0, exponent+1). Do 1.1 first: rounding
 on top of a lost bit is still wrong by up to 1 ULP.
 
@@ -115,16 +115,16 @@ wrong run.
 
 ### 1.3 Exponent overflow / underflow silently wraps (bug)
 
-Only `ula_scl` saturates (`ula.v:921-925`). Everywhere else the exponent is
+Only `ula_scl` saturates (`ula.sv:921-925`). Everywhere else the exponent is
 computed modulo 2^NBEXPO:
 
-- `ula_fmlt` `ula.v:368` `e_out = e1 + e2 + MAN` — two small numbers (e ≈ −120
+- `ula_fmlt` `ula.sv:368` `e_out = e1 + e2 + MAN` — two small numbers (e ≈ −120
   each) multiply to e = −217, which wraps to **+39**: a tiny product becomes
   huge.
-- `ula_fdiv` `ula.v:417`, `ula_fadd` `ula.v:321` (`e_in + 1` at the top of the
-  range), `ula_norm` `ula.v:233` `exp - sh` (a small difference of two small
+- `ula_fdiv` `ula.sv:417`, `ula_fadd` `ula.sv:321` (`e_in + 1` at the top of the
+  range), `ula_norm` `ula.sv:233` `exp - sh` (a small difference of two small
   numbers wraps upward).
-- `ula_f2i` `ula.v:629` `m_ext << shift` wraps for |x| ≥ 2^(NUBITS−1).
+- `ula_f2i` `ula.sv:629` `m_ext << shift` wraps for |x| ≥ 2^(NUBITS−1).
 
 Needed: overflow → saturate to the largest magnitude; underflow → flush to
 canonical zero; F2I → saturate. Cheap (a compare on the wide exponent sum, as
@@ -144,7 +144,7 @@ Measured before choosing asmcomp over a guard in the HDL: an integer-only
 processor elaborated with the formats 10/5, 23/8, 40/20 and 3/2 under a 16-bit
 word gives the same simulation (Icarus) and elaborates in Verilator. Outside
 the float `generate` blocks NBMANT/NBEXPO size only three unused wires
-(`ula.v`, `e_out`, `dn_m_big/small`) and the waveform's float view
+(`ula.sv`, `e_out`, `dn_m_big/small`) and the waveform's float view
 (`YANC_SIM_VIS`), which selected fields out of the word (Icarus "@* found no
 sensitivities", Verilator `SELRANGE`). That view is now generated only when the
 format fills the word, and stays at zero otherwise. Fixtures: `cmm_nofloat`
@@ -153,7 +153,7 @@ step 4b2).
 
 ### 1.4 `I2F` uses only `NBMANT` bits (`TODO.md` item 2) and rounds nothing
 
-`ula.v:1195,1201` pass `in[NBMANT-1:0]`; `ula_i2f` (`ula.v:591-606`) negates and
+`ula.sv:1195,1201` pass `in[NBMANT-1:0]`; `ula_i2f` (`ula.sv:591-606`) negates and
 normalises. Converting the full `NUBITS` range means normalising a
 `NUBITS`-bit magnitude and rounding it to `NBMANT` bits — the same
 round-after-normalise block as 1.2, so implement them together.
@@ -212,7 +212,7 @@ HDL work; only matters once 1.1–1.5 are in.
 
 ### 1.7 Negative zero is not equal to zero
 
-`EQU` is bitwise (`ula.v:824`). `F_NEG`/`F_SGN` produce `{1, 100…0, 0}`, so
+`EQU` is bitwise (`ula.sv:824`). `F_NEG`/`F_SGN` produce `{1, 100…0, 0}`, so
 `-0.0 == 0.0` is false and `x - x` (positive zero) does not compare equal to
 `-(x - x)`. Canonicalise zero in `ula_fneg`/`ula_fsgn`, or mask the sign in
 `EQU` when the magnitude is zero.
@@ -227,7 +227,7 @@ before anyone generates hardware that other projects store data from.
 
 ### 1.9 Diagnostics that keep working
 
-`delta_float`/`delta_int` (`ula.v:1400-1444`) and the float mirrors emitted by
+`delta_float`/`delta_int` (`ula.sv:1400-1444`) and the float mirrors emitted by
 `hdl.c:311-351` reconstruct values as Verilog `real` (a 53-bit double): exact
 up to `NBMANT ≤ 53`, approximate above — acceptable for a waveform aid.
 `regress.sh:703` compares decimal text byte-for-byte, so it is width-agnostic.
@@ -239,22 +239,22 @@ up to `NBMANT ≤ 53`, approximate above — acceptable for a waveform aid.
 ### 2.1 HDL — parametric, with a handful of scaling issues
 
 Everything on the datapath is sized by `NUBITS`/`NBMANT`/`NBEXPO`
-(`processor.v:115-117` → `core.v:857-861` → `ula.v:961-966`). What remains:
+(`processor.sv:115-117` → `core.sv:857-861` → `ula.sv:961-966`). What remains:
 
 | Item | Where | Effect |
 |---|---|---|
-| Normaliser is a linear mux chain with widening comparators | `ula.v:236-244` | depth O(MAN), area O(MAN²); at 52 bits it dominates Fmax. Replace with a log-depth leading-zero counter + barrel shifter |
-| Combinational divider `(2·MAN−1)/MAN` bits | `ula.v:413-414` | 103/52-bit combinational division at MAN=52 is not synthesisable at any useful clock; needs a multi-cycle (or pipelined) divider and a `busy` handshake in `core.v` |
-| Combinational multiplier `MAN×MAN` | `ula.v:372` | fine for DSP blocks up to ~54 bits (several DSPs); check Fmax |
-| `NUGAIN` untyped parameter | `processor.v:129`, `core.v:490` | a 32-bit `integer`; `ula.v:966` declares it `signed [NUBITS-1:0]`. Type it in all three |
-| Three inconsistent default sets | `processor.v:115` NUBITS=16, `core.v:477` 32, `ula.v:963` 32; asmcomp `eval.c:37-39` 23/16/6; cmmcomp `diretivas.c:21-22` 16/6; cppcomp `config.h:15-22` 32/23/8 | harmless while every flow passes explicit values; unify anyway |
+| Normaliser is a linear mux chain with widening comparators | `ula.sv:236-244` | depth O(MAN), area O(MAN²); at 52 bits it dominates Fmax. Replace with a log-depth leading-zero counter + barrel shifter |
+| Combinational divider `(2·MAN−1)/MAN` bits | `ula.sv:413-414` | 103/52-bit combinational division at MAN=52 is not synthesisable at any useful clock; needs a multi-cycle (or pipelined) divider and a `busy` handshake in `core.sv` |
+| Combinational multiplier `MAN×MAN` | `ula.sv:372` | fine for DSP blocks up to ~54 bits (several DSPs); check Fmax |
+| `NUGAIN` untyped parameter | `processor.sv:129`, `core.sv:490` | a 32-bit `integer`; `ula.sv:966` declares it `signed [NUBITS-1:0]`. Type it in all three |
+| Three inconsistent default sets | `processor.sv:115` NUBITS=16, `core.sv:477` 32, `ula.sv:963` 32; asmcomp `eval.c:37-39` 23/16/6; cmmcomp `diretivas.c:21-22` 16/6; cppcomp `config.h:15-22` 32/23/8 | harmless while every flow passes explicit values; unify anyway |
 | ~~No invariant check in HDL~~ | — | **done 2026-10-18 in asmcomp instead** (`eval_fp_check`): both conditions, only when the program uses float; the HDL elaborates any format, see 1.3 |
-| Verilog `real` monitors | `ula.v:1400-1402`, `hdl.c:325,351,424` | exact only to 53 bits (see 1.9) |
+| Verilog `real` monitors | `ula.sv:1400-1402`, `hdl.c:325,351,424` | exact only to 53 bits (see 1.9) |
 | `hdl.c:374,447` comp mirror header `{8'd nbmant, 8'd nbexpo, …}` | caps at 255 bits each — fine; `comp2gtkw.c:54-64` reads it |
 | `hdl.c:405` `real … = %f` with `mf2f()` | float-array initial values printed with 6 decimals from a host `float`; emit `sm*2.0**e` instead |
 | `hdl.c:694` `$fscanf("%d")` into a `[nubits-1:0]` reg | verify with Icarus for > 32 bits (it should work; Verilator path is the harness, §2.6) |
-| `ula_scl` `EMAX = (1 <<< (EXP-1)) - 1` | `ula.v:922` | 32-bit integer shift; only breaks for NBEXPO > 32 — irrelevant |
-| Opcode / ALU-op fields | `instr_dec.v:167,403`, `core.v:704` 6-bit `ula_op`; `instr_dec.v:181-342` 7-bit opcode literals | unrelated to word width; noted because 108/128 opcodes and 52/64 ALU ops are used |
+| `ula_scl` `EMAX = (1 <<< (EXP-1)) - 1` | `ula.sv:922` | 32-bit integer shift; only breaks for NBEXPO > 32 — irrelevant |
+| Opcode / ALU-op fields | `instr_dec.sv:167,403`, `core.sv:704` 6-bit `ula_op`; `instr_dec.sv:181-342` 7-bit opcode literals | unrelated to word width; noted because 108/128 opcodes and 52/64 ALU ops are used |
 
 ### 2.2 ASMComp — the actual ceiling
 
@@ -313,7 +313,7 @@ the directives through as strings).
 
 ### 2.6 Critical-path depth of the ALU
 
-Measured 2026-09-14 on the shipped `ula.v` (with `FROUND`), Yosys 0.56
+Measured 2026-09-14 on the shipped `ula.sv` (with `FROUND`), Yosys 0.56
 `synth -flatten; abc -lut 4; ltp -noff`, 32/23/8. Depth = longest topological
 path in LUT4 levels; a technology-neutral proxy (on an FPGA the dividers map
 partly onto carry chains, which are faster per level than the rest).
@@ -376,7 +376,7 @@ the adder — five adders in series where the arithmetic needs one:
 
 | today | better | gain |
 |---|---|---|
-| `eme = e1-e2`, then `shift = -eme` in series (`ula.v` `ula_denorm`) | `e1-e2` and `e2-e1` in parallel, pick by sign | −1 adder level |
+| `eme = e1-e2`, then `shift = -eme` in series (`ula.sv` `ula_denorm`) | `e1-e2` and `e2-e1` in parallel, pick by sign | −1 adder level |
 | two W-bit barrel shifters, only one ever shifts | swap operands by the exponent sign, one shifter (F_SU*/compare fix the sign afterwards) | −15 % F_ADD area, −1 level |
 | both operands converted to two's complement (`sm = s ? -m : m`), added, converted back (`m = soma<0 ? -soma : soma`) | sign-magnitude adder: equal signs add magnitudes; different signs compute `a-b` and `b-a` in parallel and keep the positive one (sign from the carry) | −2 adder levels (≈ −8 LUT levels), −2 adders of area |
 | `ula_norm` leading-zero count = linear chain of W−1 `ula_nmux` | **measured, not worth it**: `abc` already rebuilds the chain (constant data inputs) into a balanced priority encoder — `ula_norm` alone is 8 levels at 32/23/8. A log-depth tree was implemented and reverted: 32 bits ±0 levels, +1 % (level 0) / +7 % (`F_ADD`, level 2) area; 64 bits −4 levels, ±0 area. Revisit only with the 64-bit work. **Later (2026-10-17): the tree is in** (`ula_lzc`, item 29 step 4): neutral on the `sapho_all` fit (31.54 -> 31.82 MHz, 3,507 -> 3,535 ALMs, one seed each, within noise); kept by Luciano for its log depth | none at 32 bits |

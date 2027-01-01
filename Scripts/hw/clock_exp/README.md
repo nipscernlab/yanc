@@ -51,7 +51,7 @@ variant's prints with `pnorm`'s in five formats and rounding levels
 
 `tb_norm.v` drives `ula_norm` with random inputs biased to many leading
 zeros and to zero mantissas and prints every output; `eq_norm.sh` runs it
-on the original chain (the `base` copy) and on `SAPHO/ula.v` (or on a
+on the original chain (the `base` copy) and on `SAPHO/ula.sv` (or on a
 variant: `eq_norm.sh lzc`) in nine formats and rounding levels and compares
 the prints.
 

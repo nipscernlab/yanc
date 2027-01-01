@@ -338,7 +338,7 @@ endmodule
 // Main circuit ***************************************************************
 // ****************************************************************************
 
-// ONE default parameter set, shared by processor.v, core.v, ula.v, asmcomp,
+// ONE default parameter set, shared by processor.sv, core.sv, ula.sv, asmcomp,
 // cmmcomp and cppcomp (audit 1.7). It is cppcomp's set, because that is the one
 // actually exercised: most C++ tests set no #pragma and run on it (112 of
 // the 117 on 2026-12-17), while every C+- fixture sets the directives

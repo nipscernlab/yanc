@@ -14,7 +14,7 @@ if ! (cd "$TMP" && "$ROOT/bin/yanc" toaqui_return.asm >yanc.log 2>&1); then
 fi
 H=SAPHO
 if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_toaqui_return.v "$TMP/toaqui_return.v" \
-        $H/processor.v $H/core.v $H/ula.v $H/addr_dec.v $H/instr_dec.v 2>"$TMP/e.log"; then
+        $H/processor.sv $H/core.sv $H/ula.sv $H/addr_dec.sv $H/instr_dec.sv 2>"$TMP/e.log"; then
     echo "tb_toaqui_return: ELABORATION FAILED"; head -10 "$TMP/e.log"; exit 1
 fi
 out=$(cd "$TMP" && vvp -n tb.vvp | grep -v '\$finish')

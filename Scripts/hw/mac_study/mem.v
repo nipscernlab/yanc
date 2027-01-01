@@ -1,6 +1,6 @@
 // The array memory of the array unit (docs/design/array-unit.md, section 7,
 // step 3): how many RAM blocks each organisation takes. A study, not SAPHO
-// code. Read registered, as mem_data in SAPHO/processor.v.
+// code. Read registered, as mem_data in SAPHO/processor.sv.
 //
 //   MODE 0  simple dual port, one read and one write port: today's mem_data
 //   MODE 1  true dual port, two ports that each read or write

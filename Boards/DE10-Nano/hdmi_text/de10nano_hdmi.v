@@ -1,5 +1,5 @@
 // DE10-Nano: a SAPHO (hdmi_demo, built by yanc from hdmi_demo.cpp) writing
-// text to the HDMI output through SAPHO/myADV7513Text.v on link 1, everything on
+// text to the HDMI output through SAPHO/myADV7513Text.sv on link 1, everything on
 // the 25.175 MHz pixel clock that the PLL makes from the board's 50 MHz.
 // KEY[0] pressed is the reset: the screen clears, the program starts again
 // and the ADV7513 is set up again 260 ms later. Pins: de10nano_hdmi.qsf, from

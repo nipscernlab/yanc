@@ -13,7 +13,7 @@ int ck_step_ok(int n) {
 // nobody can leave it out: Quartus reads an SDC_STATEMENT attribute as a line
 // of an .sdc. A path between registers that load once a step has n clocks, one
 // that ends at the request of an input port, taken two clocks earlier, n - 2.
-// The names are the instances of SAPHO/processor.v, which leancomp keeps
+// The names are the instances of SAPHO/processor.sv, which leancomp keeps
 // (a dedicated circuit has no minstr and no mdata of its own: they are in
 // core). A tool that does not read it takes every path as one clock long: it
 // reports less than the circuit does, never more.

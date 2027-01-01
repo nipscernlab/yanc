@@ -84,19 +84,19 @@ clocks per element. Luciano chose the separate MAC.
 
 ## 3. Facts in today's code the design builds on
 
-- `mem_data` has one read port and one write port (`SAPHO/processor.v`
+- `mem_data` has one read port and one write port (`SAPHO/processor.sv`
   54-80: `data_out <= mem[addr_rd]`, `if (wr) mem[addr_wr] <= data_in`).
   An inner product at one pair per clock needs two reads per clock: the
   reason for a dual-port array memory.
 - Without `LDI`/`STI`/`ILI`/`ISI` in the program, the data memory's
-  address is the operand field alone (`SAPHO/core.v` 1177). The adder `acc
+  address is the operand field alone (`SAPHO/core.sv` 1177). The adder `acc
   + offset` (`rel_addr`) and the FFT bit reversal are generated only with
-  those instructions (`core.v` 470-479). In this design the data memory is
+  those instructions (`core.sv` 470-479). In this design the data memory is
   always in the simple case; the indirect path moves to the controller.
   **Deduced:** the path from the ALU to the data memory's read address,
   which item 29 had to handle (the `NOP` asmcomp inserts before
   `LDI`/`ILI`), leaves the data memory.
-- The wait in place exists: `pc_self` in `core.v` makes the fetch take
+- The wait in place exists: `pc_self` in `core.sv` makes the fetch take
   the same address again (`TOM`/`CAD`). Checked in burst.md 5a: it repeats
   every clock with no bubble.
 - C++ (`docs/language-cpp.md`): a recursive function gets a frame on a
@@ -227,7 +227,7 @@ out (2026-10-24): the memory is true dual port.
    results of section 7.1: the error of one rounding, as C, at the area
    of B, with no window for anyone to choose.
 6. **The int accumulator**: width, overflow (wrap, saturate, flag). From
-   the code: `MLT` keeps the low `NUBITS` bits of the product (`ula.v` 536:
+   the code: `MLT` keeps the low `NUBITS` bits of the product (`ula.sv` 536:
    `assign out = in1 * in2` into an `NUBITS`-bit wire) and the integer add
    wraps. A sum modulo 2^`NUBITS` does not depend on the order, so an
    `NUBITS`-bit accumulator gives exactly today's result; a wider one
@@ -359,8 +359,8 @@ terms (256 at 16 bits), 30 vectors per size and set: `pos` (magnitudes
 2^-2 to 2^2, positive), `mixed` (the same, random signs), `wide` (2^-20 to
 2^20 at 32 bits, 2^-3 to 2^6 at 16), `cancel` (pairs that cancel exactly
 and two small terms that survive), `sparse` (a third of zeros). "today" is
-the Dirac loop run on `SAPHO/ula.v` (`tb.v`: `F_MLT` with in1 = b, in2 = a,
-then `F_ADD` with in1 = the sum, in2 = the product, as `core.v` feeds the
+the Dirac loop run on `SAPHO/ula.sv` (`tb.v`: `F_MLT` with in1 = b, in2 = a,
+then `F_ADD` with in1 = the sum, in2 = the product, as `core.sv` feeds the
 ALU); the variants are bit-level models in `mac.py`. The error is in units
 of the last place (ULP) of the exact result, mean |e| / max |e|.
 
@@ -473,7 +473,7 @@ tests below are its `Scripts/hw/array_proto/` `arrall.sh`, `cppall.sh` and
 `fit4a.sh`): asmcomp with `YANC_ARRMEM` set numbers the two memories as decision 10
 says and writes `<name>_arr.mif`; `SAPHO/` gets the parameter `ARRMEM`,
 the array memory (read on one port, written on the other, as the data
-memory) and in `core.v` the choice by S or by `LDI`/`STI`, registered,
+memory) and in `core.sv` the choice by S or by `LDI`/`STI`, registered,
 driving a mux before ALU input in1; the data memory loses the indirect
 adder. cmmcomp and cppcomp unchanged, so the `.asm` is the golden one.
 With the option on, the simulated outputs against `golden_sim`:
@@ -526,7 +526,7 @@ same program and the prototype's `SAPHO/`, the option off and on:
 The same prototype with `DOT` (decision 4): opcode 108 (taken since by the
 renumbering of `JNZ`, #78: a prototype built now takes the next free number), decoded as `LOD`
 (it reads N), waiting in place by `pc_self` as `TOM`/`CAD` do, and in
-`core.v` a controller (`arr_dot`) that reads a[k] on the array memory's
+`core.sv` a controller (`arr_dot`) that reads a[k] on the array memory's
 port A and b[k] on port B, one pair per clock, into MAC A (W = 2M+8): first
 `mac.v`'s three stages copied, then the same arithmetic in one stage
 (`mac_a1`, below), checked through the processor, not by `check.sh`. With

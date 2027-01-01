@@ -52,11 +52,11 @@ set_global_assignment -name VERILOG_FILE $TOP.v
 set_global_assignment -name VERILOG_FILE link_partner.v
 set_global_assignment -name VERILOG_FILE sapho_all_a.v
 set_global_assignment -name VERILOG_FILE sapho_all_b.v
-set_global_assignment -name VERILOG_FILE $HDLW/processor.v
-set_global_assignment -name VERILOG_FILE $HDLW/core.v
-set_global_assignment -name VERILOG_FILE $HDLW/ula.v
-set_global_assignment -name VERILOG_FILE $HDLW/instr_dec.v
-set_global_assignment -name VERILOG_FILE $HDLW/addr_dec.v
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/processor.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/ula.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/instr_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/addr_dec.sv
 set_global_assignment -name SDC_FILE clk.sdc
 set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
