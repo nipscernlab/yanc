@@ -7,7 +7,7 @@
 // each variable into the VCD at its data-memory address. main() is not
 // recursive, so every local lives at a FIXED data-memory address (it is not a
 // stack-frame slot), which is exactly what the dump's `if (mem_addr_wr == X)`
-// in proc_cpp.v needs to match.
+// in proc_cpp.sv needs to match.
 // ****************************************************************************
 
 int   g_count = 7;      // global int   -> prog_log: global g_count 1

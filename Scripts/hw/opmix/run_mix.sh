@@ -4,7 +4,7 @@
 S=$(cd "$(dirname "$0")" && pwd); R=$(cd "$S/../../.." && pwd); H=$R/SAPHO
 mkdir -p "$R/.smoke/hw/opmix"; S_OUT="$R/.smoke/hw/opmix"
 mkdir -p $S_OUT/mix
-one() {   # one <name> <prname> <tb.v> <proc.v> <rundir>
+one() {   # one <name> <prname> <tb.v> <proc.sv> <rundir>
     local name=$1 pr=$2 tb=$3 pv=$4 run=$5
     local fim=$(grep -m1 "^@fim " "$run/app_log.txt" 2>/dev/null | awk '{print $2}')
     local out=$(cygpath -m "$S_OUT/mix/$name.txt" 2>/dev/null || echo "$S_OUT/mix/$name.txt")
@@ -18,14 +18,14 @@ one() {   # one <name> <prname> <tb.v> <proc.v> <rundir>
 # .smoke/work_cpp/<test>/<prname>/ (C++)
 for w in $R/.smoke/work/*/; do
     p=$(basename $w); d=$w$p
-    [ -f "$d/${p}_tb.v" ] && [ -f "$d/$p.v" ] || continue
-    one "cmm_$p" $p "$d/${p}_tb.v" "$d/$p.v" "$d"
+    [ -f "$d/${p}_tb.sv" ] && [ -f "$d/$p.sv" ] || continue
+    one "cmm_$p" $p "$d/${p}_tb.sv" "$d/$p.sv" "$d"
 done
 for w in $R/.smoke/work_cpp/test*/; do
     t=$(basename $w)
-    tb=$(ls $w*/*_tb.v 2>/dev/null | head -1); [ -n "$tb" ] || continue
+    tb=$(ls $w*/*_tb.sv 2>/dev/null | head -1); [ -n "$tb" ] || continue
     [ -f "$R/Compilers/CPPComp/Tests/$t/$t.in" ] && continue   # Verilator tests: no Icarus run
-    pr=$(basename $tb _tb.v); d=$(dirname $tb)
-    one "cpp_$t" $pr "$tb" "$d/$pr.v" "$d"
+    pr=$(basename $tb _tb.sv); d=$(dirname $tb)
+    one "cpp_$t" $pr "$tb" "$d/$pr.sv" "$d"
 done
 echo done

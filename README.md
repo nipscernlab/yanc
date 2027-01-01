@@ -95,7 +95,7 @@ for `C:\path\to\yanc\SAPHO`):
 <!-- quickstart-sh -->
 ```sh
 export SAPHO=/path/to/yanc/SAPHO
-iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.v my_program.v
+iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.sv my_program.sv
 vvp sim.vvp -fst
 cat output_0.txt
 ```
@@ -148,7 +148,7 @@ yanc/
 │                   common/ (the ISA table, asm passes), yanc_version.h;
 │                   Tests/ and NegTests/ under each front end, and
 │                   CMMComp's UnitTest/ and DiracCases/
-├── SAPHO/          the SAPHO processor, in Verilog
+├── SAPHO/          the SAPHO processor, in SystemVerilog
 ├── Scripts/        setup, regress.sh, aurora.bat, the pipeline runners,
 │                   hw/ (elaboration, area, Fmax)
 ├── docs/           the manual (index.md), and design/ with the design notes

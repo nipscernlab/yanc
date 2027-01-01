@@ -1,5 +1,5 @@
 // ----------------------------------------------------------------------------
-// the dedicated circuit, <name>_lean.v ----------------------------------------
+// the dedicated circuit, <name>_lean.sv ----------------------------------------
 // ----------------------------------------------------------------------------
 
 #include "../Headers/circuit.h"
@@ -1163,9 +1163,9 @@ void emit(void) {
 
     mux_n = 0;
 
-    P("// %s_lean.v -- the dedicated circuit of %s, written by leancomp %s (#266).\n", prname,
+    P("// %s_lean.sv -- the dedicated circuit of %s, written by leancomp %s (#266).\n", prname,
       prname, YANC_VERSION);
-    P("// It does on the ports what the processor in %s.v does, with no processor:\n", prname);
+    P("// It does on the ports what the processor in %s.sv does, with no processor:\n", prname);
     P("// the same values in the same order, in fewer cycles. Not to be edited:\n");
     P("// run yanc again.\n\n");
     if (CKSTEP > 1) {

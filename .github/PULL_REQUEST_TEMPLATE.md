@@ -31,7 +31,7 @@ it's a refactor or feature, explain what motivated it.
 - [ ] Scripts/regress.sh passes (every simulation), before the batch's last merge
 - [ ] CI (`.github/workflows/ci.yml`) passes
 - [ ] Manually exercised on examples: <which ones>
-- [ ] (For language/codegen changes) inspected the generated .asm / .v
+- [ ] (For language/codegen changes) inspected the generated .asm / .sv
 -->
 
 ## Anything reviewers should look at carefully

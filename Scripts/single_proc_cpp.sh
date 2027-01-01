@@ -82,7 +82,7 @@ if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"
     TB_MOD="${PROC}_tb"
     ( cd "$HDL_DIR" && "$IVERILOG" -g2012 -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
-        "$TMP_PRO/${PROC}_tb.v" "$UPROC.v" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv )
+        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv )
 
     echo "#### Running VVP"
     cd "$TMP_PRO"
@@ -95,7 +95,7 @@ else
         -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH \
         -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP \
         --Mdir "$VL_DIR" \
-        "$TMP_PRO/${PROC}_tb.v" "$UPROC.v" \
+        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" \
         "$HDL_DIR/processor.sv" "$HDL_DIR/core.sv" "$HDL_DIR/ula.sv" \
         "$HDL_DIR/addr_dec.sv" "$HDL_DIR/instr_dec.sv"
 

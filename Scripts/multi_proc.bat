@@ -3,7 +3,7 @@
 ::
 :: It shows the pipeline of a top-level circuit that uses two SAPHO processors
 :: internally, taking each processor's C+- (.cmm) program through the compile
-:: pipeline to its synthesizable Verilog (.v):
+:: pipeline to its synthesizable Verilog (.sv):
 ::
 ::   * ZeroCross - FIR filters that smooth the 60 Hz mains (power-grid)
 ::                 waveform and compute its zero crossings.
@@ -12,7 +12,7 @@
 ::                 spot disturbances on the power grid.
 ::
 :: The circuit is several Verilog files -- the top level plus one generated
-:: <proc>.v per processor -- and this project has been tested on an FPGA. The
+:: <proc>.sv per processor -- and this project has been tested on an FPGA. The
 :: GTKWave view shows the top-level signals alongside the software execution of
 :: both processors in lockstep.
 ::
@@ -129,7 +129,7 @@ set TEMP=%TMP_DIR%
     "%BIN_DIR%\asmcomp.exe" %TMP_DIR%\%%i\%%i.asm
 ))
 
-:: Build the simulation (gather the same .v set for both simulators) ----------
+:: Build the simulation (gather the same .sv set for both simulators) ----------
 
 cd %TMP_DIR%
 
@@ -144,7 +144,7 @@ dir %TOPL_DIR%\*.v /b > f_list.txt
 for /f "delims=" %%a in (%TMP_DIR%\f_list.txt) do set "TOP_V=!TOP_V!%TOPL_DIR%\%%a "
 
 :: list files of the processors found
-for %%a in (%PROC_LIST%) do set "PRO_V=!PRO_V!%TMP_DIR%\%%a\%%a.v "
+for %%a in (%PROC_LIST%) do set "PRO_V=!PRO_V!%TMP_DIR%\%%a\%%a.sv "
 
 if /i "%SIM%"=="verilator" goto :proj_build_vl
 

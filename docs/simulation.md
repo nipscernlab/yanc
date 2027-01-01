@@ -2,7 +2,7 @@
 
 `yanc` stops at the Verilog (see [The command line](command-line.md)). The
 output folder then holds everything a simulator needs: the processor
-`<name>.v`, its memories, and the testbench `<name>_tb.v`, which feeds each
+`<name>.sv`, its memories, and the testbench `<name>_tb.sv`, which feeds each
 input port from `input_N.txt` beside the source and writes what the program
 outputs to `output_N.txt`. This page runs it with Icarus Verilog or
 Verilator and opens the waveform in GTKWave.
@@ -15,7 +15,7 @@ for `C:\path\to\SAPHO`; see [Installing YANC](install.md)):
 
 ```sh
 export SAPHO=/path/to/yanc/SAPHO
-iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.v my_program.v
+iverilog -g2012 -s my_program_tb -o sim.vvp -y "$SAPHO" -Y .sv my_program_tb.sv my_program.sv
 vvp sim.vvp -fst
 cat output_0.txt
 ```
@@ -64,14 +64,14 @@ declared variables (`N`, `ind`, `istep`, `j`, `k`, `m`, `mmax`,
 
 ## Simulating with Verilator
 
-Verilator 5 compiles the same generated `<proc>_tb.v` directly — `--timing` understands the testbench's clock and `#` delays, so no separate C++ driver is needed:
+Verilator 5 compiles the same generated `<proc>_tb.sv` directly — `--timing` understands the testbench's clock and `#` delays, so no separate C++ driver is needed:
 
 ```sh
 # from the output folder, the one of my_program.cpp
 verilator --binary --timing --trace-fst +define+YANC_TRACE --timescale 1ns/1ps \
           --top-module my_program_tb -Wno-lint -Wno-MULTIDRIVEN -Wno-BLKANDNBLK \
           -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP -Wno-UNOPTFLAT --Mdir vl \
-          -y "$SAPHO" my_program_tb.v my_program.v
+          -y "$SAPHO" my_program_tb.sv my_program.sv
 ./vl/Vmy_program_tb     # runs the sim, writes my_program_tb.fst here
 gtkwave my_program_tb.fst
 ```
@@ -111,7 +111,7 @@ on Windows as on Linux:
 export YANC=/path/to/yanc
 gcc -O2 -o "$YANC/bin/sapho_iss" "$YANC/Scripts/iss/sapho_iss.c" -lm
 # from the output folder
-"$YANC/bin/sapho_iss" my_program.v my_program_inst.mif my_program_data.mif -d . -q
+"$YANC/bin/sapho_iss" my_program.sv my_program_inst.mif my_program_data.mif -d . -q
 ```
 
 - `-d <folder>`: the folder of `input_N.txt` and `cade_k.txt`, the source's,
@@ -124,8 +124,8 @@ gcc -O2 -o "$YANC/bin/sapho_iss" "$YANC/Scripts/iss/sapho_iss.c" -lm
 - `-o <folder>`: where `output_N.txt` and `toma_k.txt` go (default: the
   current folder), signed decimal, one word a line, as the testbench writes
   them.
-- The run lasts the testbench's cycles (it reads `<prname>_tb.v`, beside the
-  `.v`), or ends at the halt, `JMP` to itself, as the testbench does; `-n`
+- The run lasts the testbench's cycles (it reads `<prname>_tb.sv`, beside the
+  `.sv`), or ends at the halt, `JMP` to itself, as the testbench does; `-n`
   gives another count. A `CAD` or a `CDB` that waits after `cade_k.txt` ends stops the
   run with status 3, where the testbench would wait for ever.
 - `-q` leaves out the trace it prints on stdout otherwise, one line per

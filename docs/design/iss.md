@@ -14,7 +14,7 @@ Three pieces, in `Scripts/iss/`:
 
 - **`sapho_iss.c`, the instruction-set simulator.** It runs the program
   asmcomp built, from the two memory images and the parameters of the
-  generated top (`<proc>.v`), and prints one line per event, cycle by cycle:
+  generated top (`<proc>.sv`), and prints one line per event, cycle by cycle:
   the instruction address fetched (`F`), every data-memory write (`W`),
   input read (`I`) and output (`O`), and the depth of the data stack (`D`)
   and of the instruction stack (`R`) when it changes.
@@ -227,7 +227,7 @@ testbench asmcomp writes (`hdl.c`) runs it:
 - the link bursts, `TMB` and `CDB` (#262), run only this way (2026-12-30):
   the same partners take the stream's words, one a clock, and offer a `CDB`
   a word per handshake; the seeded partner and `tb_iss.v` do not know them;
-- the run lasts what the testbench beside the `.v` lasts. It runs N clocks
+- the run lasts what the testbench beside the `.sv` lasts. It runs N clocks
   in ten slices of N/10 periods; a word an `OUT` puts out in cycle N-3 or
   before reaches `output_N.txt`, one of cycle N-2 does not. This was
   measured, not derived: on the 31 C± tests that never halt, the last word

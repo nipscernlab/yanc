@@ -2,7 +2,7 @@
 // vhdlcomp -- the single file of a SAPHO processor in VHDL (#275) --------------
 // ----------------------------------------------------------------------------
 // It reads the Verilog leancomp wrote, one file that needs no other
-// (<name>_single.v, the processor, or <name>_lean.v, the dedicated circuit),
+// (<name>_single.sv, the processor, or <name>_lean.sv, the dedicated circuit),
 // and writes the same circuit in VHDL, for a project that is VHDL only.
 //
 // It is not a general converter: it takes the Verilog of SAPHO/ and of

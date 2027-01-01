@@ -270,7 +270,7 @@ vvp_capture() {    # vvp_capture <name> <dir> <file.vvp>: VVP_OUT, and vvp's exi
 }
 
 # Examples to exclude from the standalone simulation phase (still run cmmcomp
-# .asm compare AND asmcomp so their .v + .mif are available for any
+# .asm compare AND asmcomp so their .sv + .mif are available for any
 # downstream project-level link):
 #   procBlind/procBlindOpt - take too long to simulate (heavy FISTA)
 #   ArcTan/Seno/Sqrt   - Math benchmarks: compute internally with no out(...) calls
@@ -291,7 +291,7 @@ SIM_SKIP=("procBlind" "procBlindOpt" "ArcTan" "Seno" "Sqrt" "ProcDTW" "ZeroCross
           "lk_chain_a" "lk_chain_b" "lk_chain_c" "lk_fan_w" "lk_echo" "lk_count" "lk_count7" "lk_merge"
           "lk_flt_w" "lk_flt_r" "lkb_w" "lkb_rs" "lkb_ra" "cmm_itr")
 
-# Examples to also skip the asmcomp build for (their .v / .mif are
+# Examples to also skip the asmcomp build for (their .sv / .mif are
 # never consumed elsewhere - no standalone sim, no project link).
 BUILD_SKIP=("procBlind" "procBlindOpt" "ArcTan" "Seno" "Sqrt" "cmm_define")
 build_skipped() {
@@ -311,7 +311,7 @@ sim_skipped() {
 # N. It says what hardware the program must (not) get, e.g. "F_DIV 0" for a
 # float division nobody calls, "MDATAS <64" for a heap that must not be there.
 # Prints the first mismatch and returns 1, or returns 0.
-hw_check() {   # hw_check <hardware.txt> <top.v>
+hw_check() {   # hw_check <hardware.txt> <top.sv>
     [ -f "$1" ] || return 0
     local p want got
     while IFS=' ' read -r p want || [ -n "$p" ]; do   # the caller may have IFS=newline
@@ -569,13 +569,13 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             continue
         fi
 
-        if ! hw_msg=$(hw_check "$proc_dir_rel/hardware.txt" "$out/$prname.v"); then
+        if ! hw_msg=$(hw_check "$proc_dir_rel/hardware.txt" "$out/$prname.sv"); then
             echo "FAIL ($prname): $hw_msg"
             fail=$((fail + 1)); failed_names+=("$prname"); continue
         fi
 
         # Procs whose real testbench lives at the project level (DTW): build their
-        # .v/.mif here for the project pass to link, skip standalone iverilog.
+        # .sv/.mif here for the project pass to link, skip standalone iverilog.
         if sim_skipped "$prname"; then
             echo "$asm_status ($prname)  [standalone sim skipped]$size_msg"
             pass=$((pass + 1))
@@ -583,14 +583,14 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
 
         uproc="$out/$prname"
-        tb="$tmp/${prname}_tb.v"
-        if [ ! -s "$uproc.v" ] || [ ! -s "$tb" ]; then
+        tb="$tmp/${prname}_tb.sv"
+        if [ ! -s "$uproc.sv" ] || [ ! -s "$tb" ]; then
             echo "FAIL ($prname): asmcomp artifacts missing"
             fail=$((fail + 1)); failed_names+=("$prname"); continue
         fi
 
         if ! "$IVERILOG" -g2012 -s "${prname}_tb" -o "$tmp/$prname.vvp" \
-                "$tb" "$uproc.v" \
+                "$tb" "$uproc.sv" \
                 "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                 "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1; then
             echo "FAIL ($prname): iverilog exited non-zero"
@@ -668,12 +668,12 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         project_ok=1
         proc_vs=()
         for p in "${procs[@]}"; do
-            if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+            if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
                 echo "FAIL ($proj): $p artifacts missing - did its build pass?"
                 project_ok=0; break
             fi
-            proc_vs+=("$WORK_DIR/$p/$p/$p.v")
-            cp "$WORK_DIR/$p/$p/$p.v"          "$proj_tmp/"
+            proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
+            cp "$WORK_DIR/$p/$p/$p.sv"          "$proj_tmp/"
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$proj_tmp/"
             cp "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
@@ -776,11 +776,11 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         project_ok=1
         proc_vs=()
         for p in "${procs[@]}"; do
-            if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+            if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
                 echo "FAIL ($proj): $p artifacts missing - did its build pass?"
                 project_ok=0; break
             fi
-            proc_vs+=("$WORK_DIR/$p/$p/$p.v")
+            proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$proj_tmp/"
             cp "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
@@ -795,7 +795,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 echo "FAIL ($proj): building the C++ partner $p"
                 fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0; break
             fi
-            proc_vs+=("$cp_dir/$p.v")
+            proc_vs+=("$cp_dir/$p.sv")
             cp "$cp_dir/${p}_data.mif" "$cp_dir/${p}_inst.mif" "$proj_tmp/"
         done
 
@@ -929,11 +929,11 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         project_ok=1
         proc_vs=()
         for p in sapho_all sapho_all_a sapho_all_b; do
-            if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+            if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
                 echo "FAIL ($proj): $p artifacts missing - did its build pass?"
                 fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0; break
             fi
-            proc_vs+=("$WORK_DIR/$p/$p/$p.v")
+            proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
         if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" \
@@ -998,11 +998,11 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         project_ok=1
         proc_vs=()
         for p in lk_chain_a lk_chain_b lk_chain_c lk_fan_w lk_echo lk_count lk_count7 lk_merge lk_flt_w lk_flt_r; do
-            if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+            if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
                 echo "FAIL ($proj): $p artifacts missing - did its build pass?"
                 fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0; break
             fi
-            proc_vs+=("$WORK_DIR/$p/$p/$p.v")
+            proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
         p=lk_cpp_chain_b
@@ -1013,7 +1013,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 echo "FAIL ($proj): building the C++ middle $p"
                 fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
             else
-                proc_vs+=("$cp_dir/$p.v")
+                proc_vs+=("$cp_dir/$p.sv")
                 cp "$cp_dir/${p}_data.mif" "$cp_dir/${p}_inst.mif" "$proj_tmp/"
             fi
         fi
@@ -1074,11 +1074,11 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         project_ok=1
         proc_vs=()
         for p in lkb_w lkb_rs lkb_ra; do
-            if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+            if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
                 echo "FAIL ($proj): $p artifacts missing - did its build pass?"
                 fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0; break
             fi
-            proc_vs+=("$WORK_DIR/$p/$p/$p.v")
+            proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
             cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
         done
         if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkb_tb -o "$proj_tmp/$proj.vvp" \
@@ -1130,7 +1130,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         proj_tmp="$TMP_DIR/$proj"
         rm -rf "$proj_tmp"; mkdir -p "$proj_tmp"
         p=cmm_itr
-        if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+        if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
             echo "FAIL ($proj): $p artifacts missing - did its build pass?"
             fail=$((fail + 1)); failed_names+=("$proj")
         else
@@ -1138,7 +1138,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             sim_fail=0
             if ! "$IVERILOG" -g2012 -s itr_tb -o "$proj_tmp/$proj.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
-                    "$HDL/core.sv" "$HDL/ula.sv" "$WORK_DIR/$p/$p/$p.v" \
+                    "$HDL/core.sv" "$HDL/ula.sv" "$WORK_DIR/$p/$p/$p.sv" \
                     "$proj_top/itr_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; sim_fail=1
             else
@@ -1179,7 +1179,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         proj_tmp="$TMP_DIR/$proj"
         rm -rf "$proj_tmp"; mkdir -p "$proj_tmp"
         p="fifo_w"
-        if [ ! -s "$WORK_DIR/$p/$p/$p.v" ]; then
+        if [ ! -s "$WORK_DIR/$p/$p/$p.sv" ]; then
             echo "FAIL ($proj): $p artifacts missing - did its build pass?"
             fail=$((fail + 1)); failed_names+=("$proj")
         else
@@ -1188,7 +1188,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             if ! "$IVERILOG" -g2012 -s fifo_tb -o "$proj_tmp/$proj.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myFIFO.sv" \
-                    "$WORK_DIR/$p/$p/$p.v" "$proj_top/fifo_tb.v" >/dev/null 2>&1; then
+                    "$WORK_DIR/$p/$p/$p.sv" "$proj_top/fifo_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; sim_fail=1
             else
                 pushd "$proj_tmp" >/dev/null
@@ -1232,7 +1232,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
                 if ! "$IVERILOG" -g2012 -s dcfifo_tb -o "$proj_tmp/dcfifo.vvp" \
                         "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                         "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myDCFIFO.sv" \
-                        "$WORK_DIR/$p/$p/$p.v" "$rd/$r.v" \
+                        "$WORK_DIR/$p/$p/$p.sv" "$rd/$r.sv" \
                         "$proj_top/dcfifo_tb.v" >/dev/null 2>&1; then
                     echo "FAIL ($proj): iverilog on dcfifo_tb.v exited non-zero"; sim_fail=1
                 else
@@ -1301,7 +1301,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             if ! "$IVERILOG" -g2012 -s keyps2_tb -o "$kt/k.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myKeyPS2.sv" \
-                    "$kt/kbd_cmm/kbd_cmm.v" "$kt/kbd_cpp/kbd_cpp.v" \
+                    "$kt/kbd_cmm/kbd_cmm.sv" "$kt/kbd_cpp/kbd_cpp.sv" \
                     "$kd/TopLevel/keyps2_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; k_fail=1
             else
@@ -1352,7 +1352,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             if ! "$IVERILOG" -g2012 -s vgatext_tb -o "$vt/v.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myKeyPS2.sv" "$HDL/myVGAText.sv" \
-                    "$vt/vga_cmm/vga_cmm.v" "$vt/vga_cpp/vga_cpp.v" "$vt/vga_io/vga_io.v" \
+                    "$vt/vga_cmm/vga_cmm.sv" "$vt/vga_cpp/vga_cpp.sv" "$vt/vga_io/vga_io.sv" \
                     "$vd/TopLevel/vgatext_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; v_fail=1
             else
@@ -1393,7 +1393,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             if ! "$IVERILOG" -g2012 -s adv7513text_tb -o "$ht/h.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" "$HDL/myVGAText.sv" "$HDL/myADV7513Text.sv" \
-                    "$ht/hdmi_demo/hdmi_demo.v" "$hd/TopLevel/adv7513text_tb.v" >/dev/null 2>&1; then
+                    "$ht/hdmi_demo/hdmi_demo.sv" "$hd/TopLevel/adv7513text_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($proj): iverilog exited non-zero"; h_fail=1
             else
                 vvp_capture "$proj" "$ht" "$ht/h.vvp"; h_out=$VVP_OUT
@@ -1428,11 +1428,11 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         rm -rf "$rtmp"; mkdir -p "$rtmp"
 
         reset_ok=1
-        if [ ! -s "$WORK_DIR/$rname/$rname/$rname.v" ]; then
+        if [ ! -s "$WORK_DIR/$rname/$rname/$rname.sv" ]; then
             echo "FAIL ($rtest): $rname artifacts missing - did its build pass?"
             fail=$((fail + 1)); failed_names+=("$rtest"); reset_ok=0
         else
-            cp "$WORK_DIR/$rname/$rname/$rname.v"          "$rtmp/"
+            cp "$WORK_DIR/$rname/$rname/$rname.sv"          "$rtmp/"
             cp "$WORK_DIR/$rname/$rname/${rname}_data.mif" "$rtmp/"
             cp "$WORK_DIR/$rname/$rname/${rname}_inst.mif" "$rtmp/"
         fi
@@ -1441,7 +1441,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
             if ! "$IVERILOG" -g2012 -s reset_tb -o "$rtmp/$rname.vvp" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" \
-                    "$rtmp/$rname.v" \
+                    "$rtmp/$rname.sv" \
                     "$rtop/reset_tb.v" >/dev/null 2>&1; then
                 echo "FAIL ($rtest): iverilog exited non-zero"
                 fail=$((fail + 1)); failed_names+=("$rtest"); reset_ok=0
@@ -1560,7 +1560,7 @@ if [ "$CMM_ONLY" -eq 0 ]; then
         if ! "$ASMCOMP" -f 100 -c 5000000 "$asm" >/dev/null 2>&1; then
             echo "FAIL ($base): asmcomp"; fail=$((fail+1)); failed_names+=("$base"); continue
         fi
-        if ! hw_msg=$(hw_check "${entry%/}/hardware.txt" "$od/$prname.v"); then
+        if ! hw_msg=$(hw_check "${entry%/}/hardware.txt" "$od/$prname.sv"); then
             echo "FAIL ($base): $hw_msg"; fail=$((fail+1)); failed_names+=("$base"); continue
         fi
         # the waveform's tables agree with each other and with the .asm
@@ -1571,8 +1571,8 @@ if [ "$CMM_ONLY" -eq 0 ]; then
         fi
 
         uproc="$od/$prname"
-        tb="$od/${prname}_tb.v"
-        if [ ! -s "$uproc.v" ] || [ ! -s "$tb" ]; then
+        tb="$od/${prname}_tb.sv"
+        if [ ! -s "$uproc.sv" ] || [ ! -s "$tb" ]; then
             echo "FAIL ($base): asmcomp artifacts missing"; fail=$((fail+1)); failed_names+=("$base"); continue
         fi
 
@@ -1611,7 +1611,7 @@ if [ "$CMM_ONLY" -eq 0 ]; then
                         -File "$CPP_ROOT/Tests/Verilator/run_verilator_step.ps1" \
                         -Prname  "$prname" \
                         -TmpDir  "$tmp" \
-                        -UprocV  "$uproc.v" \
+                        -UprocV  "$uproc.sv" \
                         -SimMain "$SIMMAIN" \
                         -HdlDir  "$HDL" \
                         -InFile  "$infile" \
@@ -1629,7 +1629,7 @@ if [ "$CMM_ONLY" -eq 0 ]; then
                         -o "sim_$prname" -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN \
                         -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT \
                         -Wno-COMBDLY --no-timing --Mdir "$vldir" \
-                        "$SIMMAIN" "$uproc.v" \
+                        "$SIMMAIN" "$uproc.sv" \
                         "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" \
                         "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" >/dev/null 2>&1 \
                    || [ ! -x "$vldir/sim_$prname" ]; then
@@ -1642,7 +1642,7 @@ if [ "$CMM_ONLY" -eq 0 ]; then
             fi
         else
             if ! "$IVERILOG" -g2012 -s "${prname}_tb" -o "$od/$prname.vvp" \
-                    "$tb" "$uproc.v" \
+                    "$tb" "$uproc.sv" \
                     "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
                     "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1; then
                 echo "FAIL ($base): iverilog"; fail=$((fail+1)); failed_names+=("$base"); continue
@@ -2068,7 +2068,7 @@ fi
 
 # ---- 4a. every SAPHO block ---------------------------------------------------
 # sapho_all is a program written to instantiate every optional block of the
-# processor. Its sim golden ran in the CMM phase; here: (1) the generated .v
+# processor. Its sim golden ran in the CMM phase; here: (1) the generated .sv
 # really sets every opcode parameter (bar the listed exceptions) plus FFT,
 # #PRACA and #TOAQUI, and (2) the sim golden is the value Tests/sapho_all/
 # model.py computes from the ULA's operator definitions, so it cannot be
@@ -2078,10 +2078,10 @@ if [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
     echo ""
     echo "==> SAPHO blocks (sapho_all)"
     sa="$CMM_ROOT/Tests/sapho_all"
-    sa_v="$WORK_DIR/sapho_all/sapho_all/sapho_all.v"
+    sa_v="$WORK_DIR/sapho_all/sapho_all/sapho_all.sv"
     if [ "$NO_SIM" -eq 1 ]; then
-        # --no-sim stops before asmcomp: there is no .v to check
-        echo "SKIP (sapho_all-blocks): --no-sim builds no .v"
+        # --no-sim stops before asmcomp: there is no .sv to check
+        echo "SKIP (sapho_all-blocks): --no-sim builds no .sv"
     elif [ ! -s "$sa_v" ]; then
         echo "FAIL (sapho_all-blocks): $sa_v missing - did its build pass?"
         fail=$((fail + 1)); failed_names+=("sapho_all-blocks")
@@ -2134,9 +2134,9 @@ fi
 if [ "$CPP_ONLY" -eq 0 ]; then
     echo ""
     echo "==> the smallest processor (sapho_min)"
-    sm_v="$WORK_DIR/sapho_min/sapho_min/sapho_min.v"
+    sm_v="$WORK_DIR/sapho_min/sapho_min/sapho_min.sv"
     if [ "$NO_SIM" -eq 1 ]; then
-        echo "SKIP (sapho_min-cells): --no-sim builds no .v"
+        echo "SKIP (sapho_min-cells): --no-sim builds no .sv"
     elif ! command -v yosys >/dev/null 2>&1; then
         echo "SKIP (sapho_min-cells): no yosys on PATH"
     elif [ ! -s "$sm_v" ]; then
@@ -2148,7 +2148,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         # known to be 1 (`ce` with no #CKSTEP) cost a LUT that is not there
         sm_dir="$TMP_DIR/sapho_min_cells"; mkdir -p "$sm_dir"
         cp "$sm_v" "$HDL"/{processor,core,ula,addr_dec,instr_dec}.sv "$sm_dir/"
-        printf '%s\n' "read_verilog -sv sapho_min.v processor.sv core.sv ula.sv addr_dec.sv instr_dec.sv" \
+        printf '%s\n' "read_verilog -sv sapho_min.sv processor.sv core.sv ula.sv addr_dec.sv instr_dec.sv" \
             "blackbox mem_instr mem_data" "hierarchy -top sapho_min" \
             "flatten" "synth -top sapho_min -noshare -lut 4" "stat" > "$sm_dir/cells.ys"
         ( cd "$sm_dir" && yosys -q -l cells.log cells.ys >/dev/null 2>&1 )
@@ -2344,8 +2344,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         elif [ "$rc" -ge 128 ] || ! printf '%s' "$out" | grep -qF "$expect"; then
             echo "FAIL ($name): exit $rc, missing '$expect'"
             fail=$((fail+1)); failed_names+=("$name")
-        elif [ -e "$neg_work/p/$fixture.v" ]; then
-            echo "FAIL ($name): refused, but the .v was written"
+        elif [ -e "$neg_work/p/$fixture.sv" ]; then
+            echo "FAIL ($name): refused, but the .sv was written"
             fail=$((fail+1)); failed_names+=("$name")
         elif command -v python3 >/dev/null 2>&1 \
              && ! msg="$(python3 "$ROOT/Scripts/check_sarif.py" "$neg_work/log.sarif" "$neg_work/said.txt" "$neg_work/p/$fixture.asm" 2>&1)"; then
@@ -2442,19 +2442,19 @@ drv="$SCRATCH/work_yanc"
 rm -rf "$drv"; mkdir -p "$drv"
 cp -r "$CMM_ROOT/Tests/sw_test" "$drv/sw_test"
 cp -r "$CPP_ROOT/Tests/test1"   "$drv/test1"
-( cd "$drv/sw_test" && "$YANC" sw_test.cmm >/dev/null 2>&1 ) && [ -f "$drv/sw_test/sw_test.v" ] \
+( cd "$drv/sw_test" && "$YANC" sw_test.cmm >/dev/null 2>&1 ) && [ -f "$drv/sw_test/sw_test.sv" ] \
     && diff -q --strip-trailing-cr "$drv/sw_test/golden.asm" "$drv/sw_test/sw_test.asm" >/dev/null
 r1=$?
-( cd "$drv/sw_test" && rm -f sw_test.asm sw_test.v && "$YANC" -S sw_test.cmm >/dev/null 2>&1 && [ ! -f sw_test.v ] \
-    && "$YANC" sw_test.asm >/dev/null 2>&1 ) && [ -f "$drv/sw_test/sw_test.v" ]
+( cd "$drv/sw_test" && rm -f sw_test.asm sw_test.sv && "$YANC" -S sw_test.cmm >/dev/null 2>&1 && [ ! -f sw_test.sv ] \
+    && "$YANC" sw_test.asm >/dev/null 2>&1 ) && [ -f "$drv/sw_test/sw_test.sv" ]
 r2=$?
 ( cd "$drv/test1" && "$YANC" -o by_yanc test1.cpp >/dev/null 2>&1 && "$CPPC" -o direct test1.cpp >/dev/null 2>&1 ) \
-    && diff -q --strip-trailing-cr "$drv/test1/by_yanc/test1.asm" "$drv/test1/direct/test1.asm" >/dev/null && [ -f "$drv/test1/by_yanc/test1.v" ]
+    && diff -q --strip-trailing-cr "$drv/test1/by_yanc/test1.asm" "$drv/test1/direct/test1.asm" >/dev/null && [ -f "$drv/test1/by_yanc/test1.sv" ]
 r3=$?
 printf 'void main()\n{\n    int a = 1\n}\n' > "$drv/bad.cmm"
 cp "$CMM_ROOT/Tests/cmm_bigin/golden.asm" "$drv/bad-name.asm"   # an .asm names the processor too
 ( cd "$drv" && ! "$YANC" bad.cmm >/dev/null 2>&1 && ! "$YANC" bad.txt >/dev/null 2>&1 \
-    && ! "$YANC" bad-name.asm >/dev/null 2>&1 && [ ! -f bad-name.v ] )
+    && ! "$YANC" bad-name.asm >/dev/null 2>&1 && [ ! -f bad-name.sv ] )
 r4=$?
 # a folder with accents and spaces: the tools work in UTF-8 on every system,
 # the Verilog names its files relative to the output folder (no absolute
@@ -2464,13 +2464,13 @@ acc="$drv/Pasta Ação ü"
 mkdir -p "$acc"
 cp "$CMM_ROOT/Tests/cmm_bigin/cmm_bigin.cmm" "$acc/eco.cmm"
 cp "$CMM_ROOT/Tests/cmm_bigin/input_0.txt"   "$acc/"
-( cd "$drv" && "$YANC" "Pasta Ação ü/eco.cmm" >/dev/null 2>&1 ) && [ -f "$acc/eco.v" ] && [ ! -e "$drv/eco" ] \
+( cd "$drv" && "$YANC" "Pasta Ação ü/eco.cmm" >/dev/null 2>&1 ) && [ -f "$acc/eco.sv" ] && [ ! -e "$drv/eco" ] \
     && grep -q '^srcdir .*/Pasta Ação ü$' "$acc/prog_log.txt" \
-    && ! grep -E '(fopen|readmem[bh]|FILE)\("(/|[A-Za-z]:)' "$acc/eco.v" "$acc/eco_tb.v" >/dev/null \
-    && grep -q '"\./input_0\.txt"' "$acc/eco_tb.v"
+    && ! grep -E '(fopen|readmem[bh]|FILE)\("(/|[A-Za-z]:)' "$acc/eco.sv" "$acc/eco_tb.sv" >/dev/null \
+    && grep -q '"\./input_0\.txt"' "$acc/eco_tb.sv"
 r5=$?
 if [ "$r5" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
-    ( cd "$acc" && "$IVERILOG" -g2012 -s eco_tb -o eco.vvp eco_tb.v eco.v \
+    ( cd "$acc" && "$IVERILOG" -g2012 -s eco_tb -o eco.vvp eco_tb.sv eco.sv \
           "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1 \
       && "$VVP" eco.vvp >/dev/null 2>&1 ) \
         && same "$acc/output_0.txt" "$CMM_ROOT/Tests/cmm_bigin/golden_sim/output_0.txt"
@@ -2484,10 +2484,10 @@ hand="$drv/hand"
 mkdir -p "$hand"
 grep -v '^#PRNAME' "$CMM_ROOT/Tests/cmm_bigin/golden.asm" > "$hand/eco_hand.asm"
 cp "$CMM_ROOT/Tests/cmm_bigin/input_0.txt" "$hand/"
-( cd "$drv" && "$YANC" hand/eco_hand.asm >/dev/null 2>&1 ) && [ -f "$hand/eco_hand_tb.v" ]
+( cd "$drv" && "$YANC" hand/eco_hand.asm >/dev/null 2>&1 ) && [ -f "$hand/eco_hand_tb.sv" ]
 r6=$?
 if [ "$r6" -eq 0 ] && [ "$NO_SIM" -eq 0 ]; then
-    ( cd "$hand" && "$IVERILOG" -g2012 -s eco_hand_tb -o h.vvp eco_hand_tb.v eco_hand.v \
+    ( cd "$hand" && "$IVERILOG" -g2012 -s eco_hand_tb -o h.vvp eco_hand_tb.sv eco_hand.sv \
           "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" >/dev/null 2>&1 \
       && "$VVP" h.vvp >/dev/null 2>&1 ) \
         && same "$hand/output_0.txt" "$CMM_ROOT/Tests/cmm_bigin/golden_sim/output_0.txt"
@@ -2503,7 +2503,7 @@ printf 'NOP\n#NUBITS 32\n#NUIOIN 1\n#NUIOOU 1\n@main INN 0\nOUT 0\n@fim JMP fim\
 cp "$dead/dead.asm" "$dead/orig.txt"
 printf 'NOP\n#NUBITS 32\n#NUIOIN 1\n#NUIOOU 1\n@main INN 0\nDIV 2\nNOP\nOUT 0\n@fim JMP fim\n@half LOD 1\nRET\n' > "$dead/bad.asm"
 ( cd "$dead" && "$YANC" dead.asm >/dev/null 2>&1 && ! "$YANC" bad.asm >/dev/null 2>&1 ) \
-    && grep -q '\.MINSTS(4)' "$dead/dead.v" && ! grep -q '\.DIV(1)' "$dead/dead.v" \
+    && grep -q '\.MINSTS(4)' "$dead/dead.sv" && ! grep -q '\.DIV(1)' "$dead/dead.sv" \
     && cmp -s "$dead/dead.asm" "$dead/orig.txt" \
     && [ ! -e "$dead/dead_reach.asm" ] && [ ! -e "$dead/bad_reach.asm" ]
 r7=$?
@@ -2511,9 +2511,9 @@ r7=$?
 # names no other; with -S, which stops before the processor, it is an error (#266)
 cp -r "$CMM_ROOT/Tests/proc_sim" "$drv/lean"
 ( cd "$drv/lean" && "$YANC" --lean --no-measure proc_sim.cmm > lean.out 2>&1 && ! "$YANC" --lean -S proc_sim.cmm >/dev/null 2>&1 ) \
-    && [ -s "$drv/lean/proc_sim.v" ] && grep -q '^module proc_sim_lean ' "$drv/lean/proc_sim_lean.v" \
-    && grep -q '^module proc_sim_lean_ula #($' "$drv/lean/proc_sim_lean.v" \
-    && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.v" \
+    && [ -s "$drv/lean/proc_sim.sv" ] && grep -q '^module proc_sim_lean ' "$drv/lean/proc_sim_lean.sv" \
+    && grep -q '^module proc_sim_lean_ula #($' "$drv/lean/proc_sim_lean.sv" \
+    && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.sv" \
     && grep -q '^Processor or dedicated circuit' "$drv/lean/lean.out" && grep -qE '^(Verdict|Guess)' "$drv/lean/lean.out"
 r8=$?
 # with #PIPELN the circuit is the one of the program without it, and the
@@ -2524,17 +2524,17 @@ cp "$drv/leanp/a/cmm_exp.cmm" "$drv/leanp/b/"
 printf '#PIPELN 0\n' | cat - "$CMM_ROOT/Tests/cmm_exp/cmm_exp.cmm" > "$drv/leanp/c/cmm_exp.cmm"
 ( cd "$drv/leanp" && "$YANC" --lean --no-measure a/cmm_exp.cmm > a.out 2>&1 && "$YANC" b/cmm_exp.cmm >/dev/null 2>&1 \
     && "$YANC" --lean --no-measure c/cmm_exp.cmm >/dev/null 2>&1 ) \
-    && cmp -s "$drv/leanp/a/cmm_exp_lean.v" "$drv/leanp/c/cmm_exp_lean.v" && grep -q '^\.PIPELN(7)' "$drv/leanp/a/cmm_exp.v" \
-    && cmp -s "$drv/leanp/a/cmm_exp.v" "$drv/leanp/b/cmm_exp.v" && cmp -s "$drv/leanp/a/cmm_exp_inst.mif" "$drv/leanp/b/cmm_exp_inst.mif" \
+    && cmp -s "$drv/leanp/a/cmm_exp_lean.sv" "$drv/leanp/c/cmm_exp_lean.sv" && grep -q '^\.PIPELN(7)' "$drv/leanp/a/cmm_exp.sv" \
+    && cmp -s "$drv/leanp/a/cmm_exp.sv" "$drv/leanp/b/cmm_exp.sv" && cmp -s "$drv/leanp/a/cmm_exp_inst.mif" "$drv/leanp/b/cmm_exp_inst.mif" \
     && cmp -s "$drv/leanp/a/cmm_exp.asm" "$drv/leanp/b/cmm_exp.asm" && cmp -s "$drv/leanp/a/data_map.txt" "$drv/leanp/b/data_map.txt"
 r10=$?
 # --single writes the processor in one file: its modules renamed, the memories
 # in it, no file read, nothing of the waveform's
 ( cd "$drv/lean" && "$YANC" --single proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --single -S proc_sim.cmm >/dev/null 2>&1 ) \
-    && grep -q '^module proc_sim_single ' "$drv/lean/proc_sim_single.v" \
-    && grep -q '^module proc_sim_single_processor #($' "$drv/lean/proc_sim_single.v" \
-    && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
-    && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
+    && grep -q '^module proc_sim_single ' "$drv/lean/proc_sim_single.sv" \
+    && grep -q '^module proc_sim_single_processor #($' "$drv/lean/proc_sim_single.sv" \
+    && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.sv" \
+    && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.sv"
 r9=$?
 # --vhdl writes that file in VHDL too, goes only with --single or --lean, and
 # vhdlcomp stops at what it does not know, naming the line, and writes nothing
@@ -2545,9 +2545,9 @@ printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <=
     && grep -q '^entity proc_sim_lean is' "$drv/lean/proc_sim_lean.vhd"
 r11=$?
 # --lean=speed is --lean, --lean=size another circuit, and any other value an error
-( cd "$drv/lean" && cp proc_sim_lean.v speed.txt \
-    && "$YANC" --lean=speed --no-measure proc_sim.cmm >/dev/null 2>&1 && cmp -s proc_sim_lean.v speed.txt \
-    && "$YANC" --lean=size --no-measure proc_sim.cmm >/dev/null 2>&1 && ! cmp -s proc_sim_lean.v speed.txt \
+( cd "$drv/lean" && cp proc_sim_lean.sv speed.txt \
+    && "$YANC" --lean=speed --no-measure proc_sim.cmm >/dev/null 2>&1 && cmp -s proc_sim_lean.sv speed.txt \
+    && "$YANC" --lean=size --no-measure proc_sim.cmm >/dev/null 2>&1 && ! cmp -s proc_sim_lean.sv speed.txt \
     && ! "$YANC" --lean=small proc_sim.cmm >/dev/null 2>small.err && grep -q 'lean=small' small.err ) || r11=1
 # --sarif: a warning of the source and an error of a header, in a folder with
 # accents and spaces, are in the log as on the terminal, in both languages; a
@@ -2582,7 +2582,7 @@ for l in en pt; do
         && ! "$YANC" --lang=$l --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" > i.out 2>&1 \
         && ! "$BIN_DIR/vhdlcomp$EXE" --lang=$l --sarif v.sarif lean/m.v >/dev/null 2>&1 ) \
         && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "$drv/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "$drv/i.sarif" \
-        && grep -q '"error".*/m\.v"}, "region": {"startLine": 2}' "$drv/v.sarif" && [ -z "$(find "$drv" -maxdepth 1 -name '*.part')" ] || r12=1
+        && grep -q '"error".*/m\.sv"}, "region": {"startLine": 2}' "$drv/v.sarif" && [ -z "$(find "$drv" -maxdepth 1 -name '*.part')" ] || r12=1
     if command -v python3 >/dev/null 2>&1; then
         for f in c:c.txt d:d.out; do
             python3 "$ROOT/Scripts/check_sarif.py" "$drv/${f%%:*}.sarif" "$drv/${f#*:}" "$drv" || r12=1

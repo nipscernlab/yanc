@@ -52,7 +52,7 @@ operator; operations chained in one cycle.
    the same order, and each input port is read the same number of times in
    the same order. The cycles between them change. Equality cycle by cycle
    was set aside: it removes area and almost no time.
-3. **One file.** `<name>_lean.v` needs nothing else: no `SAPHO/` folder and
+3. **One file.** `<name>_lean.sv` needs nothing else: no `SAPHO/` folder and
    no `.mif`. The initial contents of the arrays and the variables are in
    it, and so is whatever it uses of `SAPHO/ula.sv`.
 4. **Verilog first, VHDL by a separate tool.** The generator writes Verilog
@@ -64,7 +64,7 @@ operator; operations chained in one cycle.
 
 ## How it works
 
-`leancomp <folder>/<name>.v` reads the parameters of the generated top, the
+`leancomp <folder>/<name>.sv` reads the parameters of the generated top, the
 two memory images and `data_map.txt`, a file `asmcomp` now writes beside
 them with what the memory images do not say:
 
@@ -271,11 +271,11 @@ programs with `#PIPELN` as left out.
 
 ## The check
 
-`Scripts/lean/lean_check.sh <folder>/<name>.v` builds the circuit and runs
+`Scripts/lean/lean_check.sh <folder>/<name>.sv` builds the circuit and runs
 both sides on the program's own files: the processor's side is
 `sapho_iss -d`, which gives the `output_N.txt` the processor's testbench
-gives (#226); the circuit's side is `<name>_lean.v` under Icarus with the
-`<name>_lean_tb.v` that `leancomp` writes, for the same number of clocks.
+gives (#226); the circuit's side is `<name>_lean.sv` under Icarus with the
+`<name>_lean_tb.sv` that `leancomp` writes, for the same number of clocks.
 Each output file must agree line by line as far as the shorter goes, and
 the circuit's must not be the shorter one unless it halted.
 
@@ -414,7 +414,7 @@ logic, and a verdict.
 
 Asked for as what is left when the dedicated circuit is not worth it: one
 file with no dependency, to use in any project. `leancomp --single` writes
-`<name>_single.v` from the top `asmcomp` generated and the five files of
+`<name>_single.sv` from the top `asmcomp` generated and the five files of
 `SAPHO/`: every module renamed `<name>_single_<module>`, the conditionals
 on `__ICARUS__`, `YANC_TRACE` and `YANC_SIM_VIS` taken as not defined (what
 only the waveform needs reads files of the simulation), and in `mem_instr`

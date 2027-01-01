@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 // Simulation-visibility guard: the program-counter tap (pc_sim_val) feeds the
-// waveform harness in the generated <proc>.v. It is compiled for Icarus
+// waveform harness in the generated <proc>.sv. It is compiled for Icarus
 // (predefines __ICARUS__) and for Verilator when the user passes
 // +define+YANC_TRACE, but never for synthesis. The stack's flags further down
 // (fl_overflow and fl_max, registers that keep the worst case seen) are gated

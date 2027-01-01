@@ -6,7 +6,7 @@
 // compiled for Icarus (predefines __ICARUS__) and for Verilator when the user
 // passes +define+YANC_TRACE, but never for synthesis. Verilog `ifdef has no OR,
 // so fold both triggers into a single YANC_SIM_VIS macro (the `ifndef avoids a
-// redefinition warning when several .v files share the compilation unit).
+// redefinition warning when several .sv files share the compilation unit).
 `ifdef __ICARUS__
 `ifndef YANC_SIM_VIS
 `define YANC_SIM_VIS
@@ -101,7 +101,7 @@ endmodule
 //   step_req    the request of an input port, taken from the core in mid step
 //   step_out    what goes out to the ports, a register loaded at the end of a step
 // The names of the instances matter: the timing constraint asmcomp writes in
-// <proc>.v gives N clocks to the paths between core, minstr, mdata and hold,
+// <proc>.sv gives N clocks to the paths between core, minstr, mdata and hold,
 // and N - 2 to those that end in rq. No register of `fast` is in it.
 
 module step_fast #(
@@ -343,7 +343,7 @@ endmodule
 // actually exercised: most C++ tests set no #pragma and run on it (112 of
 // the 117 on 2026-12-17), while every C+- fixture sets the directives
 // explicitly. The defaults only apply to
-// a hand instantiation or a directive nobody wrote -- the generated <proc>.v
+// a hand instantiation or a directive nobody wrote -- the generated <proc>.sv
 // always passes all of them -- which is exactly why they used to drift apart
 // unnoticed (this file said NUBITS 16 next to NBMANT 23 + NBEXPO 8, a format
 // that does not add up).
@@ -636,7 +636,7 @@ module processor #(
 
     // the counted step (#CKSTEP, #270): the core's side of the pins --------------
 
-    wire ce  /* verilator public_flat */;  // this clock ends a step (<proc>.v's mirrors read it)
+    wire ce  /* verilator public_flat */;  // this clock ends a step (<proc>.sv's mirrors read it)
     wire c_rst, c_itr, c_req, c_out_en, c_cheguei, c_vld;
     wire [NUBITS      -1:0] c_in;
     wire [NBIOIN      -1:0] c_addr_in;

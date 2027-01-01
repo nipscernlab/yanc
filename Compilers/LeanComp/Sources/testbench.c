@@ -28,8 +28,8 @@ void emit_tb(const char *path) {
             halt = state_of(b, 0);
         }
     }
-    fprintf(f, "// %s_%s_tb.v -- runs %s_%s on the files the processor's testbench uses:\n", prname,
-            SUF, prname, SUF);
+    fprintf(f, "// %s_%s_tb.sv -- runs %s_%s on the files the processor's testbench uses:\n",
+            prname, SUF, prname, SUF);
     fprintf(f, "// input_N.txt in, output_N.txt out, in the folder it runs in. +cycles=<n>\n// "
                "sets how many clocks (default 10000). Written by leancomp (#266).\n\n");
     fprintf(f,

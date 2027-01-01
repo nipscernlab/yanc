@@ -458,7 +458,7 @@ value. What the common ones mean and how to get past them is in
 ### Errors
 
 - Error: leancomp did not understand '<name>'.
-- Error: leancomp takes the <name>.v asmcomp generated, and got '<name>'.
+- Error: leancomp takes the <name>.sv asmcomp generated, and got '<name>'.
 - Error: could not open <name>.
 - Error: could not write <name>.
 - Error: SAPHO/ does not have what was expected of module <name>; are leancomp and the SAPHO/ folder of different versions?

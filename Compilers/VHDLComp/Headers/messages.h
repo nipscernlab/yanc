@@ -17,9 +17,9 @@ extern int lang_en;
     M("vhdlcomp %s - o arquivo único de um processador do SAPHO, em VHDL\n"                        \
       "\n"                                                                                         \
       "Uso:\n"                                                                                     \
-      "  vhdlcomp [opções] <pasta>/<nome>.v\n"                                                     \
+      "  vhdlcomp [opções] <pasta>/<nome>.sv\n"                                                    \
       "\n"                                                                                         \
-      "Lê o Verilog que o leancomp escreveu (<nome>_single.v ou <nome>_lean.v) e\n"                \
+      "Lê o Verilog que o leancomp escreveu (<nome>_single.sv ou <nome>_lean.sv) e\n"              \
       "escreve o mesmo circuito em VHDL, em <nome>.vhd na mesma pasta. Só entende\n"               \
       "o Verilog que o YANC gera: o que não conhece é um erro, nunca um palpite.\n"                \
       "\n"                                                                                         \
@@ -31,9 +31,9 @@ extern int lang_en;
       "vhdlcomp %s - the single file of a SAPHO processor, in VHDL\n"                              \
       "\n"                                                                                         \
       "Usage:\n"                                                                                   \
-      "  vhdlcomp [options] <folder>/<name>.v\n"                                                   \
+      "  vhdlcomp [options] <folder>/<name>.sv\n"                                                  \
       "\n"                                                                                         \
-      "Reads the Verilog leancomp wrote (<name>_single.v or <name>_lean.v) and\n"                  \
+      "Reads the Verilog leancomp wrote (<name>_single.sv or <name>_lean.sv) and\n"                \
       "writes the same circuit in VHDL, to <name>.vhd in the same folder. It takes\n"              \
       "only the Verilog YANC generates: what it does not know is an error, never a\n"              \
       "guess.\n"                                                                                   \

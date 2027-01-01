@@ -16,7 +16,7 @@ for p in praca_restart praca_tom; do
     fi
 done
 H=SAPHO
-if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_praca_restart.v "$TMP/praca_restart.v" "$TMP/praca_tom.v" \
+if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_praca_restart.v "$TMP/praca_restart.sv" "$TMP/praca_tom.sv" \
         $H/processor.sv $H/core.sv $H/ula.sv $H/addr_dec.sv $H/instr_dec.sv 2>"$TMP/e.log"; then
     echo "tb_praca_restart: ELABORATION FAILED"; head -10 "$TMP/e.log"; exit 1
 fi

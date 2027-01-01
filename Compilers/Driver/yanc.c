@@ -3,12 +3,12 @@
 // ----------------------------------------------------------------------------
 // As gcc runs cpp, cc1 and as, yanc runs the YANC tools found next to it:
 //
-//   yanc prog.cmm        cmmcomp, then asmcomp  -> prog/prog.v (+ testbench)
+//   yanc prog.cmm        cmmcomp, then asmcomp  -> prog/prog.sv (+ testbench)
 //   yanc prog.cpp        cppcomp, then asmcomp
 //   yanc -S prog.cmm     the compiler only      -> prog/prog.asm
-//   yanc prog/prog.asm   asmcomp only           -> prog/prog.v
-//   yanc --lean prog.cmm the same, then leancomp -> prog/prog_lean.v (#266)
-//   yanc --single prog.cmm the same, then the processor in one file -> prog/prog_single.v
+//   yanc prog/prog.asm   asmcomp only           -> prog/prog.sv
+//   yanc --lean prog.cmm the same, then leancomp -> prog/prog_lean.sv (#266)
+//   yanc --single prog.cmm the same, then the processor in one file -> prog/prog_single.sv
 //   yanc --single --vhdl prog.cmm   and that file in VHDL too -> prog/prog_single.vhd (#275)
 //
 //   yanc call|serve|manifest   the API, for another program (api.c, #269)
@@ -70,7 +70,7 @@ static void usage(FILE *f) {
               "  -f <MHz>         clock do testbench (padrão: 100)\n"
               "  -c <n>           clocks que o testbench simula (padrão: 10000)\n"
               "  --wave-arrays    cada elemento de vetor vira um sinal na forma de onda (C±)\n"
-              "  --lean           gera também <nome>_lean.v, o circuito dedicado do programa,\n"
+              "  --lean           gera também <nome>_lean.sv, o circuito dedicado do programa,\n"
               "                   sem processador (leancomp), e compara os dois\n"
               "  --lean=size      o mesmo, com o menor circuito; --lean=speed, o padrão, com o\n"
               "                   mais rápido\n"
@@ -78,7 +78,7 @@ static void usage(FILE *f) {
               "  --lean-report <arq>  com --lean: escreve também a comparação em <arq>, em JSON\n"
               "  --vhdl           com --single ou --lean: escreve também em VHDL (.vhd) o arquivo\n"
               "                   único que cada um gera\n"
-              "  --single         gera também <nome>_single.v: o processador num arquivo só,\n"
+              "  --single         gera também <nome>_single.sv: o processador num arquivo só,\n"
               "                   que não precisa de SAPHO/ nem dos .mif\n"
               "  -v               mostra cada comando antes de rodar\n"
               "  --lang=en|pt     idioma das mensagens (padrão: en, ou YANC_LANG)\n"
@@ -105,7 +105,7 @@ static void usage(FILE *f) {
               "  -f <MHz>         testbench clock (default: 100)\n"
               "  -c <n>           clocks the testbench simulates (default: 10000)\n"
               "  --wave-arrays    each array element as its own waveform signal (C±)\n"
-              "  --lean           also write <name>_lean.v, the program's dedicated circuit,\n"
+              "  --lean           also write <name>_lean.sv, the program's dedicated circuit,\n"
               "                   with no processor (leancomp), and compare the two\n"
               "  --lean=size      the same, with the smallest circuit; --lean=speed, the default,\n"
               "                   with the fastest\n"
@@ -113,7 +113,7 @@ static void usage(FILE *f) {
               "  --lean-report <file>  with --lean: also write the comparison to <file>, as JSON\n"
               "  --vhdl           with --single or --lean: also write in VHDL (.vhd) the one\n"
               "                   file each of them makes\n"
-              "  --single         also write <name>_single.v: the processor in one file,\n"
+              "  --single         also write <name>_single.sv: the processor in one file,\n"
               "                   which needs neither SAPHO/ nor the .mif\n"
               "  -v               show each command before it runs\n"
               "  --lang=en|pt     message language (default: en, or YANC_LANG)\n"
@@ -298,10 +298,10 @@ static int has_pipeln(const char *v) {
     return hit;
 }
 
-// the single file <name>_<what>.v in VHDL (#275)
+// the single file <name>_<what>.sv in VHDL (#275)
 static void vhdl_cmd(const char *dir, const char *name, const char *what, const char *lang) {
     static char v[2 * 4096 + 16];
-    snprintf(v, sizeof(v), "%s/%s_%s.v", dir, name, what);
+    snprintf(v, sizeof(v), "%s/%s_%s.sv", dir, name, what);
     tool("vhdlcomp");
     arg(lang);
     arg(v);
@@ -454,15 +454,15 @@ int main(int argc, char **argv) {
     run();
 
     if (!strcmp(dir, ".")) {
-        printf(M("Processador SAPHO pronto: %s.v\n", "SAPHO processor ready: %s.v\n"), name);
+        printf(M("Processador SAPHO pronto: %s.sv\n", "SAPHO processor ready: %s.sv\n"), name);
     } else {
-        printf(M("Processador SAPHO pronto: %s/%s.v\n", "SAPHO processor ready: %s/%s.v\n"), dir,
+        printf(M("Processador SAPHO pronto: %s/%s.sv\n", "SAPHO processor ready: %s/%s.sv\n"), dir,
                name);
     }
 
     // the dedicated circuit, from the processor just built (#266)
     static char top[2 * 4096 + 8];
-    snprintf(top, sizeof(top), "%s/%s.v", dir, name);
+    snprintf(top, sizeof(top), "%s/%s.sv", dir, name);
     // the processor in one file
     if (single) {
         tool("leancomp");
@@ -471,12 +471,12 @@ int main(int argc, char **argv) {
         arg(top);
         run();
         if (!strcmp(dir, ".")) {
-            printf(M("Processador num arquivo só: %s_single.v\n",
-                     "Processor in one file: %s_single.v\n"),
+            printf(M("Processador num arquivo só: %s_single.sv\n",
+                     "Processor in one file: %s_single.sv\n"),
                    name);
         } else {
-            printf(M("Processador num arquivo só: %s/%s_single.v\n",
-                     "Processor in one file: %s/%s_single.v\n"),
+            printf(M("Processador num arquivo só: %s/%s_single.sv\n",
+                     "Processor in one file: %s/%s_single.sv\n"),
                    dir, name);
         }
         if (vhdl) {
@@ -535,12 +535,12 @@ int main(int argc, char **argv) {
             exit(rc);
         }
         if (!strcmp(dir, ".")) {
-            printf(
-                M("Circuito dedicado pronto: %s_lean.v\n", "Dedicated circuit ready: %s_lean.v\n"),
-                name);
+            printf(M("Circuito dedicado pronto: %s_lean.sv\n",
+                     "Dedicated circuit ready: %s_lean.sv\n"),
+                   name);
         } else {
-            printf(M("Circuito dedicado pronto: %s/%s_lean.v\n",
-                     "Dedicated circuit ready: %s/%s_lean.v\n"),
+            printf(M("Circuito dedicado pronto: %s/%s_lean.sv\n",
+                     "Dedicated circuit ready: %s/%s_lean.sv\n"),
                    dir, name);
         }
         if (vhdl) {

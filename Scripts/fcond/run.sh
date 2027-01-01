@@ -25,7 +25,7 @@ gcc -std=c99 -o comp.exe fcomp.c > comp_build.log 2>&1 || { echo "host gcc (comp
 sim() {   # $1 program name (folder written by the compiler)
     ( cd "$1" || exit 1
       "$BIN/asmcomp.exe" -f 100 -c 200000 "$1.asm" > asm.log 2>&1 || { echo "$1: asmcomp failed"; tail -3 asm.log; exit 1; }
-      "$IV" -g2012 -s "$1_tb" -o "$1.vvp" "$1_tb.v" "$1.v" "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" \
+      "$IV" -g2012 -s "$1_tb" -o "$1.vvp" "$1_tb.sv" "$1.sv" "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" \
             "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" > iv.log 2>&1 || { echo "$1: iverilog failed"; head -3 iv.log; exit 1; }
       "$VV" "$1.vvp" > vvp.log 2>&1
       cp output_0.txt "../out_$1.txt" )

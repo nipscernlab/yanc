@@ -2,7 +2,7 @@
 
    It runs the program asmcomp built, from the two memory images
    (<proc>_inst.mif, <proc>_data.mif) and the parameters of the generated
-   top (<proc>.v), and prints what a testbench can see of the processor,
+   top (<proc>.sv), and prints what a testbench can see of the processor,
    cycle by cycle:
 
        <cycle> F <addr>          the instruction address fetched
@@ -53,7 +53,7 @@
    core.sv does (#188), but the generator never writes both, so that is not
    checked.
 
-   Usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt]
+   Usage: sapho_iss <proc.sv> <inst.mif> <data.mif> [-n cycles] [-i c1,c2,...] [-l salt]
                     [-p partner] [-d dir] [-o dir] [-q] [-h]
      -n  cycles to run (default: until the halt loop, a JMP to itself, has
          run 4 cycles; the count is printed on stderr as "cycles N")
@@ -76,7 +76,7 @@
    The input ports read in(k, port) for the k-th read of the run, the same
    function tb_iss.v uses (iss_in below), or with -d the program's files.
 
-   Files (-d, #226). The run is the generated <prname>_tb.v's (hdl.c), so
+   Files (-d, #226). The run is the generated <prname>_tb.sv's (hdl.c), so
    that a program gives here the output_N.txt the simulation gives:
      - INN on port N, and each word BIN asks of it, reads the next
        integer of input_N.txt, in decimal; when the file ends, or there is
@@ -1246,7 +1246,7 @@ static void files_close(void) {
     }
 }
 
-/* the cycles the testbench beside <prname>.v runs, <prname>_tb.v (hdl.c):
+/* the cycles the testbench beside <prname>.sv runs, <prname>_tb.sv (hdl.c):
    its clock count N is ten slices of N/10 periods. A word an OUT puts out
    in cycle N-3 or before reaches output_N.txt, one of cycle N-2 does not
    (measured against the simulation of the 31 C± tests that never halt,
@@ -1257,10 +1257,10 @@ static long tb_cycles(const char *vfile) {
     size_t n = strlen(vfile);
     double half, slice;
     FILE *f;
-    if (n < 2 || strcmp(vfile + n - 2, ".v")) {
+    if (n < 3 || strcmp(vfile + n - 3, ".sv")) {
         return -1;
     }
-    snprintf(path, sizeof path, "%.*s_tb.v", (int)(n - 2), vfile);
+    snprintf(path, sizeof path, "%.*s_tb.sv", (int)(n - 3), vfile);
     if (!(f = fopen(path, "rb"))) {
         fprintf(stderr, "sapho_iss: warning: no %s: the run goes until the halt\n", path);
         return -1;
@@ -1400,7 +1400,7 @@ int main(int argc, char **argv) {
     word out_v = 0;
 
     if (argc < 4) {
-        fprintf(stderr, "usage: sapho_iss <proc.v> <inst.mif> <data.mif> [-n cycles] [-i "
+        fprintf(stderr, "usage: sapho_iss <proc.sv> <inst.mif> <data.mif> [-n cycles] [-i "
                         "c1,c2,...] [-l salt] [-p partner] [-d dir] [-o dir] [-q] [-h]\n");
         return 2;
     }

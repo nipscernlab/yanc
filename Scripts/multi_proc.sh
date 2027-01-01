@@ -4,7 +4,7 @@
 #
 # It shows the pipeline of a top-level circuit that uses two SAPHO processors
 # internally, taking each processor's C+- (.cmm) program through the compile
-# pipeline to its synthesizable Verilog (.v):
+# pipeline to its synthesizable Verilog (.sv):
 #
 #   * ZeroCross - FIR filters that smooth the 60 Hz mains (power-grid)
 #                 waveform and compute its zero crossings.
@@ -13,7 +13,7 @@
 #                 spot disturbances on the power grid.
 #
 # The circuit is several Verilog files -- the top level plus one generated
-# <proc>.v per processor -- and this project has been tested on an FPGA. The
+# <proc>.sv per processor -- and this project has been tested on an FPGA. The
 # GTKWave view shows the top-level signals alongside the software execution of
 # both processors in lockstep.
 #
@@ -105,7 +105,7 @@ done
 cd "$TMP_DIR"
 HDL_V=("$HDL_DIR"/*.sv)
 TOP_V=("$TOPL_DIR"/*.v)
-PRO_V=(); for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.v"); done
+PRO_V=(); for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.sv"); done
 
 if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"

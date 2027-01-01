@@ -7,7 +7,7 @@
 #         bash Scripts/hw/vfmax.sh sapho_all                 # ZYBO: xc7z010clg400-1
 #
 # <proc> is a processor the regress already built (.smoke/work/<proc>/<proc>/
-# <proc>.v; its two .mif are copied to the run folder, where Vivado looks). Results in .smoke/hw/<proc>_<part>/
+# <proc>.sv; its two .mif are copied to the run folder, where Vivado looks). Results in .smoke/hw/<proc>_<part>/
 # and appended to .smoke/hw/vfmax.txt. One run takes minutes to an hour; run one
 # at a time.
 set -e
@@ -16,7 +16,7 @@ PROC=$1; PART=${2:-xc7z010clg400-1}
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 VIVADO=${VIVADO:-/c/AMDDesignTools/2025.2/Vivado/bin/vivado.bat}
-TOP="$ROOT/.smoke/work/$PROC/$PROC/$PROC.v"
+TOP="$ROOT/.smoke/work/$PROC/$PROC/$PROC.sv"
 OUT="$ROOT/.smoke/hw"
 DIR="$OUT/${PROC}_${PART}${TAG:+_$TAG}"
 

@@ -1018,8 +1018,8 @@ static jval *examples_of_compile(void) {
     "{'path': 'gain_data.mif', 'base': 'output_dir', 'kind': 'data_memory'}, {'path': "            \
     "'gain_inst.mif', 'base': 'output_dir', 'kind': 'instruction_memory'}, "                       \
     "{'path': 'data_map.txt', 'base': 'output_dir', 'kind': 'array_table'}, {'path': "             \
-    "'gain.v', 'base': 'output_dir', 'kind': 'processor'}, "                                       \
-    "{'path': 'gain_tb.v', 'base': 'output_dir', 'kind': 'testbench'}, {'path': "                  \
+    "'gain.sv', 'base': 'output_dir', 'kind': 'processor'}, "                                      \
+    "{'path': 'gain_tb.sv', 'base': 'output_dir', 'kind': 'testbench'}, {'path': "                 \
     "'trad_opcode.txt', 'base': 'output_dir', 'kind': 'instruction_table'}"
 
 static jval *examples_of_build(void) {
@@ -1039,12 +1039,11 @@ static jval *examples_of_build(void) {
             "'dedicated_circuit': 'size', 'measure': true}",
             "result",
             j_put(
-                built(
-                    1, log_example("[]", 0),
-                    "[" PROCESSOR_FILES
-                    ", {'path': 'gain_lean.v', 'base': 'output_dir', 'kind': 'dedicated_circuit'}, "
-                    "{'path': 'gain_lean_tb.v', 'base': 'output_dir', 'kind': "
-                    "'dedicated_circuit_testbench'}]"),
+                built(1, log_example("[]", 0),
+                      "[" PROCESSOR_FILES ", {'path': 'gain_lean.sv', 'base': 'output_dir', "
+                                          "'kind': 'dedicated_circuit'}, "
+                      "{'path': 'gain_lean_tb.sv', 'base': 'output_dir', 'kind': "
+                      "'dedicated_circuit_testbench'}]"),
                 "dedicated_circuit",
                 j_lit("{'verdict': 'worth_it', 'measured': true, 'speedup': 2.0, "
                       "'waits_for_input': true, 'clocks_per_step': 1, "

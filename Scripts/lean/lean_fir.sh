@@ -22,7 +22,7 @@ gcc -O2 -Wall -Werror -o "$W/bin/sapho_iss$EXE" Scripts/iss/sapho_iss.c -lm || {
 msg=$("$BIN/yanc$EXE" --lean --no-measure "$W/fir8.cmm" 2>&1) || { echo "FAIL (lean_fir): fir8 does not build: $(printf '%s\n' "$msg" | tail -1)"; exit 1; }
 printf '%s\n' "$msg" | grep -q '^  circular  *1 ' || { echo "FAIL (lean_fir): leancomp did not make x a circular buffer"; exit 1; }
 cp "$W/input_0.txt" "$W/run/"
-( cd "$W/run" && iverilog -g2012 -s fir8_lean_tb -o fir.vvp ../fir8_lean_tb.v ../fir8_lean.v > iv.log 2>&1 && vvp -n fir.vvp +cycles=4000 > vvp.log 2>&1 ) \
+( cd "$W/run" && iverilog -g2012 -s fir8_lean_tb -o fir.vvp ../fir8_lean_tb.sv ../fir8_lean.sv > iv.log 2>&1 && vvp -n fir.vvp +cycles=4000 > vvp.log 2>&1 ) \
     || { echo "FAIL (lean_fir): the circuit does not run: $(head -2 "$W/run/iv.log" | tr '\n' ' ')"; exit 1; }
 n=$(grep -c '' "$W/run/output_0.txt")
 [ "$n" -ge 300 ] || { echo "FAIL (lean_fir): $n outputs in 4000 clocks; with the circular buffer a sample takes 12"; exit 1; }
@@ -30,7 +30,7 @@ n=$(grep -c '' "$W/run/output_0.txt")
 cmp -s <(tr -d '\r' <"$W/ref.txt") <(tr -d '\r' <"$W/run/output_0.txt") \
     || { echo "FAIL (lean_fir): the circuit's outputs are not ref.py's (line $(diff <(tr -d '\r' <"$W/ref.txt") <(tr -d '\r' <"$W/run/output_0.txt") | head -1)); the run is in .smoke/lean_fir/"; exit 1; }
 for o in "" "--no-rotate"; do
-    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$W/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$W/fir8.v" $o 2>&1 | tail -1)
+    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$W/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$W/fir8.sv" $o 2>&1 | tail -1)
     case "$r" in PASS*) ;; *) echo "FAIL (lean_fir): against the processor${o:+ with $o}: $r"; exit 1 ;; esac
 done
 rm -rf "$W"

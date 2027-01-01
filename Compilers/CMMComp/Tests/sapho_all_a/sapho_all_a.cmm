@@ -24,7 +24,7 @@
 // every result into s. The 32 bits of s are folded into 4 (XOR of its eight
 // nibbles), for a board that shows the result on four LEDs, and sent to the
 // output once per turn of its while (1): every line must be the same value.
-//  - regress.sh checks the generated .v with Scripts/check_blocks.py: every
+//  - regress.sh checks the generated .sv with Scripts/check_blocks.py: every
 //    opcode parameter set except the two in blocks_except.txt, which have no
 //    C+- form.
 //  - The links need a partner, or the program waits before its loop: on a

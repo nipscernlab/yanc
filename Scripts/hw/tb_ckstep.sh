@@ -18,7 +18,7 @@ one() {      # one number of clocks a step
     if ! (cd "$TMP/$n" && "$ROOT/bin/yanc" ckstep.cmm >y.log 2>&1); then
         echo "FAIL: ckstep.cmm does not build at #CKSTEP $n"; tail -5 "$TMP/$n/y.log"; return
     fi
-    if ! iverilog -g2012 -s tb -P tb.STEP=$n -o "$TMP/$n/tb.vvp" Scripts/hw/tb_ckstep.v "$TMP/$n/ckstep.v" \
+    if ! iverilog -g2012 -s tb -P tb.STEP=$n -o "$TMP/$n/tb.vvp" Scripts/hw/tb_ckstep.v "$TMP/$n/ckstep.sv" \
             $H/processor.sv $H/core.sv $H/ula.sv $H/addr_dec.sv $H/instr_dec.sv 2>"$TMP/$n/e.log"; then
         echo "FAIL: the bench does not elaborate at #CKSTEP $n"; head -10 "$TMP/$n/e.log"; return
     fi
@@ -37,10 +37,10 @@ lean() {     # the same, with the dedicated circuit
     # a register that runs every clock is only right in the modules at the pins:
     # the timing constraint takes every other as one that waits for the step
     if [ "$n" -gt 1 ] && out=$(awk '/^module /{pins = ($2 ~ /_step_/)} /always *@ *\(posedge/ && !pins {l = $0; sub(/\/\/.*/, "", l)
-            if (l !~ /if \(ce\)/) {if ((getline nx) <= 0 || nx !~ /^[ \t]*if \(ce\)/) print FILENAME ":" FNR ": " l}}' "$d/ckstep_lean.v") && [ -n "$out" ]; then
+            if (l !~ /if \(ce\)/) {if ((getline nx) <= 0 || nx !~ /^[ \t]*if \(ce\)/) print FILENAME ":" FNR ": " l}}' "$d/ckstep_lean.sv") && [ -n "$out" ]; then
         echo "FAIL: clocked with no enable in the dedicated circuit:"; echo "$out" | head -5; return
     fi
-    if ! iverilog -g2012 -DLEAN -s tb -P tb.STEP=$n -o "$d/tb.vvp" Scripts/hw/tb_ckstep.v "$d/ckstep_lean.v" 2>"$d/e.log"; then
+    if ! iverilog -g2012 -DLEAN -s tb -P tb.STEP=$n -o "$d/tb.vvp" Scripts/hw/tb_ckstep.v "$d/ckstep_lean.sv" 2>"$d/e.log"; then
         echo "FAIL: the bench does not elaborate on the dedicated circuit at #CKSTEP $n"; head -10 "$d/e.log"; return
     fi
     out=$(cd "$d" && vvp -n tb.vvp | grep -v '\$finish')

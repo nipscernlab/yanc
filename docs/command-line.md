@@ -16,7 +16,7 @@ Verilog: simulating is a separate step (see [Simulation](simulation.md)).
 ```
   C±:   prog.cmm  ──►  cmmcomp  ─┐
                                  ▼
-                              prog.asm  ──►  asmcomp  ──►  prog.v + prog_*.mif + prog_tb.v
+                              prog.asm  ──►  asmcomp  ──►  prog.sv + prog_*.mif + prog_tb.sv
                                  ▲
   C++:  prog.cpp  ──►  cppcomp  ─┘
 ```
@@ -36,11 +36,11 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `-f <MHz>` | the testbench clock (default 100) |
 | `-c <n>` | how many clocks the testbench simulates (default 10000) |
 | `--wave-arrays` | every array element as its own waveform signal (C±) |
-| `--lean` | also write `<name>_lean.v`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
+| `--lean` | also write `<name>_lean.sv`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
 | `--lean=size`, `--lean=speed` | the smallest dedicated circuit, or the fastest, which is what `--lean` alone makes |
 | `--no-measure` | with `--lean`: do not synthesize the two with Yosys for the comparison |
 | `--lean-report <file>` | with `--lean`: also write the comparison to `<file>`, as JSON |
-| `--single` | also write `<name>_single.v`, the processor itself in one file that needs no other (see below) |
+| `--single` | also write `<name>_single.sv`, the processor itself in one file that needs no other (see below) |
 | `--vhdl` | with `--single` or `--lean`: also write that one file in VHDL, `<name>_single.vhd` or `<name>_lean.vhd` (see below) |
 | `-v` | show each tool's command line before it runs |
 | `--lang=en\|pt` | the language of the messages (default English) |
@@ -64,7 +64,7 @@ nobody calls brings no hardware, its divider included, and stays in the
 file.
 
 The processor takes the source file's name: `filtro.cmm` makes the processor
-`filtro`, its Verilog `filtro.v` and its module `filtro`. The name has to be
+`filtro`, its Verilog `filtro.sv` and its module `filtro`. The name has to be
 a valid Verilog module name (letters, digits and `_`, not starting with a
 digit or with `__`, not a Verilog keyword); for another name, rename the
 file.
@@ -95,19 +95,19 @@ that initialise arrays (`int c[3] "coefs.txt";`), and the simulation inputs
 (`input_N.txt` feeds input port N, `cade_k.txt` link k). Everything the
 tools write goes to the output folder, which is the source's own folder
 unless `-o` says otherwise, wherever the command runs: `yanc filtro/filtro.cmm`
-writes `filtro/filtro.v`. For `my_program.cpp`:
+writes `filtro/filtro.sv`. For `my_program.cpp`:
 
 | file | written by | what it is |
 |---|---|---|
-| `my_program.v` | asmcomp | the processor: SAPHO with this program's parameters |
+| `my_program.sv` | asmcomp | the processor: SAPHO with this program's parameters |
 | `my_program_inst.mif`, `my_program_data.mif` | asmcomp | the instruction and data memory images |
-| `my_program_tb.v` | asmcomp | a testbench that feeds the inputs and records the outputs |
+| `my_program_tb.sv` | asmcomp | a testbench that feeds the inputs and records the outputs |
 | `my_program.asm` | cppcomp / cmmcomp | the program in SAPHO assembly |
 | `prog_log.txt`, `pc_my_program_mem.txt`, `src_lines.txt` | cppcomp / cmmcomp | the variables, the line of source each instruction came from, the source text: what the waveform shows (and where the source is) |
 | `app_log.txt`, `trad_opcode.txt` | asmcomp | the address of every label, the sizes, the instruction names for the waveform |
 | `data_map.txt` | asmcomp | where each array is in the data memory, which instructions use a pointer, which words have their address taken: what `leancomp` needs and the memories do not say |
-| `my_program_lean.v`, `my_program_lean_tb.v` | leancomp (`--lean`) | the dedicated circuit, in one file that needs no other, and a testbench for it |
-| `my_program_single.v`, `my_program_single_tb.v` | leancomp (`--single`) | the processor in one file that needs no other, and a testbench for it |
+| `my_program_lean.sv`, `my_program_lean_tb.sv` | leancomp (`--lean`) | the dedicated circuit, in one file that needs no other, and a testbench for it |
+| `my_program_single.sv`, `my_program_single_tb.sv` | leancomp (`--single`) | the processor in one file that needs no other, and a testbench for it |
 | `my_program_single.vhd`, `my_program_lean.vhd` | vhdlcomp (`--vhdl`) | the same file in VHDL |
 | `output_N.txt`, `toma_k.txt`, `my_program_tb.fst` | the simulation | what the program wrote, and the waveform |
 
@@ -116,9 +116,9 @@ writes `filtro/filtro.v`. For `my_program.cpp`:
 folder overwrite each other's: keep one program per folder, or give each its
 own with `-o`.
 
-To synthesize, take `my_program.v` and the two `.mif` files, and the SAPHO
+To synthesize, take `my_program.sv` and the two `.mif` files, and the SAPHO
 modules in the `SAPHO/` folder that comes with YANC (`processor.sv`,
-`core.sv`, `ula.sv`, `addr_dec.sv`, `instr_dec.sv`).
+`core.sv`, `ula.sv`, `addr_dec.sv`, `instr_dec.sv`), all read as SystemVerilog.
 
 The generated Verilog writes no absolute path: it names its files relative
 to the output folder, where the simulation runs (see
@@ -128,9 +128,9 @@ and names with accents or spaces are fine on every system.
 ## The dedicated circuit, `--lean`
 
 SAPHO is a processor sized for the program. With `--lean`, `yanc` also
-writes `<name>_lean.v`: a circuit that is not a processor, a state machine
+writes `<name>_lean.sv`: a circuit that is not a processor, a state machine
 with the registers, the memories and the operators the program needs. It
-has the ports of `<name>.v` (`clk`, `rst`, `in_sig`, `out_sig`, `req_in`, `out_en`,
+has the ports of `<name>.sv` (`clk`, `rst`, `in_sig`, `out_sig`, `req_in`, `out_en`,
 and the pins of its links) and puts the same values on them in the same
 order, so it takes the processor's place in a project, a link's partner
 included; what changes is the
@@ -138,10 +138,10 @@ number of clocks between them, which goes down. The processor is still
 written: the circuit is made from it.
 
 ```
-yanc --lean filtro.cmm     filtro.v and its files, then filtro_lean.v and filtro_lean_tb.v
+yanc --lean filtro.cmm     filtro.sv and its files, then filtro_lean.sv and filtro_lean_tb.sv
 ```
 
-`<name>_lean.v` is the only file the circuit needs: the initial contents of
+`<name>_lean.sv` is the only file the circuit needs: the initial contents of
 the arrays and the variables are inside it, and a program with float or a
 division carries its own copy of SAPHO's arithmetic unit, with the modules
 renamed `<name>_lean_...`, so the file can sit in a project beside a SAPHO
@@ -196,7 +196,7 @@ Three things to know:
   directive's slots in it already, so `leancomp` stops there too.
   The processor, already written, is not affected.
 
-`<name>_lean_tb.v` reads `input_N.txt` and `cade_k.txt` and writes
+`<name>_lean_tb.sv` reads `input_N.txt` and `cade_k.txt` and writes
 `output_N.txt` and `toma_k.txt` in the folder it runs in, as the
 processor's testbench does (its links move a word at a time: a burst on a
 link needs the partner beside it); `+cycles=<n>` sets
@@ -242,15 +242,15 @@ narrows too. What was measured is in
 
 ## The processor in one file, `--single`
 
-A SAPHO processor is `<name>.v`, its two `.mif` files and five files of the
-`SAPHO/` folder. With `--single`, `yanc` also writes `<name>_single.v`, the
+A SAPHO processor is `<name>.sv`, its two `.mif` files and five files of the
+`SAPHO/` folder. With `--single`, `yanc` also writes `<name>_single.sv`, the
 same processor in one file that needs no other, to drop into any project:
 
 ```
-yanc --single filtro.cmm     filtro.v and its files, then filtro_single.v and filtro_single_tb.v
+yanc --single filtro.cmm     filtro.sv and its files, then filtro_single.sv and filtro_single_tb.sv
 ```
 
-It is the processor of `<name>.v`, the same circuit: nothing is optimized.
+It is the processor of `<name>.sv`, the same circuit: nothing is optimized.
 The modules of `SAPHO/` are in it, renamed `<name>_single_<module>`, so two
 such files, or one and a SAPHO processor, can sit in one project with no
 module of the same name; the two memories have their contents written in
@@ -258,7 +258,7 @@ them, in place of the `.mif`; the module to instantiate is `<name>_single`,
 with the ports of `<name>`. What the waveform shows of a simulation (the
 source line, the instruction, the variables) is not in it, because that
 reads files of the simulation: to look at a program running, simulate
-`<name>.v`. `<name>_single_tb.v` runs it on `input_N.txt` and writes
+`<name>.sv`. `<name>_single_tb.sv` runs it on `input_N.txt` and writes
 `output_N.txt`, as the dedicated circuit's testbench does.
 
 It is what to use when the dedicated circuit is not worth it and one file
@@ -267,8 +267,8 @@ is still wanted. `--lean` and `--single` can be given together.
 ## The one file in VHDL, `--vhdl`
 
 ```
-yanc --single --vhdl filtro.cmm     filtro_single.v, and the same circuit in filtro_single.vhd
-yanc --lean --vhdl filtro.cmm       filtro_lean.v, and the same circuit in filtro_lean.vhd
+yanc --single --vhdl filtro.cmm     filtro_single.sv, and the same circuit in filtro_single.vhd
+yanc --lean --vhdl filtro.cmm       filtro_lean.sv, and the same circuit in filtro_lean.vhd
 ```
 
 Quartus and Vivado take Verilog and VHDL in one project, so a VHDL design
@@ -295,9 +295,9 @@ and `-h` lists the options.
 cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] [--sarif <file>] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] [--sarif <file>] <file.cpp>   the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] [--sarif <file>] <file.asm>           the Verilog, memories and testbench beside the .asm
-leancomp [--size] [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--report <file>] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
-leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
-vhdlcomp [--sarif <file>] <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
+leancomp [--size] [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--report <file>] [--sarif <file>] <dir>/<name>.sv   the dedicated circuit of the processor asmcomp wrote there
+leancomp --single <dir>/<name>.sv                       that processor in one file, with SAPHO's modules and the memories in it
+vhdlcomp [--sarif <file>] <dir>/<name>_single.sv                         that file in VHDL, or a dedicated circuit's (<name>_lean.sv)
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)
 gen_gtkw --vcd <in.fst>                                 the whole FST as text VCD, on stdout
 ```

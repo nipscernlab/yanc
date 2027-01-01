@@ -1,5 +1,5 @@
 // ----------------------------------------------------------------------------
-// routines for generating the .v files ---------------------------------------
+// routines for generating the .sv files ---------------------------------------
 // ----------------------------------------------------------------------------
 
 // global includes
@@ -22,7 +22,7 @@
 // ----------------------------------------------------------------------------
 
 // Verilator drops internal signals that don't fan out to a port, and forbids a
-// hierarchical reference into a module (e.g. the _tb.v doing proc.valr10) unless
+// hierarchical reference into a module (e.g. the _tb.sv doing proc.valr10) unless
 // the target is public. Signals that are *traced* survive on their own -- the
 // waveform dump keeps them -- so only the ones fenced OUT of the trace (the valr
 // PC-delay chain, linetab, the raw comp halves) or referenced hierarchically
@@ -204,7 +204,7 @@ static void vv_io_wires(FILE *f_veri, int itr_addr, int toaqui_addr) {
 // (traced mirrors survive on their own; only fenced/hierarchical signals
 // need VPUB -- see the macro note above).
 // Verilog `ifdef has no OR, so fold both triggers into one guard macro; the
-// `ifndef keeps a multi-.v compile from warning on a second definition.
+// `ifndef keeps a multi-.sv compile from warning on a second definition.
 static void vv_taps(FILE *f_veri, int n_ins, int n_dat) {
     fprintf(f_veri,
             "`ifdef __ICARUS__\n `ifndef YANC_SIM_VIS\n  `define YANC_SIM_VIS\n `endif\n`endif\n");
@@ -637,7 +637,7 @@ static void vv_mirror_instructions(FILE *f_veri, int n_ins) {
     // valr2 is the only shown stage (the Assembly track) -- traced, so it needs
     // no VPUB. valr1 + valr3..valr10 are PC-delay stages, emitted as one block
     // fenced out of the trace; they keep VPUB because they are not traced and
-    // valr10 is read hierarchically by _tb.v for the $finish.
+    // valr10 is read hierarchically by _tb.sv for the $finish.
     fprintf(f_veri, "reg [%d:0] valr2=0;\n", nubits - 1);
     fprintf(f_veri, "/* verilator tracing_off */\n");
     for (int i = 0; i < nreg; i++) {
@@ -693,7 +693,7 @@ static void vv_mirror_instructions(FILE *f_veri, int n_ins) {
 
 void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr) {
     char tmp[2048];
-    snprintf(tmp, sizeof(tmp), "%s/%s.v", proc_dir, prname);
+    snprintf(tmp, sizeof(tmp), "%s/%s.sv", proc_dir, prname);
 
     FILE *f_veri = fopen(tmp, "w");
 
@@ -707,7 +707,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // Fence everything that is not a <proc>-level user mirror out of the
     // Verilator waveform: the I/O connection + tap wires below, the processor
     // core, and the address decoders. Reopened with tracing_on right before the
-    // mirror block, so the trace carries only the signals the _tb.v $dumpvars.
+    // mirror block, so the trace carries only the signals the _tb.sv $dumpvars.
     // A no-op comment for Icarus and synthesis.
     fprintf(f_veri, "/* verilator tracing_off */\n\n");
 
@@ -740,11 +740,11 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     vv_mirror_arrays(f_veri);
     vv_mirror_instructions(f_veri, n_ins);
 
-    // No $finish in the synthesizable proc .v -- it would be a sim-only
+    // No $finish in the synthesizable proc .sv -- it would be a sim-only
     // construct sneaking into hardware. The matching $finish at @fim now
-    // lives in the auto-generated _tb.v (hdl_tb_file below); multi-proc
+    // lives in the auto-generated _tb.sv (hdl_tb_file below); multi-proc
     // workflows that ship their own top-level testbench bypass the auto
-    // _tb.v and drive termination themselves.
+    // _tb.sv and drive termination themselves.
 
     fprintf(f_veri, "`endif\n\n"); // YANC_SIM_VIS
     fprintf(f_veri, "endmodule\n");
@@ -1187,7 +1187,7 @@ static void tb_dump_variables(FILE *f_veri) {
 // YANC_SIM_VIS, so the tb never reaches this point without it.
 //
 // NOTE on Verilator: these are deep inside the processor, below the
-// /* verilator tracing_off */ fence in <proc>.v, so Verilator silently drops
+// /* verilator tracing_off */ fence in <proc>.sv, so Verilator silently drops
 // them from the trace -- these $dumpvars are a no-op there. That is
 // intentional: Verilator is chosen for SPEED, and keeping these monitoring
 // taps alive would force it to evaluate the costly real-valued ULA
@@ -1231,7 +1231,7 @@ static void tb_dump_monitors(FILE *f_veri) {
 // cycle budget even after the program has terminated.
 // This is the AUTO-generated testbench, bypassed by multi-proc workflows
 // that ship their own top-level testbench (e.g. DTW), so the unconditional
-// $finish here is fine -- those projects ignore this _tb.v entirely.
+// $finish here is fine -- those projects ignore this _tb.sv entirely.
 static void tb_run(FILE *f_veri, double T) {
     fprintf(f_veri,
             "// signal registration, progress bar and finish ------------------------------\n\n");
@@ -1290,7 +1290,7 @@ static void tb_run(FILE *f_veri, double T) {
 
 void hdl_tb_file(int itr_addr, int toaqui_addr) {
     char tmp[2048];
-    snprintf(tmp, sizeof(tmp), "%s/%s_tb.v", temp_dir, prname);
+    snprintf(tmp, sizeof(tmp), "%s/%s_tb.sv", temp_dir, prname);
 
     FILE *f_veri = fopen(tmp, "w");
 
@@ -1298,7 +1298,7 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
 
     // No YANC_SIM_VIS guard needed here: the tb only references it through the
     // hierarchical proc.<signal> dumps below, and those signals are gated inside
-    // <proc>.v by <proc>.v's own guard (driven by __ICARUS__ / +define+YANC_TRACE).
+    // <proc>.sv by <proc>.sv's own guard (driven by __ICARUS__ / +define+YANC_TRACE).
     fprintf(f_veri, "module %s_tb();\n\n", prname);
 
     double T = 1000.0 / sim_clk(); // clock period in ns (clk frq in MHz)

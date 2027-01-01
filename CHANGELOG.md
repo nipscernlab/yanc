@@ -171,6 +171,12 @@ tags consumed by Aurora.
   SystemVerilog: `iverilog -g2012 -y "$SAPHO" -Y .sv`, `SYSTEMVERILOG_FILE` in
   Quartus, `read_verilog -sv` in Vivado and Yosys. The modules, their ports and
   their parameters have the names of before.
+- **The Verilog files YANC writes are `.sv`, no longer `.v` (#290):**
+  `<name>.sv`, `<name>_tb.sv`, `<name>_lean.sv`, `<name>_lean_tb.sv`,
+  `<name>_single.sv` and `<name>_single_tb.sv`. Each one is read as
+  SystemVerilog, like SAPHO's files. `leancomp` and `sapho_iss` take the
+  `<name>.sv`. The `.vhd` files of `--vhdl` keep their names. A `<name>.v` an
+  earlier version wrote stays in the folder: delete it, since nothing updates it.
 - **The data pins of a processor are `in_sig` and `out_sig` (#275).** They
   were `in` and `out`, reserved words in VHDL; now a processor and a
   dedicated circuit have the same pins in Verilog and in VHDL. **A top level

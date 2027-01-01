@@ -826,7 +826,7 @@ static int is_mirror(const char *name) {
 }
 
 // The folder under <base> that holds this instance's processor: it has a
-// trad_opcode.txt and a <dir>.v that declares every variable mirror the dump
+// trad_opcode.txt and a <dir>.sv that declares every variable mirror the dump
 // shows at <inst>. Only a single match counts; with no mirrors, only a single
 // processor folder. NULL if none or several (the block is the caller's).
 static char *type_by_mirrors(const char *inst) {
@@ -841,7 +841,7 @@ static char *type_by_mirrors(const char *inst) {
         if (e->d_name[0] == '.' || !has_trad(e->d_name)) {
             continue;
         }
-        char *vpath = xasprintf("%s/%s/%s.v", g_tmp_base, e->d_name, e->d_name);
+        char *vpath = xasprintf("%s/%s/%s.sv", g_tmp_base, e->d_name, e->d_name);
         char *text = slurp(vpath);
         free(vpath);
         if (!text) {
@@ -916,7 +916,7 @@ static void derive_core_and_type(Proc *p) {
         // there is no p_<type>.core and the instance name is all there is. In a
         // project it often differs from the processor (DTWv4_inst of ProcDTW),
         // so when neither <base>/<name>/ nor <base>/ holds the translate files,
-        // look for the folder whose <dir>.v declares this instance's mirrors.
+        // look for the folder whose <dir>.sv declares this instance's mirrors.
         if (!has_trad(p->type) && !has_trad(NULL)) {
             char *t = type_by_mirrors(p->inst);
             if (t) {

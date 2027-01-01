@@ -6,7 +6,7 @@
 # Each test named (a folder of Compilers/CMMComp/Tests or
 # Compilers/CPPComp/Tests; with none, every one) is built with
 # `yanc --single` and leancomp in .smoke/vhdl_all/<test>, and each of its two
-# files, <test>_single.v and <test>_lean.v, goes through vhdlcomp. Then:
+# files, <test>_single.sv and <test>_lean.sv, goes through vhdlcomp. Then:
 #
 #   1. GHDL compiles the VHDL, as VHDL-93 and as VHDL-2008;
 #   2. GHDL synthesizes it back to Verilog, and that circuit and the one
@@ -107,7 +107,7 @@ sv() {
 check() {
     local d=$1 m=$2 p s rc back=1
     cd "$d" || return 1
-    "$BIN/vhdlcomp$EXE" "$m.v" > "$m.log" 2>&1 || { echo "vhdlcomp: $(tail -1 "$m.log")"; return 1; }
+    "$BIN/vhdlcomp$EXE" "$m.sv" > "$m.log" 2>&1 || { echo "vhdlcomp: $(tail -1 "$m.log")"; return 1; }
     ! grep -nE '^ *variable .*:=' "$m.vhd" > "$m.log" || { echo "a variable with its first value in its declaration, line $(head -1 "$m.log")"; return 1; }
     mkdir -p "$m.93" "$m.08" "$m.a" "$m.b"
     for s in 08 93; do
@@ -127,7 +127,7 @@ check() {
                  print "}" t; next } {print}' "$m.all" > "$m.back"
     fi
     rm -f "$m.all"
-    pins "$m.v" "$m" > "$m.pins"
+    pins "$m.sv" "$m" > "$m.pins"
     # the module the testbench names, around the one that came back
     { sed "s/^module $m\$/module ${m}_vhdl/" "$m.back"
       echo "module $m ("; awk '{ printf "%s%s [%d:0] %s", (NR>1 ? ",\n" : ""), $1, $3-1, $2 }' "$m.pins"; echo ");"
@@ -135,7 +135,7 @@ check() {
     for s in a b; do
         [ $s = b ] && [ $back -eq 0 ] && break
         cp input_*.txt cade_*.txt "$m.$s/" 2>/dev/null
-        p="$m.v"; cp "${m}_tb.v" "$m.$s/tb.v"
+        p="$m.sv"; cp "${m}_tb.sv" "$m.$s/tb.v"
         [ $s = b ] && { p="$m.back.v"; sed -i 's/\bdut\./dut.u./g' "$m.$s/tb.v"; }
         ( iverilog -g2012 -s "${m}_tb" -o "$m.$s/x.vvp" "$m.$s/tb.v" "$p" > "$m.log" 2>&1 || exit 1
           cd "$m.$s" || exit 1; timeout "$LIMIT" vvp -n x.vvp +cycles=$CYC > all.txt 2>&1 || exit $?
@@ -180,9 +180,9 @@ one() {
     w="$OUT/$t"; mkdir -p "$w"; cp "$d"* "$w/" 2>/dev/null
     [ -z "$PRE" ] || { printf '%s\n' "$PRE"; cat "$src"; } > "$w/$(basename "$src")"
     "$BIN/yanc$EXE" --single "$w/$(basename "$src")" > "$w/yanc.log" 2>&1 || { echo "FAIL (vhdl:$t): yanc did not build it"; return; }
-    "$BIN/leancomp$EXE" $SIZE --no-measure "$w/$t.v" > "$w/lean.log" 2>&1 || rm -f "$w/${t}_lean.v"
+    "$BIN/leancomp$EXE" $SIZE --no-measure "$w/$t.sv" > "$w/lean.log" 2>&1 || rm -f "$w/${t}_lean.sv"
     for k in single lean; do
-        [ -f "$w/${t}_$k.v" ] || { res="$res, no dedicated circuit"; continue; }
+        [ -f "$w/${t}_$k.sv" ] || { res="$res, no dedicated circuit"; continue; }
         r=$(check "$w" "${t}_$k")
         case "$r" in ok*) res="$res, $k:${r#ok}" ;; *) echo "FAIL (vhdl:$t): $k: $r"; return ;; esac
     done

@@ -67,7 +67,7 @@ Write-Host "==> asmcomp"
 & $ASMCOMP -f 100 -c 5000000 $asm
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-$uproc_v = "$od/$prname.v"
+$uproc_v = "$od/$prname.sv"
 if (-not (Test-Path $uproc_v)) { Write-Error "missing $uproc_v"; exit 1 }
 
 Write-Host "==> verilator build"

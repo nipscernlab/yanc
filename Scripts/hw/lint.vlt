@@ -74,9 +74,9 @@ lint_off -rule UNUSEDSIGNAL -file "*core.sv" -match "*'b_olast'*"
 lint_off -rule UNUSEDSIGNAL -file "*core.sv" -match "*'b_str'*"
 // the top asmcomp writes declares every link and the addresses of the I/O
 // ports, whether the program uses them or not
-lint_off -rule UNUSEDSIGNAL -file "*sapho_all.v" -match "*'lk_*"
-lint_off -rule UNUSEDSIGNAL -file "*sapho_all.v" -match "*'addr_in'*"
-lint_off -rule UNUSEDSIGNAL -file "*sapho_all.v" -match "*'addr_out'*"
+lint_off -rule UNUSEDSIGNAL -file "*sapho_all.sv" -match "*'lk_*"
+lint_off -rule UNUSEDSIGNAL -file "*sapho_all.sv" -match "*'addr_in'*"
+lint_off -rule UNUSEDSIGNAL -file "*sapho_all.sv" -match "*'addr_out'*"
 
 // Bits a block reads only in part, by design: an index cut to the data
 // address width, a pointer's low bit, the sign or carry bit of a widened

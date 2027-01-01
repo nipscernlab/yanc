@@ -12,7 +12,7 @@
 # counted apart, not a failure.
 #
 #   -q   print only the failures and the summary
-#   -s   check <test>_single.v, the processor in one file (yanc --single), in
+#   -s   check <test>_single.sv, the processor in one file (yanc --single), in
 #        place of the dedicated circuit
 #   -z   check the smallest circuit (yanc --lean=size)
 #
@@ -53,7 +53,7 @@ for t in "$@"; do
     if ! "$BIN/yanc$EXE" "$w/$(basename "$src")" > "$w/yanc.log" 2>&1; then
         echo "FAIL (lean:$t): yanc did not build it"; fail=$((fail + 1)); failed+=("$t"); continue
     fi
-    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$OUT/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$w/$t.v" $SINGLE 2>&1 | tail -1)
+    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$OUT/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$w/$t.sv" $SINGLE 2>&1 | tail -1)
     case "$r" in
         PASS*) pass=$((pass + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;
         SKIP*) skip=$((skip + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;

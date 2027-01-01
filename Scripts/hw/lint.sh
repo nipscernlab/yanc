@@ -55,7 +55,7 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
         echo "lint: $top does not build ($src)"; cat "$TMP/yanc.log"; exit 2
     fi
     if ! "$VL" --lint-only -Wall --top-module "$top" Scripts/hw/lint.vlt \
-            "$out/$top.v" $H/processor.sv $H/core.sv $H/ula.sv \
+            "$out/$top.sv" $H/processor.sv $H/core.sv $H/ula.sv \
             $H/addr_dec.sv $H/instr_dec.sv >"$TMP/lint.log" 2>&1; then
         grep -E "^%(Warning|Error)" "$TMP/lint.log"
         rc=1

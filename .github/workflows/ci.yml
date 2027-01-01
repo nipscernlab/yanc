@@ -49,7 +49,7 @@ jobs:
         # output folder <p>/:
         #
         #   cmmcomp  : <p>.cmm -> <p>/<p>.asm (+ the tables)
-        #   asmcomp  : <p>/<p>.asm -> <p>/app_log.txt (first pass), <p>/<p>.v
+        #   asmcomp  : <p>/<p>.asm -> <p>/app_log.txt (first pass), <p>/<p>.sv
         #              + <p>_data.mif + <p>_inst.mif
         #
         # Any non-zero exit or missing/empty expected artifact fails the job.
@@ -86,7 +86,7 @@ jobs:
             if ! "$ASMCOMP" -f 100 -c 1000 "$asm_file"; then
               echo "FAIL: asmcomp exited non-zero for $prname"; fail=1; continue
             fi
-            for art in "$prname.v" "${prname}_data.mif" "${prname}_inst.mif"; do
+            for art in "$prname.sv" "${prname}_data.mif" "${prname}_inst.mif"; do
               [ -s "$out/$art" ] || { echo "FAIL: $art missing/empty"; fail=1; }
             done
           done < <(for d in Compilers/CMMComp/Tests/*/; do d="${d%/}"; f="$d/$(basename "$d").cmm"; [ -f "$f" ] && echo "$f"; done | sort)
@@ -171,7 +171,7 @@ jobs:
             if ! "$ASMCOMP" -f 100 -c 1000 "$asm_file"; then
               echo "FAIL: asmcomp exited non-zero for $prname"; fail=1; continue
             fi
-            for art in "$prname.v" "${prname}_data.mif" "${prname}_inst.mif"; do
+            for art in "$prname.sv" "${prname}_data.mif" "${prname}_inst.mif"; do
               [ -s "$out/$art" ] || { echo "FAIL: $art missing/empty"; fail=1; }
             done
           done < <(for d in Compilers/CMMComp/Tests/*/; do d="${d%/}"; f="$d/$(basename "$d").cmm"; [ -f "$f" ] && echo "$f"; done | sort)
@@ -283,7 +283,7 @@ jobs:
                     -CFLAGS -D_GLIBCXX_ASSERTIONS \
                     --top-module my_program_tb -Wno-lint -Wno-MULTIDRIVEN -Wno-BLKANDNBLK \
                     -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP -Wno-UNOPTFLAT --Mdir vl \
-                    -y "$SAPHO" my_program_tb.v my_program.v
+                    -y "$SAPHO" my_program_tb.sv my_program.sv
           ./vl/Vmy_program_tb
           test "$(tr -d '\r' < output_0.txt)" = 55
           test "$(head -c 1 my_program_tb.fst | od -An -tu1 | tr -d ' ')" = 0

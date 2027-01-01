@@ -37,7 +37,7 @@ fi
 verilator --cc --exe --build --top-module "$v" --prefix Vtop -o "sim_$v" $extra \
   -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH \
   -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY --no-timing --Mdir "$p/vl" \
-  "$harness" "$o/$v.v" \
+  "$harness" "$o/$v.sv" \
   SAPHO/processor.sv SAPHO/core.sv SAPHO/ula.sv SAPHO/addr_dec.sv SAPHO/instr_dec.sv \
   > "$p/vl.log" 2>&1 || { echo "verilator failed (see $p/vl.log)"; exit 1; }
 cd "$o"
