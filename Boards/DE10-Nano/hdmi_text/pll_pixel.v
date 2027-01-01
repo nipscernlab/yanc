@@ -6,23 +6,27 @@
 // the DE10-Nano in Dênis's project (2026-11-05). An altera_pll written by
 // hand with output_clock_frequency0 = "25.175000 MHz" was tried and left its
 // counters uncomputed (0.877 MHz out, Quartus 23.1): its wizard has to run.
-module pll_pixel (input refclk, output outclk, output locked);
-	wire [4:0] clk;
-	altpll #(
-		.intended_device_family ("Cyclone V"),
-		.operation_mode         ("NORMAL"),
-		.inclk0_input_frequency (20000),        // ps
-		.clk0_multiply_by       (141),
-		.clk0_divide_by         (280),
-		.clk0_duty_cycle        (50),
-		.clk0_phase_shift       ("0"),
-		.port_locked            ("PORT_USED"),
-		.pll_type               ("AUTO"),
-		.lpm_type               ("altpll")
-	) u (
-		.inclk  ({1'b0, refclk}),
-		.clk    (clk),
-		.locked (locked)
-	);
-	assign outclk = clk[0];
+module pll_pixel (
+    input  refclk,
+    output outclk,
+    output locked
+);
+    wire [4:0] clk;
+    altpll #(
+        .intended_device_family("Cyclone V"),
+        .operation_mode        ("NORMAL"),
+        .inclk0_input_frequency(20000),        // ps
+        .clk0_multiply_by      (141),
+        .clk0_divide_by        (280),
+        .clk0_duty_cycle       (50),
+        .clk0_phase_shift      ("0"),
+        .port_locked           ("PORT_USED"),
+        .pll_type              ("AUTO"),
+        .lpm_type              ("altpll")
+    ) u (
+        .inclk ({1'b0, refclk}),
+        .clk   (clk),
+        .locked(locked)
+    );
+    assign outclk = clk[0];
 endmodule

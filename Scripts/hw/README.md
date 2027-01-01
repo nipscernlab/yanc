@@ -73,8 +73,6 @@ there is expected and roughly width-dependent (100/4000 at 8/4/3, 3/4000 at
   4209 vs 3827 LUT4. Deltas under ~10 % are noise; Quartus is the reference.
 
 `area.sh` works on a copy of `SAPHO/ula.v` (in `.smoke/hw/`, gitignored, where
-every result also lands) with the `I2F` part-selects routed through named
-wires: Yosys 0.56 asserts (`modules_.count(...) == 0`) when a part-select
-feeds a parameterised instance directly. Yosys is a native Windows build, so
+every result also lands). Yosys is a native Windows build, so
 the script runs it from that directory with relative paths — an MSYS `/c/...`
 path makes it report "file not found".

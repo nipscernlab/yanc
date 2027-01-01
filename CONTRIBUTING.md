@@ -57,6 +57,18 @@ python -m pip install clang-format==23.1.8
 git ls-files '*.c' '*.h' '*.cpp' | xargs clang-format -i
 ```
 
+Verilog is laid out by verible-verilog-format v0.0-4318-g18044dc8, from the
+[Verible releases](https://github.com/chipsalliance/verible/releases), with
+the laboratory's settings. CI does not check it yet:
+
+```sh
+git ls-files '*.v' | xargs verible-verilog-format --flagfile=verible-format.flags --inplace
+```
+
+The tables of one row per operation in `SAPHO/` stand between
+`// verilog_format: off` and `// verilog_format: on`: the formatter would
+spread each row over nine lines.
+
 ### Comments
 
 Source comments are in **English**. Mixing languages makes the codebase

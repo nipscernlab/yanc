@@ -32,7 +32,7 @@ W() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 # them: left alone, Vivado builds the program ROM (its contents are known) out
 # of LUTs, which lengthens every path that ends at the instruction fetch.
 cp "${HDL:-$ROOT/SAPHO}"/*.v hdl/      # HDL=<dir>: a modified copy of SAPHO/ (an experiment)
-sed -i 's/^reg \[NBDATA-1:0\] mem \[0:NADDRE-1\];/(* ram_style = "block", rom_style = "block" *) reg [NBDATA-1:0] mem [0:NADDRE-1];/' hdl/processor.v
+sed -i 's/^ *reg \[NBDATA-1:0\] mem *\[0:NADDRE-1\];/(* ram_style = "block", rom_style = "block" *) reg [NBDATA-1:0] mem [0:NADDRE-1];/' hdl/processor.v
 [ "$(grep -c 'rom_style = "block"' hdl/processor.v)" = 2 ] || { echo "vfmax: could not mark the memories"; exit 1; }
 # Vivado 2025.2 sometimes stops in opt_design with an empty "[Synth 20-411]"
 # (seen 3 times in 2026-10; the same run went through when repeated): up to 3

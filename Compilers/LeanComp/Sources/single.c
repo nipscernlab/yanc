@@ -190,8 +190,11 @@ void copy_ula(void) {
 static char *inline_mem(char *t, const char *module, const u64 *words, int n, int bits) {
     char key[128], *m, *a, *b, *o, *w;
     int i, k;
-    snprintf(key, sizeof key, "\nmodule %s\n", module);
+    snprintf(key, sizeof key, "\nmodule %s", module);
     m = strstr(t, key);
+    while (m && id_char(m[strlen(key)])) { // a longer name that starts the same
+        m = strstr(m + 1, key);
+    }
     a = m ? strstr(m, "`ifdef YOSYS") : NULL;
     b = a ? strstr(a, "`endif") : NULL;
     if (!b || strstr(m + 1, "\nendmodule") < a) {

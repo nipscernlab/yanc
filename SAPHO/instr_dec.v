@@ -18,78 +18,77 @@
 // than NOP. The register after the table keeps it out of a ROM: constant
 // outputs inside a clocked block are the pattern tools map to one.
 
-module instr_dec
-#(
-    parameter  NBOPCO  = 7,   // number of opcode bits
+module instr_dec #(
+    parameter NBOPCO = 7,  // number of opcode bits
 
     // one per mnemonic, set to 1 by asmcomp when the program uses it
 
     // memory and stack
-    parameter LOD      = 0,
-    parameter P_LOD    = 0,
-    parameter LDI      = 0,
-    parameter ILI      = 0,
-    parameter SET      = 0,
-    parameter SET_P    = 0,
-    parameter STI      = 0,
-    parameter ISI      = 0,
-    parameter PSH      = 0,
-    parameter POP      = 0,
+    parameter LOD   = 0,
+    parameter P_LOD = 0,
+    parameter LDI   = 0,
+    parameter ILI   = 0,
+    parameter SET   = 0,
+    parameter SET_P = 0,
+    parameter STI   = 0,
+    parameter ISI   = 0,
+    parameter PSH   = 0,
+    parameter POP   = 0,
 
     // I/O
-    parameter INN      = 0,
-    parameter F_INN    = 0,
-    parameter P_INN    = 0,
-    parameter PF_INN   = 0,
-    parameter OUT      = 0,
+    parameter INN    = 0,
+    parameter F_INN  = 0,
+    parameter P_INN  = 0,
+    parameter PF_INN = 0,
+    parameter OUT    = 0,
 
     // int arithmetic
-    parameter ADD      = 0,
-    parameter S_ADD    = 0,
-    parameter MLT      = 0,
-    parameter S_MLT    = 0,
-    parameter DIV      = 0,
-    parameter S_DIV    = 0,
-    parameter MOD      = 0,
-    parameter S_MOD    = 0,
-    parameter SGN      = 0,
-    parameter S_SGN    = 0,
+    parameter ADD   = 0,
+    parameter S_ADD = 0,
+    parameter MLT   = 0,
+    parameter S_MLT = 0,
+    parameter DIV   = 0,
+    parameter S_DIV = 0,
+    parameter MOD   = 0,
+    parameter S_MOD = 0,
+    parameter SGN   = 0,
+    parameter S_SGN = 0,
 
     // float arithmetic
-    parameter F_ADD    = 0,
-    parameter SF_ADD   = 0,
-    parameter F_SU1    = 0,
-    parameter F_SU2    = 0,
-    parameter SF_SU1   = 0,
-    parameter SF_SU2   = 0,
-    parameter F_MLT    = 0,
-    parameter SF_MLT   = 0,
-    parameter F_DIV    = 0,
-    parameter SF_DIV   = 0,
-    parameter F_SGN    = 0,
-    parameter SF_SGN   = 0,
-    parameter F_SCL    = 0,
-    parameter SF_SCL   = 0,
+    parameter F_ADD  = 0,
+    parameter SF_ADD = 0,
+    parameter F_SU1  = 0,
+    parameter F_SU2  = 0,
+    parameter SF_SU1 = 0,
+    parameter SF_SU2 = 0,
+    parameter F_MLT  = 0,
+    parameter SF_MLT = 0,
+    parameter F_DIV  = 0,
+    parameter SF_DIV = 0,
+    parameter F_SGN  = 0,
+    parameter SF_SGN = 0,
+    parameter F_SCL  = 0,
+    parameter SF_SCL = 0,
 
     // int unary
-    parameter NEG      = 0,
-    parameter NEG_M    = 0,
-    parameter P_NEG_M  = 0,
-    parameter ABS      = 0,
-    parameter ABS_M    = 0,
-    parameter P_ABS_M  = 0,
-    parameter PST      = 0,
-    parameter PST_M    = 0,
-    parameter P_PST_M  = 0,
-    parameter NRM      = 0,
-    parameter NRM_M    = 0,
-    parameter P_NRM_M  = 0,
-    parameter INV      = 0,
-    parameter INV_M    = 0,
-    parameter P_INV_M  = 0,
-    parameter LIN      = 0,
-    parameter LIN_M    = 0,
-    parameter P_LIN_M  = 0,
+    parameter NEG     = 0,
+    parameter NEG_M   = 0,
+    parameter P_NEG_M = 0,
+    parameter ABS     = 0,
+    parameter ABS_M   = 0,
+    parameter P_ABS_M = 0,
+    parameter PST     = 0,
+    parameter PST_M   = 0,
+    parameter P_PST_M = 0,
+    parameter NRM     = 0,
+    parameter NRM_M   = 0,
+    parameter P_NRM_M = 0,
+    parameter INV     = 0,
+    parameter INV_M   = 0,
+    parameter P_INV_M = 0,
+    parameter LIN     = 0,
+    parameter LIN_M   = 0,
+    parameter P_LIN_M = 0,
 
     // float unary
     parameter F_NEG    = 0,
@@ -106,82 +105,92 @@ module instr_dec
     parameter XPO_M    = 0,
 
     // conversions
-    parameter I2F      = 0,
-    parameter I2F_M    = 0,
-    parameter P_I2F_M  = 0,
-    parameter F2I      = 0,
-    parameter F2I_M    = 0,
-    parameter P_F2I_M  = 0,
+    parameter I2F     = 0,
+    parameter I2F_M   = 0,
+    parameter P_I2F_M = 0,
+    parameter F2I     = 0,
+    parameter F2I_M   = 0,
+    parameter P_F2I_M = 0,
 
     // logic
-    parameter AND      = 0,
-    parameter S_AND    = 0,
-    parameter ORR      = 0,
-    parameter S_ORR    = 0,
-    parameter XOR      = 0,
-    parameter S_XOR    = 0,
-    parameter LAN      = 0,
-    parameter S_LAN    = 0,
-    parameter LOR      = 0,
-    parameter S_LOR    = 0,
+    parameter AND   = 0,
+    parameter S_AND = 0,
+    parameter ORR   = 0,
+    parameter S_ORR = 0,
+    parameter XOR   = 0,
+    parameter S_XOR = 0,
+    parameter LAN   = 0,
+    parameter S_LAN = 0,
+    parameter LOR   = 0,
+    parameter S_LOR = 0,
 
     // comparisons
-    parameter LES      = 0,
-    parameter S_LES    = 0,
-    parameter GRE      = 0,
-    parameter S_GRE    = 0,
-    parameter EQU      = 0,
-    parameter S_EQU    = 0,
-    parameter F_LES    = 0,
-    parameter SF_LES   = 0,
-    parameter F_GRE    = 0,
-    parameter SF_GRE   = 0,
+    parameter LES    = 0,
+    parameter S_LES  = 0,
+    parameter GRE    = 0,
+    parameter S_GRE  = 0,
+    parameter EQU    = 0,
+    parameter S_EQU  = 0,
+    parameter F_LES  = 0,
+    parameter SF_LES = 0,
+    parameter F_GRE  = 0,
+    parameter SF_GRE = 0,
 
     // shifts
-    parameter SHL      = 0,
-    parameter S_SHL    = 0,
-    parameter SHR      = 0,
-    parameter S_SHR    = 0,
-    parameter SRS      = 0,
-    parameter S_SRS    = 0,
-    parameter INC      = 0,
-    parameter P_INC    = 0,
-    parameter QUO      = 0,
-    parameter REM      = 0,
-    parameter F_QUO    = 0,
-    parameter MLH      = 0,
-    parameter S_MLH    = 0,
-    parameter BOT      = 0,
-    parameter BIN      = 0,
-    parameter TMB      = 0,
-    parameter CDB      = 0
-)(
-    input                   clk, ce, rst,
-    input      [NBOPCO-1:0] opcode,
+    parameter SHL   = 0,
+    parameter S_SHL = 0,
+    parameter SHR   = 0,
+    parameter S_SHR = 0,
+    parameter SRS   = 0,
+    parameter S_SRS = 0,
+    parameter INC   = 0,
+    parameter P_INC = 0,
+    parameter QUO   = 0,
+    parameter REM   = 0,
+    parameter F_QUO = 0,
+    parameter MLH   = 0,
+    parameter S_MLH = 0,
+    parameter BOT   = 0,
+    parameter BIN   = 0,
+    parameter TMB   = 0,
+    parameter CDB   = 0
+) (
+    input              clk,
+    ce,
+    rst,
+    input [NBOPCO-1:0] opcode,
 
-    output                  push, pop,
+    output push,
+    pop,
 
-    output reg [       5:0] ula_op,
+    output reg [5:0] ula_op,
 
-    output                  mem_wr,
-    output                  req_in, out_en,
-    output                  ldi, sti, fft,
-    output                  inc            // an INC or P_INC in decode (#203)
+    output mem_wr,
+    output req_in,
+    out_en,
+    output ldi,
+    sti,
+    fft,
+    output inc      // an INC or P_INC in decode (#203)
 );
 
-// {ula_op, push, pop, mem_wr, req_in, out_en, ldi, sti, fft}: one term per
-// opcode, OR-ed. A term is its row when the opcode matches, 0 otherwise, and
-// an opcode the program does not use builds no term (a constant 0): the ULA's
-// form (ula_mux), so the decoder grows with the program and no input is a
-// don't care (docs/design/README.md). All 0 = pass-acc, no push, no pop, no
-// write.
-// The rows compare the opcode with 7-bit constants (7'd...), not with
-// NBOPCO-bit ones: the opcode field is 7 bits everywhere (#173), so any other
-// NBOPCO stops the elaboration here (#185).
-generate if (NBOPCO != 7) begin : nbopco_check
-    instr_dec_NBOPCO_must_be_7 nbopco_rule ();
-end endgenerate
-// memory and stack
+    // {ula_op, push, pop, mem_wr, req_in, out_en, ldi, sti, fft}: one term per
+    // opcode, OR-ed. A term is its row when the opcode matches, 0 otherwise, and
+    // an opcode the program does not use builds no term (a constant 0): the ULA's
+    // form (ula_mux), so the decoder grows with the program and no input is a
+    // don't care (docs/design/README.md). All 0 = pass-acc, no push, no pop, no
+    // write.
+    // The rows compare the opcode with 7-bit constants (7'd...), not with
+    // NBOPCO-bit ones: the opcode field is 7 bits everywhere (#173), so any other
+    // NBOPCO stops the elaboration here (#185).
+    generate
+        if (NBOPCO != 7) begin : nbopco_check
+            instr_dec_NBOPCO_must_be_7 nbopco_rule ();
+        end
+    endgenerate
+    // memory and stack
+    // One row per operation, which the formatter would spread over nine lines.
+    // verilog_format: off
 wire [13:0] d1  ; generate if ((LOD     ) != 0) begin : g1   assign d1   = (opcode == 7'd1  ) ? {6'd1 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g1   assign d1   = 14'd0; end endgenerate
 wire [13:0] d2  ; generate if ((P_LOD   ) != 0) begin : g2   assign d2   = (opcode == 7'd2  ) ? {6'd1 , 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g2   assign d2   = 14'd0; end endgenerate
 wire [13:0] d3  ; generate if ((LDI     ) != 0) begin : g3   assign d3   = (opcode == 7'd3  ) ? {6'd1 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0} : 14'd0; end else begin : g3   assign d3   = 14'd0; end endgenerate
@@ -315,8 +324,9 @@ wire [13:0] d115; generate if ((S_MLH   ) != 0) begin : g115 assign d115 = (opco
 // the burst out (#242): its controller (core.v) drives the read, the output
 // enable and the pop itself, and the ALU keeps the acc, so the row is all 0
 wire [13:0] d116; generate if ((BOT     ) != 0) begin : g116 assign d116 = (opcode == 7'd116) ? {6'd0 , 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0} : 14'd0; end else begin : g116 assign d116 = 14'd0; end endgenerate
+    // verilog_format: on
 
-wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
+    wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d13 | d14 | d15 | d23 | d24 | d25 | d26 | d27 | d28 | d29 | d30 | d31 |
                   d32 | d33 | d34 | d35 | d36 | d37 | d38 | d39 | d40 | d41 | d42 | d43 |
                   d44 | d45 | d46 | d47 | d48 | d49 | d50 | d51 | d52 | d53 | d54 | d55 |
@@ -328,26 +338,31 @@ wire [13:0] ctl = d1 | d2 | d3 | d4 | d5 | d6 | d7 | d8 | d9 | d10 | d11 | d12 |
                   d114 | d115 | d116 | d117 | d118 | d119;
 
 
-// mem_wr and req_in leave the processor as they are (the data memory's write
-// enable, the read of the input port's FIFO), and the instruction memory has
-// no reset: a SET in decode wrote memory during a reset, an INN popped a word
-// that was lost (#165). They are held at 0 in reset, a gate each. out_en is
-// registered with a reset in io_ctrl; push and pop act on a stack whose
-// pointer the reset already holds.
-wire mem_wr_d, req_in_d;
-assign {push, pop, mem_wr_d, req_in_d, out_en, ldi, sti, fft} = ctl[7:0];
-assign mem_wr = mem_wr_d & ~rst;
-assign req_in = req_in_d & ~rst;
+    // mem_wr and req_in leave the processor as they are (the data memory's write
+    // enable, the read of the input port's FIFO), and the instruction memory has
+    // no reset: a SET in decode wrote memory during a reset, an INN popped a word
+    // that was lost (#165). They are held at 0 in reset, a gate each. out_en is
+    // registered with a reset in io_ctrl; push and pop act on a stack whose
+    // pointer the reset already holds.
+    wire mem_wr_d, req_in_d;
+    assign {push, pop, mem_wr_d, req_in_d, out_en, ldi, sti, fft} = ctl[7:0];
+    assign mem_wr = mem_wr_d & ~rst;
+    assign req_in = req_in_d & ~rst;
 
-// INC and P_INC, held at 0 in reset as mem_wr: the write they lead to
-generate if ((INC | P_INC) != 0) begin : inc_dec
-    assign inc = ((((INC) != 0) & (opcode == 7'd109)) | (((P_INC) != 0) & (opcode == 7'd110))) & ~rst;   // INC, P_INC: each only if built
-end else begin : inc_dec
-    assign inc = 1'b0;
-end endgenerate
+    // INC and P_INC, held at 0 in reset as mem_wr: the write they lead to
+    generate
+        if ((INC | P_INC) != 0) begin : inc_dec
+            assign inc = ((((INC) != 0) & (opcode == 7'd109)) | (((P_INC) != 0) & (opcode == 7'd110))) & ~rst;   // INC, P_INC: each only if built
+        end else begin : inc_dec
+            assign inc = 1'b0;
+        end
+    endgenerate
 
-// the ALU operation is registered; a synchronous reset to 0 = pass-acc is a
-// harmless NOP for the ALU while the rest of the pipeline is being reset
-always @ (posedge clk) if (ce) if (rst) ula_op <= 6'd0; else ula_op <= ctl[13:8];
+    // the ALU operation is registered; a synchronous reset to 0 = pass-acc is a
+    // harmless NOP for the ALU while the rest of the pipeline is being reset
+    always @(posedge clk)
+        if (ce)
+            if (rst) ula_op <= 6'd0;
+            else ula_op <= ctl[13:8];
 
 endmodule
