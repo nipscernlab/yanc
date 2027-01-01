@@ -68,39 +68,39 @@
 // Checked by Scripts/hw/tb_adv7513text.v.
 
 module myADV7513Text #(
-    parameter NUBITS     = 32,   // width of the word toma() sends (at least 8)
-    parameter LINK_SYNC  = 0,    // 1: the SAPHO on this block's clock (toma_sync)
-    parameter RESOLUCAO  = 480,  // 480, 600, 768, 960 or 1024 (myVGAText)
-    parameter HIST_LINES = 0,    // lines kept above the screen (myVGAText)
-    parameter WAIT_BITS  = 0     // the writes start 2^WAIT_BITS lines after reset;
-                                 // 0: the mode's own (above), over 200 ms; at least 11
+    parameter int NUBITS     = 32,   // width of the word toma() sends (at least 8)
+    parameter int LINK_SYNC  = 0,    // 1: the SAPHO on this block's clock (toma_sync)
+    parameter int RESOLUCAO  = 480,  // 480, 600, 768, 960 or 1024 (myVGAText)
+    parameter int HIST_LINES = 0,    // lines kept above the screen (myVGAText)
+    parameter int WAIT_BITS  = 0     // the writes start 2^WAIT_BITS lines after reset, at least
+                                     // 11; 0: the mode's own (above), over 200 ms
 ) (
-    input               clk,     // the pixel clock of the mode
-    input               rst,
-    input               toma,    // from the SAPHO's toma_k: its T bit
-    input  [NUBITS-1:0] dado,    // from the SAPHO's toma_dado
-    output              valeu,   // to the SAPHO's valeu_k: the block's C bit
-    output [      23:0] tx_d,    // to the ADV7513's D: 24 x the lit pixel, 0 outside the window
-    output              tx_de,   // to its DE: 1 in the visible window
-    output              tx_hs,   // to its HSYNC: the mode's polarity
-    output              tx_vs,   // to its VSYNC: the mode's polarity
-    output              tx_clk,  // to its CLK: the pixel clock inverted
-    inout               scl,     // I2C to the ADV7513, open drain
-    inout               sda
+    input  logic              clk,     // the pixel clock of the mode
+    input  logic              rst,
+    input  logic              toma,    // from the SAPHO's toma_k: its T bit
+    input  logic [NUBITS-1:0] dado,    // from the SAPHO's toma_dado
+    output logic              valeu,   // to the SAPHO's valeu_k: the block's C bit
+    output logic [      23:0] tx_d,    // to the ADV7513's D: 24 x the lit pixel, 0 when dark
+    output logic              tx_de,   // to its DE: 1 in the visible window
+    output logic              tx_hs,   // to its HSYNC: the mode's polarity
+    output logic              tx_vs,   // to its VSYNC: the mode's polarity
+    output logic              tx_clk,  // to its CLK: the pixel clock inverted
+    inout  wire               scl,     // I2C to the ADV7513, open drain
+    inout  wire               sda
 );
 
     // the wait: the mode's own unless a testbench sets one (the table above)
-    localparam WB = (WAIT_BITS != 0) ? WAIT_BITS : (RESOLUCAO >= 768) ? 14 : 13;
+    localparam int WB = (WAIT_BITS != 0) ? WAIT_BITS : (RESOLUCAO >= 768) ? 14 : 13;
 
     // WAIT_BITS below 11 overlaps the write counter (c[10:7] below); the
     // elaboration stops on a module named after the rule (#182)
     generate
-        if (WB < 11) begin : wait_check
+        if (WB < 11) begin : gen_wait_check
             myADV7513Text_WAIT_BITS_must_be_at_least_11 wait_rule ();
         end
     endgenerate
 
-    wire hs, vs, ativo, pixel;
+    logic hs, vs, ativo, pixel;
     myVGAText #(
         .NUBITS(NUBITS),
         .LINK_SYNC(LINK_SYNC),
@@ -128,10 +128,9 @@ module myADV7513Text #(
     // the ADV7513's writes: {register, value} ------------------------------------
     // ----------------------------------------------------------------------------
 
-    localparam [3:0] NREGS = 4'd11;
+    localparam logic [3:0] NREGS = 4'd11;
 
-    function [15:0] cfg;
-        input [3:0] n;
+    function automatic logic [15:0] cfg(input logic [3:0] n);
         case (n)
             4'd0:    cfg = 16'hD6_C0;
             4'd1:    cfg = 16'h41_10;
@@ -155,7 +154,7 @@ module myADV7513Text #(
     // checked: a write removed in the middle still elaborates, and that line
     // falls to the default, a write of 0x00 to register 0x00.
     generate
-        if (cfg(NREGS - 4'd1) == 16'h00_00 || cfg(NREGS) != 16'h00_00) begin : nregs_check
+        if (cfg(NREGS - 4'd1) == 16'h00_00 || cfg(NREGS) != 16'h00_00) begin : gen_nregs_check
             myADV7513Text_NREGS_must_match_the_cfg_table nregs_rule ();
         end
     endgenerate
@@ -167,25 +166,25 @@ module myADV7513Text #(
     // quarters: slot 0 the START, 1-27 the bits of {0x72, ACK, register, ACK,
     // value, ACK}, 28 the STOP, 29-31 the bus free. The counter stops at write 11.
 
-    reg         hs_d = 1'b1;
-    reg  [WB:0] c = 0;
-    wire [ 3:0] n = c[10:7];
-    wire [ 4:0] s = c[6:2];
-    wire [ 1:0] q = c[1:0];
-    wire        fim = c[WB] & (n == NREGS);
-    wire [15:0] rv = cfg(n);
-    wire [26:0] bits = {8'h72, 1'b1, rv[15:8], 1'b1, rv[7:0], 1'b1};  // 1 = released
+    logic        hs_d = 1'b1;
+    logic [WB:0] c = '0;
+    wire  [ 3:0] n = c[10:7];
+    wire  [ 4:0] s = c[6:2];
+    wire  [ 1:0] q = c[1:0];
+    wire         fim = c[WB] & (n == NREGS);
+    wire  [15:0] rv = cfg(n);
+    wire  [26:0] bits = {8'h72, 1'b1, rv[15:8], 1'b1, rv[7:0], 1'b1};  // 1 = released
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         hs_d <= hs;
-        if (rst) c <= 0;
+        if (rst) c <= '0;
         else if (hs_d & ~hs & ~fim) c <= c + 1'b1;  // hs falls: once a line, at the start of a
                                                     // negative pulse or the end of a positive one
     end
 
-    reg scl_r = 1'b1, sda_r = 1'b1;  // 1 = released, 0 = pulled low
+    logic scl_r = 1'b1, sda_r = 1'b1;  // 1 = released, 0 = pulled low
 
-    always @(posedge clk)
+    always_ff @(posedge clk)
         if (~c[WB] | fim) {scl_r, sda_r} <= 2'b11;
         else if (s == 5'd0) {scl_r, sda_r} <= {~q[1], q == 2'd0};  // START: SDA falls, SCL high
         else if (s <= 5'd27)

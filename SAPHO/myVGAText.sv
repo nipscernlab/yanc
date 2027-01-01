@@ -71,37 +71,37 @@
 // Checked by Scripts/hw/tb_vgatext.v.
 
 module myVGAText #(
-    parameter NUBITS     = 32,   // width of the word toma() sends (at least 8)
-    parameter LINK_SYNC  = 0,    // 1: the SAPHO on this block's clock (toma_sync)
-    parameter RESOLUCAO  = 480,  // 480, 600, 768, 960 or 1024 (the table above)
-    parameter HIST_LINES = 0     // lines kept above the screen for -126 and -125
+    parameter int NUBITS     = 32,   // width of the word toma() sends (at least 8)
+    parameter int LINK_SYNC  = 0,    // 1: the SAPHO on this block's clock (toma_sync)
+    parameter int RESOLUCAO  = 480,  // 480, 600, 768, 960 or 1024 (the table above)
+    parameter int HIST_LINES = 0     // lines kept above the screen for -126 and -125
 ) (
-    input                   clk,    // the pixel clock of the mode
-    input                   rst,
-    input                   toma,   // from the SAPHO's toma_k: its T bit
-    input      [NUBITS-1:0] dado,   // from the SAPHO's toma_dado
-    output                  valeu,  // to the SAPHO's valeu_k: the block's C bit
-    output reg              hs,     // horizontal sync, the mode's polarity
-    output reg              vs,     // vertical sync, the mode's polarity
-    output reg              ativo,  // 1 in the visible window
-    output reg              pixel   // 1 = lit (0 outside the window)
+    input  logic              clk,    // the pixel clock of the mode
+    input  logic              rst,
+    input  logic              toma,   // from the SAPHO's toma_k: its T bit
+    input  logic [NUBITS-1:0] dado,   // from the SAPHO's toma_dado
+    output logic              valeu,  // to the SAPHO's valeu_k: the block's C bit
+    output logic              hs,     // horizontal sync, the mode's polarity
+    output logic              vs,     // vertical sync, the mode's polarity
+    output logic              ativo,  // 1 in the visible window
+    output logic              pixel   // 1 = lit (0 outside the window)
 );
 
     // a rule broken stops the elaboration on a module that does not exist, named
-    // after the rule (#182; Verilog-2001 has no $error)
+    // after the rule (#182)
     generate
-        if (NUBITS < 8) begin : nubits_check  // w[6:0] below is a character code
+        if (NUBITS < 8) begin : gen_nubits_check  // w[6:0] below is a character code
             myVGAText_NUBITS_must_be_at_least_8 nubits_rule ();
         end
     endgenerate
     generate
         if (RESOLUCAO != 480 && RESOLUCAO != 600 && RESOLUCAO != 768 &&
-             RESOLUCAO != 960 && RESOLUCAO != 1024) begin : res_check
+             RESOLUCAO != 960 && RESOLUCAO != 1024) begin : gen_res_check
             myVGAText_RESOLUCAO_must_be_480_600_768_960_or_1024 res_rule ();
         end
     endgenerate
     generate
-        if (HIST_LINES < 0) begin : hist_check
+        if (HIST_LINES < 0) begin : gen_hist_check
             myVGAText_HIST_LINES_must_not_be_negative hist_rule ();
         end
     endgenerate
@@ -112,117 +112,54 @@ module myVGAText #(
     // {H active, front porch, sync, back porch, total, the same for V, H and V
     // polarity (1 = the pulse is high)}
 
-    function [111:0] modo;
-        input integer res;
+    // verilog_format: off
+    function automatic logic [111:0] modo(input int res);
         case (res)
-            600:
-            modo = {
-                11'd800,
-                11'd40,
-                11'd128,
-                11'd88,
-                11'd1056,
-                11'd600,
-                11'd1,
-                11'd4,
-                11'd23,
-                11'd628,
-                1'b1,
-                1'b1
-            };
-            768:
-            modo = {
-                11'd1024,
-                11'd24,
-                11'd136,
-                11'd160,
-                11'd1344,
-                11'd768,
-                11'd3,
-                11'd6,
-                11'd29,
-                11'd806,
-                1'b0,
-                1'b0
-            };
-            960:
-            modo = {
-                11'd1280,
-                11'd96,
-                11'd112,
-                11'd312,
-                11'd1800,
-                11'd960,
-                11'd1,
-                11'd3,
-                11'd36,
-                11'd1000,
-                1'b1,
-                1'b1
-            };
-            1024:
-            modo = {
-                11'd1280,
-                11'd48,
-                11'd112,
-                11'd248,
-                11'd1688,
-                11'd1024,
-                11'd1,
-                11'd3,
-                11'd38,
-                11'd1066,
-                1'b1,
-                1'b1
-            };
-            default:
-            modo = {
-                11'd640,
-                11'd16,
-                11'd96,
-                11'd48,
-                11'd800,
-                11'd480,
-                11'd10,
-                11'd2,
-                11'd33,
-                11'd525,
-                1'b0,
-                1'b0
-            };
+            600:     modo = { 11'd800,  11'd40, 11'd128,  11'd88, 11'd1056,
+                              11'd600,   11'd1,   11'd4,  11'd23,  11'd628, 2'b11};
+            768:     modo = {11'd1024,  11'd24, 11'd136, 11'd160, 11'd1344,
+                              11'd768,   11'd3,   11'd6,  11'd29,  11'd806, 2'b00};
+            960:     modo = {11'd1280,  11'd96, 11'd112, 11'd312, 11'd1800,
+                              11'd960,   11'd1,   11'd3,  11'd36, 11'd1000, 2'b11};
+            1024:    modo = {11'd1280,  11'd48, 11'd112, 11'd248, 11'd1688,
+                             11'd1024,   11'd1,   11'd3,  11'd38, 11'd1066, 2'b11};
+            default: modo = { 11'd640,  11'd16,  11'd96,  11'd48,  11'd800,
+                              11'd480,  11'd10,   11'd2,  11'd33,  11'd525, 2'b00};
         endcase
     endfunction
+    // verilog_format: on
 
-    localparam [111:0] M = modo(RESOLUCAO);
-    localparam H_ACTIVE = M[111:101], H_FRONT = M[100:90], H_SYNC = M[89:79], H_TOTAL = M[67:57];
-    localparam V_ACTIVE = M[56:46], V_FRONT = M[45:35], V_SYNC = M[34:24], V_TOTAL = M[12:2];
-    localparam H_POL = M[1], V_POL = M[0];
+    localparam logic [111:0] M = modo(RESOLUCAO);
+    localparam logic [10:0] H_ACTIVE = M[111:101];
+    localparam logic [10:0] H_FRONT = M[100:90];
+    localparam logic [10:0] H_SYNC = M[89:79];
+    localparam logic [10:0] H_TOTAL = M[67:57];
+    localparam logic [10:0] V_ACTIVE = M[56:46];
+    localparam logic [10:0] V_FRONT = M[45:35];
+    localparam logic [10:0] V_SYNC = M[34:24];
+    localparam logic [10:0] V_TOTAL = M[12:2];
+    localparam bit H_POL = M[1];
+    localparam bit V_POL = M[0];
 
-    localparam COLS = H_ACTIVE / 8;
-    localparam ROWS = V_ACTIVE / 16;  // 600 / 16 = 37.5: 37 lines, the last 8 pixel lines dark
-    localparam MEM_ROWS = ROWS + HIST_LINES;  // the ring of lines
-    localparam CELLS = MEM_ROWS * COLS;
-    localparam CW = $clog2(COLS);  // a column
-    localparam RW = $clog2(ROWS);  // a screen line
-    localparam AW = $clog2(CELLS);  // a memory address
-    localparam BW = (HIST_LINES > 0) ? $clog2(HIST_LINES + 1) : 1;  // the scroll back
+    localparam int COLS = H_ACTIVE / 8;
+    localparam int ROWS = V_ACTIVE / 16;  // 600 / 16 = 37.5: 37 lines, the last 8 pixel lines dark
+    localparam int MEM_ROWS = ROWS + HIST_LINES;  // the ring of lines
+    localparam int CELLS = MEM_ROWS * COLS;
+    localparam int CW = $clog2(COLS);  // a column
+    localparam int RW = $clog2(ROWS);  // a screen line
+    localparam int AW = $clog2(CELLS);  // a memory address
+    localparam int BW = (HIST_LINES > 0) ? $clog2(HIST_LINES + 1) : 1;  // the scroll back
 
     // one line on in the ring, from the address of a line's start: a + COLS, or
     // the first line after the last one (a compare with a constant, not with a
     // sum, #232)
-    localparam [AW-1:0] LAST = CELLS - COLS;  // the address of the ring's last line
-    function [AW-1:0] down;
-        input [AW-1:0] a;
-        begin
-            down = (a == LAST) ? {AW{1'b0}} : a + COLS;
-        end
+    localparam logic [AW-1:0] LAST = AW'(CELLS - COLS);  // the address of the ring's last line
+    function automatic logic [AW-1:0] down(input logic [AW-1:0] a);
+        down = (a == LAST) ? '0 : a + AW'(COLS);
     endfunction
     // one line back in the ring
-    function [AW-1:0] up;
-        input [AW-1:0] a;
-        begin
-            up = (a == {AW{1'b0}}) ? LAST : a - COLS;
-        end
+    function automatic logic [AW-1:0] up(input logic [AW-1:0] a);
+        up = (a == '0) ? LAST : a - AW'(COLS);
     endfunction
 
     // ----------------------------------------------------------------------------
@@ -230,10 +167,10 @@ module myVGAText #(
     // ----------------------------------------------------------------------------
     // visible first, then the front porch, the sync pulse and the back porch
 
-    reg [10:0] hc, vc;  // up to 1799 x 1065 (1280x960 and 1280x1024)
+    logic [10:0] hc, vc;  // up to 1799 x 1065 (1280x960 and 1280x1024)
     wire h_end = (hc == H_TOTAL - 1);
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
             hc <= 11'd0;
             vc <= 11'd0;
@@ -243,11 +180,11 @@ module myVGAText #(
         end else hc <= hc + 11'd1;
     end
 
-    wire          vis0 = (hc < H_ACTIVE) & (vc < V_ACTIVE);
-    wire          txt0 = vis0 & (vc < ROWS * 16);  // a text line (all of vis0 but at 600)
-    wire          hs0 = ((hc >= H_ACTIVE + H_FRONT) & (hc < H_ACTIVE + H_FRONT + H_SYNC)) ~^ H_POL;
-    wire          vs0 = ((vc >= V_ACTIVE + V_FRONT) & (vc < V_ACTIVE + V_FRONT + V_SYNC)) ~^ V_POL;
-    wire [CW-1:0] cx = hc[CW+2:3];  // the cell's column, 0 to COLS-1 when visible
+    wire           vis0 = (hc < H_ACTIVE) & (vc < V_ACTIVE);
+    wire           txt0 = vis0 & (vc < ROWS * 16);  // a text line (all of vis0 but at 600)
+    wire           hs0 = ((hc >= H_ACTIVE + H_FRONT) & (hc < H_ACTIVE + H_FRONT + H_SYNC)) ~^ H_POL;
+    wire           vs0 = ((vc >= V_ACTIVE + V_FRONT) & (vc < V_ACTIVE + V_FRONT + V_SYNC)) ~^ V_POL;
+    wire  [CW-1:0] cx = hc[CW+2:3];  // the cell's column, 0 to COLS-1 when visible
 
     // ----------------------------------------------------------------------------
     // the cursor, the ring, and the screen memory ----------------------------------
@@ -256,32 +193,32 @@ module myVGAText #(
     // COLS (#232): the scan keeps the address of the line it shows, the cursor
     // the address of its line, and -127 walks down to its line one a cycle.
 
-    reg  [RW-1:0] crow;  // cursor, screen line 0 to ROWS-1
-    reg  [CW-1:0] ccol;  // cursor, column 0 to COLS-1
-    reg  [AW-1:0] lbase;  // address of the cursor's line, column 0
-    reg  [AW-1:0] taddr;  // address of the text's top line
-    reg  [AW-1:0] vaddr;  // address of the picture's top line (taddr unless scrolled back)
-    reg  [BW-1:0] back;  // lines the picture is scrolled back
-    reg  [AW-1:0] rbase;  // address of the line the scan shows
+    logic [RW-1:0] crow;  // cursor, screen line 0 to ROWS-1
+    logic [CW-1:0] ccol;  // cursor, column 0 to COLS-1
+    logic [AW-1:0] lbase;  // address of the cursor's line, column 0
+    logic [AW-1:0] taddr;  // address of the text's top line
+    logic [AW-1:0] vaddr;  // address of the picture's top line (taddr unless scrolled back)
+    logic [BW-1:0] back;  // lines the picture is scrolled back
+    logic [AW-1:0] rbase;  // address of the line the scan shows
 
     // the scan's line: loaded with the picture's top at the end of the frame,
     // one line down after every 16 pixel lines; a scroll shows from the next frame
-    always @(posedge clk)
-        if (rst) rbase <= {AW{1'b0}};
+    always_ff @(posedge clk)
+        if (rst) rbase <= '0;
         else if (h_end && vc == V_TOTAL - 1) rbase <= vaddr;
         else if (h_end && vc[3:0] == 4'd15) rbase <= down(rbase);
 
-    reg [6:0] smem[0:CELLS-1];  // 7-bit codes: only ASCII is written
-    reg we;
-    reg [AW-1:0] waddr;
-    reg [6:0] wdata;
-    reg [6:0] code;  // stage 1: the code of the cell
+    logic [6:0] smem[CELLS];  // 7-bit codes: only ASCII is written
+    logic we;
+    logic [AW-1:0] waddr;
+    logic [6:0] wdata;
+    logic [6:0] code;  // stage 1: the code of the cell
 
     // in the blanking cx goes past COLS-1 and the address may pass the end of the
     // memory: what is read there is never shown (pixel is 0 outside the window)
     wire [AW-1:0] raddr = rbase + cx;
 
-    always @(posedge clk) begin  // no reset: a RAM block
+    always_ff @(posedge clk) begin  // no reset: a RAM block
         if (we) smem[waddr] <= wdata;
         code <= smem[raddr];
     end
@@ -290,17 +227,17 @@ module myVGAText #(
     // the font: 128 x 16 rows of 8 pixels, read through a register ---------------
     // ----------------------------------------------------------------------------
 
-    reg     [ 3:0] row1;  // stage 1: the pixel row in the cell
-    wire    [10:0] faddr = {code, row1};
-    reg     [ 7:0] fq;  // stage 2: the row of the glyph
-    reg     [ 7:0] font                                        [0:2047];
-    integer        fi;
+    logic [3:0] row1;  // stage 1: the pixel row in the cell
+    wire [10:0] faddr = {code, row1};
+    logic [7:0] fq;  // stage 2: the row of the glyph
+
+    logic [7:0] font[2048];
 
     initial begin
         // verilog_format: off
         // FONT BEGIN
         // generated by Scripts/gen_vga_font.py from Modern DOS 8x16 (CC0 1.0): do not edit
-        for (fi = 0; fi < 2048; fi = fi + 1) font[fi] = 8'h00;
+        for (int fi = 0; fi < 2048; fi++) font[fi] = 8'h00;
         // 33 !
         font[11'h212] = 8'h18; font[11'h213] = 8'h3C; font[11'h214] = 8'h3C; font[11'h215] = 8'h3C;
         font[11'h216] = 8'h18; font[11'h217] = 8'h18; font[11'h218] = 8'h18; font[11'h21A] = 8'h18;
@@ -640,20 +577,20 @@ module myVGAText #(
     // verilog_format: on
     end
 
-    always @(posedge clk) fq <= font[faddr];
+    always_ff @(posedge clk) fq <= font[faddr];
 
     // ----------------------------------------------------------------------------
     // the scan signals, two cycles late to meet the memories ---------------------
     // ----------------------------------------------------------------------------
 
-    reg [2:0] px1, px2;  // the pixel's column in its cell
-    reg [3:0] row2;
-    reg vis1, vis2, txt1, txt2, hs1, hs2, vs1, vs2;
-    reg cur1, cur2;  // the cell is the cursor's
+    logic [2:0] px1, px2;  // the pixel's column in its cell
+    logic [3:0] row2;
+    logic vis1, vis2, txt1, txt2, hs1, hs2, vs1, vs2;
+    logic cur1, cur2;  // the cell is the cursor's
 
     wire cur0 = (rbase == lbase) & (cx == ccol);
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin  // syncs inactive, the screen dark
             {px2, px1, row2, row1} <= 14'd0;
             {vis2, vis1, txt2, txt1, cur2, cur1} <= 6'd0;
@@ -671,14 +608,14 @@ module myVGAText #(
     end
 
     // blink: a frame counter, its top bit turns every 16 frames (about 2 Hz)
-    reg [4:0] frames;
-    always @(posedge clk)
+    logic [4:0] frames;
+    always_ff @(posedge clk)
         if (rst) frames <= 5'd0;
         else if (hc == 11'd0 && vc == 11'd0) frames <= frames + 5'd1;
 
     wire under = cur2 & (row2 >= 4'd14) & frames[4];
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
             hs    <= ~H_POL;
             vs    <= ~V_POL;
@@ -696,18 +633,20 @@ module myVGAText #(
     // the link and the words --------------------------------------------------------
     // ----------------------------------------------------------------------------
 
-    localparam [1:0] IDLE = 2'd0,
-                 FILL = 2'd1,               // writing spaces: a clear or the line a scroll frees
-    WALK = 2'd2;  // -127: the cursor's line address, one line a cycle
+    typedef enum logic [1:0] {
+        IDLE = 2'd0,
+        FILL = 2'd1,  // writing spaces: a clear or the line a scroll frees
+        WALK = 2'd2   // -127: the cursor's line address, one line a cycle
+    } state_t;
 
-    reg [   1:0] state;
-    reg          c;  // the block's C bit
-    reg [   1:0] pend;  // -127's arguments: 1 = the line next, 2 = the column next
-    reg [RW-1:0] walk;  // WALK: the lines still to go
-    reg [AW-1:0] fpos;  // FILL: the next address
-    reg [CW-1:0] fcol;  // FILL of a line: its column
-    reg          fclr;  // FILL: the whole memory (reset, clear), not one line
-    reg          fword;  // FILL: a word asked for it (not the reset)
+    state_t          state;
+    logic            c;  // the block's C bit
+    logic   [   1:0] pend;  // -127's arguments: 1 = the line next, 2 = the column next
+    logic   [RW-1:0] walk;  // WALK: the lines still to go
+    logic   [AW-1:0] fpos;  // FILL: the next address
+    logic   [CW-1:0] fcol;  // FILL of a line: its column
+    logic            fclr;  // FILL: the whole memory (reset, clear), not one line
+    logic            fword;  // FILL: a word asked for it (not the reset)
 
     assign valeu = c;
 
@@ -721,13 +660,13 @@ module myVGAText #(
     // 44.5 MHz without it and 44.4 MHz with it; without it on a SAPHO from
     // before #7, 39.1 MHz (docs/design/toma-and-cade-links.md). A SAPHO from
     // before #7 on a toma_sync link would bring the long path back.
-    wire t_in;  // the program's T, on this block's clock
+    logic t_in;  // the program's T, on this block's clock
     generate
-        if (LINK_SYNC) begin : tsync
+        if (LINK_SYNC != 0) begin : gen_tsync
             assign t_in = toma;
-        end else begin : tsync
-            reg s1 = 1'b0, s2 = 1'b0;
-            always @(posedge clk) begin
+        end else begin : gen_tsync
+            logic s1 = 1'b0, s2 = 1'b0;
+            always_ff @(posedge clk) begin
                 s1 <= toma;
                 s2 <= s1;
             end
@@ -736,30 +675,31 @@ module myVGAText #(
     endgenerate
 
     wire [NUBITS-1:0] w = dado;  // the program's word
-    localparam [NUBITS-1:0] CLEAR = -128,  // the commands, sign-extended to the word
-    CURSOR = -127, BACK = -126, FORTH = -125;
-    wire          new_word = (t_in != c);
+    // the commands, sign-extended to the word
+    localparam logic [NUBITS-1:0] CLEAR  = -128;
+    localparam logic [NUBITS-1:0] CURSOR = -127;
+    localparam logic [NUBITS-1:0] BACK   = -126;
+    localparam logic [NUBITS-1:0] FORTH  = -125;
+    wire           new_word = (t_in != c);
 
     // where the cursor goes after a character or a jump, scrolling on the last line
-    reg  [AW-1:0] nline;  // the address of the line after the cursor's
-    always @* nline = down(lbase);
+    logic [AW-1:0] nline;  // the address of the line after the cursor's
+    always_comb nline = down(lbase);
 
-    task next_line;
-        begin
-            ccol  <= {CW{1'b0}};
-            lbase <= nline;
-            if (crow == ROWS - 1) begin  // scroll: the text's top goes down one line,
-                taddr <= down(taddr);  // the line after the last one enters, cleared
-                vaddr <= down(taddr);
-                fpos  <= nline;
-                fcol  <= {CW{1'b0}};
-                fclr  <= 1'b0;
-                fword <= 1'b1;
-                state <= FILL;
-            end else begin
-                crow <= crow + 1'b1;
-                c    <= ~c;  // done
-            end
+    task automatic next_line();
+        ccol  <= '0;
+        lbase <= nline;
+        if (crow == ROWS - 1) begin  // scroll: the text's top goes down one line,
+            taddr <= down(taddr);  // the line after the last one enters, cleared
+            vaddr <= down(taddr);
+            fpos  <= nline;
+            fcol  <= '0;
+            fclr  <= 1'b0;
+            fword <= 1'b1;
+            state <= FILL;
+        end else begin
+            crow <= crow + 1'b1;
+            c    <= ~c;  // done
         end
     endtask
 
@@ -768,18 +708,18 @@ module myVGAText #(
     wire [CW-1:0] wcol = (w == 8) ? ccol - 1'b1 : ccol;
     wire [AW-1:0] wpos = lbase + wcol;
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         we <= 1'b0;
         if (rst) begin
-            crow <= {RW{1'b0}};
-            ccol <= {CW{1'b0}};
+            crow <= '0;
+            ccol <= '0;
             pend <= 2'd0;
             c <= t_in;
-            lbase <= {AW{1'b0}};
-            taddr <= {AW{1'b0}};
-            vaddr <= {AW{1'b0}};
-            back <= {BW{1'b0}};
-            fpos <= {AW{1'b0}};
+            lbase <= '0;
+            taddr <= '0;
+            vaddr <= '0;
+            back <= '0;
+            fpos <= '0;
             fclr <= 1'b1;
             fword <= 1'b0;
             state <= FILL;  // reset clears the memory
@@ -803,18 +743,18 @@ module myVGAText #(
             end
         end else if (new_word) begin  // IDLE, a word offered
             if (HIST_LINES == 0 || (w != BACK && w != FORTH)) begin
-                back  <= {BW{1'b0}};  // any other word: the picture back at the end of the text
+                back  <= '0;  // any other word: the picture back at the end of the text
                 vaddr <= taddr;  // (next_line below may move both on)
             end
             if (pend == 2'd1) begin  // -127's line: from the text's top, l lines down,
-                crow  <= (w < ROWS) ? w[RW-1:0] : {RW{1'b0}};  // with no multiply (#232)
-                walk  <= (w < ROWS) ? w[RW-1:0] : {RW{1'b0}};
+                crow  <= (w < ROWS) ? w[RW-1:0] : '0;  // with no multiply (#232)
+                walk  <= (w < ROWS) ? w[RW-1:0] : '0;
                 lbase <= taddr;
                 pend  <= 2'd2;
                 if (w == 0 || w >= ROWS) c <= ~c;  // line 0: done now
                 else state <= WALK;
             end else if (pend == 2'd2) begin  // -127's column
-                ccol <= (w < COLS) ? w[CW-1:0] : {CW{1'b0}};
+                ccol <= (w < COLS) ? w[CW-1:0] : '0;
                 pend <= 2'd0;
                 c    <= ~c;
             end else if (w >= 32 && w <= 126) begin  // a character
@@ -829,7 +769,7 @@ module myVGAText #(
             end else if (w == 10) begin  // new line
                 next_line;
             end else if (w == 8) begin  // backspace
-                if (ccol != {CW{1'b0}}) begin
+                if (ccol != '0) begin
                     ccol  <= ccol - 1'b1;
                     we    <= 1'b1;
                     waddr <= wpos;
@@ -843,12 +783,12 @@ module myVGAText #(
                     c <= ~c;
                 end
             end else if (w == CLEAR) begin  // clear
-                crow  <= {RW{1'b0}};
-                ccol  <= {CW{1'b0}};
-                lbase <= {AW{1'b0}};
-                taddr <= {AW{1'b0}};
-                vaddr <= {AW{1'b0}};
-                fpos  <= {AW{1'b0}};
+                crow  <= '0;
+                ccol  <= '0;
+                lbase <= '0;
+                taddr <= '0;
+                vaddr <= '0;
+                fpos  <= '0;
                 fclr  <= 1'b1;
                 fword <= 1'b1;
                 state <= FILL;
@@ -862,7 +802,7 @@ module myVGAText #(
                 end
                 c <= ~c;
             end else if (HIST_LINES > 0 && w == FORTH) begin  // one line forward, to the end
-                if (back != {BW{1'b0}}) begin
+                if (back != '0) begin
                     back  <= back - 1'b1;
                     vaddr <= down(vaddr);
                 end
