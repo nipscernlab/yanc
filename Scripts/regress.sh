@@ -420,7 +420,8 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
         $(mk_list YANC_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # leancomp, the dedicated circuit (#266): yanc --lean runs it
-    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" "$ROOT/Compilers/LeanComp/Sources/leancomp.c" \
+    gcc -O2 -Wall -Werror -o "$BIN_DIR/leancomp$EXE" \
+        $(mk_list LEANCOMP_C "$ROOT/Compilers/LeanComp/Sources/") \
         $(mk_list LEANCOMP_COMMON "$ROOT/Compilers/common/") $UTF8RES
 
     # vhdlcomp, the one file in VHDL (#275): yanc --vhdl runs it
