@@ -67,116 +67,133 @@
 //   800x600 on a 40 MHz clock: myADV7513Text #(.RESOLUCAO(600)) hdmi (.clk(clk40), ...);
 // Checked by Scripts/hw/tb_adv7513text.v.
 
-module myADV7513Text
-#(
-	parameter NUBITS     = 32,              // width of the word toma() sends (at least 8)
-	parameter LINK_SYNC  = 0,               // 1: the SAPHO on this block's clock (toma_sync)
-	parameter RESOLUCAO  = 480,             // 480, 600, 768, 960 or 1024 (myVGAText)
-	parameter HIST_LINES = 0,               // lines kept above the screen (myVGAText)
-	parameter WAIT_BITS  = 0                // the writes start 2^WAIT_BITS lines after reset;
-	                                        // 0: the mode's own (above), over 200 ms; at least 11
-)
-(
-	input               clk,                // the pixel clock of the mode
-	input               rst,
-	input               toma,               // from the SAPHO's toma_k: its T bit
-	input  [NUBITS-1:0] dado,               // from the SAPHO's toma_dado
-	output              valeu,              // to the SAPHO's valeu_k: the block's C bit
-	output       [23:0] tx_d,               // to the ADV7513's D: 24 x the lit pixel, 0 outside the window
-	output              tx_de,              // to its DE: 1 in the visible window
-	output              tx_hs,              // to its HSYNC: the mode's polarity
-	output              tx_vs,              // to its VSYNC: the mode's polarity
-	output              tx_clk,             // to its CLK: the pixel clock inverted
-	inout               scl,                // I2C to the ADV7513, open drain
-	inout               sda
+module myADV7513Text #(
+    parameter NUBITS     = 32,   // width of the word toma() sends (at least 8)
+    parameter LINK_SYNC  = 0,    // 1: the SAPHO on this block's clock (toma_sync)
+    parameter RESOLUCAO  = 480,  // 480, 600, 768, 960 or 1024 (myVGAText)
+    parameter HIST_LINES = 0,    // lines kept above the screen (myVGAText)
+    parameter WAIT_BITS  = 0     // the writes start 2^WAIT_BITS lines after reset;
+                                 // 0: the mode's own (above), over 200 ms; at least 11
+) (
+    input               clk,     // the pixel clock of the mode
+    input               rst,
+    input               toma,    // from the SAPHO's toma_k: its T bit
+    input  [NUBITS-1:0] dado,    // from the SAPHO's toma_dado
+    output              valeu,   // to the SAPHO's valeu_k: the block's C bit
+    output [      23:0] tx_d,    // to the ADV7513's D: 24 x the lit pixel, 0 outside the window
+    output              tx_de,   // to its DE: 1 in the visible window
+    output              tx_hs,   // to its HSYNC: the mode's polarity
+    output              tx_vs,   // to its VSYNC: the mode's polarity
+    output              tx_clk,  // to its CLK: the pixel clock inverted
+    inout               scl,     // I2C to the ADV7513, open drain
+    inout               sda
 );
 
-// the wait: the mode's own unless a testbench sets one (the table above)
-localparam WB = (WAIT_BITS != 0) ? WAIT_BITS : (RESOLUCAO >= 768) ? 14 : 13;
+    // the wait: the mode's own unless a testbench sets one (the table above)
+    localparam WB = (WAIT_BITS != 0) ? WAIT_BITS : (RESOLUCAO >= 768) ? 14 : 13;
 
-// WAIT_BITS below 11 overlaps the write counter (c[10:7] below); the
-// elaboration stops on a module named after the rule (#182)
-generate if (WB < 11) begin : wait_check
-	myADV7513Text_WAIT_BITS_must_be_at_least_11 wait_rule ();
-end endgenerate
+    // WAIT_BITS below 11 overlaps the write counter (c[10:7] below); the
+    // elaboration stops on a module named after the rule (#182)
+    generate
+        if (WB < 11) begin : wait_check
+            myADV7513Text_WAIT_BITS_must_be_at_least_11 wait_rule ();
+        end
+    endgenerate
 
-wire hs, vs, ativo, pixel;
-myVGAText #(.NUBITS(NUBITS), .LINK_SYNC(LINK_SYNC), .RESOLUCAO(RESOLUCAO), .HIST_LINES(HIST_LINES)) tela (
-	.clk(clk), .rst(rst), .toma(toma), .dado(dado), .valeu(valeu),
-	.hs(hs), .vs(vs), .ativo(ativo), .pixel(pixel));
+    wire hs, vs, ativo, pixel;
+    myVGAText #(
+        .NUBITS(NUBITS),
+        .LINK_SYNC(LINK_SYNC),
+        .RESOLUCAO(RESOLUCAO),
+        .HIST_LINES(HIST_LINES)
+    ) tela (
+        .clk(clk),
+        .rst(rst),
+        .toma(toma),
+        .dado(dado),
+        .valeu(valeu),
+        .hs(hs),
+        .vs(vs),
+        .ativo(ativo),
+        .pixel(pixel)
+    );
 
-assign tx_d   = {24{pixel}};            // pixel is 0 outside the window
-assign tx_de  = ativo;
-assign tx_hs  = hs;
-assign tx_vs  = vs;
-assign tx_clk = ~clk;
+    assign tx_d   = {24{pixel}};  // pixel is 0 outside the window
+    assign tx_de  = ativo;
+    assign tx_hs  = hs;
+    assign tx_vs  = vs;
+    assign tx_clk = ~clk;
 
-// ----------------------------------------------------------------------------
-// the ADV7513's writes: {register, value} ------------------------------------
-// ----------------------------------------------------------------------------
+    // ----------------------------------------------------------------------------
+    // the ADV7513's writes: {register, value} ------------------------------------
+    // ----------------------------------------------------------------------------
 
-localparam [3:0] NREGS = 4'd11;
+    localparam [3:0] NREGS = 4'd11;
 
-function [15:0] cfg; input [3:0] n;
-	case (n)
-		4'd0:    cfg = 16'hD6_C0;
-		4'd1:    cfg = 16'h41_10;
-		4'd2:    cfg = 16'h98_03;
-		4'd3:    cfg = 16'h9A_E0;
-		4'd4:    cfg = 16'h9C_30;
-		4'd5:    cfg = 16'h9D_61;
-		4'd6:    cfg = 16'hA2_A4;
-		4'd7:    cfg = 16'hA3_A4;
-		4'd8:    cfg = 16'hE0_D0;
-		4'd9:    cfg = 16'hF9_00;
-		4'd10:   cfg = 16'h16_30;
-		default: cfg = 16'h00_00;           // no write: NREGS stops before it
-	endcase
-endfunction
+    function [15:0] cfg;
+        input [3:0] n;
+        case (n)
+            4'd0:    cfg = 16'hD6_C0;
+            4'd1:    cfg = 16'h41_10;
+            4'd2:    cfg = 16'h98_03;
+            4'd3:    cfg = 16'h9A_E0;
+            4'd4:    cfg = 16'h9C_30;
+            4'd5:    cfg = 16'h9D_61;
+            4'd6:    cfg = 16'hA2_A4;
+            4'd7:    cfg = 16'hA3_A4;
+            4'd8:    cfg = 16'hE0_D0;
+            4'd9:    cfg = 16'hF9_00;
+            4'd10:   cfg = 16'h16_30;
+            default: cfg = 16'h00_00;  // no write: NREGS stops before it
+        endcase
+    endfunction
 
-// NREGS and the end of the table agree (#182): write NREGS-1 has its own
-// line and none comes after it. The default used to stand for write 10, so
-// a write added to one and not the other repeated 0x16 without a word; now
-// the elaboration stops, on a module named after the rule. Only the end is
-// checked: a write removed in the middle still elaborates, and that line
-// falls to the default, a write of 0x00 to register 0x00.
-generate if (cfg(NREGS - 4'd1) == 16'h00_00 || cfg(NREGS) != 16'h00_00) begin : nregs_check
-	myADV7513Text_NREGS_must_match_the_cfg_table nregs_rule ();
-end endgenerate
+    // NREGS and the end of the table agree (#182): write NREGS-1 has its own
+    // line and none comes after it. The default used to stand for write 10, so
+    // a write added to one and not the other repeated 0x16 without a word; now
+    // the elaboration stops, on a module named after the rule. Only the end is
+    // checked: a write removed in the middle still elaborates, and that line
+    // falls to the default, a write of 0x00 to register 0x00.
+    generate
+        if (cfg(NREGS - 4'd1) == 16'h00_00 || cfg(NREGS) != 16'h00_00) begin : nregs_check
+            myADV7513Text_NREGS_must_match_the_cfg_table nregs_rule ();
+        end
+    endgenerate
 
-// ----------------------------------------------------------------------------
-// one counter, one step a line: the wait, then {write, slot, quarter} --------
-// ----------------------------------------------------------------------------
-// After the wait (c[WB] = 1), write n = c[10:7] takes 32 slots of four
-// quarters: slot 0 the START, 1-27 the bits of {0x72, ACK, register, ACK,
-// value, ACK}, 28 the STOP, 29-31 the bus free. The counter stops at write 11.
+    // ----------------------------------------------------------------------------
+    // one counter, one step a line: the wait, then {write, slot, quarter} --------
+    // ----------------------------------------------------------------------------
+    // After the wait (c[WB] = 1), write n = c[10:7] takes 32 slots of four
+    // quarters: slot 0 the START, 1-27 the bits of {0x72, ACK, register, ACK,
+    // value, ACK}, 28 the STOP, 29-31 the bus free. The counter stops at write 11.
 
-reg              hs_d = 1'b1;
-reg       [WB:0] c    = 0;
-wire       [3:0] n    = c[10:7];
-wire       [4:0] s    = c[6:2];
-wire       [1:0] q    = c[1:0];
-wire             fim  = c[WB] & (n == NREGS);
-wire      [15:0] rv   = cfg(n);
-wire      [26:0] bits = {8'h72, 1'b1, rv[15:8], 1'b1, rv[7:0], 1'b1};   // 1 = released
+    reg         hs_d = 1'b1;
+    reg  [WB:0] c = 0;
+    wire [ 3:0] n = c[10:7];
+    wire [ 4:0] s = c[6:2];
+    wire [ 1:0] q = c[1:0];
+    wire        fim = c[WB] & (n == NREGS);
+    wire [15:0] rv = cfg(n);
+    wire [26:0] bits = {8'h72, 1'b1, rv[15:8], 1'b1, rv[7:0], 1'b1};  // 1 = released
 
-always @ (posedge clk) begin
-	hs_d <= hs;
-	if (rst)                c <= 0;
-	else if (hs_d & ~hs & ~fim) c <= c + 1'b1;   // hs falls: once a line, at the start of a
-	                                             // negative pulse or the end of a positive one
-end
+    always @(posedge clk) begin
+        hs_d <= hs;
+        if (rst) c <= 0;
+        else if (hs_d & ~hs & ~fim) c <= c + 1'b1;  // hs falls: once a line, at the start of a
+                                                    // negative pulse or the end of a positive one
+    end
 
-reg scl_r = 1'b1, sda_r = 1'b1;             // 1 = released, 0 = pulled low
+    reg scl_r = 1'b1, sda_r = 1'b1;  // 1 = released, 0 = pulled low
 
-always @ (posedge clk)
-	if (~c[WB] | fim)        {scl_r, sda_r} <= 2'b11;
-	else if (s == 5'd0)      {scl_r, sda_r} <= {~q[1], q == 2'd0};           // START: SDA falls, SCL high
-	else if (s <= 5'd27)     {scl_r, sda_r} <= {q[1] ^ q[0], bits[5'd27 - s]};   // SDA set, SCL high in q1-q2
-	else if (s == 5'd28)     {scl_r, sda_r} <= {q != 2'd0, q[1]};            // STOP: SDA rises, SCL high
-	else                     {scl_r, sda_r} <= 2'b11;
+    always @(posedge clk)
+        if (~c[WB] | fim) {scl_r, sda_r} <= 2'b11;
+        else if (s == 5'd0) {scl_r, sda_r} <= {~q[1], q == 2'd0};  // START: SDA falls, SCL high
+        else if (s <= 5'd27)
+            {scl_r, sda_r} <= {q[1] ^ q[0], bits[5'd27-s]};  // SDA set, SCL high in q1-q2
+        else if (s == 5'd28) {scl_r, sda_r} <= {q != 2'd0, q[1]};  // STOP: SDA rises, SCL high
+        else {scl_r, sda_r} <= 2'b11;
 
-assign scl = scl_r ? 1'bz : 1'b0;
-assign sda = sda_r ? 1'bz : 1'b0;
+    assign scl = scl_r ? 1'bz : 1'b0;
+    assign sda = sda_r ? 1'bz : 1'b0;
 
 endmodule

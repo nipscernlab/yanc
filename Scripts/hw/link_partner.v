@@ -12,30 +12,31 @@ module link_partner #(
     parameter LAST   = 99,
     parameter N      = 8
 ) (
-    input                          clk, rst,
-    input                          toma,          // from the processor
+    input                          clk,
+    rst,
+    input                          toma,      // from the processor
     output reg                     valeu,
     input                          cade,
     output reg                     taqui,
     output reg signed [NUBITS-1:0] cade_dado
 );
 
-reg [$clog2(N+1)-1:0] n;                          // words offered, up to N
+    reg [$clog2(N+1)-1:0] n;  // words offered, up to N
 
-always @(posedge clk) begin
-    if (rst) begin
-        valeu     <= 1'b0;
-        taqui     <= 1'b0;
-        cade_dado <= 0;
-        n         <= 0;
-    end else begin
-        valeu <= toma;
-        if (taqui == cade) begin                  // the last word was taken
-            taqui     <= ~taqui;
-            cade_dado <= (n == N) ? LAST : FIRST + n;
-            if (n != N) n <= n + 1'b1;
+    always @(posedge clk) begin
+        if (rst) begin
+            valeu     <= 1'b0;
+            taqui     <= 1'b0;
+            cade_dado <= 0;
+            n         <= 0;
+        end else begin
+            valeu <= toma;
+            if (taqui == cade) begin  // the last word was taken
+                taqui     <= ~taqui;
+                cade_dado <= (n == N) ? LAST : FIRST + n;
+                if (n != N) n <= n + 1'b1;
+            end
         end
     end
-end
 
 endmodule
