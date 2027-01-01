@@ -63,9 +63,18 @@ for src in Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm "$TMP/p2/sapho_all.cm
 done
 # A register of the core without the step's enable would move N times a step
 # and break the timing constraint asmcomp writes: outside the step_* modules,
-# every clocked block starts with it
-if grep -n "posedge clk" $H/core.v $H/ula.v $H/instr_dec.v | grep -v "@ (posedge clk) if (ce)" ||
-   sed -n '1,/^module step_fast/p;/^module processor/,$p' $H/processor.v | grep -n "posedge clk" | grep -v "@ (posedge clk) if (ce)"; then
+# every clocked block starts with it, on its line or on the next one
+if ! awk '
+    /^module /    { step = ($2 ~ /^step_/) }
+    wait          { wait = 0; if ($0 !~ /^ *if \(ce\)/) { print where; bad = 1 } }
+    /posedge clk/ && !step {
+        n++
+        where = FILENAME ":" FNR ": " $0
+        if ($0 ~ /@\(posedge clk\)$/) wait = 1
+        else if ($0 !~ /@\(posedge clk\) if \(ce\)/) { print where; bad = 1 }
+    }
+    END           { if (!n) print "no clocked block found"; exit bad || !n }' \
+        $H/core.v $H/ula.v $H/instr_dec.v $H/processor.v; then
     echo "lint: the clocked blocks above do not take the step's enable, ce (#CKSTEP)"; rc=1
 fi
 [ $rc -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, at #CKSTEP 5, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"

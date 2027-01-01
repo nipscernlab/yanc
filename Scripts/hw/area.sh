@@ -16,13 +16,11 @@ OUT=${OUT:-$ROOT/.smoke/hw}
 mkdir -p "$OUT" || exit 1
 FR=$1; shift || { echo "usage: area.sh <fround> <config>..."; exit 1; }
 
-# Yosys 0.56 asserts when a part-select feeds a parameterised instance, which
-# is how ula.v wires I2F. Route those through named wires in a working copy.
 # Yosys is a native Windows build: it does not understand MSYS paths like
 # /c/..., so everything below runs with the scratch dir as cwd and plain
 # relative file names.
 ULA=ula_area.v
-sed 's|my_i2f (in2, i2f)|my_i2f (in2_w, i2f)|; s|my_i2fm(in1, i2fm)|my_i2fm(in1_w, i2fm)|; s|^// I2F ------|wire signed [NUBITS-1:0] in2_w = in2; wire signed [NUBITS-1:0] in1_w = in1; // yosys part-select workaround\n// I2F ------|' "$ROOT/SAPHO/ula.v" > "$OUT/$ULA"
+cp "$ROOT/SAPHO/ula.v" "$OUT/$ULA"
 
 INT='ADD MLT DIV MOD NEG ABS AND ORR XOR INV LAN LOR LIN LES GRE EQU SHL SHR SRS'
 INT_NODIV='ADD MLT NEG ABS AND ORR XOR INV LAN LOR LIN LES GRE EQU SHL SHR SRS'
