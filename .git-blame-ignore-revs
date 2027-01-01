@@ -3,3 +3,6 @@
 
 # clang-format on the C and C++ sources
 dfa9d4dc1067611bcc9b5c18b6d0846c3135fd2d
+
+# verible-verilog-format on the Verilog
+58fd54c2101e964395a1f52a5c3fba2ffa13f543
