@@ -39,6 +39,17 @@ static int imag_of(const char *re, const char *im) {
     return strncmp(re, im, n - 3) == 0 && strcmp(im + n - 3, "_i_e_") == 0;
 }
 
+// whether the signal name is the imaginary half of a comp: <x>_i_e_
+static int is_imag(const char *name) {
+    size_t n = strlen(name);
+    return n >= 5 && strcmp(name + n - 5, "_i_e_") == 0;
+}
+
+// the bits of a port number, for n ports
+static int port_bits(int n) {
+    return (n > 1) ? (int)ceil(log2(n)) : 1;
+}
+
 // #CKSTEP (#270): the waveform's mirrors of what the core holds step with it
 static const char *step_en(void) {
     static char en[600];
@@ -50,102 +61,37 @@ static const char *step_en(void) {
 }
 
 // ----------------------------------------------------------------------------
-// generates the verilog file with a processor instance -----------------------
+// sections of the processor's file -------------------------------------------
 // ----------------------------------------------------------------------------
 
-void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr) {
-    // ------------------------------------------------------------------------
-    // create the .v file for writing -----------------------------------------
-    // ------------------------------------------------------------------------
-
-    char tmp[2048];
-    snprintf(tmp, sizeof(tmp), "%s/%s.v", proc_dir, prname);
-
-    FILE *f_veri = fopen(tmp, "w");
-
-    // ------------------------------------------------------------------------
-    // write the module header and ports --------------------------------------
-    // ------------------------------------------------------------------------
-
-    int comma;
-    int nbioin = (nuioin > 1) ? (int)ceil(log2(nuioin)) : 1;
-    int nbioou = (nuioou > 1) ? (int)ceil(log2(nuioou)) : 1;
-
-    // the prologue is fixed ....
-    if (ck_step > 1) {
-        snprintf(tmp, sizeof(tmp), "p_%s", prname);
-        ck_step_sdc(f_veri, tmp, ck_step, opc_inn());
-    }
+// writes the module's header and its ports. Only out_sig is always there, and
+// each of the others, which come after it, starts with its own comma
+//
+// the data pins are in_sig and out_sig because in and out are reserved words
+// in VHDL: a processor has the same pins in the two languages (#275)
+static void vv_ports(FILE *f_veri, int itr_addr, int toaqui_addr) {
     fprintf(f_veri, "module %s (\n\n", prname);
     fprintf(f_veri, "input  clk, rst,\n");
-
-    // the data pins are in_sig and out_sig because in and out are reserved words
-    // in VHDL: a processor has the same pins in the two languages (#275)
-
-    // check whether the 'in_sig' input bus needs to be added
-    if (nuioin > 0 && opc_inn()) {
+    if (opc_inn()) {
         fprintf(f_veri, "input  signed [%d:0] in_sig ,\n", nubits - 1);
     }
-    // always add the 'out_sig' output bus
-    /*needs at least one output*/ fprintf(f_veri, "output signed [%d:0] out_sig", nubits - 1);
-    comma = 0;
+    fprintf(f_veri, "output signed [%d:0] out_sig", nubits - 1);
 
-    // check whether anything else may come next, to add a trailing comma
-    if ((nuioin > 0 && opc_inn()) || (nuioou > 0 && opc_out()) || (itr_addr != 0) ||
-        (toaqui_addr != 0)) {
-        fprintf(f_veri, ",\n");
-        comma = 1;
+    if (opc_inn()) {
+        fprintf(f_veri, ",\noutput [%d:0] req_in", nuioin - 1);
     }
-
-    // check whether input-port control needs to be added
-    if (nuioin > 0 && opc_inn()) {
-        fprintf(f_veri, "output [%d:0] req_in", nuioin - 1);
-        comma = 0;
+    if (opc_out()) {
+        fprintf(f_veri, ",\noutput [%d:0] out_en", nuioou - 1);
     }
-
-    // check whether anything else may come next, to add a trailing comma
-    if ((nuioou > 0 && opc_out()) || (itr_addr != 0) || (toaqui_addr != 0)) {
-        if (comma == 0) {
-            fprintf(f_veri, ",\n");
-            comma = 1;
-        }
-    }
-
-    // check whether output-port control needs to be added
-    if (nuioou > 0 && opc_out()) {
-        fprintf(f_veri, "output [%d:0] out_en", nuioou - 1);
-        comma = 0;
-    }
-
-    // check whether anything else may come next, to add a trailing comma
-    if ((itr_addr != 0) || (toaqui_addr != 0)) {
-        if (comma == 0) {
-            fprintf(f_veri, ",\n");
-            comma = 1;
-        }
-    }
-
-    // check whether the interrupt pin needs to be added
     if (itr_addr != 0) {
-        fprintf(f_veri, "input  itr");
-        comma = 0;
-    }
-
-    // check whether the #TOAQUI tracker pin needs to be added
-    if (toaqui_addr != 0) {
-        if (comma == 0) {
-            fprintf(f_veri, ",\n");
-            comma = 1;
-        }
+        fprintf(f_veri, ",\ninput  itr");
     }
     if (toaqui_addr != 0) {
-        fprintf(f_veri, "output cheguei");
-        comma = 0;
+        fprintf(f_veri, ",\noutput cheguei");
     }
 
     // the links to partner processors (docs/design/toma-and-cade-links.md): per link
-    // k only the pins of the instructions the program uses on it; 'out' always
-    // comes before, so each starts with its own comma
+    // k only the pins of the instructions the program uses on it
     for (int k = 0; k < lnk_count(); k++) {
         if (lnk_tom(k)) {
             fprintf(f_veri, ",\noutput toma_%d,\ninput  valeu_%d", k, k);
@@ -174,23 +120,60 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         }
     }
 
-    // close the port list
     fprintf(f_veri, ");\n\n");
+}
 
-    // Fence everything that is not a <proc>-level user mirror out of the
-    // Verilator waveform: the I/O connection + tap wires below, the processor
-    // core, and the address decoders. Reopened with tracing_on right before the
-    // mirror block, so the trace carries only the signals the _tb.v $dumpvars.
-    // A no-op comment for Icarus and synthesis.
-    fprintf(f_veri, "/* verilator tracing_off */\n\n");
+// writes the processor's per-link vectors, joined to the pins of the links the
+// program uses and tied off elsewhere
+static void vv_link_wires(FILE *f_veri) {
+    int nl = (lnk_count() > 0) ? lnk_count() : 1;
+    fprintf(f_veri, "wire [%d:0] lk_toma, lk_cade, lk_valeu, lk_taqui;\n", nl - 1);
+    fprintf(f_veri, "wire [%d:0] lk_cade_dado;\n", nl * nubits - 1);
+    fprintf(f_veri, "wire [%d:0] lk_toma_dado;\n", nubits - 1);
+    for (int k = 0; k < nl; k++) {
+        if (lnk_tom(k)) {
+            fprintf(f_veri, "assign toma_%d = lk_toma[%d];\nassign lk_valeu[%d] = valeu_%d;\n", k,
+                    k, k, k);
+        } else {
+            fprintf(f_veri, "assign lk_valeu[%d] = 1'b0;\n", k);
+        }
+        if (lnk_cad(k)) {
+            fprintf(f_veri,
+                    "assign cade_%d = lk_cade[%d];\nassign lk_taqui[%d] = taqui_%d;\nassign "
+                    "lk_cade_dado[%d:%d] = cade_dado_%d;\n",
+                    k, k, k, k, (k + 1) * nubits - 1, k * nubits, k);
+        } else {
+            fprintf(f_veri, "assign lk_taqui[%d] = 1'b0;\nassign lk_cade_dado[%d:%d] = 0;\n", k,
+                    (k + 1) * nubits - 1, k * nubits);
+        }
+    }
+    if (opc_tom()) {
+        fprintf(f_veri, "assign toma_dado = lk_toma_dado;\n");
+    }
+    // the link bursts (#262)
+    fprintf(f_veri, "wire lk_toma_vld, lk_toma_fim;\nwire [%d:0] lk_cade_vld, lk_cade_fim;\n",
+            nl - 1);
+    if (opc_tmb()) {
+        fprintf(f_veri, "assign toma_vld = lk_toma_vld;\nassign toma_fim = lk_toma_fim;\n");
+    }
+    for (int k = 0; k < nl; k++) {
+        if (opc_cdb() && lnk_cad(k)) {
+            fprintf(f_veri,
+                    "assign lk_cade_vld[%d] = cade_vld_%d;\nassign lk_cade_fim[%d] = "
+                    "cade_fim_%d;\n",
+                    k, k, k, k);
+        } else {
+            fprintf(f_veri, "assign lk_cade_vld[%d] = 1'b0;\nassign lk_cade_fim[%d] = 1'b0;\n", k,
+                    k);
+        }
+    }
+}
 
-    // ------------------------------------------------------------------------
-    // I/O interface wires ----------------------------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the wires between the processor and the pins
+static void vv_io_wires(FILE *f_veri, int itr_addr, int toaqui_addr) {
     // no input bus: a wire is needed so it can be tied off into the processor,
     // at 0 (an undriven wire would be a don't care, docs/design/README.md)
-    if (nuioin == 0 || !opc_inn()) {
+    if (!opc_inn()) {
         fprintf(f_veri, "wire [%d:0] in_sig = 0;\n", nubits - 1);
     }
 
@@ -204,71 +187,25 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         fprintf(f_veri, "wire cheguei;\n");
     }
 
-    // the links: the processor's per-link vectors, joined to the pins of the
-    // links the program uses and tied off elsewhere
-    {
-        int nl = (lnk_count() > 0) ? lnk_count() : 1;
-        fprintf(f_veri, "wire [%d:0] lk_toma, lk_cade, lk_valeu, lk_taqui;\n", nl - 1);
-        fprintf(f_veri, "wire [%d:0] lk_cade_dado;\n", nl * nubits - 1);
-        fprintf(f_veri, "wire [%d:0] lk_toma_dado;\n", nubits - 1);
-        for (int k = 0; k < nl; k++) {
-            if (lnk_tom(k)) {
-                fprintf(f_veri, "assign toma_%d = lk_toma[%d];\nassign lk_valeu[%d] = valeu_%d;\n",
-                        k, k, k, k);
-            } else {
-                fprintf(f_veri, "assign lk_valeu[%d] = 1'b0;\n", k);
-            }
-            if (lnk_cad(k)) {
-                fprintf(f_veri,
-                        "assign cade_%d = lk_cade[%d];\nassign lk_taqui[%d] = taqui_%d;\nassign "
-                        "lk_cade_dado[%d:%d] = cade_dado_%d;\n",
-                        k, k, k, k, (k + 1) * nubits - 1, k * nubits, k);
-            } else {
-                fprintf(f_veri, "assign lk_taqui[%d] = 1'b0;\nassign lk_cade_dado[%d:%d] = 0;\n", k,
-                        (k + 1) * nubits - 1, k * nubits);
-            }
-        }
-        if (opc_tom()) {
-            fprintf(f_veri, "assign toma_dado = lk_toma_dado;\n");
-        }
-        // the link bursts (#262)
-        fprintf(f_veri, "wire lk_toma_vld, lk_toma_fim;\nwire [%d:0] lk_cade_vld, lk_cade_fim;\n",
-                nl - 1);
-        if (opc_tmb()) {
-            fprintf(f_veri, "assign toma_vld = lk_toma_vld;\nassign toma_fim = lk_toma_fim;\n");
-        }
-        for (int k = 0; k < nl; k++) {
-            if (opc_cdb() && lnk_cad(k)) {
-                fprintf(f_veri,
-                        "assign lk_cade_vld[%d] = cade_vld_%d;\nassign lk_cade_fim[%d] = "
-                        "cade_fim_%d;\n",
-                        k, k, k, k);
-            } else {
-                fprintf(f_veri, "assign lk_cade_vld[%d] = 1'b0;\nassign lk_cade_fim[%d] = 1'b0;\n",
-                        k, k);
-            }
-        }
-    }
+    vv_link_wires(f_veri);
 
     // always needed for the processor connection
     fprintf(f_veri, "wire proc_req_in, proc_out_en;\n");
+    fprintf(f_veri, "wire [%d:0] addr_in;\n", port_bits(nuioin) - 1);
+    fprintf(f_veri, "wire [%d:0] addr_out;\n\n", port_bits(nuioou) - 1);
+}
 
-    // always needed for the processor connection
-    fprintf(f_veri, "wire [%d:0] addr_in;\n", nbioin - 1);
-    fprintf(f_veri, "wire [%d:0] addr_out;\n\n", nbioou - 1);
-
-    // ------------------------------------------------------------------------
-    // simulation interface wires ---------------------------------------------
-    // ------------------------------------------------------------------------
-
-    // The simulation-visibility harness (mem/PC taps below, plus the user
-    // variable / array mirrors further down) is for waveform viewing only and
-    // must stay out of synthesis. It is compiled for Icarus -- which predefines
-    // __ICARUS__ -- and for Verilator when the user passes +define+YANC_TRACE
-    // (traced mirrors survive on their own; only fenced/hierarchical signals
-    // need VPUB -- see the macro note above).
-    // Verilog `ifdef has no OR, so fold both triggers into one guard macro; the
-    // `ifndef keeps a multi-.v compile from warning on a second definition.
+// writes the taps of the memory and of the program counter, for the mirrors
+//
+// The simulation-visibility harness (mem/PC taps below, plus the user
+// variable / array mirrors further down) is for waveform viewing only and
+// must stay out of synthesis. It is compiled for Icarus -- which predefines
+// __ICARUS__ -- and for Verilator when the user passes +define+YANC_TRACE
+// (traced mirrors survive on their own; only fenced/hierarchical signals
+// need VPUB -- see the macro note above).
+// Verilog `ifdef has no OR, so fold both triggers into one guard macro; the
+// `ifndef keeps a multi-.v compile from warning on a second definition.
+static void vv_taps(FILE *f_veri, int n_ins, int n_dat) {
     fprintf(f_veri,
             "`ifdef __ICARUS__\n `ifndef YANC_SIM_VIS\n  `define YANC_SIM_VIS\n `endif\n`endif\n");
     fprintf(
@@ -285,11 +222,21 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // access to the instruction index in the program counter
     fprintf(f_veri, "wire [%d:0] pc_sim_val;\n", (int)ceil(log2(n_ins) - 1));
     fprintf(f_veri, "`endif\n\n");
+}
 
-    // ------------------------------------------------------------------------
-    // processor parameters ---------------------------------------------------
-    // ------------------------------------------------------------------------
+// writes the parameter name with one bit per link, the highest link first
+static void vv_link_bits(FILE *f_veri, const char *name, int (*bit)(int)) {
+    fprintf(f_veri, ".%s(%d'b", name, lnk_count());
+    for (int k = lnk_count() - 1; k >= 0; k--) {
+        fputc(bit(k) ? '1' : '0', f_veri);
+    }
+    fprintf(f_veri, "),\n");
+}
 
+// writes the processor's instance: its parameters, one of them for each opcode
+// the program uses, and its connections
+static void vv_instance(FILE *f_veri, int n_ins, int n_dat, int nbopr, int itr_addr,
+                        int toaqui_addr) {
     fprintf(f_veri, "processor#(.NUBITS(%d),\n", nubits);
     fprintf(f_veri, ".NBMANT(%d),\n", nbmant);
     fprintf(f_veri, ".NBEXPO(%d),\n", nbexpo);
@@ -300,14 +247,13 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, ".MINSTS(%d),\n", n_ins);
     fprintf(f_veri, ".SDEPTH(%d),\n", sdepth);
     fprintf(f_veri, ".DDEPTH(%d),\n", ddepth);
-    fprintf(f_veri, ".NBIOIN(%d),\n", nbioin);
-    fprintf(f_veri, ".NBIOOU(%d),\n", nbioou);
+    fprintf(f_veri, ".NBIOIN(%d),\n", port_bits(nuioin));
+    fprintf(f_veri, ".NBIOOU(%d),\n", port_bits(nuioou));
     fprintf(f_veri, ".FFTSIZ(%d),\n", fftsiz);
     fprintf(f_veri, ".FROUND(%d),\n", fround);
     if (pipe_opts) {
-        fprintf(
-            f_veri, ".PIPELN(%d),\n",
-            pipe_opts); // #237: only when asked, so a program without #PIPELN writes what it wrote
+        // #237: only when asked, so a program without #PIPELN writes what it wrote
+        fprintf(f_veri, ".PIPELN(%d),\n", pipe_opts);
     }
     if (ck_step > 1) {
         fprintf(f_veri, ".CKSTEP(%d),\n", ck_step); // #270: as #PIPELN, only when asked
@@ -325,40 +271,16 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
 
     // the links the program uses, and which are on my clock (#LKSYNC)
     if (lnk_count() > 0) {
-        int n = lnk_count();
-        fprintf(f_veri, ".NLINK(%d),\n", n);
-        fprintf(f_veri, ".TOMS(%d'b", n);
-        for (int k = n - 1; k >= 0; k--) {
-            fputc(lnk_tom(k) ? '1' : '0', f_veri);
-        }
-        fprintf(f_veri, "),\n");
-        fprintf(f_veri, ".CADS(%d'b", n);
-        for (int k = n - 1; k >= 0; k--) {
-            fputc(lnk_cad(k) ? '1' : '0', f_veri);
-        }
-        fprintf(f_veri, "),\n");
-        fprintf(f_veri, ".LSYNC(%d'b", n);
-        for (int k = n - 1; k >= 0; k--) {
-            fputc(lnk_sync(k) ? '1' : '0', f_veri);
-        }
-        fprintf(f_veri, "),\n");
+        fprintf(f_veri, ".NLINK(%d),\n", lnk_count());
+        vv_link_bits(f_veri, "TOMS", lnk_tom);
+        vv_link_bits(f_veri, "CADS", lnk_cad);
+        vv_link_bits(f_veri, "LSYNC", lnk_sync);
     }
 
-    // ------------------------------------------------------------------------
-    // dynamic resource allocation --------------------------------------------
-    // ------------------------------------------------------------------------
-
+    // the opcodes: each one switches on the hardware it needs
     for (int i = 0; i < opc_cnt(); i++) {
         fprintf(f_veri, ".%s(1),\n", opc_get(i));
     }
-
-    // how much of the optional hardware this program switches on
-    printf(MSG_INFO_ISA_USAGE, opc_cnt() * 100 / opc_total());
-    printf(MSG_INFO_ULA_USAGE, opc_ucnt() * 100 / opc_utotal());
-
-    // ------------------------------------------------------------------------
-    // finalize the processor instance ----------------------------------------
-    // ------------------------------------------------------------------------
 
     // bare names: the simulation runs in the output folder, so the folder
     // can move (and its path never has to be written in an encoding)
@@ -378,11 +300,10 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
             "lk_toma_vld, lk_toma_fim, lk_cade_vld, lk_cade_fim);\n",
             prname);
     fprintf(f_veri, "`endif\n\n");
+}
 
-    // ------------------------------------------------------------------------
-    // I/O address decoders ---------------------------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the decoders of the port numbers
+static void vv_decoders(FILE *f_veri) {
     // check whether an address decoder is needed for the input ports
     if (opc_inn()) {
         // single port: hook it straight to proc_req_in
@@ -402,29 +323,14 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
             fprintf(f_veri, "addr_dec #(%d) dec_out(proc_out_en, addr_out, out_en);\n\n", nuioou);
         }
     }
+}
 
-    // reopen tracing: from here on the <proc>-level mirror signals are the
-    // only thing Verilator should keep in the waveform.
-    fprintf(f_veri, "/* verilator tracing_on */\n\n");
+// ----------------------------------------------------------------------------
+// mirrors of the processor, for the waveform ---------------------------------
+// ----------------------------------------------------------------------------
 
-    // ------------------------------------------------------------------------
-    // simulation interface start (iverilog/verilator + gtkwave) -------------
-    // ------------------------------------------------------------------------
-
-    fprintf(f_veri,
-            "// ----------------------------------------------------------------------------\n");
-    fprintf(f_veri,
-            "// Simulation -----------------------------------------------------------------\n");
-    fprintf(f_veri,
-            "// ----------------------------------------------------------------------------\n\n");
-
-    // YANC_SIM_VIS was defined up by the simulation-interface wires above.
-    fprintf(f_veri, "`ifdef YANC_SIM_VIS\n\n");
-
-    // ------------------------------------------------------------------------
-    // register I/O ports for the simulation ----------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the mirrors of the ports the program uses
+static void vv_mirror_ports(FILE *f_veri) {
     fprintf(f_veri,
             "// I/O ------------------------------------------------------------------------\n\n");
 
@@ -453,21 +359,15 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         // clock it (a conditional assign in always @(*) infers a latch that
         // Verilator rejects). req_in_sim_N is an unconditional combinational
         // mirror, so it never latches.
-        if (nuioin > 0) {
-            fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
-        }
+        fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
         for (int i = 0; i < nuioin; i++) {
             if (inn_used(i)) {
                 fprintf(f_veri, "   if (req_in[%d]) in_sim_%d <= in_sig;\n", i, i);
             }
         }
-        if (nuioin > 0) {
-            fprintf(f_veri, "end\n");
-        }
+        fprintf(f_veri, "end\n");
 
-        if (nuioin > 0) {
-            fprintf(f_veri, "always @ (*) begin\n");
-        }
+        fprintf(f_veri, "always @ (*) begin\n");
         for (int i = 0; i < nuioin; i++) {
             if (inn_used(i)) {
                 fprintf(f_veri, "   req_in_sim_%d = req_in[%d];\n", i, i);
@@ -475,9 +375,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
                 warn(MSG_WARN_UNUSED_IN_PORT, i);
             }
         }
-        if (nuioin > 0) {
-            fprintf(f_veri, "end\n");
-        }
+        fprintf(f_veri, "end\n");
     }
 
     // decode output ports
@@ -486,21 +384,15 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         // so clock it (a conditional assign in always @(*) infers a latch that
         // Verilator rejects). out_en_sim_N is an unconditional combinational
         // mirror, so it never latches.
-        if (nuioou > 0) {
-            fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
-        }
+        fprintf(f_veri, "\nalways @ (posedge clk) begin\n");
         for (int i = 0; i < nuioou; i++) {
             if (out_used(i)) {
                 fprintf(f_veri, "   if (out_en[%d]) out_sig_%d <= out_sig;\n", i, i);
             }
         }
-        if (nuioou > 0) {
-            fprintf(f_veri, "end\n");
-        }
+        fprintf(f_veri, "end\n");
 
-        if (nuioou > 0) {
-            fprintf(f_veri, "always @ (*) begin\n");
-        }
+        fprintf(f_veri, "always @ (*) begin\n");
         for (int i = 0; i < nuioou; i++) {
             if (out_used(i)) {
                 fprintf(f_veri, "   out_en_sim_%d = out_en[%d];\n", i, i);
@@ -508,22 +400,13 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
                 warn(MSG_WARN_UNUSED_OUT_PORT, i);
             }
         }
-        if (nuioou > 0) {
-            fprintf(f_veri, "end\n\n");
-        }
+        fprintf(f_veri, "end\n\n");
     }
+}
 
-    // ------------------------------------------------------------------------
-    // register user variables for the simulation -----------------------------
-    // ------------------------------------------------------------------------
-
-    fprintf(f_veri,
-            "// variables ------------------------------------------------------------------\n\n");
-
-    // Emit the float decode helpers once (if any float variable or array needs
-    // them), as a single block fenced out of the trace -- instead of inline-
-    // fencing them on the first float encountered (which also duplicated them
-    // across the variable and the array loops).
+// writes the decoder of the word written to memory as a float, once, if any
+// variable or array needs it, as a single block fenced out of the trace
+static void vv_float_decoder(FILE *f_veri) {
     int has_float = 0;
     for (int i = 0; i < sim_cont(); i++) {
         if (sim_type(i) == 2) {
@@ -546,7 +429,10 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
                 nbexpo - 1, nbmant + nbexpo - 1, nbmant);
         fprintf(f_veri, "/* verilator tracing_on */\n\n");
     }
+}
 
+// declares the mirror of each variable
+static void vv_variable_regs(FILE *f_veri) {
     // create a register for each found int / float variable
     for (int i = 0; i < sim_cont(); i++) {
         // int: use the reg data type in the simulation
@@ -564,25 +450,32 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     // joined signal is shown, so emit all the raw halves as one block fenced out
     // of the trace (they keep VPUB so the join wire can still read them). The init
     // is 'dx for now; ideally the binary equivalent of 0.0 -- itob(f2mf("0.0",NULL),nubits).
-    {
-        int has_comp_raw = 0;
-        for (int i = 0; i < sim_cont(); i++) {
-            if (sim_type(i) > 2) {
-                has_comp_raw = 1;
-            }
-        }
-        if (has_comp_raw) {
-            fprintf(f_veri,
-                    "/* verilator tracing_off */  // comp raw halves (joined below, not traced)\n");
-            for (int i = 0; i < sim_cont(); i++) {
-                if (sim_type(i) > 2) {
-                    fprintf(f_veri, "reg [%d:0] %s" VPUB " = %d'dx;\n", nubits - 1, sim_name(i),
-                            nubits);
-                }
-            }
-            fprintf(f_veri, "/* verilator tracing_on */\n");
+    int has_comp_raw = 0;
+    for (int i = 0; i < sim_cont(); i++) {
+        if (sim_type(i) > 2) {
+            has_comp_raw = 1;
         }
     }
+    if (has_comp_raw) {
+        fprintf(f_veri,
+                "/* verilator tracing_off */  // comp raw halves (joined below, not traced)\n");
+        for (int i = 0; i < sim_cont(); i++) {
+            if (sim_type(i) > 2) {
+                fprintf(f_veri, "reg [%d:0] %s" VPUB " = %d'dx;\n", nubits - 1, sim_name(i),
+                        nubits);
+            }
+        }
+        fprintf(f_veri, "/* verilator tracing_on */\n");
+    }
+}
+
+// writes the mirrors of the variables
+static void vv_mirror_variables(FILE *f_veri) {
+    fprintf(f_veri,
+            "// variables ------------------------------------------------------------------\n\n");
+
+    vv_float_decoder(f_veri);
+    vv_variable_regs(f_veri);
 
     // begin the always block that registers the variables
     fprintf(f_veri, "\nalways @ (posedge clk) %sbegin\n", step_en());
@@ -630,11 +523,31 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     if (has_comp == 1) {
         fprintf(f_veri, "\n");
     }
+}
 
-    // ------------------------------------------------------------------------
-    // register user arrays for the simulation --------------------------------
-    // ------------------------------------------------------------------------
+// An #arrayo's words are other arrays' too (cmmcomp's __ovl, #234), so the
+// address would also catch their writes: its mirror also asks for one of the
+// stores into IT, as a #SHARE variable does (pc_sim_val one past the store).
+// Returns that condition for array i, empty for any other; the caller frees it
+static char *array_stores(int i) {
+    if (!sim_ovl_arr(i)) {
+        return xstrdup("");
+    }
+    if (sim_nstore_arr(i) == 0) {
+        return xstrdup(" && 1'b0");
+    }
+    char *own = xstrdup(" && (");
+    for (int k = 0; k < sim_nstore_arr(i); k++) {
+        char *o = xasprintf("%s%spc_sim_val == %d%s", own, k ? " || " : "",
+                            sim_store_at_arr(i, k) + 1, k == sim_nstore_arr(i) - 1 ? ")" : "");
+        free(own);
+        own = o;
+    }
+    return own;
+}
 
+// writes the mirrors of the arrays, one per element
+static void vv_mirror_arrays(FILE *f_veri) {
     if (sim_cont_arr() > 0) {
         fprintf(
             f_veri,
@@ -671,27 +584,9 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     if (sim_cont_arr() > 0) {
         fprintf(f_veri, "\nalways @ (posedge clk) %sbegin\n", step_en());
     }
-    // register each element based on its address. An #arrayo's words are
-    // other arrays' too (cmmcomp's __ovl, #234), so the address would also
-    // catch their writes: it also asks for one of the stores into IT, as a
-    // #SHARE variable does above (pc_sim_val one past the store)
+    // register each element based on its address
     for (int i = 0; i < sim_cont_arr(); i++) {
-        char *own = xstrdup("");
-        if (sim_ovl_arr(i)) {
-            free(own);
-            own = xstrdup(sim_nstore_arr(i) ? " && (" : " && 1'b0");
-            for (int k = 0; k < sim_nstore_arr(i); k++) {
-                char *o = xasprintf("%s%spc_sim_val == %d", own, k ? " || " : "",
-                                    sim_store_at_arr(i, k) + 1);
-                free(own);
-                own = o;
-            }
-            if (sim_nstore_arr(i)) {
-                char *o = xasprintf("%s)", own);
-                free(own);
-                own = o;
-            }
-        }
+        char *own = array_stores(i);
         for (int j = 0; j < sim_size_arr(i); j++) {
             if (sim_type_arr(i) == 2) {
                 fprintf(f_veri,
@@ -730,11 +625,10 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     if (sim_cont_arr() > 0) {
         fprintf(f_veri, "\n");
     }
+}
 
-    // ------------------------------------------------------------------------
-    // interface with cmm and asm instructions --------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the mirrors of the instruction that runs, and of its source line
+static void vv_mirror_instructions(FILE *f_veri, int n_ins) {
     fprintf(f_veri,
             "// instructions ---------------------------------------------------------------\n\n");
 
@@ -786,27 +680,71 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
         }
     }
     // delay stages for @fim
-    fprintf(f_veri, "valr2    <= valr1;\n");
-    fprintf(f_veri, "valr3    <= valr2;\n");
-    fprintf(f_veri, "valr4    <= valr3;\n");
-    fprintf(f_veri, "valr5    <= valr4;\n");
-    fprintf(f_veri, "valr6    <= valr5;\n");
-    fprintf(f_veri, "valr7    <= valr6;\n");
-    fprintf(f_veri, "valr8    <= valr7;\n");
-    fprintf(f_veri, "valr9    <= valr8;\n");
-    fprintf(f_veri, "valr10   <= valr9;\n");
+    for (int n = 2; n <= nreg; n++) {
+        fprintf(f_veri, "valr%-4d <= valr%d;\n", n, n - 1);
+    }
 
     fprintf(f_veri, "end\n\n");
+}
+
+// ----------------------------------------------------------------------------
+// generates the verilog file with a processor instance -----------------------
+// ----------------------------------------------------------------------------
+
+void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr) {
+    char tmp[2048];
+    snprintf(tmp, sizeof(tmp), "%s/%s.v", proc_dir, prname);
+
+    FILE *f_veri = fopen(tmp, "w");
+
+    if (ck_step > 1) {
+        snprintf(tmp, sizeof(tmp), "p_%s", prname);
+        ck_step_sdc(f_veri, tmp, ck_step, opc_inn());
+    }
+
+    vv_ports(f_veri, itr_addr, toaqui_addr);
+
+    // Fence everything that is not a <proc>-level user mirror out of the
+    // Verilator waveform: the I/O connection + tap wires below, the processor
+    // core, and the address decoders. Reopened with tracing_on right before the
+    // mirror block, so the trace carries only the signals the _tb.v $dumpvars.
+    // A no-op comment for Icarus and synthesis.
+    fprintf(f_veri, "/* verilator tracing_off */\n\n");
+
+    vv_io_wires(f_veri, itr_addr, toaqui_addr);
+    vv_taps(f_veri, n_ins, n_dat);
+    vv_instance(f_veri, n_ins, n_dat, nbopr, itr_addr, toaqui_addr);
+
+    // how much of the optional hardware this program switches on
+    printf(MSG_INFO_ISA_USAGE, opc_cnt() * 100 / opc_total());
+    printf(MSG_INFO_ULA_USAGE, opc_ucnt() * 100 / opc_utotal());
+
+    vv_decoders(f_veri);
+
+    // reopen tracing: from here on the <proc>-level mirror signals are the
+    // only thing Verilator should keep in the waveform.
+    fprintf(f_veri, "/* verilator tracing_on */\n\n");
+
+    fprintf(f_veri,
+            "// ----------------------------------------------------------------------------\n");
+    fprintf(f_veri,
+            "// Simulation -----------------------------------------------------------------\n");
+    fprintf(f_veri,
+            "// ----------------------------------------------------------------------------\n\n");
+
+    // YANC_SIM_VIS was defined up by the simulation-interface wires above.
+    fprintf(f_veri, "`ifdef YANC_SIM_VIS\n\n");
+
+    vv_mirror_ports(f_veri);
+    vv_mirror_variables(f_veri);
+    vv_mirror_arrays(f_veri);
+    vv_mirror_instructions(f_veri, n_ins);
 
     // No $finish in the synthesizable proc .v -- it would be a sim-only
     // construct sneaking into hardware. The matching $finish at @fim now
     // lives in the auto-generated _tb.v (hdl_tb_file below); multi-proc
     // workflows that ship their own top-level testbench bypass the auto
     // _tb.v and drive termination themselves.
-
-    // ------------------------------------------------------------------------
-    // finalize the file ------------------------------------------------------
-    // ------------------------------------------------------------------------
 
     fprintf(f_veri, "`endif\n\n"); // YANC_SIM_VIS
     fprintf(f_veri, "endmodule\n");
@@ -815,38 +753,13 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
 }
 
 // ----------------------------------------------------------------------------
-// generates the verilog file with the processor's test-bench -----------------
+// sections of the test-bench -------------------------------------------------
 // ----------------------------------------------------------------------------
 
-void hdl_tb_file(int itr_addr, int toaqui_addr) {
-    // ------------------------------------------------------------------------
-    // create the .v file -----------------------------------------------------
-    // ------------------------------------------------------------------------
-
-    char tmp[2048];
-    snprintf(tmp, sizeof(tmp), "%s/%s_tb.v", temp_dir, prname);
-
-    FILE *f_veri = fopen(tmp, "w");
-
-    // ------------------------------------------------------------------------
-    // header -----------------------------------------------------------------
-    // ------------------------------------------------------------------------
-
-    fprintf(f_veri, "`timescale 1ns/1ps\n\n");
-
-    // No YANC_SIM_VIS guard needed here: the tb only references it through the
-    // hierarchical proc.<signal> dumps below, and those signals are gated inside
-    // <proc>.v by <proc>.v's own guard (driven by __ICARUS__ / +define+YANC_TRACE).
-    fprintf(f_veri, "module %s_tb();\n\n", prname);
-
-    // ------------------------------------------------------------------------
-    // clock and reset generation ---------------------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the clock, of period T ns, and the reset
+static void tb_clock(FILE *f_veri, double T) {
     fprintf(f_veri,
             "// clock and reset generation -------------------------------------------------\n\n");
-
-    double T = 1000.0 / sim_clk(); // clock period in ns (clk frq in MHz)
 
     // clock and reset variables
     fprintf(f_veri, "reg clk, rst;\n\n");
@@ -863,11 +776,10 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
 
     // clock generation -------------------------------------------------------
     fprintf(f_veri, "always #%f clk = ~clk;\n\n", T / 2.0);
+}
 
-    // ------------------------------------------------------------------------
-    // processor interface ports ----------------------------------------------
-    // ------------------------------------------------------------------------
-
+// declares the wires and registers on the processor's pins
+static void tb_wires(FILE *f_veri, int toaqui_addr) {
     fprintf(f_veri,
             "// processor instance ---------------------------------------------------------\n\n");
 
@@ -878,17 +790,17 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     fprintf(f_veri, "/* verilator tracing_off */\n\n");
 
     // check whether the 'in_sig' input bus needs to be added
-    if (nuioin > 0 && opc_inn()) {
+    if (opc_inn()) {
         fprintf(f_veri, "reg  signed [%d:0] proc_io_in = 0;\n", nubits - 1);
     }
     // always add the 'out_sig' output bus
     /*needs at least one output*/ fprintf(f_veri, "wire signed [%d:0] proc_io_out;\n", nubits - 1);
     // check whether input-port control needs to be added
-    if (nuioin > 0 && opc_inn()) {
+    if (opc_inn()) {
         fprintf(f_veri, "wire [%d:0] proc_req_in;\n", nuioin - 1);
     }
     // check whether output-port control needs to be added
-    if (nuioou > 0 && opc_out()) {
+    if (opc_out()) {
         fprintf(f_veri, "wire [%d:0] proc_out_en;\n\n", nuioou - 1);
     }
     // declare the cheguei wire when the wrapper exposes it
@@ -914,32 +826,29 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     }
     if (opc_tmb()) {
         fprintf(f_veri, "wire proc_toma_vld, proc_toma_fim;\n");
-    }
-    if (opc_tmb()) {
         fprintf(f_veri, "integer tb_toma_lnk = 0; // the link whose T flipped last (#262)\n");
     }
+}
 
-    // ------------------------------------------------------------------------
-    // processor instance -----------------------------------------------------
-    // ------------------------------------------------------------------------
-
+// writes the processor's instance, its connections in the order of the ports
+static void tb_instance(FILE *f_veri, int itr_addr, int toaqui_addr) {
     // reopen tracing just around the instance so the proc's mirror signals trace
     fprintf(f_veri, "/* verilator tracing_on */\n");
 
     // the prologue is fixed
     fprintf(f_veri, "%s proc(clk,rst", prname);
     // check whether the 'in_sig' input bus needs to be added
-    if (nuioin > 0 && opc_inn()) {
+    if (opc_inn()) {
         fprintf(f_veri, ",proc_io_in");
     }
     // always add the 'out_sig' output bus
     /*needs at least one output*/ fprintf(f_veri, ",proc_io_out");
     // check whether input-port control needs to be added
-    if (nuioin > 0 && opc_inn()) {
+    if (opc_inn()) {
         fprintf(f_veri, ",proc_req_in");
     }
     // check whether output-port control needs to be added
-    if (nuioou > 0 && opc_out()) {
+    if (opc_out()) {
         fprintf(f_veri, ",proc_out_en");
     }
     // check whether the interrupt pin needs to be added
@@ -981,16 +890,16 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     // everything past the instance (I/O-port plumbing, progress counters, the
     // $dumpvars/$finish blocks) is tb-internal -- keep it out of the trace.
     fprintf(f_veri, "/* verilator tracing_off */\n\n");
+}
 
-    // ------------------------------------------------------------------------
-    // input-port interface ---------------------------------------------------
-    // ------------------------------------------------------------------------
-
-    if (opc_inn()) {
-        fprintf(
-            f_veri,
-            "// input ports ----------------------------------------------------------------\n\n");
+// writes the input ports: port i reads a word of input_i.txt for each request
+static void tb_inputs(FILE *f_veri) {
+    if (!opc_inn()) {
+        return;
     }
+
+    fprintf(f_veri,
+            "// input ports ----------------------------------------------------------------\n\n");
 
     // register input ports for the simulation
     for (int i = 0; i < nuioin; i++) {
@@ -1003,10 +912,8 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     }
 
     // open the read files for the input ports
-    if (opc_inn()) {
-        fprintf(f_veri, "// open a file for reading on each port\n");
-        fprintf(f_veri, "initial begin\n");
-    }
+    fprintf(f_veri, "// open a file for reading on each port\n");
+    fprintf(f_veri, "initial begin\n");
     for (int i = 0; i < nuioin; i++) {
         if (inn_used(i)) {
             fprintf(f_veri,
@@ -1015,20 +922,16 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
                     i, src_rel(), i);
         }
     }
-    if (opc_inn()) {
-        fprintf(f_veri, "end\n\n");
-    }
+    fprintf(f_veri, "end\n\n");
 
     // decode input ports
-    if (opc_inn()) {
-        fprintf(f_veri, "// decode input ports\n");
-        fprintf(f_veri, "always @ (*) begin\n");
-        // Default assignment so proc_io_in is driven on every path -- a bare
-        // `if (proc_req_in[N]) proc_io_in = in_N;` with no else infers a latch
-        // under Verilator. The proc only samples `in` while req_in is asserted,
-        // so the otherwise-0 value is never read: behaviour is unchanged.
-        fprintf(f_veri, "    proc_io_in = 0;\n");
-    }
+    fprintf(f_veri, "// decode input ports\n");
+    fprintf(f_veri, "always @ (*) begin\n");
+    // Default assignment so proc_io_in is driven on every path -- a bare
+    // `if (proc_req_in[N]) proc_io_in = in_N;` with no else infers a latch
+    // under Verilator. The proc only samples `in` while req_in is asserted,
+    // so the otherwise-0 value is never read: behaviour is unchanged.
+    fprintf(f_veri, "    proc_io_in = 0;\n");
     for (int i = 0; i < nuioin; i++) {
         if (inn_used(i)) {
             fprintf(f_veri, "    // port %d decoding\n", i);
@@ -1038,16 +941,12 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
             fprintf(f_veri, "    req_in_%d = proc_req_in[%d];\n", i, i);
         }
     }
-    if (opc_inn()) {
-        fprintf(f_veri, "end\n\n");
-    }
+    fprintf(f_veri, "end\n\n");
 
     // implement reading of the input data
-    if (opc_inn()) {
-        fprintf(f_veri, "// implement reading of the input data\n");
-        fprintf(f_veri, "integer scan_result;\n");
-        fprintf(f_veri, "always @ (negedge clk) begin  \n");
-    }
+    fprintf(f_veri, "// implement reading of the input data\n");
+    fprintf(f_veri, "integer scan_result;\n");
+    fprintf(f_veri, "always @ (negedge clk) begin  \n");
     for (int i = 0; i < nuioin; i++) {
         if (inn_used(i)) {
             fprintf(f_veri, "    // reading port %d\n", i);
@@ -1057,19 +956,17 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
                     i, i, i, i);
         }
     }
-    if (opc_inn()) {
-        fprintf(f_veri, "end\n\n");
+    fprintf(f_veri, "end\n\n");
+}
+
+// writes the output ports: port i writes each word to output_i.txt
+static void tb_outputs(FILE *f_veri) {
+    if (!opc_out()) {
+        return;
     }
 
-    // ------------------------------------------------------------------------
-    // output-port interface --------------------------------------------------
-    // ------------------------------------------------------------------------
-
-    if (opc_out()) {
-        fprintf(
-            f_veri,
+    fprintf(f_veri,
             "// output ports ---------------------------------------------------------------\n\n");
-    }
 
     // register output ports
     for (int i = 0; i < nuioou; i++) {
@@ -1082,10 +979,8 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     }
 
     // open the write files for the output ports
-    if (opc_out()) {
-        fprintf(f_veri, "// open a file for writing on each port\n");
-        fprintf(f_veri, "initial begin\n");
-    }
+    fprintf(f_veri, "// open a file for writing on each port\n");
+    fprintf(f_veri, "initial begin\n");
     for (int i = 0; i < nuioou; i++) {
         if (out_used(i)) {
             fprintf(f_veri,
@@ -1094,9 +989,7 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
                     i, i);
         }
     }
-    if (opc_out()) {
-        fprintf(f_veri, "end\n\n");
-    }
+    fprintf(f_veri, "end\n\n");
 
     // decode output ports
     //
@@ -1107,10 +1000,8 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     // inferred a latch (no else) and used `<=` in combinational (COMBDLY).
     // Both Verilator warnings go away with the unconditional `=` form, and
     // the file output is unchanged because the gate is the same.
-    if (opc_out()) {
-        fprintf(f_veri, "// decode output ports\n");
-        fprintf(f_veri, "always @ (*) begin\n");
-    }
+    fprintf(f_veri, "// decode output ports\n");
+    fprintf(f_veri, "always @ (*) begin\n");
     for (int i = 0; i < nuioou; i++) {
         if (out_used(i)) {
             fprintf(f_veri, "    // port %d decoding\n", i);
@@ -1118,15 +1009,11 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
             fprintf(f_veri, "    out_en_%d  = proc_out_en[%d];\n", i, i);
         }
     }
-    if (opc_out()) {
-        fprintf(f_veri, "end\n\n");
-    }
+    fprintf(f_veri, "end\n\n");
 
     // implement writing to the file
-    if (opc_out()) {
-        fprintf(f_veri, "// implement writing to the file\n");
-        fprintf(f_veri, "always @ (posedge clk) begin\n");
-    }
+    fprintf(f_veri, "// implement writing to the file\n");
+    fprintf(f_veri, "always @ (posedge clk) begin\n");
     for (int i = 0; i < nuioou; i++) {
         if (out_used(i)) {
             fprintf(f_veri, "    // write to port %d\n", i);
@@ -1145,22 +1032,20 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
                     i, i, i, i);
         }
     }
-    if (opc_out()) {
-        fprintf(f_veri, "end\n\n");
-    }
+    fprintf(f_veri, "end\n\n");
+}
 
-    // ------------------------------------------------------------------------
-    // the link's partner -----------------------------------------------------
-    // ------------------------------------------------------------------------
-    // Alone, the processor talks to this testbench on every link it uses,
-    // keeping the protocol of docs/design/toma-and-cade.md: a value waits while
-    // T != C. For cade(k) the testbench owns T (tb_taqui_k): with nothing
-    // pending (T == the processor's C) it offers the next word of cade_k.txt
-    // and flips T; when the file ends, CAD k waits forever, as it would with a
-    // silent partner. For toma(k, x) it owns C (tb_valeu_k): when the
-    // processor's T differs, the value is on toma_dado (held while TOM loops):
-    // written to toma_k.txt, C flipped.
-
+// writes the partner of each link
+//
+// Alone, the processor talks to this testbench on every link it uses,
+// keeping the protocol of docs/design/toma-and-cade.md: a value waits while
+// T != C. For cade(k) the testbench owns T (tb_taqui_k): with nothing
+// pending (T == the processor's C) it offers the next word of cade_k.txt
+// and flips T; when the file ends, CAD k waits forever, as it would with a
+// silent partner. For toma(k, x) it owns C (tb_valeu_k): when the
+// processor's T differs, the value is on toma_dado (held while TOM loops):
+// written to toma_k.txt, C flipped.
+static void tb_links(FILE *f_veri) {
     for (int k = 0; k < lnk_count(); k++) {
         if (lnk_cad(k)) {
             fprintf(f_veri, "// cade(%d) partner: the words of cade_%d.txt, one per cade(%d)\n", k,
@@ -1225,36 +1110,10 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
         }
         fprintf(f_veri, "\n");
     }
+}
 
-    // ------------------------------------------------------------------------
-    // signal registration, progress bar, and finish --------------------------
-    // ------------------------------------------------------------------------
-    // valr10 is the pipelined PC inside the <prname> module. The early-$finish
-    // handler is necessary because the progress block uses wall-clock #delays
-    // instead of monitoring the PC, so without this the sim would run the full
-    // cycle budget even after the program has terminated.
-    // This is the AUTO-generated testbench, bypassed by multi-proc workflows
-    // that ship their own top-level testbench (e.g. DTW), so the unconditional
-    // $finish here is fine -- those projects ignore this _tb.v entirely.
-
-    fprintf(f_veri,
-            "// signal registration, progress bar and finish ------------------------------\n\n");
-
-    fprintf(f_veri, "integer chrys;\n\n");
-
-    fprintf(f_veri, "always @ (posedge clk) if (proc.valr10 == %d) begin\n", sim_get_fim());
-    fprintf(f_veri, "    $display(\"Info: end of program!\");\n");
-    fprintf(f_veri, "    $finish;\n");
-    fprintf(f_veri, "end\n\n");
-
-    fprintf(f_veri, "initial begin\n\n");
-    // the waveform, FST (#217). The name does not choose the format: Icarus
-    // writes FST with vvp -fst (or IVERILOG_DUMPER=fst), Verilator with
-    // --trace-fst; without them the file holds a text VCD
-    fprintf(f_veri, "    $dumpfile(\"%s_tb.fst\");\n\n", prname);
-    fprintf(f_veri, "    $dumpvars(0,%s_tb.clk);\n", prname);
-    fprintf(f_veri, "    $dumpvars(0,%s_tb.rst);\n", prname);
-
+// puts the mirrors of the ports and of the instructions in the waveform
+static void tb_dump_ports(FILE *f_veri) {
     // register input ports for the simulation --------------------------------
 
     for (int i = 0; i < nuioin; i++) {
@@ -1277,15 +1136,18 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
 
     fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.valr2);\n", prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.linetabs);\n", prname);
+}
 
+// puts the mirrors of the variables and of the arrays in the waveform
+static void tb_dump_variables(FILE *f_veri) {
     // register user variables ------------------------------------------------
 
     for (int i = 0; i < sim_cont(); i++) {
         if (sim_type(i) == 3) {
             // need the name of the variable that is the real part of the complex
             // and combine it with "comp_" to get the correct name
-            // so first check it's not the imaginary part (doesn't end with "_i_e_")
-            if (strcmp(sim_name(i) + strlen(sim_name(i)) - 5, "_i_e_") != 0) {
+            // so first check it's not the imaginary part
+            if (!is_imag(sim_name(i))) {
                 fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.comp_%s);\n", prname, sim_name(i));
             }
         } else {
@@ -1299,8 +1161,8 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
         // if it's complex, take only the variable that is the real part
         // to compose the final name with "comp_"
         if (sim_type_arr(i) == 3) {
-            // first check it's not the imaginary part (doesn't end with "_i_e_")
-            if (strcmp(sim_name_arr(i) + strlen(sim_name_arr(i)) - 5, "_i_e_") != 0) {
+            // first check it's not the imaginary part
+            if (!is_imag(sim_name_arr(i))) {
                 for (int j = 0; j < sim_size_arr(i); j++) {
                     fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.comp_%s%04d);\n", prname,
                             sim_name_arr(i), j);
@@ -1313,23 +1175,26 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
             }
         }
     }
+}
 
-    // The stack-pointer flags and ULA rounding-error signals below live in the
-    // hand-written core/ula, gated by YANC_SIM_VIS exactly like every mirror
-    // dumped above -- so they exist whenever this tb compiles at all (Icarus
-    // predefines __ICARUS__; the Verilator wave flow passes +define+YANC_TRACE).
-    // No `ifdef is needed here: the ungated dumps above already require
-    // YANC_SIM_VIS, so the tb never reaches this point without it.
-    //
-    // NOTE on Verilator: these are deep inside the processor, below the
-    // /* verilator tracing_off */ fence in <proc>.v, so Verilator silently drops
-    // them from the trace -- the $dumpvars below are a no-op there. That is
-    // intentional: Verilator is chosen for SPEED, and keeping these monitoring
-    // taps alive would force it to evaluate the costly real-valued ULA
-    // rounding-error logic every cycle. So under Verilator the stack/ULA monitor
-    // signals are NOT in the waveform; they remain available under Icarus, where the
-    // CPU subtree is fully traced and speed is not the goal.
-
+// puts the flags of the stacks and the rounding errors of the ALU in the waveform
+//
+// The stack-pointer flags and ULA rounding-error signals live in the
+// hand-written core/ula, gated by YANC_SIM_VIS exactly like every mirror
+// of the ports and variables -- so they exist whenever this tb compiles at all (Icarus
+// predefines __ICARUS__; the Verilator wave flow passes +define+YANC_TRACE).
+// No `ifdef is needed here: the ungated dumps of those already require
+// YANC_SIM_VIS, so the tb never reaches this point without it.
+//
+// NOTE on Verilator: these are deep inside the processor, below the
+// /* verilator tracing_off */ fence in <proc>.v, so Verilator silently drops
+// them from the trace -- these $dumpvars are a no-op there. That is
+// intentional: Verilator is chosen for SPEED, and keeping these monitoring
+// taps alive would force it to evaluate the costly real-valued ULA
+// rounding-error logic every cycle. So under Verilator the stack/ULA monitor
+// signals are NOT in the waveform; they remain available under Icarus, where the
+// CPU subtree is fully traced and speed is not the goal.
+static void tb_dump_monitors(FILE *f_veri) {
     // if there's a CAL, register the subroutine-stack flags ------------------
 
     if (opc_cal()) {
@@ -1355,6 +1220,40 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
 
     fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.ula.delta_float);\n", prname, prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.ula.delta_int);\n\n", prname, prname);
+}
+
+// writes the blocks that run the simulation: what ends it, what goes to the
+// waveform and the progress bar. T is the clock period in ns
+//
+// valr10 is the pipelined PC inside the <prname> module. The early-$finish
+// handler is necessary because the progress block uses wall-clock #delays
+// instead of monitoring the PC, so without this the sim would run the full
+// cycle budget even after the program has terminated.
+// This is the AUTO-generated testbench, bypassed by multi-proc workflows
+// that ship their own top-level testbench (e.g. DTW), so the unconditional
+// $finish here is fine -- those projects ignore this _tb.v entirely.
+static void tb_run(FILE *f_veri, double T) {
+    fprintf(f_veri,
+            "// signal registration, progress bar and finish ------------------------------\n\n");
+
+    fprintf(f_veri, "integer chrys;\n\n");
+
+    fprintf(f_veri, "always @ (posedge clk) if (proc.valr10 == %d) begin\n", sim_get_fim());
+    fprintf(f_veri, "    $display(\"Info: end of program!\");\n");
+    fprintf(f_veri, "    $finish;\n");
+    fprintf(f_veri, "end\n\n");
+
+    fprintf(f_veri, "initial begin\n\n");
+    // the waveform, FST (#217). The name does not choose the format: Icarus
+    // writes FST with vvp -fst (or IVERILOG_DUMPER=fst), Verilator with
+    // --trace-fst; without them the file holds a text VCD
+    fprintf(f_veri, "    $dumpfile(\"%s_tb.fst\");\n\n", prname);
+    fprintf(f_veri, "    $dumpvars(0,%s_tb.clk);\n", prname);
+    fprintf(f_veri, "    $dumpvars(0,%s_tb.rst);\n", prname);
+
+    tb_dump_ports(f_veri);
+    tb_dump_variables(f_veri);
+    tb_dump_monitors(f_veri);
 
     // +HEADER_ONLY: dump just the waveform's header (the signal list, for gen_gtkw's
     // .gtkw formatter) and bail -- one tick + $dumpflush so the $var lines are
@@ -1383,10 +1282,33 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     fprintf(f_veri, "    $display(\"Simulation Complete!\");\n");
     fprintf(f_veri, "    $finish;\n\n");
     fprintf(f_veri, "end\n\n"); // end of initial
+}
 
-    // ------------------------------------------------------------------------
-    // finalize the file ------------------------------------------------------
-    // ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
+// generates the verilog file with the processor's test-bench -----------------
+// ----------------------------------------------------------------------------
+
+void hdl_tb_file(int itr_addr, int toaqui_addr) {
+    char tmp[2048];
+    snprintf(tmp, sizeof(tmp), "%s/%s_tb.v", temp_dir, prname);
+
+    FILE *f_veri = fopen(tmp, "w");
+
+    fprintf(f_veri, "`timescale 1ns/1ps\n\n");
+
+    // No YANC_SIM_VIS guard needed here: the tb only references it through the
+    // hierarchical proc.<signal> dumps below, and those signals are gated inside
+    // <proc>.v by <proc>.v's own guard (driven by __ICARUS__ / +define+YANC_TRACE).
+    fprintf(f_veri, "module %s_tb();\n\n", prname);
+
+    double T = 1000.0 / sim_clk(); // clock period in ns (clk frq in MHz)
+    tb_clock(f_veri, T);
+    tb_wires(f_veri, toaqui_addr);
+    tb_instance(f_veri, itr_addr, toaqui_addr);
+    tb_inputs(f_veri);
+    tb_outputs(f_veri);
+    tb_links(f_veri);
+    tb_run(f_veri, T);
 
     fprintf(f_veri, "endmodule\n");
 

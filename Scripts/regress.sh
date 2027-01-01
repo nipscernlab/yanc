@@ -2357,6 +2357,19 @@ if [ "$CPP_ONLY" -eq 0 ]; then
         fi
     done
     rm -rf "$neg_work"
+    # the report names each circuit once, however many opcodes use it: PF_INN
+    # and I2F_M share the int to float converter
+    mkdir -p "$neg_work"
+    cp "$CMM_ROOT/NegTests/circuit_once.asm" "$neg_work/"; neg_listed+=("circuit_once.asm")
+    out="$("$ASMCOMP" --lang=en "$neg_work/circuit_once.asm" 2>&1)"; rc=$?
+    n=$(printf '%s\n' "$out" | grep -c 'int to float converter')
+    if [ "$rc" -eq 0 ] && [ "$n" -eq 1 ]; then
+        echo "PASS (asm:circuit_once)"; pass=$((pass+1))
+    else
+        echo "FAIL (asm:circuit_once): exit $rc, the converter reported $n times, not once"
+        fail=$((fail+1)); failed_names+=("asm:circuit_once")
+    fi
+    rm -rf "$neg_work"
     # a fixture in none of the lists above would never run
     for f in "$CMM_ROOT"/NegTests/*; do
         f=$(basename "$f"); listed=0

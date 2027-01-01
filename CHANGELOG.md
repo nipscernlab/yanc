@@ -199,6 +199,9 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`asmcomp`'s report named the int to float converter twice** when the program
+  used it first from `fin()` with a value already in the accumulator (`PF_INN`),
+  and counted one ALU block too many. The processor was right.
 - **`yanc --lean` did not measure in a folder with an accent in its path, on
   Windows.** Yosys does not open such a path in its script. It now runs in the
   folder, with the names alone.
