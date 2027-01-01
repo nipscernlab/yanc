@@ -239,6 +239,9 @@ The script keeps the table of coefficients in logic, so the rows with no block
 RAM are the ones to compare with it. It also starts an operation every clock, and
 `#CKSTEP 5` one every five: the script's circuit is the faster of the two.
 
+`Scripts/lean/lean_area.sh`, which CI runs, holds the size of this program's
+circuits: the LUTs and flip-flops Yosys counts may only go down.
+
 ## What it assumes
 
 - **An array index stays inside its array.** The processor has one data

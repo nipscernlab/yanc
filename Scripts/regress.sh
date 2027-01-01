@@ -86,7 +86,8 @@
 #      (Scripts/lean/lean_fir.sh); and the processor in one file
 #      (yanc --single) writes its processor's outputs, for the same programs
 #      (lean_all.sh -s); skipped by --no-sim. The same programs with
-#      --lean=size (lean_all.sh -z).
+#      --lean=size (lean_all.sh -z), and the size of the circuit of
+#      Scripts/lean/weights, which only goes down (Scripts/lean/lean_area.sh).
 #
 #   3g. The VHDL (vhdlcomp, #275): for the same programs and sapho_all, the
 #      processor and the circuit in VHDL give at every clock what their
@@ -1994,6 +1995,13 @@ else
     printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
     fail=$((fail + 1)); failed_names+=("lean_size")
 fi
+# the circuit of a real program, which may only shrink (needs the Yosys its limits were made with)
+l_out=$(BIN="$BIN_DIR" bash "$ROOT/Scripts/lean/lean_area.sh" 2>&1); l_rc=$?
+case $l_rc in
+    0) echo "PASS (lean_area): $(printf '%s\n' "$l_out" | grep -oE '[0-9]+ logic elements' | paste -sd, | sed 's/,/, /')"; pass=$((pass + 1)) ;;
+    2) echo "SKIP (lean_area): $(printf '%s\n' "$l_out" | tail -1)" ;;
+    *) echo "FAIL (lean_area):"; printf '%s\n' "$l_out" | sed 's/^/    /'; fail=$((fail + 1)); failed_names+=("lean_area") ;;
+esac
 # the link bursts between two circuits (the simulator's partner is not one): the LINKB project with
 # each processor as SAPHO or as its circuit (Scripts/lean/lean_linkb.sh)
 if [ "$NO_SIM" -eq 0 ]; then

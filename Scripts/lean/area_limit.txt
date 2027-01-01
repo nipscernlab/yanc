@@ -1,0 +1,5 @@
+# LUTs + flip-flops of the dedicated circuit of Scripts/lean/weights, by Yosys.
+# Scripts/lean/lean_area.sh holds each number; it only goes down.
+yosys 0.66
+size 1977
+speed 3495
