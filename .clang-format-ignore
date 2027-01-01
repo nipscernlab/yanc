@@ -1,6 +1,9 @@
 # Third-party code, kept as it came (Scripts/libfst/README.md)
 Scripts/libfst/*
-# Inputs of the compilers: the tests hold their line numbers and messages
-Compilers/CMMComp/Tests/*
-Compilers/CPPComp/Tests/*
+# Inputs of the compilers: the tests hold their line numbers and messages.
+# A * does not match a /, so each depth of folder has its line.
+Compilers/CMMComp/Tests/*/*
+Compilers/CMMComp/Tests/*/*/*
+Compilers/CPPComp/Tests/*/*
+Compilers/CPPComp/Tests/*/*/*
 Compilers/CPPComp/NegTests/*
