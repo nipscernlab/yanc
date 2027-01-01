@@ -42,7 +42,7 @@ tags consumed by Aurora.
   `yanc` also writes that file's circuit in VHDL-93 (`<name>_single.vhd`,
   `<name>_lean.vhd`), for a project that must be VHDL only. The new tool
   `vhdlcomp` translates the Verilog YANC generates and refuses what it does
-  not know.
+  not know. It also reads SystemVerilog, which `SAPHO/` is moving to (#290).
 - **`#CKSTEP n`: the processor on a clock faster than its logic (#270).** An
   instruction takes `n` clocks (3 to 16), and the pins, the ports, the links
   and the bursts do on the fast clock what they do without it. The multicycle

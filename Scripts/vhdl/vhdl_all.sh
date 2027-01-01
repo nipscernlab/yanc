@@ -22,7 +22,9 @@
 # program step 3 cannot run fails.
 #
 # Before the programs, edge5.v: a memory keeps its number of words, and an
-# address past its end does not stop a simulation. And in every file no
+# address past its end does not stop a simulation; and sv1.sv, what
+# SystemVerilog adds (#290): the VHDL gives the values Icarus gives, and a few
+# lines vhdlcomp must refuse are refused. And in every file no
 # variable has its first value in its declaration: Quartus (Lite 23.1) makes
 # latches of one that an if then changes, which GHDL does not show.
 #
@@ -70,6 +72,35 @@ edge() {
     grep -q 'array (0 to 4)' edge5.vhd || { echo "the memory does not have 5 words"; return 1; }
     { ghdl -a --std=93 edge5.vhd edge5_tb.vhd && ghdl -e --std=93 -o "edge5_tb$EXE" edge5_tb && "./edge5_tb$EXE" --ieee-asserts=disable-at-0; } > log 2>&1 \
         || { echo "$(grep -m1 -E 'error|failure' log)"; return 1; }
+}
+
+# a module that vhdlcomp must refuse: <what the message says> <the module's lines>
+refuses() {
+    printf 'module m (input logic clk, a, input logic [1:0] s, output logic [1:0] q);\n%s\nendmodule\n' "$2" > m.sv
+    ! "$BIN/vhdlcomp$EXE" m.sv > log 2>&1 && grep -qF "line 2: vhdlcomp does not translate this: $1" log && [ ! -e m.vhd ] \
+        || { echo "vhdlcomp does not refuse, or not for its reason: $2"; return 1; }
+}
+
+# the SystemVerilog vhdlcomp takes, and what in it would be a latch or a guess
+sv() {
+    local d="$OUT/sv1" s
+    mkdir -p "$d"; cp Scripts/vhdl/sv1.sv Scripts/vhdl/sv1_tb.v Scripts/vhdl/sv1_tb.vhd "$d/"; cd "$d" || return 1
+    "$BIN/vhdlcomp$EXE" sv1.sv > log 2>&1 || { echo "vhdlcomp: $(tail -1 log)"; return 1; }
+    iverilog -g2012 -s sv1_tb -o sv1.vvp sv1_tb.v sv1.sv > log 2>&1 && vvp -n sv1.vvp | grep '^[01x]*$' | tr -d '\r' > sv1.txt
+    for s in 93 08; do
+        mkdir -p "$s"; rm -f sv1_vhdl.txt
+        { ghdl -a --std=$s --workdir="$s" sv1.vhd sv1_tb.vhd && ghdl -e --std=$s --workdir="$s" -o "sv1_tb$EXE" sv1_tb && "./sv1_tb$EXE" --ieee-asserts=disable-at-0; } > log 2>&1 \
+            || { echo "GHDL, VHDL-$s: $(grep -m1 error log)"; return 1; }
+        [ "$(wc -l < sv1.txt)" -eq 3000 ] && cmp -s sv1.txt <(tr -d '\r' < sv1_vhdl.txt) || { echo "VHDL-$s gives other values"; return 1; }
+    done
+    ghdl --synth --std=93 --workdir=93 sv1 > /dev/null 2> log || { echo "GHDL does not synthesize it: $(grep -m1 error log)"; return 1; }
+    s="an always_comb that can leave q with no value"
+    refuses "$s" 'always_comb if (a) q = s;' || return 1
+    refuses "$s" 'always_comb begin q[0] = a; if (a) q[1] = s[1]; end' || return 1
+    refuses "$s" "always_comb case (s) 2'd0: q = s; 2'd1, 2'd1: q = '0; 2'd2: q = '1; endcase" || return 1
+    refuses "always_latch" 'always_latch if (a) q = s;' || return 1
+    refuses "<= in a combinational block" 'always_comb q <= s;' || return 1
+    refuses "import" 'import p::*;' || return 1
 }
 
 # one file: <folder> <module>
@@ -165,6 +196,8 @@ if [ $# -eq 0 ]; then
 fi
 r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in .smoke/vhdl_all/edge5/)"; exit 1; }
 rm -rf "$OUT/edge5"
+r=$(sv) || { echo "FAIL (vhdl:sv1): $r (its run is in .smoke/vhdl_all/sv1/)"; exit 1; }
+rm -rf "$OUT/sv1"
 for t in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
     one "$t" >> "$OUT/result.txt" &

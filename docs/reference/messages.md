@@ -486,7 +486,7 @@ value. What the common ones mean and how to get past them is in
 ### Errors
 
 - Error: can't open <name>.
-- Error: <name> is not a .v file.
+- Error: <name> is not a .v or .sv file.
 - Error: <name>, line <n>: expected <name>, found '<name>'.
 - Error: <name>, line <n>: vhdlcomp does not translate this: <name>.
 - Error: <name>, line <n>: '<name>' is not declared.

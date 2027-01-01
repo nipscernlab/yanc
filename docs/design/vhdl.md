@@ -28,7 +28,8 @@ circuit that compiles and computes wrong.
    and **stops with the line** at anything else. It is not a general
    converter and is not meant to become one. If a change to `SAPHO/` brings
    a construct it does not know, `vhdl_all.sh` fails and the translator
-   learns it.
+   learns it. Since 2027-01-01 the subset has the SystemVerilog `SAPHO/` is
+   moving to (#290), in the section below.
 2. **It reads the generated file, not the program.** One tool serves
    `--single` and `--lean`, the arithmetic unit included, and Yosys is not
    needed. `SAPHO/` stays written once, in Verilog.
@@ -121,6 +122,31 @@ The timing constraint of `#CKSTEP` (an `altera_attribute` on the top module)
 goes to the architecture of the top. The instances it names have the same
 names in the VHDL.
 
+## The SystemVerilog it takes
+
+`SAPHO/` and the files YANC writes are to become SystemVerilog (#290), so the
+translator learned it first. It reads a `.sv` file as it does a `.v` one, and
+besides the Verilog above it takes:
+
+- `logic`, `bit`, `int` and `int unsigned`, typed parameters, `'0` and `'1`, a
+  memory declared `[words]`, and the casts `8'(x)` and `type'(x)`;
+- `always_ff @(posedge clk)` and `always_comb`;
+- a package with constants, types and functions, each used by its full name
+  (`pkg::NAME`); a `typedef` of a vector or an `enum`;
+- `unique`, `unique0` and `priority`, which change nothing in the circuit;
+- a loop that declares its variable, `i++` and `i += n`, `return`, a generate
+  with no `generate`, the port `.clk` for `.clk(clk)`, and the name after an
+  `end`.
+
+An `always_comb` that can leave a bit with no value is an error: VHDL would
+get a 0 where the SystemVerilog holds a value. So are `always_latch`,
+`import`, `struct`, an interface, a packed array of more than one dimension
+and a cast to a signed type.
+
+The Verilog of before gives the VHDL of before, letter for letter: compared on
+2027-01-01 on the test programs, in the processor and in both forms of
+`--lean`.
+
 ## The check
 
 `Scripts/vhdl/vhdl_all.sh`, for each test program, the processor and the
@@ -133,6 +159,10 @@ dedicated circuit:
    request when it comes, a value at another clock shows;
 3. a program with no input and no link also runs in GHDL itself, for 2,000
    clocks.
+
+Before the programs, `sv1.sv` uses each construct of the section above: its VHDL
+and Icarus must give the same 3,000 values, and six modules that the translator
+must refuse are refused.
 
 Step 3 is not a repetition: it found a one-word stack read outside its array,
 which stops a simulation and which synthesis does not see.

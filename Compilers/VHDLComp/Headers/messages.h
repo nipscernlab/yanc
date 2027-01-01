@@ -47,7 +47,8 @@ extern int lang_en;
 #define MSG_VHDL_ERR_OPTION                                                                        \
     M("vhdlcomp: opção desconhecida '%s'\n", "vhdlcomp: unknown option '%s'\n")
 #define MSG_VHDL_ERR_OPEN M("Erro: não abri %s.\n", "Error: can't open %s.\n")
-#define MSG_VHDL_ERR_EXT M("Erro: %s não é um arquivo .v.\n", "Error: %s is not a .v file.\n")
+#define MSG_VHDL_ERR_EXT                                                                           \
+    M("Erro: %s não é um arquivo .v nem .sv.\n", "Error: %s is not a .v or .sv file.\n")
 #define MSG_VHDL_ERR_SYNTAX                                                                        \
     M("Erro: %s, linha %d: esperava %s e veio '%s'.\n",                                            \
       "Error: %s, line %d: expected %s, found '%s'.\n")
