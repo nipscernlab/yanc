@@ -2512,7 +2512,7 @@ r7=$?
 cp -r "$CMM_ROOT/Tests/proc_sim" "$drv/lean"
 ( cd "$drv/lean" && "$YANC" --lean --no-measure proc_sim.cmm > lean.out 2>&1 && ! "$YANC" --lean -S proc_sim.cmm >/dev/null 2>&1 ) \
     && [ -s "$drv/lean/proc_sim.v" ] && grep -q '^module proc_sim_lean ' "$drv/lean/proc_sim_lean.v" \
-    && grep -q '^module proc_sim_lean_ula$' "$drv/lean/proc_sim_lean.v" \
+    && grep -q '^module proc_sim_lean_ula #($' "$drv/lean/proc_sim_lean.v" \
     && ! grep -qE 'readmem|\.mif|`include' "$drv/lean/proc_sim_lean.v" \
     && grep -q '^Processor or dedicated circuit' "$drv/lean/lean.out" && grep -qE '^(Verdict|Guess)' "$drv/lean/lean.out"
 r8=$?
@@ -2532,7 +2532,7 @@ r10=$?
 # in it, no file read, nothing of the waveform's
 ( cd "$drv/lean" && "$YANC" --single proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --single -S proc_sim.cmm >/dev/null 2>&1 ) \
     && grep -q '^module proc_sim_single ' "$drv/lean/proc_sim_single.v" \
-    && grep -q '^module proc_sim_single_processor$' "$drv/lean/proc_sim_single.v" \
+    && grep -q '^module proc_sim_single_processor #($' "$drv/lean/proc_sim_single.v" \
     && grep -q "mem\[0\] = " "$drv/lean/proc_sim_single.v" \
     && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "$drv/lean/proc_sim_single.v"
 r9=$?
