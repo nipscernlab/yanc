@@ -2538,9 +2538,9 @@ r10=$?
 r9=$?
 # --vhdl writes that file in VHDL too, goes only with --single or --lean, and
 # vhdlcomp stops at what it does not know, naming the line, and writes nothing
-printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <= a;\nendmodule\n' > "$drv/lean/m.v"
+printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <= a;\nendmodule\n' > "$drv/lean/m.sv"
 ( cd "$drv/lean" && "$YANC" --single --lean --no-measure --vhdl proc_sim.cmm >/dev/null 2>&1 && ! "$YANC" --vhdl proc_sim.cmm >/dev/null 2>&1 \
-    && ! "$BIN_DIR/vhdlcomp$EXE" m.v >/dev/null 2>m.err && [ ! -e m.vhd ] && grep -q 'line 2' m.err ) \
+    && ! "$BIN_DIR/vhdlcomp$EXE" m.sv >/dev/null 2>m.err && [ ! -e m.vhd ] && grep -q 'line 2' m.err ) \
     && grep -q '^entity proc_sim_single is' "$drv/lean/proc_sim_single.vhd" \
     && grep -q '^entity proc_sim_lean is' "$drv/lean/proc_sim_lean.vhd"
 r11=$?
@@ -2580,7 +2580,7 @@ for l in en pt; do
         && grep -q '"warning".*"startLine": 3}' "$drv/c.sarif" && grep -q '"error".*"startLine": 4}' "$drv/c.sarif" || r12=1
     ( cd "$drv" && ! "$YANC" --lang=$l --sarif d.sarif "Erro ü/d.cmm" > d.out 2>&1 \
         && ! "$YANC" --lang=$l --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" > i.out 2>&1 \
-        && ! "$BIN_DIR/vhdlcomp$EXE" --lang=$l --sarif v.sarif lean/m.v >/dev/null 2>&1 ) \
+        && ! "$BIN_DIR/vhdlcomp$EXE" --lang=$l --sarif v.sarif lean/m.sv >/dev/null 2>&1 ) \
         && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "$drv/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "$drv/i.sarif" \
         && grep -q '"error".*/m\.sv"}, "region": {"startLine": 2}' "$drv/v.sarif" && [ -z "$(find "$drv" -maxdepth 1 -name '*.part')" ] || r12=1
     if command -v python3 >/dev/null 2>&1; then
