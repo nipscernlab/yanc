@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 
 // global includes
-#include  <stdio.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -27,47 +27,52 @@
 // int is loaded, a float converted (F2I, F2I_M) with the warning wfloat, a
 // comp by its real part (POP of a comp in the acc) with
 // MSG_WARN_IDX_COMP_ROUND. push: the P_ forms, the acc holding a value to keep
-static void load_index(expr e, int push, const char *wfloat)
-{
-    const char *ld  = push ? "P_LOD"   : "LOD";
+static void load_index(expr e, int push, const char *wfloat) {
+    const char *ld = push ? "P_LOD" : "LOD";
     const char *f2i = push ? "P_F2I_M" : "F2I_M";
-    if (e.type == TY_INT)
-    {
-        if (e.id != 0) add_instr("%s %s\n", ld, v_table[e.id].name);
+    if (e.type == TY_INT) {
+        if (e.id != 0) {
+            add_instr("%s %s\n", ld, v_table[e.id].name);
+        }
         return;
     }
-    if (e.type == TY_FLOAT)
-    {
-        warn(wfloat, pctx.line_num+1);
-        if (e.id != 0) add_instr("%s %s\n", f2i, v_table[e.id].name);
-        else           add_instr("F2I\n");
+    if (e.type == TY_FLOAT) {
+        warn(wfloat, pctx.line_num + 1);
+        if (e.id != 0) {
+            add_instr("%s %s\n", f2i, v_table[e.id].name);
+        } else {
+            add_instr("F2I\n");
+        }
         return;
     }
-    warn(MSG_WARN_IDX_COMP_ROUND, pctx.line_num+1);
-    if (e.type == TY_CCONST)
-    {
+    warn(MSG_WARN_IDX_COMP_ROUND, pctx.line_num + 1);
+    if (e.type == TY_CCONST) {
         expr etr, eti;
         get_cmp_cst(e, &etr, &eti);
         add_instr("%s %s\n", f2i, v_table[etr.id].name);
+    } else if (e.id == 0) {
+        add_instr("POP\n");
+        add_instr("F2I\n");
+    } else {
+        add_instr("%s %s\n", f2i, v_table[e.id].name);
     }
-    else if (e.id == 0) {add_instr("POP\n"); add_instr("F2I\n");}
-    else                add_instr("%s %s\n", f2i, v_table[e.id].name);
 }
 
 // loads the array index into the accumulator (1D array)
-void arr_1d_index(int id, expr e)
-{
+void arr_1d_index(int id, expr e) {
     // ------------------------------------------------------------------------
     // argument check ---------------------------------------------------------
     // ------------------------------------------------------------------------
 
     // must check that it really is an array
-    if (v_table[id].dims == AR_NONE)
-        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_NONE) {
+        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it really is a 1D array
-    if (v_table[id].dims == AR_2D)
-        fatal(MSG_ERR_ARRAY_2D  , pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_2D) {
+        fatal(MSG_ERR_ARRAY_2D, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // ------------------------------------------------------------------------
     // execute ----------------------------------------------------------------
@@ -80,28 +85,62 @@ void arr_1d_index(int id, expr e)
 
 // arr_2d_index: the left operand by row, the right one by column (IM IA FM FA CM CA)
 static const char *const idx2_tpl[PL_N][PL_N] = {
-  /* IM */ {"LOD $a\nMLT $1\nADD $b", "P_LOD $a\nMLT $1\nS_ADD", "?MSG_WARN_IDX2_FLOAT\nLOD $a\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD", "?MSG_WARN_IDX_COMP_GRAB\nLOD $a\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD"},
-  /* IA */ {"MLT $1\nADD $b", "SET_P __aux_var\nMLT $1\nADD __aux_var", "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var", "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var"},
-  /* FM */ {"?MSG_WARN_IDX1_FLOAT\nF2I_M $a\nMLT $1\nADD $b", "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD", "?MSG_WARN_IDXS_FLOAT\nF2I_M $a\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDXS_FLOAT\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD", "?MSG_WARN_IDXS_MESS\nF2I_M $a\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD"},
-  /* FA */ {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b", "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var"},
-  /* CM */ {"?MSG_WARN_IDX_COMP_GRAB\nF2I_M $ar\nMLT $1\nADD $b", "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD", "?MSG_WARN_IDXS_MESS\nF2I_M $ar\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD", "?MSG_WARN_IDXS_MESS\nF2I_M $ar\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD"},
-  /* CA */ {"?MSG_WARN_IDX_COMP_GRAB\nPOP\nF2I\nMLT $1\nADD $b", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var", "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD", "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var", "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var"},
+    /* IM */ {"LOD $a\nMLT $1\nADD $b", "P_LOD $a\nMLT $1\nS_ADD",
+              "?MSG_WARN_IDX2_FLOAT\nLOD $a\nMLT $1\nP_F2I_M $b\nS_ADD",
+              "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD",
+              "?MSG_WARN_IDX_COMP_GRAB\nLOD $a\nMLT $1\nP_F2I_M $br\nS_ADD",
+              "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD"},
+    /* IA */
+    {"MLT $1\nADD $b", "SET_P __aux_var\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD",
+     "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var"},
+    /* FM */
+    {"?MSG_WARN_IDX1_FLOAT\nF2I_M $a\nMLT $1\nADD $b",
+     "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD",
+     "?MSG_WARN_IDXS_FLOAT\nF2I_M $a\nMLT $1\nP_F2I_M $b\nS_ADD",
+     "?MSG_WARN_IDXS_FLOAT\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nF2I_M $a\nMLT $1\nP_F2I_M $br\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD"},
+    /* FA */
+    {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b",
+     "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD",
+     "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var"},
+    /* CM */
+    {"?MSG_WARN_IDX_COMP_GRAB\nF2I_M $ar\nMLT $1\nADD $b",
+     "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nF2I_M $ar\nMLT $1\nP_F2I_M $b\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nF2I_M $ar\nMLT $1\nP_F2I_M $br\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD"},
+    /* CA */
+    {"?MSG_WARN_IDX_COMP_GRAB\nPOP\nF2I\nMLT $1\nADD $b",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var",
+     "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var"},
 };
 
 // loads the array index into the accumulator (2D array)
-void arr_2d_index(int id, expr e1, expr e2)
-{
+void arr_2d_index(int id, expr e1, expr e2) {
     // ------------------------------------------------------------------------
     // argument check ---------------------------------------------------------
     // ------------------------------------------------------------------------
 
     // must check that it really is an array
-    if (v_table[id].dims == AR_NONE)
-        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_NONE) {
+        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it is not a 1D array
-    if (v_table[id].dims == AR_1D)
-        fatal(MSG_ERR_ARRAY_1D, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_1D) {
+        fatal(MSG_ERR_ARRAY_1D, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // ------------------------------------------------------------------------
     // execute ----------------------------------------------------------------
@@ -130,63 +169,84 @@ void arr_2d_index(int id, expr e1, expr e2)
 // the matrix being stored row by row).
 // a constant index must point inside the array: a read or a store past
 // its end would take another variable's word (#108 A6)
-void const_index_check(int id, int k, int n)
-{
-    if (k < 0 || k >= n) fatal(MSG_ERR_INDEX_RANGE, pctx.line_num+1, k, strip_fn_prefix(v_table[id].name), n - 1);
+void const_index_check(int id, int k, int n) {
+    if (k < 0 || k >= n) {
+        fatal(MSG_ERR_INDEX_RANGE, pctx.line_num + 1, k, strip_fn_prefix(v_table[id].name), n - 1);
+    }
 }
 
-expr arr_1d2exp_const(int id, int k, int dims)
-{
+expr arr_1d2exp_const(int id, int k, int dims) {
     // the same checks and use mark as arr_1d2exp
-    if (v_table[id].type == TY_NONE)
-        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
-    if (v_table[id].dims == AR_NONE)
-        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
-    if (v_table[id].dims == AR_2D && dims == 1)
-        fatal(MSG_ERR_ARRAY_2D  , pctx.line_num+1, strip_fn_prefix(v_table[id].name));
-    if (dims == 1) const_index_check(id, k, v_table[id].size);   // a matrix's row and column: the walker
+    if (v_table[id].type == TY_NONE) {
+        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
+    if (v_table[id].dims == AR_NONE) {
+        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
+    if (v_table[id].dims == AR_2D && dims == 1) {
+        fatal(MSG_ERR_ARRAY_2D, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
+    if (dims == 1) {
+        const_index_check(id, k, v_table[id].size); // a matrix's row and column: the walker
+    }
     v_table[id].used = 1;
 
-    if (acc_live) add_instr("P_LOD_V %s %d\n", v_table[id].name, k);
-    else        add_instr(  "LOD_V %s %d\n", v_table[id].name, k);
-    if (v_table[id].type == TY_COMP) add_instr("P_LOD_V %s_i %d\n", v_table[id].name, k);
-    acc_live = 1;  // value now in the accumulator
+    if (acc_live) {
+        add_instr("P_LOD_V %s %d\n", v_table[id].name, k);
+    } else {
+        add_instr("LOD_V %s %d\n", v_table[id].name, k);
+    }
+    if (v_table[id].type == TY_COMP) {
+        add_instr("P_LOD_V %s_i %d\n", v_table[id].name, k);
+    }
+    acc_live = 1; // value now in the accumulator
     return expr_make(v_table[id].type, 0);
 }
 
 // turns a 1D array into an exp
 // the fft parameter tells whether to use the reversed index
-expr arr_1d2exp(int id, expr e, int fft)
-{
+expr arr_1d2exp(int id, expr e, int fft) {
     // consistency checks -----------------------------------------------------
 
     // test whether the variable has been declared
-    if (v_table[id].type == TY_NONE)
-        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].type == TY_NONE) {
+        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it really is an array
-    if (v_table[id].dims == AR_NONE)
-        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_NONE) {
+        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it really is a 1D array
-    if (v_table[id].dims == AR_2D)
-        fatal(MSG_ERR_ARRAY_2D  , pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_2D) {
+        fatal(MSG_ERR_ARRAY_2D, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // prepare the LOD commands ----------------------------------------------
 
-    char ldv[10]; if (fft    == 1) strcpy(ldv,"ILI"    ); else strcpy(ldv,"LDI"  );
-    char ldi[10]; if (acc_live == 1) strcpy(ldi,"P_LOD"  ); else strcpy(ldi,"LOD"  );
+    char ldv[10];
+    if (fft == 1) {
+        strcpy(ldv, "ILI");
+    } else {
+        strcpy(ldv, "LDI");
+    }
+    char ldi[10];
+    if (acc_live == 1) {
+        strcpy(ldi, "P_LOD");
+    } else {
+        strcpy(ldi, "LOD");
+    }
 
     // ------------------------------------------------------------------------
     // write the instructions -------------------------------------------------
     // ------------------------------------------------------------------------
 
-    int  type = v_table[id].type;
+    int type = v_table[id].type;
 
     // left int/float ---------------------------------------------------------
 
-    if (type < TY_COMP)
-    {
+    if (type < TY_COMP) {
         load_index(e, acc_live, MSG_WARN_IDX_FLOAT_HEAVY);
         add_instr("%s %s\n", ldv, v_table[id].name);
     }
@@ -194,23 +254,20 @@ expr arr_1d2exp(int id, expr e, int fft)
     // left comp --------------------------------------------------------------
 
     // an int index in memory is loaded twice; any other goes through __aux_var
-    else if ((e.type == TY_INT) && (e.id != 0))
-    {
-        add_instr("%s %s\n"    , ldi, v_table[e.id].name);
-        add_instr("%s %s\n"    , ldv, v_table[id].name);
-        add_instr("P_LOD %s\n" ,      v_table[e.id].name);
-        add_instr("%s %s_i\n"  , ldv, v_table[id].name);
-    }
-    else
-    {
+    else if ((e.type == TY_INT) && (e.id != 0)) {
+        add_instr("%s %s\n", ldi, v_table[e.id].name);
+        add_instr("%s %s\n", ldv, v_table[id].name);
+        add_instr("P_LOD %s\n", v_table[e.id].name);
+        add_instr("%s %s_i\n", ldv, v_table[id].name);
+    } else {
         load_index(e, acc_live, MSG_WARN_IDX_FLOAT_HEAVY);
         add_instr("SET   __aux_var\n");
-        add_instr("%s %s\n"  , ldv, v_table[id].name);
+        add_instr("%s %s\n", ldv, v_table[id].name);
         add_instr("P_LOD __aux_var\n");
         add_instr("%s %s_i\n", ldv, v_table[id].name);
     }
 
-    acc_live     = 1;
+    acc_live = 1;
     v_table[id].used = 1;
 
     return expr_make(v_table[id].type, 0);
@@ -218,75 +275,187 @@ expr arr_1d2exp(int id, expr e, int fft)
 
 // arr_2d2exp: the left operand by row, the right one by column (IM IA FM FA CM CA)
 static const char *const el2_tpl[PL_N][PL_N] = {
-  /* IM */ {"$4 $a\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", NULL, "?MSG_WARN_IDX2_FLOAT\n$4 $a\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\n$4 $a\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
-  /* IA */ {"MLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", NULL, "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
-  /* FM */ {"?MSG_WARN_IDX_COMP_GRAB\n$5 $a\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
-  /* FA */ {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
-  /* CM */ {"?MSG_WARN_IDX_COMP_GRAB\n$5 $ar\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
-  /* CA */ {"?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
+    /* IM */ {"$4 $a\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", NULL,
+              "?MSG_WARN_IDX2_FLOAT\n$4 $a\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+              "__aux_var\n$3 $2_i",
+              "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+              "__aux_var\n$3 $2_i",
+              "?MSG_WARN_IDX_COMP_GRAB\n$4 $a\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 "
+              "$2\nP_LOD __aux_var\n$3 $2_i",
+              "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD\nSET "
+              "__aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
+    /* IA */
+    {"MLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i", NULL,
+     "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 "
+     "$2_i",
+     "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\nSET "
+     "__aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
+    /* FM */
+    {"?MSG_WARN_IDX_COMP_GRAB\n$5 $a\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 "
+     "$2_i",
+     "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 "
+     "$2_i",
+     "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i"},
+    /* FA */
+    {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\nSET "
+     "__aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
+    /* CM */
+    {"?MSG_WARN_IDX_COMP_GRAB\n$5 $ar\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 "
+     "$2_i",
+     "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i"},
+    /* CA */
+    {"?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nMLT $1\nADD $b\nSET __aux_var\n$3 $2\nP_LOD "
+     "__aux_var\n$3 $2_i",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\nSET "
+     "__aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\nSET __aux_var\n$3 "
+     "$2\nP_LOD __aux_var\n$3 $2_i",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD "
+     "__aux_var\nSET __aux_var\n$3 $2\nP_LOD __aux_var\n$3 $2_i"},
 };
 
 // arr_2d2exp: the left operand by row, the right one by column (IM IA FM FA CM CA)
 static const char *const el2r_tpl[PL_N][PL_N] = {
-  /* IM */ {"$4 $a\nMLT $1\nADD $b\n$3 $2", NULL, "?MSG_WARN_IDX2_FLOAT\n$4 $a\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\n$4 $a\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD\n$3 $2"},
-  /* IA */ {"MLT $1\nADD $b\n$3 $2", NULL, "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\n$3 $2"},
-  /* FM */ {"?MSG_WARN_IDX1_FLOAT\n$5 $a\nMLT $1\nADD $b\n$3 $2", "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_FLOAT\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET __aux_var\nF2I_M $a\nMLT $1\nADD __aux_var\n$3 $2"},
-  /* FA */ {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b\n$3 $2", "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 $2", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 $2", "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 $2"},
-  /* CM */ {"?MSG_WARN_IDX_COMP_GRAB\n$5 $ar\nMLT $1\nADD $b\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2"},
-  /* CA */ {"?MSG_WARN_IDX_COMP_GRAB\nPOP\nF2I\nMLT $1\nADD $b\n$3 $2", "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2", "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2", "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2", "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2"},
+    /* IM */ {"$4 $a\nMLT $1\nADD $b\n$3 $2", NULL,
+              "?MSG_WARN_IDX2_FLOAT\n$4 $a\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+              "?MSG_WARN_IDX2_FLOAT\nF2I\nP_LOD $a\nMLT $1\nS_ADD\n$3 $2",
+              "?MSG_WARN_IDX_COMP_GRAB\n$4 $a\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+              "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nP_LOD $a\nMLT $1\nS_ADD\n$3 $2"},
+    /* IA */
+    {"MLT $1\nADD $b\n$3 $2", NULL, "?MSG_WARN_IDX2_FLOAT\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDX2_FLOAT\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\n$3 $2",
+     "?MSG_WARN_IDX_COMP_GRAB\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nF2I\nSET_P __aux_var\nMLT $1\nADD __aux_var\n$3 "
+     "$2"},
+    /* FM */
+    {"?MSG_WARN_IDX1_FLOAT\n$5 $a\nMLT $1\nADD $b\n$3 $2",
+     "?MSG_WARN_IDX1_FLOAT\nP_F2I_M $a\nMLT $1\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_FLOAT\nF2I\nP_F2I_M $a\nMLT $1\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\n$5 $a\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET __aux_var\nF2I_M $a\nMLT $1\nADD "
+     "__aux_var\n$3 $2"},
+    /* FA */
+    {"?MSG_WARN_IDX1_FLOAT\nF2I\nMLT $1\nADD $b\n$3 $2",
+     "?MSG_WARN_IDX1_FLOAT\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_FLOAT\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nSET_P __aux_var\nF2I\nMLT $1\nADD __aux_var\n$3 "
+     "$2"},
+    /* CM */
+    {"?MSG_WARN_IDX_COMP_GRAB\n$5 $ar\nMLT $1\nADD $b\n$3 $2",
+     "?MSG_WARN_IDX_COMP_GRAB\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\n$5 $ar\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nSET_P __aux_var\nF2I\nP_F2I_M $ar\nMLT $1\nS_ADD\n$3 $2"},
+    /* CA */
+    {"?MSG_WARN_IDX_COMP_GRAB\nPOP\nF2I\nMLT $1\nADD $b\n$3 $2",
+     "?MSG_WARN_IDX_COMP_GRAB\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $b\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nMLT $1\nP_F2I_M $br\nS_ADD\n$3 $2",
+     "?MSG_WARN_IDXS_MESS\nPOP\nF2I\nSET_P __aux_var\nPOP\nF2I\nMLT $1\nADD __aux_var\n$3 $2"},
 };
 
 // turns a 2D array element into an exp
-expr arr_2d2exp(int id, expr e1, expr e2)
-{
+expr arr_2d2exp(int id, expr e1, expr e2) {
     // consistency checks -----------------------------------------------------
 
     // test whether the variable has been declared
-    if (v_table[id].type == TY_NONE)
-        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].type == TY_NONE) {
+        fatal(MSG_ERR_DECL_VAR_PROPERLY, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it really is a 2D array
-    if (v_table[id].dims == AR_NONE)
-        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_NONE) {
+        fatal(MSG_ERR_NOT_ARRAY_HARSH, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // must check that it is not a 1D array
-    if (v_table[id].dims == AR_1D)
-        fatal(MSG_ERR_ARRAY_1D , pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (v_table[id].dims == AR_1D) {
+        fatal(MSG_ERR_ARRAY_1D, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
+    }
 
     // prepare the LOD commands -----------------------------------------------
 
-    char ldv[10];                  strcpy(ldv,"LDI"    ); // no 2D FFT yet
-    char ldi[10]; if (acc_live == 1) strcpy(ldi,"P_LOD"  ); else strcpy(ldi,"LOD"  );
-    char f2i[10]; if (acc_live == 1) strcpy(f2i,"P_F2I_M"); else strcpy(f2i,"F2I_M");
+    char ldv[10];
+    strcpy(ldv, "LDI"); // no 2D FFT yet
+    char ldi[10];
+    if (acc_live == 1) {
+        strcpy(ldi, "P_LOD");
+    } else {
+        strcpy(ldi, "LOD");
+    }
+    char f2i[10];
+    if (acc_live == 1) {
+        strcpy(f2i, "P_F2I_M");
+    } else {
+        strcpy(f2i, "F2I_M");
+    }
 
     // ------------------------------------------------------------------------
     // write the instructions -------------------------------------------------
     // ------------------------------------------------------------------------
 
-    int  type = v_table[id].type;
+    int type = v_table[id].type;
 
     // left int/float ---------------------------------------------------------
 
     // an int column index in the acc does not reach here: the walker reads the
     // element through one int expression, row * row length + column (ast.c)
 
-    if (type < TY_COMP)
-    {
+    if (type < TY_COMP) {
         char *op1 = xasprintf("%d", v_table[id].cols);
-        emit_tpl_ops(el2r_tpl[place_of(e1)][place_of(e2)], e1, e2, (const char *const[]){op1, v_table[id].name, ldv, ldi, f2i});
+        emit_tpl_ops(el2r_tpl[place_of(e1)][place_of(e2)], e1, e2,
+                     (const char *const[]){op1, v_table[id].name, ldv, ldi, f2i});
         free(op1);
     }
 
     // left comp --------------------------------------------------------------
 
-    else
-    {
+    else {
         char *op1 = xasprintf("%d", v_table[id].cols);
-        emit_tpl_ops(el2_tpl[place_of(e1)][place_of(e2)], e1, e2, (const char *const[]){op1, v_table[id].name, ldv, ldi, f2i});
+        emit_tpl_ops(el2_tpl[place_of(e1)][place_of(e2)], e1, e2,
+                     (const char *const[]){op1, v_table[id].name, ldv, ldi, f2i});
         free(op1);
     }
 
-    acc_live     = 1;
+    acc_live = 1;
     v_table[id].used = 1;
 
     return expr_make(v_table[id].type, 0);

@@ -15,22 +15,19 @@ int lang_en = 1; // English unless YANC_LANG or --lang says pt
 
 // --lang=en|pt (and YANC_LANG): sets lang_en and takes the option out of
 // argv, the other arguments keeping their order (common/yanc_lang.c)
-void parse_lang_flag(int *argc, char **argv)
-{
+void parse_lang_flag(int *argc, char **argv) {
     lang_en = yanc_lang(argc, argv, "asmcomp");
 }
 
 static const char *source = NULL;
 
-const char *msg_source(const char *path)
-{
+const char *msg_source(const char *path) {
     const char *before = source;
     source = path;
     return before;
 }
 
-void warn(const char *fmt, ...)
-{
+void warn(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     sarif_sentence("warning", source, fmt, ap);
@@ -40,11 +37,11 @@ void warn(const char *fmt, ...)
     va_end(ap);
 }
 
-void fatal(const char *fmt, ...)
-{
+void fatal(const char *fmt, ...) {
     va_list ap;
     // a file that does not open is not about the program's text
-    int in_source = strcmp(fmt, MSG_ERR_CANT_OPEN_FILE) && strcmp(fmt, MSG_ERR_FILE_WHERE) && strcmp(fmt, MSG_ERR_CANT_CREATE_LOG);
+    int in_source = strcmp(fmt, MSG_ERR_CANT_OPEN_FILE) && strcmp(fmt, MSG_ERR_FILE_WHERE) &&
+                    strcmp(fmt, MSG_ERR_CANT_CREATE_LOG);
     va_start(ap, fmt);
     sarif_sentence("error", in_source ? source : NULL, fmt, ap);
     va_end(ap);

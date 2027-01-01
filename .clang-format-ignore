@@ -1,0 +1,6 @@
+# Third-party code, kept as it came (Scripts/libfst/README.md)
+Scripts/libfst/*
+# Inputs of the compilers: the tests hold their line numbers and messages
+Compilers/CMMComp/Tests/*
+Compilers/CPPComp/Tests/*
+Compilers/CPPComp/NegTests/*

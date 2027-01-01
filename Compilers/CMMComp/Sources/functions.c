@@ -24,20 +24,18 @@
 // global variable definitions ------------------------------------------------
 // ----------------------------------------------------------------------------
 
-int  fun_id;      // stores the id of the function being used
+int fun_id; // stores the id of the function being used
 
 // ----------------------------------------------------------------------------
 // local variables ------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-
 // Parameter ids collected by declare_par for the function currently being
 // declared. func_body_begin moves these into a STMT_FUNC_HEADER node, then
 // resets the count. Grown on demand: a function takes any number of them.
 static int *func_params = NULL;
-static int  func_nparams = 0;
-static int  func_params_cap = 0;
-
+static int func_nparams = 0;
+static int func_params_cap = 0;
 
 // ----------------------------------------------------------------------------
 // arg-stack frames for nested function calls --------------------------------
@@ -47,53 +45,58 @@ static int  func_params_cap = 0;
 // drains the slice since its marker into the expr_func_call node (or frees
 // the contents, for void calls).
 
-static expr_node **arg_stack    = NULL;
-static int arg_stack_n          = 0;
-static int arg_stack_cap        = 0;
-static int *frame_marks         = NULL;
-static int frame_marks_n        = 0;
-static int frame_marks_cap      = 0;
+static expr_node **arg_stack = NULL;
+static int arg_stack_n = 0;
+static int arg_stack_cap = 0;
+static int *frame_marks = NULL;
+static int frame_marks_n = 0;
+static int frame_marks_cap = 0;
 
-static void args_grow_stack(int needed)
-{
-    if (needed <= arg_stack_cap) return;
+static void args_grow_stack(int needed) {
+    if (needed <= arg_stack_cap) {
+        return;
+    }
     int new_cap = arg_stack_cap ? arg_stack_cap * 2 : 8;
-    while (new_cap < needed) new_cap *= 2;
+    while (new_cap < needed) {
+        new_cap *= 2;
+    }
     expr_node **t = xrealloc(arg_stack, (size_t)new_cap * sizeof(*t));
-    arg_stack     = t;
+    arg_stack = t;
     arg_stack_cap = new_cap;
 }
 
-static void args_grow_marks(int needed)
-{
-    if (needed <= frame_marks_cap) return;
+static void args_grow_marks(int needed) {
+    if (needed <= frame_marks_cap) {
+        return;
+    }
     int new_cap = frame_marks_cap ? frame_marks_cap * 2 : 8;
-    while (new_cap < needed) new_cap *= 2;
+    while (new_cap < needed) {
+        new_cap *= 2;
+    }
     int *t = xrealloc(frame_marks, (size_t)new_cap * sizeof(*t));
-    frame_marks     = t;
+    frame_marks = t;
     frame_marks_cap = new_cap;
 }
 
-void args_frame_push(void)
-{
+void args_frame_push(void) {
     args_grow_marks(frame_marks_n + 1);
     frame_marks[frame_marks_n++] = arg_stack_n;
 }
 
-static void args_push(expr_node *node)
-{
+static void args_push(expr_node *node) {
     args_grow_stack(arg_stack_n + 1);
     arg_stack[arg_stack_n++] = node;
 }
 
 // pops the current frame and returns a heap-owned args[] array (caller
 // owns both the array and the nodes). n_out is the arg count.
-static expr_node **args_frame_pop(int *n_out)
-{
+static expr_node **args_frame_pop(int *n_out) {
     int mark = frame_marks[--frame_marks_n];
-    int n    = arg_stack_n - mark;
+    int n = arg_stack_n - mark;
     expr_node **out = (n > 0) ? xmalloc((size_t)n * sizeof(*out)) : NULL;
-    if (n > 0) memcpy(out, arg_stack + mark, (size_t)n * sizeof(*out));
+    if (n > 0) {
+        memcpy(out, arg_stack + mark, (size_t)n * sizeof(*out));
+    }
     arg_stack_n = mark;
     *n_out = n;
     return out;
@@ -104,24 +107,34 @@ static expr_node **args_frame_pop(int *n_out)
 // ----------------------------------------------------------------------------
 
 // checks whether argument k (from 0) passed to the function is ok
-void par_check(expr e, int k)
-{
-    int t_cal = e.type;                  // type of the argument (1, 2 or 3)
+void par_check(expr e, int k) {
+    int t_cal = e.type;                         // type of the argument (1, 2 or 3)
     int t_fun = v_table[fun_id].param_types[k]; // type of the parameter in the function
-    int index = k+1;                     // position of the parameter, for the messages
+    int index = k + 1;                          // position of the parameter, for the messages
 
     // the conversion's warning, then the value as the parameter's type
     int from = (t_cal == TY_CCONST) ? TY_COMP : t_cal;
     const char *w = NULL;
-    if      (t_fun == TY_INT   && from == TY_FLOAT) w = MSG_WARN_CONV_F2I_PARAM;
-    else if (t_fun == TY_INT   && from == TY_COMP ) w = MSG_WARN_CONV_C2I_PARAM;
-    else if (t_fun == TY_FLOAT && from == TY_INT  ) w = MSG_WARN_CONV_I2F_PARAM;
-    else if (t_fun == TY_FLOAT && from == TY_COMP ) w = MSG_WARN_CONV_C2F_PARAM;
-    else if (t_fun == TY_COMP  && from == TY_INT  ) w = MSG_WARN_CONV_I2C_PARAM;
-    else if (t_fun == TY_COMP  && from == TY_FLOAT) w = MSG_WARN_CONV_F2C_PARAM;
-    if (w) warn(w, pctx.line_num+1, index, v_table[fun_id].name);
+    if (t_fun == TY_INT && from == TY_FLOAT) {
+        w = MSG_WARN_CONV_F2I_PARAM;
+    } else if (t_fun == TY_INT && from == TY_COMP) {
+        w = MSG_WARN_CONV_C2I_PARAM;
+    } else if (t_fun == TY_FLOAT && from == TY_INT) {
+        w = MSG_WARN_CONV_I2F_PARAM;
+    } else if (t_fun == TY_FLOAT && from == TY_COMP) {
+        w = MSG_WARN_CONV_C2F_PARAM;
+    } else if (t_fun == TY_COMP && from == TY_INT) {
+        w = MSG_WARN_CONV_I2C_PARAM;
+    } else if (t_fun == TY_COMP && from == TY_FLOAT) {
+        w = MSG_WARN_CONV_F2C_PARAM;
+    }
+    if (w) {
+        warn(w, pctx.line_num + 1, index, v_table[fun_id].name);
+    }
 
-    if (t_fun >= TY_INT && t_fun <= TY_COMP && from >= TY_INT && from <= TY_COMP) load_as(t_fun, e);
+    if (t_fun >= TY_INT && t_fun <= TY_COMP && from >= TY_INT && from <= TY_COMP) {
+        load_as(t_fun, e);
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -135,31 +148,32 @@ void par_check(expr e, int k)
 // only when func_body_begin builds that node.
 void declare_fun(int id1, int id2) // id1 -> type, id2 -> name index
 {
-    check_name(id2, 1);   // not a variable's or another function's name, not an instruction
-    if (strcmp(v_table[id2].name, "main") == 0) pctx.mainok = 1; // the reset reaches main: it must exist
+    check_name(id2, 1); // not a variable's or another function's name, not an instruction
+    if (strcmp(v_table[id2].name, "main") == 0) {
+        pctx.mainok = 1; // the reset reaches main: it must exist
+    }
 
     pctx.fname = v_table[id2].name; // set the fname state to the function being analyzed
-    v_table[id2].type = TY_FVOID + id1; // a function: TY_FVOID .. TY_FCOMP by its return type (TY_NONE .. TY_COMP)
-    pctx.fun_parse    = id2; // set the fun_parse state to the function's name id
-    pctx.ret_ok       = 0;   // set ret_ok to zero (function parsing starts)
-    func_nparams = 0;   // reset param collection for the new function
+    v_table[id2].type =
+        TY_FVOID + id1; // a function: TY_FVOID .. TY_FCOMP by its return type (TY_NONE .. TY_COMP)
+    pctx.fun_parse = id2; // set the fun_parse state to the function's name id
+    pctx.ret_ok = 0;      // set ret_ok to zero (function parsing starts)
+    func_nparams = 0;     // reset param collection for the new function
 }
 
 // Records a parameter. Each declare_par call appends to func_params in
 // declaration order; the emit (SET / SET_P) is deferred to the walker
 // via STMT_FUNC_HEADER built in func_body_begin.
-int declare_par(int type, int id)
-{
+int declare_par(int type, int id) {
     declare_var(id); // arrays cannot be passed as function parameters
 
     // store the data type of every parameter, in order
     symbol *f = &v_table[pctx.fun_parse];
-    f->param_types = xrealloc(f->param_types, (size_t)(f->n_params+1) * sizeof(int));
+    f->param_types = xrealloc(f->param_types, (size_t)(f->n_params + 1) * sizeof(int));
     f->param_types[f->n_params++] = type;
 
-    if (func_nparams == func_params_cap)
-    {
-        func_params_cap = func_params_cap ? func_params_cap*2 : 16;
+    if (func_nparams == func_params_cap) {
+        func_params_cap = func_params_cap ? func_params_cap * 2 : 16;
         func_params = xrealloc(func_params, (size_t)func_params_cap * sizeof(int));
     }
     func_params[func_nparams++] = id;
@@ -168,32 +182,38 @@ int declare_par(int type, int id)
 }
 
 // when the return keyword is found
-void declare_ret(expr e, int ret)
-{
+void declare_ret(expr e, int ret) {
     // check whether it really is a function, or void by mistake
-    if (v_table[pctx.fun_parse].type == TY_FVOID)
-        fatal(MSG_ERR_VOID_RETURN_VALUE, pctx.line_num+1);
+    if (v_table[pctx.fun_parse].type == TY_FVOID) {
+        fatal(MSG_ERR_VOID_RETURN_VALUE, pctx.line_num + 1);
+    }
 
     // ------------------------------------------------------------------------
     // check every combination ------------------------------------------------
     // ------------------------------------------------------------------------
 
     int left_type = v_table[pctx.fun_parse].type;
-    int to   = left_type - TY_FVOID;                       // TY_FINT .. TY_FCOMP -> TY_INT .. TY_COMP
+    int to = left_type - TY_FVOID; // TY_FINT .. TY_FCOMP -> TY_INT .. TY_COMP
     int from = (e.type == TY_CCONST) ? TY_COMP : e.type;
 
     // the conversion's warning, then the value as the return type, loaded
     // with the plain forms (LOD, I2F_M, F2I_M): nothing pending in the acc
     // is kept across a return
-    if      (to == TY_INT   && from == TY_FLOAT) warn(MSG_WARN_CONV_F2I_RETURN, pctx.line_num+1, v_table[pctx.fun_parse].name);
-    else if (to == TY_INT   && from == TY_COMP ) warn(MSG_WARN_ROUND_REAL, pctx.line_num+1);
-    else if (to == TY_FLOAT && from == TY_INT  ) warn(MSG_WARN_RET_FLOAT_RECV_INT, pctx.line_num+1);
-    else if (to == TY_FLOAT && from == TY_COMP ) warn(MSG_WARN_GRAB_REAL_ONLY, pctx.line_num+1);
-    else if (to == TY_COMP  && from == TY_INT  ) warn(MSG_WARN_RET_COMP_RECV_INT, pctx.line_num+1);
-    else if (to == TY_COMP  && from == TY_FLOAT) warn(MSG_WARN_RET_COMP_RECV_FLOAT, pctx.line_num+1);
+    if (to == TY_INT && from == TY_FLOAT) {
+        warn(MSG_WARN_CONV_F2I_RETURN, pctx.line_num + 1, v_table[pctx.fun_parse].name);
+    } else if (to == TY_INT && from == TY_COMP) {
+        warn(MSG_WARN_ROUND_REAL, pctx.line_num + 1);
+    } else if (to == TY_FLOAT && from == TY_INT) {
+        warn(MSG_WARN_RET_FLOAT_RECV_INT, pctx.line_num + 1);
+    } else if (to == TY_FLOAT && from == TY_COMP) {
+        warn(MSG_WARN_GRAB_REAL_ONLY, pctx.line_num + 1);
+    } else if (to == TY_COMP && from == TY_INT) {
+        warn(MSG_WARN_RET_COMP_RECV_INT, pctx.line_num + 1);
+    } else if (to == TY_COMP && from == TY_FLOAT) {
+        warn(MSG_WARN_RET_COMP_RECV_FLOAT, pctx.line_num + 1);
+    }
 
-    if (to >= TY_INT && to <= TY_COMP && from >= TY_INT && from <= TY_COMP)
-    {
+    if (to >= TY_INT && to <= TY_COMP && from >= TY_INT && from <= TY_COMP) {
         int keep = acc_live;
         acc_live = 0;
         load_as(to, e);
@@ -204,11 +224,13 @@ void declare_ret(expr e, int ret)
     // finalize ---------------------------------------------------------------
     // ------------------------------------------------------------------------
 
-    if (ret == 0) return;
+    if (ret == 0) {
+        return;
+    }
 
     add_instr("RET\n");
 
-    acc_live = 0; // even with an exp in the acc, release it to start another function
+    acc_live = 0;    // even with an exp in the acc, release it to start another function
     pctx.ret_ok = 1; // the return keyword appeared properly in the function
 }
 
@@ -218,16 +240,14 @@ void declare_ret(expr e, int ret)
 // per-parameter SET[_P] before the body's stmts. The matching '}' (in
 // func_ret) closes the list and walks it through stmt_emit, producing the
 // function body's assembly all at once.
-void func_body_begin(void)
-{
+void func_body_begin(void) {
     stmt_list_open();
     emit_peephole_reset();
 
     // Hand the collected param ids over to the header node; reset the
     // collector for the next function.
     int *params = NULL;
-    if (func_nparams > 0)
-    {
+    if (func_nparams > 0) {
         params = xmalloc(sizeof(int) * func_nparams);
         memcpy(params, func_params, sizeof(int) * func_nparams);
     }
@@ -251,11 +271,11 @@ void func_ret(int id) // id -> id of the current function
 }
 
 // return without exp (return;)
-void void_ret(void)
-{
+void void_ret(void) {
     // check whether it really is void, or a non-void by mistake
-    if (v_table[pctx.fun_parse].type != TY_FVOID)
-        fatal(MSG_ERR_NO_RETURN_VALUE, pctx.line_num+1);
+    if (v_table[pctx.fun_parse].type != TY_FVOID) {
+        fatal(MSG_ERR_NO_RETURN_VALUE, pctx.line_num + 1);
+    }
 
     // if main, jump to the @fim that the end of main emits, where the
     // testbench stops the simulation. With a #PRACA, return; waits in place
@@ -264,11 +284,13 @@ void void_ret(void)
     // v_table via fun_parse (set by the STMT_FUNC walker before walking
     // the body) - the parse-time `fname` is "" by now since walker time
     // happens after parse_end of every function.
-    if (strcmp(v_table[pctx.fun_parse].name, "main") != 0)
-         add_instr(             "RET\n");
-    else if (itr_seen)
-         add_sinst(-3, "@fim JMP fim\n");
-    else add_instr(             "JMP fim\n");
+    if (strcmp(v_table[pctx.fun_parse].name, "main") != 0) {
+        add_instr("RET\n");
+    } else if (itr_seen) {
+        add_sinst(-3, "@fim JMP fim\n");
+    } else {
+        add_instr("JMP fim\n");
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -278,13 +300,11 @@ void void_ret(void)
 // Each arg's exp_list reduce just records the arg's tree node on the current
 // call's frame. The emit (subtree + par_check stage + CAL) happens later when
 // the walker reaches the EXPR_FUNC_CALL node (or the void call's statement).
-void par_exp(expr_node *n)
-{
+void par_exp(expr_node *n) {
     args_push(n);
 }
 
-void par_listexp(expr_node *n)
-{
+void par_listexp(expr_node *n) {
     args_push(n);
 }
 
@@ -295,18 +315,16 @@ void par_listexp(expr_node *n)
 // (instead of inside the walker) keeps each call's args bound at parse time
 // - waiting until walker time would draw frames in LIFO order while the
 // walker visits the calls in source order, swapping arg lists.
-stmt_node *vcall(int id)
-{
-    if  (v_table[id].type < TY_FVOID)
-    {
-        fatal(MSG_ERR_FUNC_WHERE, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+stmt_node *vcall(int id) {
+    if (v_table[id].type < TY_FVOID) {
+        fatal(MSG_ERR_FUNC_WHERE, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
     }
 
-    int n; expr_node **a = args_frame_pop(&n);
+    int n;
+    expr_node **a = args_frame_pop(&n);
 
-    if (n != v_table[id].n_params)
-    {
-        fatal(MSG_ERR_PARAM_COUNT, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+    if (n != v_table[id].n_params) {
+        fatal(MSG_ERR_PARAM_COUNT, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
     }
 
     v_table[id].used = 1;
@@ -318,22 +336,18 @@ stmt_node *vcall(int id)
 // value-returning call: pre-validates and packages the call as an
 // EXPR_FUNC_CALL node, hands the node up to whichever consumer reduces next.
 // No emit at parse time - the walker emits it with its statement.
-expr_node *fcall(int id)
-{
-    if (v_table[id].type == TY_FVOID)
-    {
-        fatal(MSG_ERR_VOID_FUNC_USE, pctx.line_num+1, v_table[id].name);
-    }
-    else if (v_table[id].type < TY_FVOID)
-    {
-        fatal(MSG_ERR_FUNC_WHERE2, pctx.line_num+1, strip_fn_prefix(v_table[id].name));
+expr_node *fcall(int id) {
+    if (v_table[id].type == TY_FVOID) {
+        fatal(MSG_ERR_VOID_FUNC_USE, pctx.line_num + 1, v_table[id].name);
+    } else if (v_table[id].type < TY_FVOID) {
+        fatal(MSG_ERR_FUNC_WHERE2, pctx.line_num + 1, strip_fn_prefix(v_table[id].name));
     }
 
-    int n; expr_node **a = args_frame_pop(&n);
+    int n;
+    expr_node **a = args_frame_pop(&n);
 
-    if (n != v_table[id].n_params)
-    {
-        fatal(MSG_ERR_PARAM_LIST_DIFF, pctx.line_num+1, v_table[id].name);
+    if (n != v_table[id].n_params) {
+        fatal(MSG_ERR_PARAM_LIST_DIFF, pctx.line_num + 1, v_table[id].name);
     }
 
     v_table[id].used = 1;
@@ -353,56 +367,75 @@ expr_node *fcall(int id)
 
 static int *ce_from = NULL, *ce_to = NULL, *ce_line = NULL, ce_n = 0, ce_cap = 0;
 
-void fun_call_edge(int caller, int callee, int line)
-{
-    if (caller < 0 || callee < 0) return;          // a call outside any function body
-    for (int k = 0; k < ce_n; k++) if (ce_from[k] == caller && ce_to[k] == callee) return;
-    if (ce_n == ce_cap)
-    {
-        ce_cap  = ce_cap ? 2 * ce_cap : 64;
+void fun_call_edge(int caller, int callee, int line) {
+    if (caller < 0 || callee < 0) {
+        return; // a call outside any function body
+    }
+    for (int k = 0; k < ce_n; k++) {
+        if (ce_from[k] == caller && ce_to[k] == callee) {
+            return;
+        }
+    }
+    if (ce_n == ce_cap) {
+        ce_cap = ce_cap ? 2 * ce_cap : 64;
         ce_from = xrealloc(ce_from, ce_cap * sizeof(int));
-        ce_to   = xrealloc(ce_to  , ce_cap * sizeof(int));
+        ce_to = xrealloc(ce_to, ce_cap * sizeof(int));
         ce_line = xrealloc(ce_line, ce_cap * sizeof(int));
     }
-    ce_from[ce_n] = caller; ce_to[ce_n] = callee; ce_line[ce_n] = line; ce_n++;
+    ce_from[ce_n] = caller;
+    ce_to[ce_n] = callee;
+    ce_line[ce_n] = line;
+    ce_n++;
 }
 
-static int rec_dfs(int f, char *state, int *path, int depth)
-{
-    state[f] = 1;                                  // on the current path
+static int rec_dfs(int f, char *state, int *path, int depth) {
+    state[f] = 1; // on the current path
     path[depth] = f;
-    for (int k = 0; k < ce_n; k++)
-    {
-        if (ce_from[k] != f) continue;
-        int g = ce_to[k];
-        if (state[g] == 1)                         // back to a function still open
-        {
-            int at = 0; while (path[at] != g) at++;
-            char *chain = xstrdup("");             // f -> g -> ... -> f, of any length
-            for (int i = at; i <= depth; i++)
-            {
-                char *c = xasprintf("%s%s -> ", chain, v_table[path[i]].name);
-                free(chain); chain = c;
-            }
-            fatal(MSG_ERR_RECURSION, ce_line[k], v_table[g].name, xasprintf("%s%s", chain, v_table[g].name));
+    for (int k = 0; k < ce_n; k++) {
+        if (ce_from[k] != f) {
+            continue;
         }
-        if (state[g] == 0 && rec_dfs(g, state, path, depth + 1)) return 1;
+        int g = ce_to[k];
+        if (state[g] == 1) // back to a function still open
+        {
+            int at = 0;
+            while (path[at] != g) {
+                at++;
+            }
+            char *chain = xstrdup(""); // f -> g -> ... -> f, of any length
+            for (int i = at; i <= depth; i++) {
+                char *c = xasprintf("%s%s -> ", chain, v_table[path[i]].name);
+                free(chain);
+                chain = c;
+            }
+            fatal(MSG_ERR_RECURSION, ce_line[k], v_table[g].name,
+                  xasprintf("%s%s", chain, v_table[g].name));
+        }
+        if (state[g] == 0 && rec_dfs(g, state, path, depth + 1)) {
+            return 1;
+        }
     }
-    state[f] = 2;                                  // done, no cycle through it
+    state[f] = 2; // done, no cycle through it
     return 0;
 }
 
-void check_rec(void)
-{
+void check_rec(void) {
     int top = 0;
-    for (int k = 0; k < ce_n; k++)
-    {
-        if (ce_from[k] > top) top = ce_from[k];
-        if (ce_to[k]   > top) top = ce_to[k];
+    for (int k = 0; k < ce_n; k++) {
+        if (ce_from[k] > top) {
+            top = ce_from[k];
+        }
+        if (ce_to[k] > top) {
+            top = ce_to[k];
+        }
     }
     char *state = xcalloc(top + 1, 1);
-    int  *path  = xmalloc((ce_n + 2) * sizeof(int));
-    for (int k = 0; k < ce_n; k++)
-        if (state[ce_from[k]] == 0) rec_dfs(ce_from[k], state, path, 0);
-    free(state); free(path);
+    int *path = xmalloc((ce_n + 2) * sizeof(int));
+    for (int k = 0; k < ce_n; k++) {
+        if (state[ce_from[k]] == 0) {
+            rec_dfs(ce_from[k], state, path, 0);
+        }
+    }
+    free(state);
+    free(path);
 }

@@ -25,47 +25,47 @@ typedef enum {
 
 typedef struct sym {
     sym_kind kind;
-    char    *name;        // C-level name
-    char    *asm_name;    // name as it appears in the emitted .asm
+    char *name;     // C-level name
+    char *asm_name; // name as it appears in the emitted .asm
 
-    type    *stype;       // for variables: declared type; for funcs: return type
-    int      is_const;    // variable declared `const`
-    long long     enum_val;    // for SK_ENUM_CONST
-    type    *struct_t;    // for SK_STRUCT_TAG
+    type *stype;        // for variables: declared type; for funcs: return type
+    int is_const;       // variable declared `const`
+    long long enum_val; // for SK_ENUM_CONST
+    type *struct_t;     // for SK_STRUCT_TAG
 
     // for a local/param of a recursive function: lives in the stack frame
-    int      is_frame;    // 1 = address is __fp + frame_off (not a fixed name)
-    int      frame_off;   // word offset within the frame
+    int is_frame;  // 1 = address is __fp + frame_off (not a fixed name)
+    int frame_off; // word offset within the frame
 
     // function metadata
-    int       n_params;
-    type    **param_types;
-    expr    **param_defaults;   // declaration-site default-arg expressions; NULL when none
-    int       defined;
+    int n_params;
+    type **param_types;
+    expr **param_defaults; // declaration-site default-arg expressions; NULL when none
+    int defined;
 
     struct sym *next;
 } sym;
 
 void st_init(void);
 
-sym  *st_add    (sym_kind kind, const char *name, const char *asm_name, type *stype);
-sym  *st_add_enum(const char *name, long long val);
-sym  *st_add_typedef(const char *name, type *t);
-sym  *st_add_tag(const char *tag, type *t);
-sym  *st_find_tag(const char *tag);
+sym *st_add(sym_kind kind, const char *name, const char *asm_name, type *stype);
+sym *st_add_enum(const char *name, long long val);
+sym *st_add_typedef(const char *name, type *t);
+sym *st_add_tag(const char *tag, type *t);
+sym *st_find_tag(const char *tag);
 
-sym  *st_find       (const char *name);
-sym  *st_find_local (const char *name);
-sym  *st_find_redecl(const char *name);   // what a local declaration of name would redeclare
-int   st_hide_scopes  (void);          // hide the open scopes (inline expansion); returns
-void  st_restore_floor(int old);       // what st_restore_floor takes back
+sym *st_find(const char *name);
+sym *st_find_local(const char *name);
+sym *st_find_redecl(const char *name); // what a local declaration of name would redeclare
+int st_hide_scopes(void);              // hide the open scopes (inline expansion); returns
+void st_restore_floor(int old);        // what st_restore_floor takes back
 
-void  st_push_scope (void);
-void  st_pop_scope  (void);
+void st_push_scope(void);
+void st_pop_scope(void);
 
-void  st_enter_func (const char *fn);
-void  st_leave_func (void);
-int   st_in_func    (void);   // parsing inside a function body
+void st_enter_func(const char *fn);
+void st_leave_func(void);
+int st_in_func(void); // parsing inside a function body
 const char *st_current_func(void);
 
 #endif

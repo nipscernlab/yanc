@@ -13,13 +13,13 @@
 #ifndef CMM_ARRLIFE_H
 #define CMM_ARRLIFE_H
 
-#include "ast.h"   // stmt_node
+#include "ast.h" // stmt_node
 
-void ovl_add   (int id_var, int size);    // the walker met a temporary array (size: its elements)
-void ovl_note  (const char *text);        // every line the walker writes: accesses, jumps, calls
-void ovl_finish(const char *asm_file);    // the words of each temporary array, in the .asm
+void ovl_add(int id_var, int size);    // the walker met a temporary array (size: its elements)
+void ovl_note(const char *text);       // every line the walker writes: accesses, jumps, calls
+void ovl_finish(const char *asm_file); // the words of each temporary array, in the .asm
 
-void arrlife_loop_begin(stmt_node *n);    // the walker starts a while or a for
-void arrlife_loop_end  (stmt_node *n);    // and has written it all
+void arrlife_loop_begin(stmt_node *n); // the walker starts a while or a for
+void arrlife_loop_end(stmt_node *n);   // and has written it all
 
 #endif // CMM_ARRLIFE_H

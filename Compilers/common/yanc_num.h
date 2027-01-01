@@ -20,20 +20,20 @@
 #ifndef YANC_NUM_H
 #define YANC_NUM_H
 
-#define YN_MAXBITS 128          // widest word yn_encode can write
+#define YN_MAXBITS 128 // widest word yn_encode can write
 
 typedef struct {
-    int  ok;                    // 0: the text is not a decimal number
-    int  overflow;              // too large for the format (word left at zero)
-    int  underflow;             // nonzero value that encoded as zero
-    int  denormal;              // below the smallest normal, kept shifted
-    int  flushed;               // below the smallest normal, flushed (#FROUND >= 1)
-    int  inexact;               // rounding happened
-    int  s;                     // sign
-    long long e;                // exponent (as encoded)
-    unsigned long long m;       // mantissa (as encoded; NBMANT <= 63)
-    char bits[YN_MAXBITS + 1];  // the word, MSB first, NUBITS characters
-    double delta;               // encoded - exact, approximate (diagnostics only)
+    int ok;                    // 0: the text is not a decimal number
+    int overflow;              // too large for the format (word left at zero)
+    int underflow;             // nonzero value that encoded as zero
+    int denormal;              // below the smallest normal, kept shifted
+    int flushed;               // below the smallest normal, flushed (#FROUND >= 1)
+    int inexact;               // rounding happened
+    int s;                     // sign
+    long long e;               // exponent (as encoded)
+    unsigned long long m;      // mantissa (as encoded; NBMANT <= 63)
+    char bits[YN_MAXBITS + 1]; // the word, MSB first, NUBITS characters
+    double delta;              // encoded - exact, approximate (diagnostics only)
 } yn_float;
 
 // nubits must equal nbmant + nbexpo + 1; nbmant in 2..63, nbexpo in 2..62.

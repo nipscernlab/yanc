@@ -13,5 +13,9 @@
 static int if_cnt = 0;
 static int wh_cnt = 0;
 
-int push_if   (void) {return ++if_cnt;}
-int push_while(void) {return ++wh_cnt;}
+int push_if(void) {
+    return ++if_cnt;
+}
+int push_while(void) {
+    return ++wh_cnt;
+}

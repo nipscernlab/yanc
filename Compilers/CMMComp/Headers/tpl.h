@@ -10,12 +10,12 @@
 #ifndef CMM_TPL_H
 #define CMM_TPL_H
 
-#include "ast.h"   // expr
+#include "ast.h" // expr
 
 enum { PL_IM, PL_IA, PL_FM, PL_FA, PL_CM, PL_CA, PL_N };
 
-int  place_of    (expr e);                                   // the place of an operand
-void emit_tpl    (const char *t, expr e1, expr e2);          // emits template t
+int place_of(expr e);                           // the place of an operand
+void emit_tpl(const char *t, expr e1, expr e2); // emits template t
 void emit_tpl_ops(const char *t, expr e1, expr e2, const char *const *ops); // with $1..$9
 
 #endif // CMM_TPL_H
