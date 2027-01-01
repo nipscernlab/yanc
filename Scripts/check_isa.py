@@ -270,7 +270,7 @@ def read_ula_ops(text, bad):
         lit = re.findall(r"6'd(\d+)", body)
         if lit and any(int(x) != n for x in lit):
             bad.append(f'ula.sv: {m.group(1)}{n} ({name}) selects op {", ".join(lit)}')
-        gate = re.search(r"if\s*\(\(\s*(\w+)\s*\)\s*!=\s*0", body)
+        gate = re.search(r"\(\s*(\w+)\s*==\s*0\b", body)
         if gate and gate.group(1) != name:
             bad.append(f'ula.sv: {m.group(1)}{n} is gated by {gate.group(1)} but named {name}')
         if ops.setdefault(n, name) != name:
@@ -563,10 +563,10 @@ def main():
     for kind, lp, mods, define in (('integer', 'IDIV_STG', ('ula_idiv', 'ula_div_sh'), 'ASM_DIV_WORDS_INT'),
                                    ('float', 'FDIV_ALONE', ('ula_fdiv',), 'ASM_DIV_WORDS_FLT')):
         got = {}
-        m = re.search(r'localparam\s+' + lp + r'\s*=\s*(\d+)\s*;', ula)
+        m = re.search(r'localparam\s+int\s+' + lp + r'\s*=\s*(\d+)\s*;', ula)
         got[f'ula.sv {lp}'] = m and int(m.group(1))
         for mod in mods:
-            m = re.search(r'module\s+' + mod + r'\b.*?parameter\s+STG\s*=\s*(\d+)', ula, re.S)
+            m = re.search(r'module\s+' + mod + r'\b.*?parameter\s+int\s+STG\s*=\s*(\d+)', ula, re.S)
             got[f'ula.sv {mod} STG default'] = m and int(m.group(1))
         m = re.search(r'#define\s+' + define + r'\s+(\d+)', ash)
         got[f'asm_share.h {define}'] = m and int(m.group(1))
