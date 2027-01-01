@@ -4,7 +4,7 @@
 
 // Simulation-visibility guard: the mem/PC taps used for waveform viewing are
 // compiled for Icarus (predefines __ICARUS__) and for Verilator when the user
-// passes +define+YANC_TRACE, but never for synthesis. Verilog `ifdef has no OR,
+// passes +define+YANC_TRACE, but never for synthesis. `ifdef has no OR,
 // so fold both triggers into a single YANC_SIM_VIS macro (the `ifndef avoids a
 // redefinition warning when several .sv files share the compilation unit).
 `ifdef __ICARUS__
@@ -21,17 +21,17 @@
 // instruction memory ---------------------------------------------------------
 
 module mem_instr #(
-    parameter NADDRE = 8,
-    parameter NBDATA = 12,
-    parameter FNAME  = "instr.mif"
+    parameter int NADDRE = 8,
+    parameter int NBDATA = 12,
+    parameter FNAME = "instr.mif"
 ) (
-    input                           clk,
-    ce,
-    input      [$clog2(NADDRE)-1:0] addr,
-    output reg [NBDATA        -1:0] data = 0
+    input  logic                      clk,
+    input  logic                      ce,
+    input  logic [$clog2(NADDRE)-1:0] addr,
+    output logic [NBDATA        -1:0] data = '0
 );
 
-    reg [NBDATA-1:0] mem[0:NADDRE-1];
+    logic [NBDATA-1:0] mem[NADDRE];
 
 `ifdef YOSYS
     // Not read under Yosys. Yosys does read $readmemb, but read_verilog
@@ -44,11 +44,14 @@ module mem_instr #(
     initial $readmemb(FNAME, mem);
 `endif
 
+    // always and not always_ff, here and in mem_data: the initial block writes
+    // the memory too, and a variable of an always_ff can have no other writer.
     // A write that never happens (wr is 0): without it Quartus (23.1, measured
     // 2026-11-08 on sapho_all) warns that the ROM's data_a, waddr_a and we_a
     // have no driver, three warnings in every synthesis. The memory is the same
     // altsyncram, with the same area, either way (issue #35).
-    wire wr = 0;
+    logic wr;
+    assign wr = 1'b0;
 
     always @(posedge clk)
         if (ce) begin
@@ -61,20 +64,20 @@ endmodule
 // data memory ----------------------------------------------------------------
 
 module mem_data #(
-    parameter NADDRE = 8,
-    parameter NBDATA = 32,
-    parameter FNAME  = "data.mif"
+    parameter int NADDRE = 8,
+    parameter int NBDATA = 32,
+    parameter FNAME = "data.mif"
 ) (
-    input                                  clk,
-    ce,
-    input                                  wr,
-    input             [$clog2(NADDRE)-1:0] addr_rd,
-    addr_wr,
-    input  signed     [NBDATA        -1:0] data_in,
-    output reg signed [NBDATA        -1:0] data_out
+    input  logic                             clk,
+    input  logic                             ce,
+    input  logic                             wr,
+    input  logic        [$clog2(NADDRE)-1:0] addr_rd,
+    input  logic        [$clog2(NADDRE)-1:0] addr_wr,
+    input  logic signed [NBDATA        -1:0] data_in,
+    output logic signed [NBDATA        -1:0] data_out
 );
 
-    reg [NBDATA-1:0] mem[0:NADDRE-1];
+    logic [NBDATA-1:0] mem[NADDRE];
 
 `ifdef YOSYS
     // Not read under Yosys, for the reason given in mem_instr above.
@@ -105,54 +108,46 @@ endmodule
 // and N - 2 to those that end in rq. No register of `fast` is in it.
 
 module step_fast #(
-    parameter N      = 5,    // clocks a step, 3 or more
-    parameter NUBITS = 32,
-    parameter NLINK  = 1,
-    parameter NCADS  = 1'b0  // the links whose stream is caught: CDB on a _sync link
+    parameter int N = 5,  // clocks a step, 3 or more
+    parameter int NUBITS = 32,
+    parameter int NLINK = 1,
+    parameter logic [NLINK-1:0] NCADS = '0  // the links whose stream is caught: CDB on a _sync link
 ) (
-    input                         clk,
-    rst,
-    output reg                    ce,       // the last clock of the step
-    output reg                    first,    // the first one
-    output reg                    rq_ce,    // the clock the port's request is taken in
-    input                         req,      // the request, up for one clock
-    input      [NUBITS      -1:0] in,
-    output reg [NUBITS      -1:0] in_q,     // the word it brought
-    input                         itr,
-    output reg                    itr_p,    // a pulse that waits for the end of the step
+    input  logic                    clk,
+    input  logic                    rst,
+    output logic                    ce = 1'b0,     // the last clock of the step
+    output logic                    first = 1'b0,  // the first one
+    output logic                    rq_ce = 1'b0,  // the clock the port's request is taken in
+    input  logic                    req,           // the request, up for one clock
+    input  logic [NUBITS      -1:0] in,
+    output logic [NUBITS      -1:0] in_q = '0,     // the word it brought
+    input  logic                    itr,
+    output logic                    itr_p = 1'b0,  // a pulse that waits for the end of the step
     // a word of a stream comes in any clock and waits here for the end of the step
-    input      [NLINK       -1:0] taqui,
-    input      [NLINK*NUBITS-1:0] dado,
-    input      [NLINK       -1:0] vld,
-    fim,
-    output     [NLINK       -1:0] taqui_h,
-    output     [NLINK*NUBITS-1:0] dado_h,
-    output     [NLINK       -1:0] vld_h,
-    fim_h
+    input  logic [NLINK       -1:0] taqui,
+    input  logic [NLINK*NUBITS-1:0] dado,
+    input  logic [NLINK       -1:0] vld,
+    input  logic [NLINK       -1:0] fim,
+    output logic [NLINK       -1:0] taqui_h,
+    output logic [NLINK*NUBITS-1:0] dado_h,
+    output logic [NLINK       -1:0] vld_h,
+    output logic [NLINK       -1:0] fim_h
 );
 
-    localparam          CW   = $clog2(N);
-    localparam [CW-1:0] LAST = N - 1;
-    reg [CW-1:0] cnt;
-    initial begin
-        cnt = 0;
-        ce = 1'b0;
-        first = 1'b0;
-        rq_ce = 1'b0;
-        in_q = 0;
-        itr_p = 1'b0;
-    end
+    localparam int CW = $clog2(N);
+    localparam logic [CW-1:0] LAST = CW'(N - 1);
+    logic [CW-1:0] cnt = '0;
 
     // the reset starts the count again: the core takes the reset itself at the end
     // of the step after it (step_hold), however short the pulse
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
             cnt <= 0;
             ce <= 1'b0;
             first <= 1'b0;
             rq_ce <= (N == 3);
         end else begin
-            cnt   <= (ce) ? {CW{1'b0}} : cnt + 1'b1;
+            cnt   <= (ce) ? '0 : cnt + 1'b1;
             ce    <= (cnt == LAST - 1'b1);
             first <= ce;
             rq_ce <= (N == 3) ? ce : (cnt + 2'd3 == LAST);
@@ -161,13 +156,13 @@ module step_fast #(
         itr_p <= ~rst & ~ce & (itr | itr_p);
     end
 
-    genvar k;
+    genvar k;  // not in the loop's head: Quartus 23.1 refuses it there
     generate
-        for (k = 0; k < NLINK; k = k + 1) begin : lk
+        for (k = 0; k < NLINK; k++) begin : lk
             if (NCADS[k]) begin : catch
-                reg t = 1'b0, v = 1'b0, f = 1'b0;
-                reg [NUBITS-1:0] w = 0;
-                always @(posedge clk) begin
+                logic t = 1'b0, v = 1'b0, f = 1'b0;
+                logic [NUBITS-1:0] w = '0;
+                always_ff @(posedge clk) begin
                     t <= taqui[k];
                     v <= ~rst & (vld[k] | (v & ~ce));
                     if (ce | ~v) begin
@@ -202,41 +197,40 @@ module step_fast #(
 endmodule
 
 module step_hold #(
-    parameter NUBITS = 32,
-    parameter NLINK  = 1,
-    parameter TOMS   = 1'b0,
-    parameter CADS   = 1'b0,
-    parameter LSYNC  = 1'b0,
-    parameter HITR   = 0
+    parameter int NUBITS = 32,
+    parameter int NLINK = 1,
+    parameter logic [NLINK-1:0] TOMS = '0,
+    parameter logic [NLINK-1:0] CADS = '0,
+    parameter logic [NLINK-1:0] LSYNC = '0,
+    parameter bit HITR = 1'b0
 ) (
-    input                         clk,
-    ce,
-    rst,
-    itr,
-    input      [NLINK       -1:0] valeu,
-    taqui,
-    input      [NLINK*NUBITS-1:0] dado,
-    input      [NLINK       -1:0] vld,
-    fim,
-    output reg                    rst_s,
-    output                        itr_s,
-    output     [NLINK       -1:0] valeu_s,
-    taqui_s,
-    output     [NLINK*NUBITS-1:0] dado_s,
-    output     [NLINK       -1:0] vld_s,
-    fim_s
+    input  logic                    clk,
+    input  logic                    ce,
+    input  logic                    rst,
+    input  logic                    itr,
+    input  logic [NLINK       -1:0] valeu,
+    input  logic [NLINK       -1:0] taqui,
+    input  logic [NLINK*NUBITS-1:0] dado,
+    input  logic [NLINK       -1:0] vld,
+    input  logic [NLINK       -1:0] fim,
+    output logic                    rst_s = 1'b1,
+    output logic                    itr_s,
+    output logic [NLINK       -1:0] valeu_s,
+    output logic [NLINK       -1:0] taqui_s,
+    output logic [NLINK*NUBITS-1:0] dado_s,
+    output logic [NLINK       -1:0] vld_s,
+    output logic [NLINK       -1:0] fim_s
 );
 
     // the reset, kept until a step takes it
-    initial rst_s = 1'b1;
-    always @(posedge clk)
+    always_ff @(posedge clk)
         if (rst) rst_s <= 1'b1;
         else if (ce) rst_s <= 1'b0;
 
     generate
-        if (HITR != 0) begin : pin_itr
-            reg r = 1'b0;
-            always @(posedge clk) if (ce) r <= itr;
+        if (HITR) begin : pin_itr
+            logic r = 1'b0;
+            always_ff @(posedge clk) if (ce) r <= itr;
             assign itr_s = r;
         end else begin : pin_itr
             assign itr_s = 1'b0;
@@ -248,18 +242,18 @@ module step_hold #(
     // their partner keeps the word still.
     genvar k;
     generate
-        for (k = 0; k < NLINK; k = k + 1) begin : lk
+        for (k = 0; k < NLINK; k++) begin : lk
             if (LSYNC[k] && TOMS[k]) begin : t
-                reg r = 1'b0;
-                always @(posedge clk) if (ce) r <= valeu[k];
+                logic r = 1'b0;
+                always_ff @(posedge clk) if (ce) r <= valeu[k];
                 assign valeu_s[k] = r;
             end else begin : t
                 assign valeu_s[k] = valeu[k];
             end
             if (LSYNC[k] && CADS[k]) begin : c
-                reg r = 1'b0, v = 1'b0, f = 1'b0;
-                reg [NUBITS-1:0] w = 0;
-                always @(posedge clk)
+                logic r = 1'b0, v = 1'b0, f = 1'b0;
+                logic [NUBITS-1:0] w = '0;
+                always_ff @(posedge clk)
                     if (ce) begin
                         r <= taqui[k];
                         v <= vld[k];
@@ -282,49 +276,41 @@ module step_hold #(
 endmodule
 
 module step_req #(
-    parameter NBIOIN = 1
+    parameter int NBIOIN = 1
 ) (
-    input                   clk,
-    rq_ce,
-    rst,
-    input                   req,
-    input      [NBIOIN-1:0] addr,
-    output reg              req_q,
-    output reg [NBIOIN-1:0] addr_q
+    input logic clk,
+    input logic rq_ce,
+    input logic rst,
+    input logic req,
+    input logic [NBIOIN-1:0] addr,
+    output logic req_q = 1'b0,
+    output logic [NBIOIN-1:0] addr_q = '0
 );
-    initial begin
-        req_q  = 1'b0;
-        addr_q = 0;
-    end
-    always @(posedge clk) begin
+
+    always_ff @(posedge clk) begin
         req_q <= rq_ce & req & ~rst;
         if (rq_ce) addr_q <= addr;
     end
 endmodule
 
 module step_out #(
-    parameter NUBITS = 32,
-    parameter NBIOOU = 1
+    parameter int NUBITS = 32,
+    parameter int NBIOOU = 1
 ) (
-    input                   clk,
-    ce,
-    rst,
-    input                   en,
-    chg,
-    input      [NUBITS-1:0] word,
-    input      [NBIOOU-1:0] addr,
-    output reg              en_q,
-    chg_q,
-    output reg [NUBITS-1:0] word_q,
-    output reg [NBIOOU-1:0] addr_q
+    input logic clk,
+    input logic ce,
+    input logic rst,
+    input logic en,
+    input logic chg,
+    input logic [NUBITS-1:0] word,
+    input logic [NBIOOU-1:0] addr,
+    output logic en_q = 1'b0,
+    output logic chg_q = 1'b0,
+    output logic [NUBITS-1:0] word_q = '0,
+    output logic [NBIOOU-1:0] addr_q = '0
 );
-    initial begin
-        en_q   = 1'b0;
-        chg_q  = 1'b0;
-        word_q = 0;
-        addr_q = 0;
-    end
-    always @(posedge clk) begin
+
+    always_ff @(posedge clk) begin
         en_q  <= ce & en & ~rst;
         chg_q <= ce & chg & ~rst;
         if (ce) begin
@@ -356,324 +342,326 @@ module processor #(
     // Pre-fixed parameters ----------------------------------------------------
     // -------------------------------------------------------------------------
 
-    parameter NBOPCO = 7,  // Number of opcode bits (update the assembler accordingly, in eval.c)
+    // Number of opcode bits (update the assembler accordingly, in eval.c)
+    parameter int NBOPCO = 7,
 
     // -------------------------------------------------------------------------
     // Dynamically configured parameters ---------------------------------------
     // -------------------------------------------------------------------------
 
     // data flow
-    parameter ITRADD = 0,  // Interrupt address (PC jumps here while itr=1)
+    parameter int ITRADD = 0,  // Interrupt address (PC jumps here while itr=1)
     // #TOAQUI marker address (cheguei is 1 while the address fetched is TOAQUIADDR)
-    parameter TOAQUIADDR = 0,
+    parameter int TOAQUIADDR = 0,
 
     // memories
-    parameter IFILE  = "inst.mif",      // File containing the program to be run
-    parameter DFILE  = "data.mif",      // File with the data-memory contents
-    parameter MDATAS = 64,              // Data-memory size
-    parameter MINSTS = 64,              // Instruction-memory size
-    parameter MDATAW = $clog2(MDATAS),  // Number of address bits for data memory
-    parameter MINSTW = $clog2(MINSTS),  // Number of address bits for instruction memory
+    parameter     IFILE  = "inst.mif",      // File containing the program to be run
+    parameter     DFILE  = "data.mif",      // File with the data-memory contents
+    parameter int MDATAS = 64,              // Data-memory size
+    parameter int MINSTS = 64,              // Instruction-memory size
+    parameter int MDATAW = $clog2(MDATAS),  // Number of address bits for data memory
+    parameter int MINSTW = $clog2(MINSTS),  // Number of address bits for instruction memory
 
     // links to partner processors (docs/design/toma-and-cade-links.md), set by asmcomp
     // from the program: link k is built only where its bit is set
-    parameter             NLINK = 1,  // number of link slots (highest link number used + 1)
-    parameter [NLINK-1:0] TOMS  = 0,  // bit k: the program has TOM k
-    parameter [NLINK-1:0] CADS  = 0,  // bit k: the program has CAD k
-    parameter [NLINK-1:0] LSYNC = 0,  // bit k: link k's partner runs on my clock (_sync forms)
+    parameter int NLINK = 1,  // number of link slots (highest link number used + 1)
+    parameter logic [NLINK-1:0] TOMS = 0,  // bit k: the program has TOM k
+    parameter logic [NLINK-1:0] CADS = 0,  // bit k: the program has CAD k
+    // bit k: link k's partner runs on my clock (_sync forms)
+    parameter logic [NLINK-1:0] LSYNC = 0,
 
     // -------------------------------------------------------------------------
     // User-configured parameters ----------------------------------------------
     // -------------------------------------------------------------------------
 
     // data flow
-    parameter NUBITS = 32,  // Processor word width
-    parameter NBMANT = 23,  // Mantissa width (bits)
-    parameter NBEXPO = 8,   // Exponent width (bits)
-    parameter NBOPER = 9,   // Operand width (bits)
+    parameter int NUBITS = 32,  // Processor word width
+    parameter int NBMANT = 23,  // Mantissa width (bits)
+    parameter int NBEXPO = 8,   // Exponent width (bits)
+    parameter int NBOPER = 9,   // Operand width (bits)
 
     // memories
-    parameter SDEPTH = 128,  // Instruction stack depth
-    parameter DDEPTH = 128,  // Data stack depth
+    parameter int SDEPTH = 128,  // Instruction stack depth
+    parameter int DDEPTH = 128,  // Data stack depth
 
     // input and output
-    parameter NBIOIN = 2,  // Number of input-port bits
-    parameter NBIOOU = 2,  // Number of output-port bits
+    parameter int NBIOIN = 2,  // Number of input-port bits
+    parameter int NBIOOU = 2,  // Number of output-port bits
 
     // arithmetic constants
     // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
-    parameter signed [NUBITS-1:0] NUGAIN = 128,
-    parameter FFTSIZ = 3,  // ILI size for bit reversal
+    parameter logic signed [NUBITS-1:0] NUGAIN = 128,
+    parameter int FFTSIZ = 3,  // ILI size for bit reversal
     // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
-    parameter FROUND = 0,
+    parameter int FROUND = 0,
     // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2
     // two-cycle MLT, 4 two-cycle normaliser; 0 today's core
-    parameter PIPELN = 0,
-    parameter CKSTEP = 1,  // clocks a step (#CKSTEP, #270): 1, or 3 and up
+    parameter int PIPELN = 0,
+    parameter int CKSTEP = 1,  // clocks a step (#CKSTEP, #270): 1, or 3 and up
 
     // -------------------------------------------------------------------------
     // Resource-allocation parameters ------------------------------------------
     // -------------------------------------------------------------------------
 
     // implements memory read/write
-    parameter LOD   = 0,
-    parameter P_LOD = 0,
+    parameter int LOD   = 0,
+    parameter int P_LOD = 0,
 
-    parameter LDI = 0,
-    parameter ILI = 0,
+    parameter int LDI = 0,
+    parameter int ILI = 0,
 
-    parameter SET   = 0,
-    parameter SET_P = 0,
+    parameter int SET   = 0,
+    parameter int SET_P = 0,
 
-    parameter STI = 0,
-    parameter ISI = 0,
+    parameter int STI = 0,
+    parameter int ISI = 0,
 
     // implements the data-stack interface
-    parameter PSH = 0,
-    parameter POP = 0,
+    parameter int PSH = 0,
+    parameter int POP = 0,
 
     // implements I/O ports
-    parameter    INN   = 0,
-    parameter  F_INN   = 0,
-    parameter  P_INN   = 0,
-    parameter PF_INN   = 0,
-    parameter    OUT   = 0,
+    parameter int INN = 0,
+    parameter int F_INN = 0,
+    parameter int P_INN = 0,
+    parameter int PF_INN = 0,
+    parameter int OUT = 0,
 
     // implements jumps
-    parameter JIZ = 0,
-    parameter JNZ = 0,
-    parameter CAL = 0,
+    parameter int JIZ = 0,
+    parameter int JNZ = 0,
+    parameter int CAL = 0,
 
     // the links to partner processors (docs/design/toma-and-cade-links.md)
-    parameter TOM = 0,
-    parameter CAD = 0,
+    parameter int TOM = 0,
+    parameter int CAD = 0,
 
     // two-parameter arithmetic operations
-    parameter    ADD   = 0,
-    parameter  S_ADD   = 0,
-    parameter  F_ADD   = 0,
-    parameter SF_ADD   = 0,
+    parameter int ADD = 0,
+    parameter int S_ADD = 0,
+    parameter int F_ADD = 0,
+    parameter int SF_ADD = 0,
 
-    parameter    MLT   = 0,
-    parameter  S_MLT   = 0,
-    parameter  F_MLT   = 0,
-    parameter SF_MLT   = 0,
+    parameter int MLT = 0,
+    parameter int S_MLT = 0,
+    parameter int F_MLT = 0,
+    parameter int SF_MLT = 0,
 
-    parameter    DIV   = 0,
-    parameter  S_DIV   = 0,
-    parameter  F_DIV   = 0,
-    parameter SF_DIV   = 0,
+    parameter int DIV = 0,
+    parameter int S_DIV = 0,
+    parameter int F_DIV = 0,
+    parameter int SF_DIV = 0,
 
-    parameter MOD   = 0,
-    parameter S_MOD = 0,
+    parameter int MOD   = 0,
+    parameter int S_MOD = 0,
 
-    parameter    SGN   = 0,
-    parameter  S_SGN   = 0,
-    parameter  F_SGN   = 0,
-    parameter SF_SGN   = 0,
+    parameter int SGN = 0,
+    parameter int S_SGN = 0,
+    parameter int F_SGN = 0,
+    parameter int SF_SGN = 0,
 
     // one-parameter arithmetic operations
-    parameter    NEG   = 0,
-    parameter    NEG_M = 0,
-    parameter  P_NEG_M = 0,
-    parameter  F_NEG   = 0,
-    parameter  F_NEG_M = 0,
-    parameter PF_NEG_M = 0,
+    parameter int NEG = 0,
+    parameter int NEG_M = 0,
+    parameter int P_NEG_M = 0,
+    parameter int F_NEG = 0,
+    parameter int F_NEG_M = 0,
+    parameter int PF_NEG_M = 0,
 
-    parameter    ABS   = 0,
-    parameter    ABS_M = 0,
-    parameter  P_ABS_M = 0,
-    parameter  F_ABS   = 0,
-    parameter  F_ABS_M = 0,
-    parameter PF_ABS_M = 0,
+    parameter int ABS = 0,
+    parameter int ABS_M = 0,
+    parameter int P_ABS_M = 0,
+    parameter int F_ABS = 0,
+    parameter int F_ABS_M = 0,
+    parameter int PF_ABS_M = 0,
 
-    parameter    PST   = 0,
-    parameter    PST_M = 0,
-    parameter  P_PST_M = 0,
-    parameter  F_PST   = 0,
-    parameter  F_PST_M = 0,
-    parameter PF_PST_M = 0,
+    parameter int PST = 0,
+    parameter int PST_M = 0,
+    parameter int P_PST_M = 0,
+    parameter int F_PST = 0,
+    parameter int F_PST_M = 0,
+    parameter int PF_PST_M = 0,
 
-    parameter    NRM   = 0,
-    parameter    NRM_M = 0,
-    parameter  P_NRM_M = 0,
+    parameter int NRM = 0,
+    parameter int NRM_M = 0,
+    parameter int P_NRM_M = 0,
 
-    parameter    I2F   = 0,
-    parameter    I2F_M = 0,
-    parameter  P_I2F_M = 0,
+    parameter int I2F = 0,
+    parameter int I2F_M = 0,
+    parameter int P_I2F_M = 0,
 
-    parameter    F2I   = 0,
-    parameter    F2I_M = 0,
-    parameter  P_F2I_M = 0,
+    parameter int F2I = 0,
+    parameter int F2I_M = 0,
+    parameter int P_F2I_M = 0,
 
     // two-parameter logical operations
-    parameter AND   = 0,
-    parameter S_AND = 0,
-    parameter ORR   = 0,
-    parameter S_ORR = 0,
-    parameter XOR   = 0,
-    parameter S_XOR = 0,
+    parameter int AND   = 0,
+    parameter int S_AND = 0,
+    parameter int ORR   = 0,
+    parameter int S_ORR = 0,
+    parameter int XOR   = 0,
+    parameter int S_XOR = 0,
 
     // one-parameter logical operations
-    parameter    INV   = 0,
-    parameter    INV_M = 0,
-    parameter  P_INV_M = 0,
+    parameter int INV = 0,
+    parameter int INV_M = 0,
+    parameter int P_INV_M = 0,
 
     // two-parameter conditional operations
-    parameter LAN   = 0,
-    parameter S_LAN = 0,
-    parameter LOR   = 0,
-    parameter S_LOR = 0,
+    parameter int LAN   = 0,
+    parameter int S_LAN = 0,
+    parameter int LOR   = 0,
+    parameter int S_LOR = 0,
 
     // one-parameter conditional operations
-    parameter    LIN   = 0,
-    parameter    LIN_M = 0,
-    parameter  P_LIN_M = 0,
+    parameter int LIN = 0,
+    parameter int LIN_M = 0,
+    parameter int P_LIN_M = 0,
 
     // comparison operations
-    parameter    LES   = 0,
-    parameter  S_LES   = 0,
-    parameter  F_LES   = 0,
-    parameter SF_LES   = 0,
+    parameter int LES = 0,
+    parameter int S_LES = 0,
+    parameter int F_LES = 0,
+    parameter int SF_LES = 0,
 
-    parameter    GRE   = 0,
-    parameter  S_GRE   = 0,
-    parameter  F_GRE   = 0,
-    parameter SF_GRE   = 0,
+    parameter int GRE = 0,
+    parameter int S_GRE = 0,
+    parameter int F_GRE = 0,
+    parameter int SF_GRE = 0,
 
-    parameter EQU   = 0,
-    parameter S_EQU = 0,
+    parameter int EQU   = 0,
+    parameter int S_EQU = 0,
 
     // bit-shift operations
-    parameter SHL   = 0,
-    parameter S_SHL = 0,
+    parameter int SHL   = 0,
+    parameter int S_SHL = 0,
 
-    parameter SHR   = 0,
-    parameter S_SHR = 0,
+    parameter int SHR   = 0,
+    parameter int S_SHR = 0,
 
-    parameter SRS   = 0,
-    parameter S_SRS = 0,
+    parameter int SRS   = 0,
+    parameter int S_SRS = 0,
 
     // in place
-    parameter INC   = 0,
-    parameter P_INC = 0,
+    parameter int INC   = 0,
+    parameter int P_INC = 0,
 
     // the reads of a division's result (#113)
-    parameter QUO   = 0,
-    parameter REM   = 0,
-    parameter F_QUO = 0,
+    parameter int QUO   = 0,
+    parameter int REM   = 0,
+    parameter int F_QUO = 0,
 
     // the high word of a product (#241)
-    parameter MLH   = 0,
-    parameter S_MLH = 0,
+    parameter int MLH   = 0,
+    parameter int S_MLH = 0,
 
     // the bursts: an array to a port (#242) and a port into an array (#260),
     // a word a clock
-    parameter BOT = 0,
-    parameter BIN = 0,
+    parameter int BOT = 0,
+    parameter int BIN = 0,
 
     // the link bursts: an array to a partner (TMB) and from one (CDB) (#262)
-    parameter TMB = 0,
-    parameter CDB = 0,
+    parameter int TMB = 0,
+    parameter int CDB = 0,
 
     // special operations
-    parameter  F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
-    parameter  F_SU1   = 0,    // floating-point subtraction at input 1
-    parameter  F_SU2   = 0,    // floating-point subtraction at input 2
-    parameter SF_SU1   = 0,    // floating-point subtraction at input 1 with stack
-    parameter SF_SU2   = 0,    // floating-point subtraction at input 2 with stack
-    parameter  F_SCL   = 0,    // scale float by 2^k, k from memory
-    parameter SF_SCL   = 0,    // scale float by 2^k, k from stack
-    parameter    XPO   = 0,    // base-2 exponent of float (acc) as int
-    parameter  XPO_M   = 0     // base-2 exponent of float (memory) as int
+    parameter int F_ROT   = 0,    // nearest power-of-two square-root approximation (with ACC)
+    parameter int F_SU1   = 0,    // floating-point subtraction at input 1
+    parameter int F_SU2   = 0,    // floating-point subtraction at input 2
+    parameter int SF_SU1   = 0,    // floating-point subtraction at input 1 with stack
+    parameter int SF_SU2   = 0,    // floating-point subtraction at input 2 with stack
+    parameter int F_SCL   = 0,    // scale float by 2^k, k from memory
+    parameter int SF_SCL   = 0,    // scale float by 2^k, k from stack
+    parameter int XPO   = 0,    // base-2 exponent of float (acc) as int
+    parameter int XPO_M   = 0     // base-2 exponent of float (memory) as int
 ) (
-    input clk,
-    rst,
-    input [NUBITS-1:0] io_in,
-    output [NUBITS-1:0] io_out,
-    output [NBIOIN-1:0] addr_in,
-    output [NBIOOU-1:0] addr_out,
-    output req_in,
-    out_en,
-    input itr,
-    output cheguei,
-    output [NLINK       -1:0] toma,
-    cade,  // the links to partner processors, one bit per link
-    input [NLINK       -1:0] valeu,
-    taqui,  // (docs/design/toma-and-cade-links.md)
-    input [NLINK*NUBITS-1:0] cade_dado,  // link k at bits k*NUBITS
-    output [NUBITS      -1:0] toma_dado,  // my offered value, the same for every link
-    output toma_vld,  // the link bursts (#262): a stream word on toma_dado (_sync links)
-    output toma_fim,  // the word offered is a block's last
-    input [NLINK       -1:0] cade_vld,  // the partners' toma_vld, one per link
+    input logic clk,
+    input logic rst,
+    input logic [NUBITS-1:0] io_in,
+    output logic [NUBITS-1:0] io_out,
+    output logic [NBIOIN-1:0] addr_in,
+    output logic [NBIOOU-1:0] addr_out,
+    output logic req_in,
+    output logic out_en,
+    input logic itr,
+    output logic cheguei,
+    output logic [NLINK       -1:0] toma,
+    output logic [NLINK       -1:0] cade,  // the links to partner processors, one bit per link
+    input logic [NLINK       -1:0] valeu,
+    input logic [NLINK       -1:0] taqui,  // (docs/design/toma-and-cade-links.md)
+    input logic [NLINK*NUBITS-1:0] cade_dado,  // link k at bits k*NUBITS
+    output logic [NUBITS      -1:0] toma_dado,  // my offered value, the same for every link
+    output logic toma_vld,  // the link bursts (#262): a stream word on toma_dado (_sync links)
+    output logic toma_fim,  // the word offered is a block's last
+    input logic [NLINK       -1:0] cade_vld,  // the partners' toma_vld, one per link
     // the partners' toma_fim, one per link
 `ifdef YANC_SIM_VIS
-    input [NLINK       -1:0] cade_fim,
-    output mem_wr,
-    output [MDATAW-1:0] mem_addr_wr,
-    output [NUBITS-1:0] mem_data_wr,  // the word written, for the waveform's mirrors (#242)
-    output [MINSTW-1:0] pc_sim_val
+    input logic [NLINK       -1:0] cade_fim,
+    output logic mem_wr,
+    output logic [MDATAW-1:0] mem_addr_wr,
+    output logic [NUBITS-1:0] mem_data_wr,  // the word written, for the waveform's mirrors (#242)
+    output logic [MINSTW-1:0] pc_sim_val
 `else
-    input [NLINK       -1:0] cade_fim
+    input logic [NLINK       -1:0] cade_fim
 `endif
 );
 
 `ifndef YANC_SIM_VIS
-    wire              mem_wr;
-    wire [MDATAW-1:0] mem_addr_wr;
-    wire [NUBITS-1:0] mem_data_wr;
+    logic              mem_wr;
+    logic [MDATAW-1:0] mem_addr_wr;
+    logic [NUBITS-1:0] mem_data_wr;
 `endif
 
-    wire [MDATAW-1:0] mem_addr_rd;
+    logic [MDATAW-1:0] mem_addr_rd;
 
     // core -----------------------------------------------------------------------
 
-    wire [MINSTW-1:0] instr_addr;
-    wire [NUBITS-1:0] mem_data_rd;  // the word the data memory gives
+    logic [MINSTW-1:0] instr_addr;
+    logic [NUBITS-1:0] mem_data_rd;  // the word the data memory gives
 
     // the output ports' data: the core's (the ALU output, or a burst's word, #242)
-    wire [NUBITS-1:0] core_io_out;
+    logic [NUBITS-1:0] core_io_out;
 
     // the counted step (#CKSTEP, #270): the core's side of the pins --------------
 
-    wire ce  /* verilator public_flat */;  // this clock ends a step (<proc>.sv's mirrors read it)
-    wire c_rst, c_itr, c_req, c_out_en, c_cheguei, c_vld;
-    wire [NUBITS      -1:0] c_in;
-    wire [NBIOIN      -1:0] c_addr_in;
-    wire [NBIOOU      -1:0] c_addr_out;
-    wire [NLINK       -1:0] c_valeu, c_taqui, c_cade_vld, c_cade_fim;
-    wire [NLINK*NUBITS-1:0] c_cade_dado;
+    logic ce  /* verilator public_flat */;  // this clock ends a step (<proc>.sv's mirrors read it)
+    logic c_rst, c_itr, c_req, c_out_en, c_cheguei, c_vld;
+    logic [NUBITS      -1:0] c_in;
+    logic [NBIOIN      -1:0] c_addr_in;
+    logic [NBIOOU      -1:0] c_addr_out;
+    logic [NLINK       -1:0] c_valeu, c_taqui, c_cade_vld, c_cade_fim;
+    logic [NLINK*NUBITS-1:0] c_cade_dado;
 
     generate
         if (CKSTEP > 1) begin : stp
-            wire first, rq_ce, itr_p;
-            wire [NLINK       -1:0] taqui_h, vld_h, fim_h;
-            wire [NLINK*NUBITS-1:0] dado_h;
+            logic first, rq_ce, itr_p;
+            logic [NLINK       -1:0] taqui_h, vld_h, fim_h;
+            logic [NLINK*NUBITS-1:0] dado_h;
 
             step_fast #(
                 .N(CKSTEP),
                 .NUBITS(NUBITS),
                 .NLINK(NLINK),
-                .NCADS((CDB != 0) ? (CADS & LSYNC) : {NLINK{1'b0}})
+                .NCADS((CDB != 0) ? (CADS & LSYNC) : '0)
             ) fast (
-                clk,
-                rst,
-                ce,
-                first,
-                rq_ce,
-                req_in,
-                io_in,
-                c_in,
-                itr,
-                itr_p,
-                taqui,
-                cade_dado,
-                cade_vld,
-                cade_fim,
-                taqui_h,
-                dado_h,
-                vld_h,
-                fim_h
+                .clk(clk),
+                .rst(rst),
+                .ce(ce),
+                .first(first),
+                .rq_ce(rq_ce),
+                .req(req_in),
+                .in(io_in),
+                .in_q(c_in),
+                .itr(itr),
+                .itr_p(itr_p),
+                .taqui(taqui),
+                .dado(cade_dado),
+                .vld(cade_vld),
+                .fim(cade_fim),
+                .taqui_h(taqui_h),
+                .dado_h(dado_h),
+                .vld_h(vld_h),
+                .fim_h(fim_h)
             );
 
             step_hold #(
@@ -684,46 +672,51 @@ module processor #(
                 .LSYNC (LSYNC),
                 .HITR  (ITRADD > 0)
             ) hold (
-                clk,
-                ce,
-                rst,
-                itr | itr_p,
-                valeu,
-                taqui_h,
-                dado_h,
-                vld_h,
-                fim_h,
-                c_rst,
-                c_itr,
-                c_valeu,
-                c_taqui,
-                c_cade_dado,
-                c_cade_vld,
-                c_cade_fim
+                .clk(clk),
+                .ce(ce),
+                .rst(rst),
+                .itr(itr | itr_p),
+                .valeu(valeu),
+                .taqui(taqui_h),
+                .dado(dado_h),
+                .vld(vld_h),
+                .fim(fim_h),
+                .rst_s(c_rst),
+                .itr_s(c_itr),
+                .valeu_s(c_valeu),
+                .taqui_s(c_taqui),
+                .dado_s(c_cade_dado),
+                .vld_s(c_cade_vld),
+                .fim_s(c_cade_fim)
             );
 
-            step_req #(NBIOIN) rq (
-                clk,
-                rq_ce,
-                c_rst,
-                c_req,
-                c_addr_in,
-                req_in,
-                addr_in
+            step_req #(
+                .NBIOIN(NBIOIN)
+            ) rq (
+                .clk(clk),
+                .rq_ce(rq_ce),
+                .rst(c_rst),
+                .req(c_req),
+                .addr(c_addr_in),
+                .req_q(req_in),
+                .addr_q(addr_in)
             );
 
-            step_out #(NUBITS, NBIOOU) oreg (
-                clk,
-                ce,
-                c_rst,
-                c_out_en,
-                c_cheguei,
-                core_io_out,
-                c_addr_out,
-                out_en,
-                cheguei,
-                io_out,
-                addr_out
+            step_out #(
+                .NUBITS(NUBITS),
+                .NBIOOU(NBIOOU)
+            ) oreg (
+                .clk(clk),
+                .ce(ce),
+                .rst(c_rst),
+                .en(c_out_en),
+                .chg(c_cheguei),
+                .word(core_io_out),
+                .addr(c_addr_out),
+                .en_q(out_en),
+                .chg_q(cheguei),
+                .word_q(io_out),
+                .addr_q(addr_out)
             );
 
             // the word and its bit are registers of the core: one pulse a word
@@ -748,7 +741,7 @@ module processor #(
         end
     endgenerate
 
-    wire [NBOPCO+NBOPER-1:0] instr;
+    logic [NBOPCO+NBOPER-1:0] instr;
 
     core #(
         .NBOPCO    (NBOPCO),
@@ -890,38 +883,38 @@ module processor #(
         .XPO       (XPO),
         .XPO_M     (XPO_M)
     ) core (
-        clk,
-        ce,
-        c_rst,
-        instr,
-        instr_addr,
-        mem_wr,
-        mem_addr_rd,
-        mem_addr_wr,
-        mem_data_rd,
-        mem_data_wr,
-        c_in,
-        c_addr_in,
-        c_addr_out,
-        c_req,
-        c_out_en,
-        core_io_out,
-        c_itr,
-        c_cheguei,
-        toma,
-        cade,
-        c_valeu,
-        c_taqui,
-        c_cade_dado,
-        toma_dado,
-        c_vld,
-        toma_fim,
-        c_cade_vld,
+        .clk(clk),
+        .ce(ce),
+        .rst(c_rst),
+        .instr(instr),
+        .instr_addr(instr_addr),
+        .mem_wr(mem_wr),
+        .mem_addr_rd(mem_addr_rd),
+        .mem_addr_wr(mem_addr_wr),
+        .mem_data_rd(mem_data_rd),
+        .mem_data_wr(mem_data_wr),
+        .io_in(c_in),
+        .addr_in(c_addr_in),
+        .addr_out(c_addr_out),
+        .req_in(c_req),
+        .out_en(c_out_en),
+        .io_out(core_io_out),
+        .itr(c_itr),
+        .cheguei(c_cheguei),
+        .toma(toma),
+        .cade(cade),
+        .valeu(c_valeu),
+        .taqui(c_taqui),
+        .cade_dado(c_cade_dado),
+        .toma_dado(toma_dado),
+        .toma_vld(c_vld),
+        .toma_fim(toma_fim),
+        .cade_vld(c_cade_vld),
 `ifdef YANC_SIM_VIS
-        c_cade_fim,
-        pc_sim_val
+        .cade_fim(c_cade_fim),
+        .pc_sim_val(pc_sim_val)
 `else
-        c_cade_fim
+        .cade_fim(c_cade_fim)
 `endif
     );
 
@@ -932,10 +925,10 @@ module processor #(
         .NBDATA(NBOPCO + NBOPER),
         .FNAME (IFILE)
     ) minstr (
-        clk,
-        ce,
-        instr_addr,
-        instr
+        .clk (clk),
+        .ce  (ce),
+        .addr(instr_addr),
+        .data(instr)
     );
 
     // data memory ----------------------------------------------------------------
@@ -945,13 +938,13 @@ module processor #(
         .NBDATA(NUBITS),
         .FNAME (DFILE)
     ) mdata (
-        clk,
-        ce,
-        mem_wr,
-        mem_addr_rd,
-        mem_addr_wr,
-        mem_data_wr,
-        mem_data_rd
+        .clk(clk),
+        .ce(ce),
+        .wr(mem_wr),
+        .addr_rd(mem_addr_rd),
+        .addr_wr(mem_addr_wr),
+        .data_in(mem_data_wr),
+        .data_out(mem_data_rd)
     );
 
 endmodule
