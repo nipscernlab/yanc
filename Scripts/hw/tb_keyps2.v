@@ -185,7 +185,8 @@ module tb;
     always @(posedge rck) begin
         if (!rst && run && t_r != c) begin
             if (dly == 0) begin
-                if (dado[31:8] !== {24{dado[7]}}) begin   // the code sign-extended: -2 is all ones but bit 0
+                // the code sign-extended: -2 is all ones but bit 0
+                if (dado[31:8] !== {24{dado[7]}}) begin
                     errs = errs + 1;
                     $display("  word %h: high bits not the sign of bit 7", dado);
                 end

@@ -223,7 +223,8 @@ module myKeyPS2 #(
 
     wire [15:0] k = key(code);
     wire letter = (k[7:0] >= "a") & (k[7:0] <= "z");
-    wire [ 7:0] chr    = (lct | rct) ? (letter ? {3'd0, k[4:0]} : 8'd0)   // "a" = 0x61: its low 5 bits are 1
+    // "a" = 0x61: its low 5 bits are 1
+    wire [ 7:0] chr    = (lct | rct) ? (letter ? {3'd0, k[4:0]} : 8'd0)
     : (lsh | rsh) ? k[15:8] : k[7:0];
     // the extended keys that give a code: Page Up E0 7D -> -2, Page Down E0 7A -> -3
     wire [7:0] xchr = (code == 8'h7D) ? 8'hFE : (code == 8'h7A) ? 8'hFD : 8'd0;

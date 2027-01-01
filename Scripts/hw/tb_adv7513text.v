@@ -285,7 +285,8 @@ module tb;
             $display("  first START %0.1f ms after reset, want %0.1f ms or more",
                      (t_first - t_rel) / 1e6, wait_ns / 1e6);
         end
-        if (WAIT_BITS == 0 && (2.0 ** dut.WB) * H_TOTAL / F_PIX < 200e3) begin   // us, at the mode's own clock
+        // us, at the mode's own clock
+        if (WAIT_BITS == 0 && (2.0 ** dut.WB) * H_TOTAL / F_PIX < 200e3) begin
             errs = errs + 1;
             $display("  the block's wait is %0.1f ms at %0.3f MHz, the ADV7513 needs 200",
                      (2.0 ** dut.WB) * H_TOTAL / F_PIX / 1e3, F_PIX);

@@ -192,7 +192,8 @@ module step_fast #(
             end else begin : catch
                 assign taqui_h[k] = taqui[k];
                 assign vld_h[k] = 1'b0;
-                assign fim_h  [k] = fim[k];     // a block's last word, on any link: the partner keeps it still
+                // a block's last word, on any link: the partner keeps it still
+                assign fim_h[k] = fim[k];
                 assign dado_h[k*NUBITS+:NUBITS] = dado[k*NUBITS+:NUBITS];
             end
         end
@@ -363,7 +364,8 @@ module processor #(
 
     // data flow
     parameter ITRADD = 0,  // Interrupt address (PC jumps here while itr=1)
-    parameter TOAQUIADDR = 0,           // #TOAQUI marker address (cheguei is 1 while the address fetched is TOAQUIADDR)
+    // #TOAQUI marker address (cheguei is 1 while the address fetched is TOAQUIADDR)
+    parameter TOAQUIADDR = 0,
 
     // memories
     parameter IFILE  = "inst.mif",      // File containing the program to be run
@@ -399,10 +401,14 @@ module processor #(
     parameter NBIOOU = 2,  // Number of output-port bits
 
     // arithmetic constants
-    parameter signed [NUBITS-1:0] NUGAIN = 128, // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
+    // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
+    parameter signed [NUBITS-1:0] NUGAIN = 128,
     parameter FFTSIZ = 3,  // ILI size for bit reversal
-    parameter FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
-    parameter PIPELN =  0,              // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+    // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
+    parameter FROUND = 0,
+    // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2
+    // two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+    parameter PIPELN = 0,
     parameter CKSTEP = 1,  // clocks a step (#CKSTEP, #270): 1, or 3 and up
 
     // -------------------------------------------------------------------------
@@ -720,7 +726,8 @@ module processor #(
                 addr_out
             );
 
-            assign toma_vld = c_vld & first;     // the word and its bit are registers of the core: one pulse a word
+            // the word and its bit are registers of the core: one pulse a word
+            assign toma_vld = c_vld & first;
         end else begin : stp
             assign ce          = 1'b1;
             assign c_rst       = rst;

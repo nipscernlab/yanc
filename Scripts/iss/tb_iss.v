@@ -222,11 +222,11 @@ module tb;
                 pjc[gk] = 0;
             end
             assign take [gk] = ((`LT >> gk & 1'b1) && (pf == 0 || f_tom[gk])) ?
-	                   (lt[gk] != pc[gk]) && pdt[gk] == ((pf != 0) ? f_lat[gk] : lk_delay(
+                       (lt[gk] != pc[gk]) && pdt[gk] == ((pf != 0) ? f_lat[gk] : lk_delay(
                 pjt[gk], gk, 0
             )) : 1'b0;
             assign offer[gk] = ((`LC >> gk & 1'b1) && pf == 0) ?
-	                   (lc[gk] == pt[gk]) && pdc[gk] == lk_delay(
+                       (lc[gk] == pt[gk]) && pdc[gk] == lk_delay(
                 pjc[gk], gk, 1
             ) : 1'b0;
             always @(posedge clk)

@@ -152,7 +152,7 @@ module prefetch #(
     generate
         if ((BOT) != 0 || (BIN) != 0 || (TMB) != 0 || (CDB) != 0) begin : brs_sel
             assign wBRS = (((BOT) != 0 && opcode == OP_BOT) || ((BIN) != 0 && opcode == OP_BIN) ||
-	               ((TMB) != 0 && opcode == OP_TMB) || ((CDB) != 0 && opcode == OP_CDB)) & ~burst_go;
+                   ((TMB) != 0 && opcode == OP_TMB) || ((CDB) != 0 && opcode == OP_CDB)) & ~burst_go;
         end else begin : brs_sel
             assign wBRS = 1'b0;
         end
@@ -786,10 +786,12 @@ module core #(
     // -------------------------------------------------------------------------
 
     // data flow
-    parameter  NBOPCO = 7,               // Number of opcode bits (do not change without updating the instr_decoder)
+    // Number of opcode bits (do not change without updating the instr_decoder)
+    parameter NBOPCO = 7,
     parameter NBOPER = 9,  // Operand width (bits)
     parameter ITRADD = 0,  // Interrupt address (PC jumps here while itr=1)
-    parameter  TOAQUIADDR = 0,           // #TOAQUI marker address (cheguei is 1 while the address fetched is TOAQUIADDR)
+    // #TOAQUI marker address (cheguei is 1 while the address fetched is TOAQUIADDR)
+    parameter TOAQUIADDR = 0,
 
     // memories
     // 6: $clog2 of processor.v's 64 words, the one default set (#185)
@@ -816,10 +818,14 @@ module core #(
     parameter NBIOOU = 2,  // Number of IO address bits - output
 
     // arithmetic constants
-    parameter  signed [NUBITS-1:0] NUGAIN = 128, // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
+    // norm() divisor (NRM/NRM_M): a power of two, asmcomp enforces it
+    parameter signed [NUBITS-1:0] NUGAIN = 128,
     parameter FFTSIZ = 3,  // ILI size for bit reversal
-    parameter  FROUND =  0,              // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
-    parameter  PIPELN =  0,              // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2 two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+    // Float rounding level (#FROUND): 0 legacy, 1 truncation + saturation, 2 round to nearest even
+    parameter FROUND = 0,
+    // Pipeline options (#PIPELN, #237, #240), added up: 1 short jump test and read index, 2
+    // two-cycle MLT, 4 two-cycle normaliser; 0 today's core
+    parameter PIPELN = 0,
 
     // links to partner processors (docs/design/toma-and-cade-links.md): link k is
     // built only where its bit is set; the opcode parameters TOM/CAD say
@@ -827,7 +833,8 @@ module core #(
     parameter NLINK = 1,  // number of link slots (highest link number used + 1)
     parameter [NLINK-1:0] TOMS = 0,  // bit k: the program has TOM k
     parameter [NLINK-1:0] CADS = 0,  // bit k: the program has CAD k
-    parameter  [NLINK-1:0] LSYNC = 0,    // bit k: link k's partner runs on my clock (_sync forms): no synchronizer
+    // bit k: link k's partner runs on my clock (_sync forms): no synchronizer
+    parameter [NLINK-1:0] LSYNC = 0,
 
     // -------------------------------------------------------------------------
     // Dynamically configured parameters ---------------------------------------
@@ -1033,7 +1040,8 @@ module core #(
     output [NLINK       -1:0] cade,  // my C per link: flipped when I take one
     input [NLINK       -1:0] valeu,  // the partner's C (TOM: has my value been taken?)
     input [NLINK       -1:0] taqui,  // the partner's T (CAD: is a value offered?)
-    input  [NLINK*NUBITS-1:0] cade_dado,  // the partners' toma_dado, link k at bits k*NUBITS (CAD k reads it)
+    // the partners' toma_dado, link k at bits k*NUBITS (CAD k reads it)
+    input [NLINK*NUBITS-1:0] cade_dado,
     output [NUBITS      -1:0] toma_dado,  // my offered value, the same for every link
     // the link bursts (#262): on a _sync link the words after the first come
     // one a clock with toma_vld; toma_fim marks the last one, on every link
@@ -1056,7 +1064,8 @@ module core #(
     wire [NBOPER-1:0] if_operand;
     wire tom_go, cad_go;
     wire burst_go;  // the burst ends this cycle (#242, #260)
-    wire              b_send, b_req, b_pop;      // the burst sends a word; it reads one; it pops its size (#242, #260)
+    // the burst sends a word; it reads one; it pops its size (#242, #260)
+    wire b_send, b_req, b_pop;
     wire              b_ctk;  // CDB takes the partner's word this cycle (#262)
     wire [NUBITS-1:0] b_word;  // the word TMB offers, toma_dado with TMB (#262)
 
@@ -1241,7 +1250,8 @@ module core #(
                 end else begin : sel
                     assign me = (if_opcode == OP_CAD);
                 end
-                wire bf = b_cflip & ((N_CAD > 1) ? (lnum == k) : 1'b1);   // CDB k takes the word offered
+                // CDB k takes the word offered
+                wire bf = b_cflip & ((N_CAD > 1) ? (lnum == k) : 1'b1);
                 always @(posedge clk)
                     if (ce) begin
                         if (rst) rC <= 1'b0;
@@ -1463,7 +1473,8 @@ module core #(
     // Data stack -----------------------------------------------------------------
 
     wire sp_push = id_dsp_push;
-    wire              sp_pop  = id_dsp_pop | b_pop;   // and the burst's pop of its size (#242), which the ALU's in1 does not see
+    // and the burst's pop of its size (#242), which the ALU's in1 does not see
+    wire sp_pop = id_dsp_pop | b_pop;
     wire [NUBITS-1:0] sp_in, sp_data;
 
     // a #PRACA pulse empties it, as the instruction stack (instr_fetch): the push
@@ -1520,7 +1531,8 @@ module core #(
     // CAD reads the partner's out bus through the same path as INN, but raises no
     // req_in outside: the choice between io_in and cade_dado is made in here, and
     // only a program with both pays for it.
-    localparam HAS_INN = ((INN | P_INN | F_INN | PF_INN | BIN) != 0);   // BIN's words come in as INN's do (#260)
+    // BIN's words come in as INN's do (#260)
+    localparam HAS_INN = ((INN | P_INN | F_INN | PF_INN | BIN) != 0);
     localparam HAS_CAD = CADX;  // CDB's words come in as CAD's do (#262)
     generate
         if (HAS_INN && HAS_CAD) begin : uic_in2
@@ -1842,7 +1854,8 @@ module core #(
             reg b_run = 1'b0;  // past its first cycle
             reg b_last = 1'b0;  // this cycle sends the last word
             reg b_snd = 1'b0;  // this cycle sends (BOT, TMB's stream) or asks for (BIN) a word
-            reg               b_out  = 1'b0;                  // this cycle BOT's or TMB's word is on mem_data_rd, BIN's or CDB's on ula_out
+            // this cycle BOT's or TMB's word is on mem_data_rd, BIN's or CDB's on ula_out
+            reg b_out = 1'b0;
             reg [MDATAW-1:0] b_ptr = {MDATAW{1'b0}};
             reg [BCW   -1:0] b_cnt = {BCW{1'b0}};
             // the link bursts only (#262)
@@ -1914,7 +1927,8 @@ module core #(
                         end else if (!b_lk) begin  // BOT, BIN: a word, or none if N was 0
                             if (b_go) b_run <= 1'b0;
                             if (~b_in | b_out)
-                                b_ptr <= b_ptr + 1'b1;   // BOT past the word it read, BIN past the word it wrote
+                                // BOT past the word it read, BIN past the word it wrote
+                                b_ptr <= b_ptr + 1'b1;
                             b_cnt  <= b_cnt - 1'b1;
                             b_last <= (b_cnt <= 2);  // 2 or more here: unsigned
                             b_snd  <= ~b_last;
@@ -1963,7 +1977,8 @@ module core #(
                         if (rst) begin
                             rVld <= 1'b0;
                             rFim <= 1'b0;
-                        end else if (sp_clr) begin                    // a #PRACA pulse: on a _sync link, the last word
+                            // a #PRACA pulse: on a _sync link, the last word
+                        end else if (sp_clr) begin
                             rVld <= 1'b0;
                             if (b_run & b_tm & b_lsw) rFim <= 1'b1;
                         end else begin

@@ -57,18 +57,18 @@ module top_level (
         .usedw(usedw)
     );
 
-    //FIFO16x32	FIFO16x32_inst (
-    //	.clock ( clk ),
-    //	.data ( data ),
-    //	.rdreq ( req_in_DTW[1] ),
-    //	.sclr ( rst_geral ),
-    //	.wrreq ( wrreq ),
-    //	.almost_empty ( almost_empty ),
-    //	.empty ( empty ),
-    //	.full ( full ),
-    //	.q ( q ),
-    //	.usedw ( usedw )
-    //	);
+    //FIFO16x32    FIFO16x32_inst (
+    //    .clock ( clk ),
+    //    .data ( data ),
+    //    .rdreq ( req_in_DTW[1] ),
+    //    .sclr ( rst_geral ),
+    //    .wrreq ( wrreq ),
+    //    .almost_empty ( almost_empty ),
+    //    .empty ( empty ),
+    //    .full ( full ),
+    //    .q ( q ),
+    //    .usedw ( usedw )
+    //    );
 
 
     ProcZeroCross ProcZeroCross_inst (
@@ -107,7 +107,8 @@ module top_level (
         .rst_geral(rst_geral),
         .flag_zc(flag_zc),
         .almost_empty_FIFO((almost_empty) & (!empty)),
-        .out(out_maq) // out[1] the enable of the used_w - 1 register; out[0] the rst of the dtw proc ;
+        // out[1] the enable of the used_w - 1 register; out[0] the rst of the dtw proc ;
+        .out(out_maq)
     );
 
 

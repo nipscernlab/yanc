@@ -93,7 +93,7 @@ module top_level_tb ();
 
     integer scan_result;
     always @(posedge clk) begin
-        //	if (req_in[1] == 1'b1)
+        //    if (req_in[1] == 1'b1)
         if (rst_proc) begin
             // Place the data on the bus
             scan_result = $fscanf(data_in1, "%d", data);

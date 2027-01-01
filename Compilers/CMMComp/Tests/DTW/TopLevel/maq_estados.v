@@ -10,7 +10,8 @@ module maq_estados (
     rst_geral,
     flag_zc,
     almost_empty_FIFO,
-    output reg [1:0] out // out[1] the enable of the used_w - 1 register; out[0] the rst of the dtw proc ;
+    // out[1] the enable of the used_w - 1 register; out[0] the rst of the dtw proc ;
+    output reg [1:0] out
 );
 
     // Declare the state register to be "safe" to implement
@@ -25,9 +26,13 @@ module maq_estados (
     always @(state) begin
         case (state)
             S0:
-            out = 2'b00; //wait for flag_zc, does not reset proc dtw and does not store used_w - 1: out[1:0] = 00
+            // wait for flag_zc, does not reset proc dtw and does not store used_w - 1: out[1:0] =
+            // 00
+            out = 2'b00;
             S1:
-            out = 2'b10; //flag_zc happened, store the value of usedw - 1 in a reg (enable) and still does not assert rst proc dtw
+            // flag_zc happened, store the value of usedw - 1 in a reg (enable) and still does not
+            // assert rst proc dtw
+            out = 2'b10;
             S2: out = 2'b01;  //clear the enable of the usedw - 1 reg, and assert rst_proc_dtw
             S3: out = 2'b00;  //bring rst_proc_dtw back to 0
             default: out = 2'b00;

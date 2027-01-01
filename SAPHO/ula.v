@@ -30,8 +30,10 @@ module ula_mux #(
     DIV = 0,
     F_DIV = 0,
     MOD = 0,
-    parameter   MLT2  = 0,                // #PIPELN option 2: MLT and MLH keep the acc, their product comes a cycle later (ula)
-    parameter   NORM2 = 0,                // #PIPELN option 4: a normalised operation keeps the acc, its result comes a cycle later (ula)
+    // #PIPELN option 2: MLT and MLH keep the acc, their product comes a cycle later (ula)
+    parameter MLT2 = 0,
+    // #PIPELN option 4: a normalised operation keeps the acc, its result comes a cycle later (ula)
+    parameter NORM2 = 0,
     parameter SGN = 0,
     F_SGN = 0,
     NEG = 0,
@@ -164,10 +166,13 @@ module ula_mux #(
     // op 52 starts an F_DIV and keeps the accumulator too: it only tells a
     // divider shared with DIV/MOD that the division is a float one (#113)
     wire              keep = (op == 6'd0) | (((F_DIV) != 0) & (op == 6'd52))   // NOP, F_DIV's start
-                       | (((MLT2) != 0) & (op == 6'd4))                       // MLT with #PIPELN option 2: its product goes out a cycle later
+                       // #PIPELN option 2: the product of MLT goes out a cycle later
+                       | (((MLT2) != 0) & (op == 6'd4))  // MLT
                        | (((MLT2) != 0) & (op == 6'd53))                      // MLH, likewise
-                       | (((NORM2) != 0) & is_norm);                           // a normalised operation with #PIPELN option 4, likewise
-    wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};   //   NOP (and every instruction that keeps the accumulator)
+                       // a normalised operation with #PIPELN option 4, likewise
+                       | (((NORM2) != 0) & is_norm);
+    // t0: NOP and every instruction that keeps the accumulator
+    wire [NUBITS-1:0] t0 = (keep) ? in2 : {NUBITS{1'b0}};  // NOP
     wire [NUBITS-1:0] t1 = (op == 6'd1) ? in1 : {NUBITS{1'b0}};   //   LOD
 
     // One row per operation, which the formatter would spread over nine lines.
@@ -358,7 +363,8 @@ module ula_lzc #(
                     wire [L:0] cl = lv[k-1].cnt[(2*j+1)*(L+1)+:(L+1)];
                     wire [L:0] cr = lv[k-1].cnt[(2*j)*(L+1)+:(L+1)];
                     assign zer[j] = zl & zr;
-                    assign cnt[j*(L+1) +: (L+1)] = (zl) ? (({{L{1'b0}}, 1'b1} << (k-1)) + cr) : cl;   // the 1 at the count's width
+                    // the 1 at the count's width
+                    assign cnt[j*(L+1)+:(L+1)] = (zl) ? (({{L{1'b0}}, 1'b1} << (k - 1)) + cr) : cl;
                 end
             end
         end
@@ -384,8 +390,10 @@ module ula_norm #(
     parameter EXP = 8,
     parameter FROUND = 0,
     parameter G = 0,  // extra low bits carried by the mantissa (3 when FROUND = 2)
-    parameter LZC    =  1,                 // some instantiated operator needs the leading-zero count (F_ADD, I2F; F_MLT/F_DIV at level 0)
-    parameter DIR    =  0                  // some instantiated operator takes the direct path (F_MLT/F_DIV at FROUND >= 1)
+    // some instantiated operator needs the leading-zero count (F_ADD, I2F; F_MLT/F_DIV at level 0)
+    parameter LZC    =  1,
+    // some instantiated operator takes the direct path (F_MLT/F_DIV at FROUND >= 1)
+    parameter DIR    =  0
 ) (
     input  [MAN+EXP+G+2:0] in,     // {s, e[EXP+1:0], m[MAN+G-1:0]}: needs a leading-zero count
     input  [MAN+EXP+G+2:0] in_d,   // same format, already aligned to its top bit
@@ -525,12 +533,14 @@ module norm_mux #(
     parameter I2F = 0,
     I2F_M = 0,
     parameter I2F_D = 0,  // 1: I2F arrives aligned and takes the direct path (#155)
-    parameter REG    =  0                 // #PIPELN option 4: the normaliser's inputs registered, its output a cycle later
+    // #PIPELN option 4: the normaliser's inputs registered, its output a cycle later
+    parameter REG    =  0
 ) (
     input clk,
     ce,
     input [5:0] op,
-    input [NUBITS+G+1:0] fadd,           // operator outputs carry a 2-bit-wider exponent and G extra mantissa bits
+    // operator outputs carry a 2-bit-wider exponent and G extra mantissa bits
+    input [NUBITS+G+1:0] fadd,
     input [NUBITS+G+1:0] fmlt,
     input [NUBITS+G+1:0] fdiv,
     input [NUBITS+G+1:0] i2f,
@@ -1187,7 +1197,8 @@ module fdiv_slice #(
             // every valid one with room for the rounding carry: at level 2 the all-ones
             // mantissa rounds up, and the largest exponent of the field wrapped to a
             // negative one, so x / 0 came out 0 (found by Scripts/hw/tb_ula.v)
-            assign e_out = (dz) ? {2'b00, {EXP{1'b1}}} : e_q;      // above every exponent -> ula_norm saturates
+            // above every exponent -> ula_norm saturates
+            assign e_out = (dz) ? {2'b00, {EXP{1'b1}}} : e_q;
             assign m_out = (dz) ? {W{1'b1}} : m_q;
         end
     endgenerate
@@ -1480,8 +1491,9 @@ module ula_i2f #(
         end else begin : full
             localparam LZW = (ALIGN != 0) ? $clog2(NUBITS + 1) : $clog2(T + 1);
             wire [NUBITS-1:0] neg = -in;
-            wire [NUBITS-1:0] mag = (in[NUBITS-1]) ? neg : in;      // unsigned magnitude (2^(NUBITS-1) for the most negative int)
-            wire [LZW-1 : 0] lz;
+            // unsigned magnitude (2^(NUBITS-1) for the most negative int)
+            wire [NUBITS-1:0] mag = (in[NUBITS-1]) ? neg : in;
+            wire [ LZW-1 : 0] lz;
             if (ALIGN != 0) begin : whole
                 // leading zeros of the whole word (NUBITS for 0, which zman reads as zero)
                 ula_lzc #(NUBITS, LZW) lzc (
@@ -1498,7 +1510,8 @@ module ula_i2f #(
                 end
                 assign lz = lzi[LZW-1:0];
             end
-            wire [NUBITS-1:0] magn = mag << lz;                      // leading one at bit NUBITS-1 (without ALIGN, int << T when it fits)
+            // leading one at bit NUBITS-1 (without ALIGN, int << T when it fits)
+            wire [NUBITS-1:0] magn = mag << lz;
             wire [MAN-1 : 0] mnt = magn[NUBITS-1:T];
             wire [T-1 : 0] xtr = magn[T-1:0];  // the bits below the mantissa
             assign s_out = in[NUBITS-1];
@@ -1937,7 +1950,7 @@ module ula_scl #(
             // the exponent saturates at its ends and the mantissa stays (the
             // normaliser wraps instead; docs/floating-point.md)
             wire signed [EXP-1:0] e_out = (hi) ? EMAX[EXP-1:0] :
-	                              (lo) ? EMIN[EXP-1:0] : esum[EXP-1:0];
+                                  (lo) ? EMIN[EXP-1:0] : esum[EXP-1:0];
             assign out = (zero) ? {s, EMIN[EXP-1:0], m} : {s, e_out, m};
         end else begin : ranged
             // the normaliser's policy (ula_norm, #184): below the range the result
@@ -1945,7 +1958,7 @@ module ula_scl #(
             // the mantissa at the clamped exponent, m * 2^EMIN for an underflow
             // (exp() of a very negative x) and m * 2^EMAX for an overflow.
             assign out = (zero | lo) ? {1'b0, EMIN[EXP-1:0], {MAN{1'b0}}} :
-	             (hi)        ? {s,    EMAX[EXP-1:0], {MAN{1'b1}}} : {s, esum[EXP-1:0], m};
+                 (hi)        ? {s,    EMAX[EXP-1:0], {MAN{1'b1}}} : {s, esum[EXP-1:0], m};
         end
     endgenerate
 
@@ -1990,7 +2003,8 @@ module ula #(
     parameter NUBITS = 32,
     parameter NBMANT = 23,
     parameter NBEXPO = 8,
-    parameter signed [NUBITS-1:0] NUGAIN = 128,   // defaults: the one set named at the top of processor.v
+    // defaults: the one set named at the top of processor.v
+    parameter signed [NUBITS-1:0] NUGAIN = 128,
     // float rounding level (#FROUND): 0 legacy (truncate, exponent wraps, bit-identical
     // to the original datapath), 1 keep the LSB before normalization + saturate/flush
     // + canonical zero, 2 as 1 + round to nearest even (guard/round/sticky bits)
@@ -2075,7 +2089,8 @@ module ula #(
     input signed [NUBITS-1:0] in1,
     in2,
     output signed [NUBITS-1:0] out,
-    output        [NUBITS-1:0] out_fast,               // out without the normalised operations and the slots' results (JIZ, LDI)
+    // out without the normalised operations and the slots' results (JIZ, LDI)
+    output [NUBITS-1:0] out_fast,
     output fj_ok,
     fj_nz,  // #PIPELN option 1: a load or a compare, and its zero test
     output fi_ok,  // #PIPELN option 1: a load or an add, and the read index it gives
@@ -2175,7 +2190,8 @@ module ula #(
     // MLT ------------------------------------------------------------------------
 
     wire signed [NUBITS-1:0] mlt;
-    wire        [NUBITS-1:0] mux_out, mux_fast;   // the mux, before the results a slot gives (#PIPELN options 2 and 4)
+    // the mux, before the results a slot gives (#PIPELN options 2 and 4)
+    wire [NUBITS-1:0] mux_out, mux_fast;
     wire                     mux_norm;  // op goes through the normaliser
     wire signed [NUBITS-1:0] mlh;  // MLH (#241): the product's high word
     localparam MLT2  = ((PIPELN & 2) != 0) && ((MLT | MLH) != 0);
@@ -2988,9 +3004,11 @@ module ula #(
 
     generate
         if (HAS_NORM) begin : op_smx
-            norm_mux #(NUBITS,NBMANT,NBEXPO,FROUND,G,
-	HAS_FADD || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC: someone needs the leading-zero count
-            (FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0)),                             // DIR: someone takes the direct path
+            norm_mux #(NUBITS, NBMANT, NBEXPO, FROUND, G,
+            // LZC: someone needs the leading-zero count
+            HAS_FADD || (!I2F_D && (I2F | I2F_M) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),
+            // DIR: someone takes the direct path
+            (FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0)),
             F_ADD, F_SU1, F_SU2, F_MLT, F_DIV, I2F, I2F_M, I2F_D ? 1 : 0, NORM2 ? 1 : 0) norm_mux (
                 clk,
                 ce,
@@ -3162,10 +3180,18 @@ module ula #(
     // producer, the registered acc (core.v), after a NOP asmcomp puts there
     generate
         if ((PIPELN & 1) != 0) begin : short_test
-            assign fj_ok  = (op == 6'd1) | (((LES)   != 0) & (op == 6'd38)) | (((F_LES) != 0) & (op == 6'd39))   // LOD
-                | (((GRE) != 0) & (op == 6'd40)) | (((F_GRE) != 0) & (op == 6'd41)) | (((EQU)   != 0) & (op == 6'd42));
-            assign fj_nz  = (op == 6'd1) ? |in1 : (op == 6'd38) ? les[0] : (op == 6'd39) ? fles[0]   // LOD, LES, F_LES
-                : (op == 6'd40) ? gre[0] : (op == 6'd41) ? fgre[0] : equ[0];   // GRE, F_GRE, else EQU
+            assign fj_ok = (op == 6'd1)  // LOD
+                | (((LES)   != 0) & (op == 6'd38))
+                | (((F_LES) != 0) & (op == 6'd39))
+                | (((GRE)   != 0) & (op == 6'd40))
+                | (((F_GRE) != 0) & (op == 6'd41))
+                | (((EQU)   != 0) & (op == 6'd42));
+            assign fj_nz = (op == 6'd1) ? |in1  // LOD
+                : (op == 6'd38) ? les[0]  // LES
+                : (op == 6'd39) ? fles[0]  // F_LES
+                : (op == 6'd40) ? gre[0]  // GRE
+                : (op == 6'd41) ? fgre[0]  // F_GRE
+                : equ[0];  // EQU
             assign fi_ok = (op == 6'd1) | (((ADD) != 0) & (op == 6'd2));  // LOD
             assign fi_idx = (op == 6'd1) ? in1 : add;  // LOD, else ADD
         end else begin : short_test
@@ -3188,7 +3214,8 @@ module ula #(
     // accumulator of that cycle, not the division's. The monitor compares out
     // with the inputs of STG-1 cycles before (#183): asmcomp puts every read
     // that far from its start, and the start runs no division operation (#113).
-    localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);   // one more for F_QUO's slot (#PIPELN option 4)
+    // one more for F_QUO's slot (#PIPELN option 4)
+    localparam HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);
     reg [NUBITS-1:0] h_in1[1:HIST];
     reg [NUBITS-1:0] h_in2[1:HIST];
     integer hj;
@@ -3206,7 +3233,8 @@ module ula #(
                 h_in2[hj] <= h_in2[hj-1];
             end
         end
-    wire [NUBITS-1:0] idv1 = h_in1[IDIV_STG-1], idv2 = h_in2[IDIV_STG-1];   // DIV / MOD that started it
+    // DIV / MOD that started it
+    wire [NUBITS-1:0] idv1 = h_in1[IDIV_STG-1], idv2 = h_in2[IDIV_STG-1];
     wire [NUBITS-1:0] fdv1, fdv2;  // F_DIV that started it (below)
 
     // the slots (#PIPELN options 2 and 4): an MLT or a normalised operation gives
@@ -3217,11 +3245,15 @@ module ula #(
     initial h_op = 6'd0;  // NOP
     always @(posedge clk) if (ce) h_op <= op;
     wire in_slot = mlt_d | mlh_d | norm_d;  // the cycle that gives the result
-    wire              to_slot = (MLT2 && (op == 6'd4 || op == 6'd53)) || (NORM2 && mux_norm); // MLT, MLH or a normalised operation waiting for it
-    wire [5:0]        m_op  = (in_slot) ? h_op : (to_slot) ? {6{1'b1}} : op; // all ones: no operation, the monitor shows 0
+    // an operation waiting for its slot
+    wire to_slot = (MLT2 && (op == 6'd4 || op == 6'd53))  // MLT, MLH
+    || (NORM2 && mux_norm);  // normalised
+    // all ones: no operation, the monitor shows 0
+    wire [5:0] m_op = (in_slot) ? h_op : (to_slot) ? {6{1'b1}} : op;
     wire [NUBITS-1:0] m_in1 = (in_slot) ? h_in1[1] : in1;
     wire [NUBITS-1:0] m_in2 = (in_slot) ? h_in2[1] : in2;
-    assign fdv1 = (in_slot) ? h_in1[FDIV_STG] : h_in1[FDIV_STG-1];          // F_QUO in its slot: a cycle further back
+    // F_QUO in its slot: a cycle further back
+    assign fdv1 = (in_slot) ? h_in1[FDIV_STG] : h_in1[FDIV_STG-1];
     assign fdv2 = (in_slot) ? h_in2[FDIV_STG] : h_in2[FDIV_STG-1];
 
     // get the signed mantissa and the exponent of inputs and output --------------

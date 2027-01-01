@@ -539,7 +539,8 @@ module tb;
                 6'd4: ref_op = a * b;  // MLT
                 6'd53: ref_op = mlh_ref(a, b);  // MLH (#241): the product's high word
                 6'd9:
-                ref_op = (a < 0) ? -((b < 0) ? -b : b) : ((b < 0) ? -b : b);   // SGN: |in2| with in1's sign
+                // SGN: |in2| with in1's sign
+                ref_op = (a < 0) ? -((b < 0) ? -b : b) : ((b < 0) ? -b : b);
                 6'd10: ref_op = fword(f_sgn(a), b[MAN+EXP-1:MAN], f_man(b));  // F_SGN
                 6'd11: ref_op = -b;  // NEG
                 6'd12: ref_op = -a;  // NEG_M
@@ -598,8 +599,8 @@ module tb;
         input [5:0] o;
         case (o)
             6'd10, 6'd13, 6'd14, 6'd17, 6'd18, 6'd21, 6'd22, 6'd27, 6'd28,
-		6'd39, 6'd41, 6'd50, 6'd51,
-		6'd3, 6'd5, 6'd7, 6'd46, 6'd47, 6'd48:
+        6'd39, 6'd41, 6'd50, 6'd51,
+        6'd3, 6'd5, 6'd7, 6'd46, 6'd47, 6'd48:
             kind = 1;
             6'd49: kind = 2;
             6'd43, 6'd44, 6'd45: kind = 3;
