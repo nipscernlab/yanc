@@ -5,7 +5,7 @@
 #NBEXPO 8
 #NUGAIN 128
 #FROUND 2
-// Round to nearest is unbiased on varying data (TODO item 2(b)). cmm_fround2
+// Round to nearest is unbiased on varying data. cmm_fround2
 // block 3 adds a constant, so it drops the same bits every step and drifts;
 // here the addends vary and the rounding errors should cancel.
 //

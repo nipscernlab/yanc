@@ -5,7 +5,7 @@
 # (today's mem_data), 1 true dual port.
 #
 # Usage: [MODES=1] bash Scripts/hw/mac_study/mem.sh [depths...]     (default 256, the one measured;
-#        the block count does not change the decision, Luciano 2026-10-24)
+#        the block count does not change the decision)
 # Quartus: synthesis and fit (the block count is the fitter's); Vivado: synthesis.
 # Results appended to .smoke/hw/mac_study/mem.txt.
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)

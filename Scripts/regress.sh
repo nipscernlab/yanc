@@ -1812,7 +1812,7 @@ if [ "$CPP_ONLY" -eq 0 ]; then
 fi
 
 # ---- 4a1. the exact constant encoder ------------------------------------------
-# Compilers/common/yanc_num.c (TODO.md item 5) against an exact Python model:
+# Compilers/common/yanc_num.c against an exact Python model:
 # fixed constants, constructed ties, the denormal / overflow edges and random
 # decimal text, at 32/23/8, 32/25/6, 16/10/5 and two narrow formats.
 if command -v python3 >/dev/null 2>&1; then
@@ -1827,7 +1827,7 @@ if command -v python3 >/dev/null 2>&1; then
         echo "FAIL (yanc_num): the encoder disagrees with the exact model (or did not build)"
         fail=$((fail + 1)); failed_names+=("yanc_num")
     fi
-    # the same model end to end (TODO item 5, step 5): C± brace lists of float
+    # the same model end to end: C± brace lists of float
     # literals in every form, through cmmcomp and asmcomp, against the data
     # .mif word for word, at 32/23/8, 32/25/6, 16/10/5 and 32/23/8 #FROUND 1
     if [ "$CPP_ONLY" -eq 0 ]; then
@@ -2172,8 +2172,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
 fi
 
 # ---- 4a2b. round to nearest on varying data -----------------------------------
-# cmm_fround_mean accumulates pseudo-random addends at #FROUND 2 (TODO item
-# 2(b)). Its sim golden is checked line by line against model.py, which rounds
+# cmm_fround_mean accumulates pseudo-random addends at #FROUND 2.
+# Its sim golden is checked line by line against model.py, which rounds
 # by the definition (nearest, ties to even), so a wrong run cannot be blessed.
 # The golden holds several turns of the while (1); a turn is 32 lines.
 if [ "$CPP_ONLY" -eq 0 ] && command -v python3 >/dev/null 2>&1; then
@@ -2300,8 +2300,8 @@ if [ "$CPP_ONLY" -eq 0 ]; then
 fi
 
 # ---- 4b2. float format (and #FFTSIZ) refused by asmcomp ----------------------
-# cmmcomp accepts these two; asmcomp must stop on the float format (TODO item
-# 3), checked only because they use float (Tests/cmm_nofloat is the other side:
+# cmmcomp accepts these two; asmcomp must stop on the float format,
+# checked only because they use float (Tests/cmm_nofloat is the other side:
 # no float, a format that does not add up, accepted). The two itrad_ fixtures:
 # a stack not empty right before the #ITRAD point (#188). one_instruction: a
 # program of a single instruction (#190). inc_write / inc_read: the

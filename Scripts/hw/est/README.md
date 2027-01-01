@@ -1,4 +1,4 @@
-# Chip-agnostic delay table (experiment, TODO item 19)
+# Chip-agnostic delay table (experiment)
 
 How much longer each group of ALU operators makes the worst register-to-register
 path of the whole processor, relative to a base with only the light operators,

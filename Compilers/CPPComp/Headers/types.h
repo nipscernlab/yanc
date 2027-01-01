@@ -103,8 +103,6 @@ char type_code(const type *t);      // 1-char signature code (template instances
 char ov_code(const type *t);        // type_code with char/bool/unsigned apart (overloads)
 int type_is_int(const type *t);
 int type_is_float(const type *t);
-int type_is_arith(const type *t); // int or float
 int type_is_ptr_or_arr(const type *t);
-int type_compatible(const type *a, const type *b);
 
 #endif

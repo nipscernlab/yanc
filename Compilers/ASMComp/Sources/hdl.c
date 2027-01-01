@@ -1136,7 +1136,7 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
             // as -1294967296). Both simulators follow this -- the Verilator harness
             // writes "%d" too -- so goldens agree; to compare against a host run,
             // print the host value with %d as well, or read both back as 32-bit
-            // patterns (TODO.md item 11(b)).
+            // patterns.
             // flush immediately so a produced value survives even if the sim is
             // interrupted before $finish (heavy/long sims under I/O pressure)
             fprintf(f_veri,
@@ -1252,7 +1252,6 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     // writes FST with vvp -fst (or IVERILOG_DUMPER=fst), Verilator with
     // --trace-fst; without them the file holds a text VCD
     fprintf(f_veri, "    $dumpfile(\"%s_tb.fst\");\n\n", prname);
-    // fprintf(f_veri, "    $dumpvars(0,%s_tb);\n\n"    , prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.clk);\n", prname);
     fprintf(f_veri, "    $dumpvars(0,%s_tb.rst);\n", prname);
 

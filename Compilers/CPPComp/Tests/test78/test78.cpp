@@ -1,6 +1,6 @@
 // Value-initialised locals (`T v{};`, `T v = {};`, `T v[N] = {};`) are zeroed
 // on EVERY entry: a local keeps fixed storage, so these forms emitted nothing
-// and the second call found the first call's writes (TODO 16). probe() runs
+// and the second call found the first call's writes. probe() runs
 // twice, writing garbage into everything after reading it, so only a correct
 // value-init prints the same line twice. Also locks in:
 //  - a class with a user default constructor still runs it (C{} -> v = 42);

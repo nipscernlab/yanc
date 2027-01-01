@@ -4,8 +4,8 @@
 // and the declaration was a syntax error. The lexer now classifies the LAST
 // component of a qualified chain, so the first name already says which it is:
 // a chain ending in a type keeps NS_IDENT, one ending in a value gets
-// NS_VIDENT. `T x(v)` with a plain variable has worked since test71.
-// TODO item 11(e).
+// NS_VIDENT. `T x(v)` with a plain variable has worked since
+// test71.
 #include <cstdint>
 
 namespace geo { int scale = 3; int twice(int v) { return 2 * v; } }

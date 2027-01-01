@@ -227,7 +227,7 @@ int asm_callarg(const char *asm_path, const char *pc_path);
 // reciprocal between #MULK and #ENDK. The product is one word and needs no
 // divider, but rounds the reciprocal: it is kept only when no float division
 // outside the blocks (by a variable, of a comp, in a library routine) puts
-// the divider in the processor anyway (Luciano, 2026-10-31, issue #69).
+// the divider in the processor anyway (issue #69).
 // The markers leave; pc_path loses the lines of the dropped instructions.
 // Run it after asm_reach (code no path reaches needs no divider) and before
 // asm_divseq. Returns how many dropped instructions the pc map covered, -1

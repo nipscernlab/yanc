@@ -65,5 +65,5 @@ Measured and not done (2026-09-26):
 - the Cholesky inner loop is 16 instructions a turn, near the floor of this
   ISA: `k < j` with a variable bound needs `GRE j; LIN; JIZ`.
 
-Declined by Luciano, not to be proposed again: `SHL` for a power-of-two 2D
+Considered and declined: `SHL` for a power-of-two 2D
 row size (the multiplier is in most programs anyway).

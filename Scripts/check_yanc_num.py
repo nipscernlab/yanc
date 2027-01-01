@@ -1,4 +1,4 @@
-"""Check Compilers/common/yanc_num.c against an exact model (TODO.md item 5).
+"""Check Compilers/common/yanc_num.c against an exact model.
 
 Usage: python3 Scripts/check_yanc_num.py <yanc_num_test executable> [n_random]
 

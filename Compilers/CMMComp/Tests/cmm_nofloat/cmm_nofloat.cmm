@@ -1,7 +1,7 @@
 #NUBITS 16
 #NUIOIN 1
 #NUIOOU 1
-// A processor without float needs no float format (TODO item 3). No #NBMANT
+// A processor without float needs no float format. No #NBMANT
 // or #NBEXPO here: they keep their defaults 23/8, which do not add up to 16
 // bits. asmcomp checks the format only when the program uses float, and the
 // ULA's float view in the waveform stays at zero instead of reading fields

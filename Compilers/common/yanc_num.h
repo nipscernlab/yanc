@@ -1,5 +1,5 @@
 // ****************************************************************************
-// yanc_num -- exact decimal -> SAPHO float encoder (TODO.md item 5) ----------
+// yanc_num -- exact decimal -> SAPHO float encoder ----------------------------
 // ****************************************************************************
 //
 // The SAPHO float is value = m * 2^e: m an explicit NBMANT-bit magnitude with

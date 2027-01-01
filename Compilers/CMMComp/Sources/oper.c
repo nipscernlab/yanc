@@ -425,7 +425,7 @@ expr oper_div(expr e1, expr e2) {
     // a division by a float literal is a multiplication by its reciprocal: one
     // word, and no divider. A power of two has an exact reciprocal, so it always
     // is. Any other literal gives the reciprocal's rounding, which the program
-    // takes only to keep the float divider out (Luciano, 2026-10-31, issue
+    // takes only to keep the float divider out (issue
     // #69): both forms are emitted, the division between #DIVK and #MULK, the
     // multiplication between #MULK and #ENDK, and asm_divk keeps the division
     // when anything else in the program needs the divider, else the product
@@ -874,8 +874,8 @@ expr oper_mod(expr e1, expr e2) {
 // As in C, two complex numbers are equal when their real parts are equal and
 // their imaginary parts are equal; a real is the comp with a zero imaginary
 // part. They have no order: <, >, <= and >= with a comp are an error
-// (Luciano, 2026-10-30; it compared |z|^2, so (1+0i) == (0+1i) and
-// -5 == 3+4i held). The result is (re1 == re2) AND (im1 == im2), EQU being
+// (comparing |z|^2 instead would make (1+0i) == (0+1i) and
+// -5 == 3+4i hold). The result is (re1 == re2) AND (im1 == im2), EQU being
 // one unit for int and float.
 
 // one side of the comparison: in memory (the parts' operands) or in the acc
