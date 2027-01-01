@@ -375,7 +375,7 @@
       "name": "sapho.build_processor",
       "version": "0.1.0",
       "summary": "Compiles a C\u00b1 or C++ source to a SAPHO processor",
-      "description": "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog needs the files of SAPHO that come with yanc. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
+      "description": "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog needs the files of SAPHO that come with yanc, unless `single_file` asks for it in one. With `dedicated_circuit` it also writes a circuit that gives the same outputs with no processor, and says how the two compare. A program that has no such circuit, as one with an interrupt, then ends with `succeeded` false. A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` false what is in the folder is not to be used. Two programs need two folders: some files do not have the name of the program.",
       "params": {
         "type": "object",
         "properties": {
@@ -431,6 +431,31 @@
             "minimum": 1,
             "maximum": 2000000000,
             "default": 10000
+          },
+          "single_file": {
+            "type": "boolean",
+            "description": "whether to write the processor in one Verilog file too, which needs no other",
+            "default": false
+          },
+          "dedicated_circuit": {
+            "type": "string",
+            "description": "the circuit that does the program with no processor: `none`, the fastest (`speed`) or the smallest (`size`)",
+            "enum": [
+              "none",
+              "speed",
+              "size"
+            ],
+            "default": "none"
+          },
+          "vhdl": {
+            "type": "boolean",
+            "description": "whether to write in VHDL too the single file and the dedicated circuit, whichever the call asks for",
+            "default": false
+          },
+          "measure": {
+            "type": "boolean",
+            "description": "whether to count with Yosys, when it is on the PATH, the logic of the processor and of the dedicated circuit, which may take minutes",
+            "default": false
           }
         },
         "required": [
@@ -480,7 +505,13 @@
                     "instruction_memory",
                     "label_table",
                     "array_table",
-                    "instruction_table"
+                    "instruction_table",
+                    "single_file",
+                    "single_file_testbench",
+                    "single_file_vhdl",
+                    "dedicated_circuit",
+                    "dedicated_circuit_testbench",
+                    "dedicated_circuit_vhdl"
                   ]
                 }
               },
@@ -491,12 +522,157 @@
               ],
               "additionalProperties": false
             }
+          },
+          "dedicated_circuit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The dedicated circuit beside the processor; null when it was not asked for or not made.",
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "worth_it",
+                  "little_to_gain",
+                  "area_for_speed",
+                  "not_worth_it",
+                  "likely_smaller",
+                  "likely_larger"
+                ],
+                "description": "The last two are guesses, when nothing was measured."
+              },
+              "measured": {
+                "type": "boolean"
+              },
+              "speedup": {
+                "type": "number",
+                "description": "How many times fewer clocks, an estimate: a loop counts as 10 turns."
+              },
+              "waits_for_input": {
+                "type": "boolean",
+                "description": "A loop waits for data, so the speedup may not be seen."
+              },
+              "clocks_per_step": {
+                "type": "integer"
+              },
+              "processor": {
+                "type": "object",
+                "properties": {
+                  "instructions": {
+                    "type": "integer"
+                  },
+                  "data_words": {
+                    "type": "integer"
+                  },
+                  "luts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "flip_flops": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "memory_blocks": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "multipliers": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "instructions",
+                  "data_words",
+                  "luts",
+                  "flip_flops",
+                  "memory_blocks",
+                  "multipliers"
+                ],
+                "additionalProperties": false
+              },
+              "circuit": {
+                "type": "object",
+                "properties": {
+                  "states": {
+                    "type": "integer"
+                  },
+                  "register_bits": {
+                    "type": "integer"
+                  },
+                  "memories": {
+                    "type": "integer"
+                  },
+                  "memory_bits": {
+                    "type": "integer"
+                  },
+                  "operations": {
+                    "type": "integer"
+                  },
+                  "luts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "flip_flops": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "memory_blocks": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "multipliers": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "states",
+                  "register_bits",
+                  "memories",
+                  "memory_bits",
+                  "operations",
+                  "luts",
+                  "flip_flops",
+                  "memory_blocks",
+                  "multipliers"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "verdict",
+              "measured",
+              "speedup",
+              "waits_for_input",
+              "clocks_per_step",
+              "processor",
+              "circuit"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "succeeded",
           "diagnostics",
-          "files"
+          "files",
+          "dedicated_circuit"
         ],
         "additionalProperties": false
       },
@@ -523,7 +699,7 @@
       "stability": "experimental",
       "deprecation": null,
       "since": "10.1",
-      "timeout_ms": 60000,
+      "timeout_ms": 300000,
       "max_output_bytes": 1048576,
       "examples": [
         {
@@ -607,7 +783,131 @@
                 "base": "output_dir",
                 "kind": "instruction_table"
               }
-            ]
+            ],
+            "dedicated_circuit": null
+          },
+          "vary": [],
+          "runs_in_ci": false
+        },
+        {
+          "description": "The processor and the smallest dedicated circuit, measured with Yosys.",
+          "params": {
+            "source_dir": "/home/ana/gain",
+            "file": "gain.cmm",
+            "output_dir": "/home/ana/build",
+            "dedicated_circuit": "size",
+            "measure": true
+          },
+          "result": {
+            "succeeded": true,
+            "diagnostics": {
+              "version": "2.1.0",
+              "runs": [
+                {
+                  "tool": {
+                    "driver": {
+                      "name": "yanc",
+                      "version": "10.0"
+                    }
+                  },
+                  "language": "en",
+                  "results": []
+                }
+              ]
+            },
+            "files": [
+              {
+                "path": "gain.asm",
+                "base": "output_dir",
+                "kind": "assembly"
+              },
+              {
+                "path": "prog_log.txt",
+                "base": "output_dir",
+                "kind": "variable_table"
+              },
+              {
+                "path": "pc_gain_mem.txt",
+                "base": "output_dir",
+                "kind": "line_table"
+              },
+              {
+                "path": "src_lines.txt",
+                "base": "output_dir",
+                "kind": "source_text"
+              },
+              {
+                "path": "app_log.txt",
+                "base": "output_dir",
+                "kind": "label_table"
+              },
+              {
+                "path": "gain_data.mif",
+                "base": "output_dir",
+                "kind": "data_memory"
+              },
+              {
+                "path": "gain_inst.mif",
+                "base": "output_dir",
+                "kind": "instruction_memory"
+              },
+              {
+                "path": "data_map.txt",
+                "base": "output_dir",
+                "kind": "array_table"
+              },
+              {
+                "path": "gain.v",
+                "base": "output_dir",
+                "kind": "processor"
+              },
+              {
+                "path": "gain_tb.v",
+                "base": "output_dir",
+                "kind": "testbench"
+              },
+              {
+                "path": "trad_opcode.txt",
+                "base": "output_dir",
+                "kind": "instruction_table"
+              },
+              {
+                "path": "gain_lean.v",
+                "base": "output_dir",
+                "kind": "dedicated_circuit"
+              },
+              {
+                "path": "gain_lean_tb.v",
+                "base": "output_dir",
+                "kind": "dedicated_circuit_testbench"
+              }
+            ],
+            "dedicated_circuit": {
+              "verdict": "worth_it",
+              "measured": true,
+              "speedup": 2.0,
+              "waits_for_input": true,
+              "clocks_per_step": 1,
+              "processor": {
+                "instructions": 6,
+                "data_words": 2,
+                "luts": 142,
+                "flip_flops": 70,
+                "memory_blocks": 2,
+                "multipliers": 3
+              },
+              "circuit": {
+                "states": 3,
+                "register_bits": 32,
+                "memories": 0,
+                "memory_bits": 0,
+                "operations": 1,
+                "luts": 36,
+                "flip_flops": 67,
+                "memory_blocks": 0,
+                "multipliers": 2
+              }
+            }
           },
           "vary": [],
           "runs_in_ci": false

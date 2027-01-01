@@ -14,6 +14,8 @@ typedef struct {
     const jval *include_dirs;                                  // NULL: none
     int processor;                                             // 0: stop at the assembly
     const char *clock_mhz, *cycles;                            // NULL: asmcomp's own
+    const char *circuit;                                       // the dedicated circuit: "none", "speed" or "size"
+    int single_file, vhdl, measure;
     long timeout_ms;
 } build_request;
 
@@ -22,9 +24,11 @@ typedef struct { const char *reason, *param, *expected; jval *received, *message
 
 // the kinds of file each API may return, as its schema lists them
 #define ASSEMBLY_KINDS  "'assembly', 'variable_table', 'line_table', 'source_text'"
-#define PROCESSOR_KINDS ASSEMBLY_KINDS ", 'processor', 'testbench', 'data_memory', 'instruction_memory', 'label_table', 'array_table', 'instruction_table'"
+#define PROCESSOR_KINDS ASSEMBLY_KINDS ", 'processor', 'testbench', 'data_memory', 'instruction_memory', 'label_table', 'array_table', 'instruction_table'," \
+    " 'single_file', 'single_file_testbench', 'single_file_vhdl', 'dedicated_circuit', 'dedicated_circuit_testbench', 'dedicated_circuit_vhdl'"
 
-// The output: succeeded, diagnostics, files. NULL when there is none: with
+// The output: succeeded, diagnostics, files and, of a processor,
+// dedicated_circuit, the numbers of leancomp's report. NULL when there is none: with
 // no->reason, the request is refused; without it, yanc did not end in time
 // or ended in a way nothing explains. *omitted: the diagnostics left out.
 jval *build(const build_request *r, build_refusal *no, long long *omitted);

@@ -39,6 +39,7 @@ yanc [options] <file.cmm | file.cpp | file.asm>
 | `--lean` | also write `<name>_lean.v`, the program's dedicated circuit, with no processor, and say how it compares with the processor (see below) |
 | `--lean=size`, `--lean=speed` | the smallest dedicated circuit, or the fastest, which is what `--lean` alone makes |
 | `--no-measure` | with `--lean`: do not synthesize the two with Yosys for the comparison |
+| `--lean-report <file>` | with `--lean`: also write the comparison to `<file>`, as JSON |
 | `--single` | also write `<name>_single.v`, the processor itself in one file that needs no other (see below) |
 | `--vhdl` | with `--single` or `--lean`: also write that one file in VHDL, `<name>_single.vhd` or `<name>_lean.vhd` (see below) |
 | `-v` | show each tool's command line before it runs |
@@ -294,7 +295,7 @@ and `-h` lists the options.
 cmmcomp [-o <dir>] [--wave-arrays] [--no-pipeln] [--sarif <file>] <file.cmm>   the .asm and the tables into <dir> (default: the source's folder)
 cppcomp [-o <dir>] [-I <dir>]... [-E] [--no-pipeln] [--sarif <file>] <file.cpp>   the same for C++; -E prints the preprocessed source
 asmcomp [-f <MHz>] [-c <clocks>] [--sarif <file>] <file.asm>           the Verilog, memories and testbench beside the .asm
-leancomp [--size] [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
+leancomp [--size] [--chain <n>] [--async <n>] [--no-rotate] [--no-narrow] [--no-measure] [--report <file>] [--sarif <file>] <dir>/<name>.v   the dedicated circuit of the processor asmcomp wrote there
 leancomp --single <dir>/<name>.v                       that processor in one file, with SAPHO's modules and the memories in it
 vhdlcomp [--sarif <file>] <dir>/<name>_single.v                         that file in VHDL, or a dedicated circuit's (<name>_lean.v)
 gen_gtkw <in.fst> <out.gtkw> <base> [<comp2gtkw>]      a formatted GTKWave view of a dump, FST or VCD (see Simulation)

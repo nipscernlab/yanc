@@ -47,6 +47,9 @@
 #ifndef API_BUILD_TIMEOUT_MS
 #define API_BUILD_TIMEOUT_MS 60000
 #endif
+#ifndef API_CIRCUIT_TIMEOUT_MS                 // Yosys may measure two circuits
+#define API_CIRCUIT_TIMEOUT_MS 300000
+#endif
 #define MAX_REQUEST_BYTES    1048576
 #define MAX_NESTING_DEPTH    64
 #define MAX_ID_STRING_BYTES  256
@@ -387,15 +390,38 @@ static const param build_params[] = {
      "{'maxItems': 64, 'items': {'type': 'string', 'minLength': 1, 'maxLength': 4096, 'pattern': '" ANY_PATH "'}}"},
     {"clock_mhz", "integer", "the clock of the testbench, in MHz", 0, "{'minimum': 1, 'maximum': 100000, 'default': 100}"},
     {"cycles", "integer", "how many clocks the testbench simulates", 0, "{'minimum': 1, 'maximum': 2000000000, 'default': 10000}"},
+    {"single_file", "boolean", "whether to write the processor in one Verilog file too, which needs no other", 0, "{'default': false}"},
+    {"dedicated_circuit", "string", "the circuit that does the program with no processor: `none`, the fastest (`speed`) or the smallest (`size`)", 0,
+     "{'enum': ['none', 'speed', 'size'], 'default': 'none'}"},
+    {"vhdl", "boolean", "whether to write in VHDL too the single file and the dedicated circuit, whichever the call asks for", 0, "{'default': false}"},
+    {"measure", "boolean", "whether to count with Yosys, when it is on the PATH, the logic of the processor and of the dedicated circuit, which may take minutes", 0,
+     "{'default': false}"},
 };
 static const char *const build_errors[] = {"INVALID_VALUE", "PATH_NOT_USABLE", "PATH_NOT_FOUND", NULL};
-#define BUILD_RESULT(kinds)                                                                                         \
+#define BUILD_RESULT(kinds, more, names)                                                                                         \
     "{'type': 'object', 'properties': {'succeeded': {'type': 'boolean'},"                                           \
     " 'diagnostics': {'type': 'object', 'description': 'A SARIF 2.1.0 log with one run.', 'required': ['version', 'runs']}," \
     " 'files': {'type': 'array', 'items': {'type': 'object', 'properties': {'path': {'type': 'string'},"             \
     " 'base': {'type': ['string', 'null']}, 'kind': {'enum': [" kinds "]}},"                                        \
-    " 'required': ['path', 'base', 'kind'], 'additionalProperties': false}}},"                                      \
-    " 'required': ['succeeded', 'diagnostics', 'files'], 'additionalProperties': false}"
+    " 'required': ['path', 'base', 'kind'], 'additionalProperties': false}}" more "},"                              \
+    " 'required': ['succeeded', 'diagnostics', 'files'" names "], 'additionalProperties': false}"
+// what Yosys counts of one side, null when it did not
+#define LOGIC_COUNTS(names, members)                                                                                \
+    "{'type': 'object', 'properties': {" members " 'luts': {'type': ['integer', 'null']}, 'flip_flops': {'type': ['integer', 'null']}," \
+    " 'memory_blocks': {'type': ['integer', 'null']}, 'multipliers': {'type': ['integer', 'null']}},"               \
+    " 'required': [" names ", 'luts', 'flip_flops', 'memory_blocks', 'multipliers'], 'additionalProperties': false}"
+#define CIRCUIT_RESULT                                                                                              \
+    ", 'dedicated_circuit': {'type': ['object', 'null'], 'description': 'The dedicated circuit beside the processor; null when it was not asked for or not made.'," \
+    " 'properties': {'verdict': {'enum': ['worth_it', 'little_to_gain', 'area_for_speed', 'not_worth_it', 'likely_smaller', 'likely_larger']," \
+    " 'description': 'The last two are guesses, when nothing was measured.'},"                                      \
+    " 'measured': {'type': 'boolean'}, 'speedup': {'type': 'number', 'description': 'How many times fewer clocks, an estimate: a loop counts as 10 turns.'}," \
+    " 'waits_for_input': {'type': 'boolean', 'description': 'A loop waits for data, so the speedup may not be seen.'}," \
+    " 'clocks_per_step': {'type': 'integer'},"                                                                      \
+    " 'processor': " LOGIC_COUNTS("'instructions', 'data_words'", "'instructions': {'type': 'integer'}, 'data_words': {'type': 'integer'},") "," \
+    " 'circuit': " LOGIC_COUNTS("'states', 'register_bits', 'memories', 'memory_bits', 'operations'",                \
+        "'states': {'type': 'integer'}, 'register_bits': {'type': 'integer'}, 'memories': {'type': 'integer'},"     \
+        " 'memory_bits': {'type': 'integer'}, 'operations': {'type': 'integer'},") "},"                              \
+    " 'required': ['verdict', 'measured', 'speedup', 'waits_for_input', 'clocks_per_step', 'processor', 'circuit'], 'additionalProperties': false}"
 #define WHAT_IS_LEFT                                                                                                \
     "A source with an error is a result, with `succeeded` false, the errors in `diagnostics` and no file in `files`. " \
     "The files of an earlier call in `output_dir` are written over, and after an error response or with `succeeded` " \
@@ -406,14 +432,16 @@ static const api apis[] = {
     { "sapho.build_processor", "0.1.0", "Compiles a C\u00b1 or C++ source to a SAPHO processor",
       "Compiles the source, assembles it and writes in `output_dir` the assembly, the Verilog of the processor sized for the "
       "program, its two memories, a testbench and the tables a waveform viewer uses. It does not simulate, and the Verilog "
-      "needs the files of SAPHO that come with yanc. " WHAT_IS_LEFT,
-      build_params, 7, BUILD_RESULT(PROCESSOR_KINDS), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
-      "experimental", "10.1", API_BUILD_TIMEOUT_MS, API_MAX_OUTPUT_BYTES, run_build, examples_of_build },
+      "needs the files of SAPHO that come with yanc, unless `single_file` asks for it in one. With `dedicated_circuit` it "
+      "also writes a circuit that gives the same outputs with no processor, and says how the two compare. A program that "
+      "has no such circuit, as one with an interrupt, then ends with `succeeded` false. " WHAT_IS_LEFT,
+      build_params, 11, BUILD_RESULT(PROCESSOR_KINDS, CIRCUIT_RESULT, ", 'dedicated_circuit'"), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
+      "experimental", "10.1", API_CIRCUIT_TIMEOUT_MS, API_MAX_OUTPUT_BYTES, run_build, examples_of_build },
     { "sapho.compile_source", "0.1.0", "Compiles a C\u00b1 or C++ source to SAPHO assembly",
       "Compiles the source and writes in `output_dir` the assembly and the tables that tie each instruction to its line. It is "
       "the quick way to the errors and warnings of a program. For the processor, call sapho.build_processor, which does "
       "this step too. " WHAT_IS_LEFT,
-      build_params, 5, BUILD_RESULT(ASSEMBLY_KINDS), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
+      build_params, 5, BUILD_RESULT(ASSEMBLY_KINDS, "", ""), build_errors, "['reads_filesystem', 'writes_filesystem', 'spawns_process']", 1,
       "experimental", "10.1", API_BUILD_TIMEOUT_MS, API_MAX_OUTPUT_BYTES, run_build, examples_of_compile },
     { PROGRAM ".describe", "1.0.0", "Returns the manifest entry of one API",
       "Returns the entry of the API named `api` exactly as the manifest holds it: its schemas, errors, side effects, "
@@ -661,6 +689,8 @@ static const char *text_or(const jval *v, const char *other) { return v ? v->s :
 // a whole number, however it was written (100, 1e2), as the command line takes it
 static const char *whole(const jval *v) { return v ? j_int((long long)strtod(v->s, NULL))->s : NULL; }
 
+static int yes(const jval *v) { return v && v->type == J_TRUE; }
+
 static void warn_call(call *c, const char *reason, const char *message);
 
 static jval *run_build(call *c, const jval *arguments)
@@ -668,7 +698,8 @@ static jval *run_build(call *c, const jval *arguments)
     build_request r = {
         text_or(j_get(arguments, "source_dir"), ""), text_or(j_get(arguments, "file"), ""), text_or(j_get(arguments, "output_dir"), ""),
         text_or(j_get(arguments, "language"), "en"), j_get(arguments, "include_dirs"), !strcmp(c->of->name, "sapho.build_processor"),
-        whole(j_get(arguments, "clock_mhz")), whole(j_get(arguments, "cycles")), c->of->timeout_ms };
+        whole(j_get(arguments, "clock_mhz")), whole(j_get(arguments, "cycles")), text_or(j_get(arguments, "dedicated_circuit"), "none"),
+        yes(j_get(arguments, "single_file")), yes(j_get(arguments, "vhdl")), yes(j_get(arguments, "measure")), c->of->timeout_ms };
     build_refusal no;
     long long omitted;
     jval *data = build(&r, &no, &omitted);
@@ -717,14 +748,26 @@ static jval *examples_of_compile(void)
     return j_add(list, NOT_A_SOURCE);
 }
 
+// what every processor has
+#define PROCESSOR_FILES                                                                                                     \
+    ASSEMBLY_FILES ", {'path': 'app_log.txt', 'base': 'output_dir', 'kind': 'label_table'}, "                                \
+    "{'path': 'gain_data.mif', 'base': 'output_dir', 'kind': 'data_memory'}, {'path': 'gain_inst.mif', 'base': 'output_dir', 'kind': 'instruction_memory'}, " \
+    "{'path': 'data_map.txt', 'base': 'output_dir', 'kind': 'array_table'}, {'path': 'gain.v', 'base': 'output_dir', 'kind': 'processor'}, " \
+    "{'path': 'gain_tb.v', 'base': 'output_dir', 'kind': 'testbench'}, {'path': 'trad_opcode.txt', 'base': 'output_dir', 'kind': 'instruction_table'}"
+
 static jval *examples_of_build(void)
 {
     jval *list = j_add(j_array(), elsewhere(example("A program and its processor.",
         "{'source_dir': '/home/ana/gain', 'file': 'gain.cmm', 'output_dir': '/home/ana/build', 'clock_mhz': 50}", "result",
-        built(1, log_example("[]", 0), "[" ASSEMBLY_FILES ", {'path': 'app_log.txt', 'base': 'output_dir', 'kind': 'label_table'}, "
-              "{'path': 'gain_data.mif', 'base': 'output_dir', 'kind': 'data_memory'}, {'path': 'gain_inst.mif', 'base': 'output_dir', 'kind': 'instruction_memory'}, "
-              "{'path': 'data_map.txt', 'base': 'output_dir', 'kind': 'array_table'}, {'path': 'gain.v', 'base': 'output_dir', 'kind': 'processor'}, "
-              "{'path': 'gain_tb.v', 'base': 'output_dir', 'kind': 'testbench'}, {'path': 'trad_opcode.txt', 'base': 'output_dir', 'kind': 'instruction_table'}]"), "[]")));
+        j_put(built(1, log_example("[]", 0), "[" PROCESSOR_FILES "]"), "dedicated_circuit", j_null()), "[]")));
+    j_add(list, elsewhere(example("The processor and the smallest dedicated circuit, measured with Yosys.",
+        "{'source_dir': '/home/ana/gain', 'file': 'gain.cmm', 'output_dir': '/home/ana/build', 'dedicated_circuit': 'size', 'measure': true}", "result",
+        j_put(built(1, log_example("[]", 0), "[" PROCESSOR_FILES ", {'path': 'gain_lean.v', 'base': 'output_dir', 'kind': 'dedicated_circuit'}, "
+                    "{'path': 'gain_lean_tb.v', 'base': 'output_dir', 'kind': 'dedicated_circuit_testbench'}]"), "dedicated_circuit",
+              j_lit("{'verdict': 'worth_it', 'measured': true, 'speedup': 2.0, 'waits_for_input': true, 'clocks_per_step': 1, "
+                    "'processor': {'instructions': 6, 'data_words': 2, 'luts': 142, 'flip_flops': 70, 'memory_blocks': 2, 'multipliers': 3}, "
+                    "'circuit': {'states': 3, 'register_bits': 32, 'memories': 0, 'memory_bits': 0, 'operations': 1, 'luts': 36, 'flip_flops': 67, "
+                    "'memory_blocks': 0, 'multipliers': 2}}")), "[]")));
     return j_add(list, NOT_A_SOURCE);
 }
 

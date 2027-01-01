@@ -29,6 +29,9 @@ tags consumed by Aurora.
   data; they are experimental, in the form nipscernlab/.github#38 proposes.
   `yanc.list_apis`, `yanc.describe` and `yanc.manifest` say what `yanc`
   offers. `docs/CONTRACT.md` has what is specific to `yanc`.
+  `sapho.build_processor` also makes the single file, the dedicated circuit and
+  their VHDL (#282), and gives the comparison of `--lean` in numbers, which
+  `--lean-report <file>` writes on the command line.
 - **The errors and warnings as data, `--sarif <file>` (#269).** `yanc` also
   writes what every tool it ran found to one SARIF 2.1.0 file, with the
   severity, the file, the line and the text apart, so that a program does not
