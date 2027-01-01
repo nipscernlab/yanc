@@ -125,8 +125,8 @@
 #                                     reads what a test built needs that test in the list
 #
 # The tests and the checks run side by side, JOBS at once (half the processors,
-# 8 at most; JOBS=1 runs them one by one), and their lines come out in the
-# queue's order. .smoke/jobs/seconds.txt has the time of each.
+# 8 at most; JOBS=1 runs them one by one), and the lines of each come out when
+# it ends. .smoke/jobs/seconds.txt has the time of each.
 
 set -uo pipefail
 
@@ -469,28 +469,29 @@ failed_names=()
 # ---- the queue ---------------------------------------------------------------
 # Each test and each check below is a function that adds to pass and fail and
 # prints its lines. The queue at the end of this file runs them, JOBS at once,
-# each in a process of its own that counts from zero; what it printed and
-# counted is added here in the order of the queue, whichever ends first. A
-# process that ends without leaving its count is a failure, never a silence.
+# each in a process of its own that counts from zero; when it ends, what it
+# printed and counted is added here. A process that ends without leaving its
+# count is a failure, never a silence.
 JOB_DIR="$SCRATCH/jobs"
 rm -rf "$JOB_DIR"; mkdir -p "$JOB_DIR"
 if [ -z "${JOBS:-}" ]; then       # half the processors, 8 at most: a simulation that lacks memory dies
     JOBS=$(( $(nproc 2>/dev/null || echo 2) / 2 )); [ "$JOBS" -gt 8 ] && JOBS=8; [ "$JOBS" -lt 1 ] && JOBS=1
 fi
 JOBS_IN=$(( (JOBS + 3) / 4 ))        # and inside a job that has programs of its own to run
-job_n=0; job_shown=0; job_names=(); job_secs=()
+job_n=0; job_left=(); job_names=(); job_secs=()    # job_left: the jobs not shown yet
 
 job_run() {   # job_run <n> <function> [argument]: in its own process
     # names no check uses: a check's own variables are the same shell's
     local job_file="$JOB_DIR/$1" job_start=$SECONDS job_x; shift
     pass=0; fail=0; failed_names=(); retried_names=(); SIZE_CURRENT=()
     # a temporary folder of its own: on Windows, vvp processes that write their
-    # FST at the same time in one TMP crash (11 of 160; 0 of 320 apart)
-    mkdir -p "$job_file.tmp"; TMPDIR="$job_file.tmp"
-    command -v cygpath >/dev/null 2>&1 && TMPDIR="$(cygpath -m "$TMPDIR")"
+    # FST at the same time in one TMP crash (11 of 160; 0 of 320 apart). Outside
+    # the repository: check_api.py needs a file yanc's folder does not hold.
+    local job_tmp; job_tmp="$(mktemp -d)"; TMPDIR="$job_tmp"
+    command -v cygpath >/dev/null 2>&1 && TMPDIR="$(cygpath -m "$job_tmp")"
     export TMPDIR TMP="$TMPDIR" TEMP="$TMPDIR"
     "$@"
-    rm -rf "$job_file.tmp"
+    rm -rf "$job_tmp"
     {
         echo "count $pass $fail $((SECONDS - job_start))"
         for job_x in "${failed_names[@]}"; do echo "failed $job_x"; done
@@ -499,21 +500,22 @@ job_run() {   # job_run <n> <function> [argument]: in its own process
     } > "$job_file.part" && mv "$job_file.part" "$job_file.end"
 }
 
-job_show() {   # the jobs that ended, in order, up to the first that did not
-    local what a b c f
-    while [ "$job_shown" -lt "$job_n" ] && [ -e "$JOB_DIR/$job_shown.end" ]; do
-        f="$JOB_DIR/$job_shown"
+job_show() {   # the jobs that ended since the last time
+    local what a b c f i left=()
+    for i in "${job_left[@]}"; do
+        f="$JOB_DIR/$i"
+        [ -e "$f.end" ] || { left+=("$i"); continue; }
         cat "$f.out"
         while read -r what a b c; do
             case "$what" in
-                count)   pass=$((pass + a)); fail=$((fail + b)); job_secs+=("$c ${job_names[$job_shown]}") ;;
+                count)   pass=$((pass + a)); fail=$((fail + b)); job_secs+=("$c ${job_names[$i]}") ;;
                 failed)  failed_names+=("$a${b:+ $b}${c:+ $c}") ;;
                 retried) retried_names+=("$a") ;;
                 size)    SIZE_CURRENT[$a]="$b" ;;
             esac
         done < "$f.end"
-        job_shown=$((job_shown + 1))
     done
+    job_left=("${left[@]}")
 }
 
 job() {   # job <name> <function> [argument]: run it when one of the JOBS places is free
@@ -521,30 +523,27 @@ job() {   # job <name> <function> [argument]: run it when one of the JOBS places
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
     job_names+=("$1"); shift
     job_run "$job_n" "$@" > "$JOB_DIR/$job_n.out" 2>&1 < /dev/null &
-    job_n=$((job_n + 1))
+    job_left+=("$job_n"); job_n=$((job_n + 1))
     job_show
 }
 
-job_title() {   # job_title <text>: a heading among the jobs' lines
-    printf '\n==> %s\n' "$1" > "$JOB_DIR/$job_n.out"; : > "$JOB_DIR/$job_n.end"
-    job_names+=("-"); job_n=$((job_n + 1))
-    job_show
+job_need() {   # job_need <from> <to>: those jobs, the last not counted, have ended
+    local i
+    for ((i = $1; i < $2; i++)); do
+        while [ ! -e "$JOB_DIR/$i.end" ] && [ -n "$(jobs -rp)" ]; do wait -n; job_show; done
+    done
 }
 
-job_need() {   # job_need <n>: the first n jobs have ended
-    while [ "$job_shown" -lt "$1" ] && [ -n "$(jobs -rp)" ]; do wait -n; job_show; done
-}
-
-job_wait() {   # every job so far has ended: what comes next reads what they made
+job_wait() {   # every job so far has ended
+    local i
     wait
     job_show
-    while [ "$job_shown" -lt "$job_n" ]; do
-        cat "$JOB_DIR/$job_shown.out"
-        echo "FAIL (${job_names[$job_shown]}): its process ended without a result"
-        fail=$((fail + 1)); failed_names+=("${job_names[$job_shown]}")
-        job_shown=$((job_shown + 1))
-        job_show
+    for i in "${job_left[@]}"; do
+        cat "$JOB_DIR/$i.out"
+        echo "FAIL (${job_names[$i]}): its process ended without a result"
+        fail=$((fail + 1)); failed_names+=("${job_names[$i]}")
     done
+    job_left=()
 }
 
 trap 'kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
@@ -2741,40 +2740,38 @@ CPP=0; [ "$CMM_ONLY" -eq 0 ] && CPP=1
 PY=0; command -v python3 >/dev/null 2>&1 && PY=1
 on() { local x; for x in "$@"; do [ "$x" -eq 1 ] || return 1; done; }   # on <flag...>: all of them
 
+# the longest first, so that the run does not end waiting for one of them
+if on $CMM $SIM; then
+    for t in tb_ula tb_keyps2 tb_adv7513text tb_vgatext tb_alu tb_nrm tb_dec_reset tb_ret_priority \
+             tb_praca_restart tb_ckstep tb_toaqui_return tb_div_monitor tb_scl tb_fft_size; do
+        job "$t" check_tb "$t"
+    done
+fi
+
+job_tests=$job_n
 if on $CMM; then
-    job_title "CMM phase"
     for d in "$CMM_ROOT"/Tests/*/; do
         d="${d%/}"; t="${d##*/}"
         [ -f "$d/$t.cmm" ] && job "$t" cmm_test "$d/$t.cmm"
     done
 fi
 if on $CPP; then
-    job_title "CPP phase"
     for d in "$CPP_ROOT"/Tests/test*/; do d="${d%/}"; job "${d##*/}" cpp_test "$d/"; done
 fi
-job_tests=$job_n
+job_tests_end=$job_n
 
 on $CMM $SIM       && job iss_diff check_iss_diff
 on $CMM $SIM       && job iss_diff-verilator check_iss_diff_vl
 if on $SIM; then
-    job_title "the dedicated circuit (leancomp) against the instruction-set simulator"
     job lean check_lean
     job lean_size check_lean_size
     job lean_linkb check_lean_linkb
     job single check_single
     job lean_fir check_lean_fir
-    job_title "the one file in VHDL (vhdlcomp) against its Verilog"
     job vhdl check_vhdl
     job vhdl_size check_vhdl_size
 fi
 job lean_area check_lean_area
-if on $CMM $SIM; then
-    job_title "unit testbenches (ALU, keyboard, screen)"
-    for t in tb_ula tb_alu tb_nrm tb_dec_reset tb_ret_priority tb_praca_restart tb_ckstep tb_toaqui_return \
-             tb_div_monitor tb_scl tb_fft_size tb_keyps2 tb_vgatext tb_adv7513text; do
-        job "$t" check_tb "$t"
-    done
-fi
 on $PY && command -v g++ >/dev/null 2>&1 && job fcond check_fcond
 if on $PY; then
     job tables check_tables
@@ -2790,9 +2787,8 @@ on $CMM            && job neg_cmm check_neg_cmm
 on $CPP            && job neg_cpp check_neg_cpp
 job yanc check_driver
 
-job_need "$job_tests"
+job_need "$job_tests" "$job_tests_end"
 if on $CMM; then
-    job_title "projects of several processors"
     job LINKALL pass_linkall
     if on $SIM; then
         job DTW pass_dtw

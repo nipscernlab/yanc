@@ -60,7 +60,7 @@ rewritten with LF only by a fresh clone or, with no uncommitted work, by
 ## Testing
 
 ```sh
-bash Scripts/regress.sh            # the whole regression (about 30 minutes)
+bash Scripts/regress.sh            # the whole regression (about 25 minutes)
 bash Scripts/regress.sh --no-sim   # without simulating anything (a few minutes)
 bash Scripts/regress.sh --only=cmm_exp,test46,tb_ula   # only these tests and checks
 ```

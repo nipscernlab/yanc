@@ -37,6 +37,7 @@
 #   -p   lines put at the start of the program, as '#CKSTEP 5'
 #
 # The tools come from BIN (default: bin/). JOBS tests run at once (default 4).
+# With -z the folder is .smoke/vhdl_all--size, so both may run side by side.
 # Exit status 1 on any failure, 2 without ghdl or iverilog.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
@@ -55,7 +56,7 @@ if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
 BIN=$(cd "${BIN:-$ROOT/bin}" && pwd); JOBS=${JOBS:-4}; LIMIT=${LIMIT:-300}
 for x in ghdl iverilog; do command -v $x >/dev/null || { echo "vhdl_all: no $x"; exit 2; }; done
 [ -x "$BIN/vhdlcomp$EXE" ] || { echo "vhdl_all: no $BIN/vhdlcomp$EXE (run make, or set BIN)"; exit 1; }
-OUT="$ROOT/.smoke/vhdl_all"; rm -rf "$OUT"; mkdir -p "$OUT"
+OUT="$ROOT/.smoke/vhdl_all$SIZE"; rm -rf "$OUT"; mkdir -p "$OUT"
 
 # the pins of the module, "name width" a line, from its port list
 pins() { awk -v m="$2" '$1=="module" && $2==m {on=1; next} on && /^(input|output)/ {
@@ -194,9 +195,9 @@ if [ $# -eq 0 ]; then
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
                  t=$(basename "$d"); [ -f "$d$t.cmm" ] || [ -f "$d$t.cpp" ] && echo "$t"; done)
 fi
-r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in .smoke/vhdl_all/edge5/)"; exit 1; }
+r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in ${OUT#"$ROOT/"}/edge5/)"; exit 1; }
 rm -rf "$OUT/edge5"
-r=$(sv) || { echo "FAIL (vhdl:sv1): $r (its run is in .smoke/vhdl_all/sv1/)"; exit 1; }
+r=$(sv) || { echo "FAIL (vhdl:sv1): $r (its run is in ${OUT#"$ROOT/"}/sv1/)"; exit 1; }
 rm -rf "$OUT/sv1"
 for t in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
@@ -213,5 +214,5 @@ if [ $fail -eq 0 ] && [ $pass -eq $# ]; then
     echo "vhdl_all: $pass programs give the same outputs in VHDL, $sim of them also simulated by GHDL$only$none"
     exit 0
 fi
-echo "vhdl_all: $fail of $# programs differ (their runs are in .smoke/vhdl_all/)"
+echo "vhdl_all: $fail of $# programs differ (their runs are in ${OUT#"$ROOT/"}/)"
 exit 1
