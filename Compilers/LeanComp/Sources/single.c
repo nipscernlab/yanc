@@ -6,7 +6,7 @@
 // project beside a SAPHO processor or beside another such file. What only the
 // waveform needs (the blocks under YANC_SIM_VIS, which read files of the
 // simulation) is left out.
-// <name>_single.v is the processor asmcomp generated, the same circuit, in a
+// <name>_single.sv is the processor asmcomp generated, the same circuit, in a
 // file that needs no other: the top, the five files of SAPHO/ with their
 // modules renamed, and the two memories with their contents written in them
 // in place of the $readmemb of a .mif.
@@ -174,10 +174,10 @@ static char *sapho_file(const char *name) {
 
 // SAPHO's arithmetic unit, for a dedicated circuit with float or a division
 void copy_ula(void) {
-    char *raw = sapho_file("ula.v"), *t = strip_sim(raw);
+    char *raw = sapho_file("ula.sv"), *t = strip_sim(raw);
     mod_names(t);
     P("\n// ----------------------------------------------------------------------------\n");
-    P("// SAPHO's arithmetic unit (SAPHO/ula.v of YANC %s), its modules renamed -------\n",
+    P("// SAPHO's arithmetic unit (SAPHO/ula.sv of YANC %s), its modules renamed -------\n",
       YANC_VERSION);
     P("// ----------------------------------------------------------------------------\n\n");
     put_renamed(t);
@@ -219,8 +219,8 @@ static char *inline_mem(char *t, const char *module, const u64 *words, int n, in
 }
 
 void emit_single(void) {
-    static const char *const files[] = {"processor.v", "core.v",     "ula.v",
-                                        "instr_dec.v", "addr_dec.v", NULL};
+    static const char *const files[] = {"processor.sv", "core.sv",     "ula.sv",
+                                        "instr_dec.sv", "addr_dec.sv", NULL};
     char path[4096], key[1100], *top, *t[8], *p;
     int i;
 
@@ -230,10 +230,10 @@ void emit_single(void) {
         free(raw);
         mod_names(t[i]);
     }
-    t[0] = inline_mem(t[0], "mem_instr", imem, MINSTS, 7 + NBOPER); // processor.v: NBOPCO is 7
+    t[0] = inline_mem(t[0], "mem_instr", imem, MINSTS, 7 + NBOPER); // processor.sv: NBOPCO is 7
     t[0] = inline_mem(t[0], "mem_data", dmem, MDATAS, NU);
 
-    snprintf(path, sizeof path, "%s/%s.v", prdir, prname);
+    snprintf(path, sizeof path, "%s/%s.sv", prdir, prname);
     {
         char *raw = slurp(path, 1);
         top = strip_sim(raw);
@@ -250,13 +250,13 @@ void emit_single(void) {
         }
     }
 
-    P("// %s_single.v -- the SAPHO processor of %s in one file, written by leancomp %s.\n", prname,
+    P("// %s_single.sv -- the SAPHO processor of %s in one file, written by leancomp %s.\n", prname,
       prname, YANC_VERSION);
-    P("// It is the processor of %s.v, the same circuit, and needs no other file:\n", prname);
+    P("// It is the processor of %s.sv, the same circuit, and needs no other file:\n", prname);
     P("// the modules of SAPHO/ are here, renamed %s_single_<module>, and the two\n", prname);
     P("// memories have their contents written in them. What the waveform shows of a\n");
     P("// simulation (the source line, the variables) is not here: for that,\n");
-    P("// simulate %s.v. Not to be edited: run yanc again.\n\n", prname);
+    P("// simulate %s.sv. Not to be edited: run yanc again.\n\n", prname);
     // the top: its module is <name>_single
     snprintf(key, sizeof key, "module %s (", prname);
     p = strstr(top, key);
@@ -277,9 +277,9 @@ void emit_single(void) {
     free(top);
 }
 
-// the modules of the counted step, from SAPHO/processor.v
+// the modules of the counted step, from SAPHO/processor.sv
 void copy_step(void) {
-    char *raw = sapho_file("processor.v"), *t = strip_sim(raw), *a, *b;
+    char *raw = sapho_file("processor.sv"), *t = strip_sim(raw), *a, *b;
     a = strstr(t, "\nmodule step_fast");
     b = a ? strstr(a, "\nmodule processor") : NULL;
     if (!b) {
@@ -292,7 +292,7 @@ void copy_step(void) {
     }
     mod_names(a + 1);
     P("\n// ----------------------------------------------------------------------------\n");
-    P("// the counted step's modules (SAPHO/processor.v of YANC %s), renamed --------\n",
+    P("// the counted step's modules (SAPHO/processor.sv of YANC %s), renamed --------\n",
       YANC_VERSION);
     P("// ----------------------------------------------------------------------------\n");
     put_renamed(a);

@@ -84,8 +84,8 @@ $vlArgs = @(
     "-Wno-COMBDLY", "--no-timing", "--Mdir", $vlDir)
 if ($VlCflags) { $vlArgs += @("-CFLAGS", $VlCflags) }
 $vlArgs += @($SimMain, $UprocV,
-    "$HdlDir/processor.v", "$HdlDir/core.v", "$HdlDir/ula.v",
-    "$HdlDir/addr_dec.v", "$HdlDir/instr_dec.v")
+    "$HdlDir/processor.sv", "$HdlDir/core.sv", "$HdlDir/ula.sv",
+    "$HdlDir/addr_dec.sv", "$HdlDir/instr_dec.sv")
 $buildCode = Invoke-Native $Verilator $vlArgs
 
 if ($buildCode -ne 0 -or -not (Test-Path $simExe)) {

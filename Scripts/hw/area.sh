@@ -1,5 +1,5 @@
 #!/bin/bash
-# LUT4 area and critical-path depth of SAPHO/ula.v per operator set (Yosys).
+# LUT4 area and critical-path depth of SAPHO/ula.sv per operator set (Yosys).
 #
 # Usage:  [NOSHARE=1] [NUBITS=.. NBMANT=.. NBEXPO=..] [NUGAIN=..] bash Scripts/hw/area.sh <fround> <config>...
 # e.g.    NOSHARE=1 bash Scripts/hw/area.sh 2 fadd fmlt all_nodiv
@@ -20,7 +20,7 @@ FR=$1; shift || { echo "usage: area.sh <fround> <config>..."; exit 1; }
 # /c/..., so everything below runs with the scratch dir as cwd and plain
 # relative file names.
 ULA=ula_area.v
-cp "$ROOT/SAPHO/ula.v" "$OUT/$ULA"
+cp "$ROOT/SAPHO/ula.sv" "$OUT/$ULA"
 
 INT='ADD MLT DIV MOD NEG ABS AND ORR XOR INV LAN LOR LIN LES GRE EQU SHL SHR SRS'
 INT_NODIV='ADD MLT NEG ABS AND ORR XOR INV LAN LOR LIN LES GRE EQU SHL SHR SRS'

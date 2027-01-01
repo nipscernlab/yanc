@@ -6,7 +6,7 @@
 #         FR=2 TAG=lvl2 bash Scripts/hw/fmax.sh cmm_cexp
 #
 # <proc> is a processor the regress already built: it reads
-# .smoke/work/<proc>/<proc>/<proc>.v and copies its two .mif beside it (the
+# .smoke/work/<proc>/<proc>/<proc>.sv and copies its two .mif beside it (the
 # Verilog names them by bare name), so the memories initialise. SEED is the fitter's placement seed (default 1): a
 # single fit can be off by several per cent, compare across seeds (give each
 # its own TAG). The optimization mode below already runs the fitter's
@@ -39,16 +39,16 @@ WORK="$ROOT/.smoke/work/$PROC/$PROC"
 OUT="$ROOT/.smoke/hw"
 DIR="$OUT/${PROC}_${DEV}${TAG:+_$TAG}"
 
-[ -f "$WORK/$PROC.v" ] || { echo "no $WORK/$PROC.v -- run Scripts/regress.sh first"; exit 1; }
+[ -f "$WORK/$PROC.sv" ] || { echo "no $WORK/$PROC.sv -- run Scripts/regress.sh first"; exit 1; }
 [ -x "$QUARTUS/quartus_map" ] || { echo "Quartus not at $QUARTUS (set QUARTUS=...)"; exit 1; }
 
 rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
-cp "$WORK/$PROC.v" .
+cp "$WORK/$PROC.sv" .
 # the generated Verilog names its memories by bare name (v7.1): they have to
 # sit in the project folder, or the program memory is empty and the fit
 # times a processor pruned to nothing
 cp "$WORK/${PROC}_data.mif" "$WORK/${PROC}_inst.mif" .
-[ -n "$FR" ] && sed -i "s/\.FROUND([0-9])/.FROUND($FR)/" "$PROC.v"
+[ -n "$FR" ] && sed -i "s/\.FROUND([0-9])/.FROUND($FR)/" "$PROC.sv"
 
 HDL=${HDL:-$ROOT/SAPHO}     # HDL=<dir>: time a modified copy of SAPHO/ (an experiment) instead
 HDLW=$(cygpath -m "$HDL" 2>/dev/null || echo "$HDL")
@@ -63,12 +63,12 @@ project_new $PROC -overwrite
 set_global_assignment -name FAMILY "$FAM"
 set_global_assignment -name DEVICE $DEV
 set_global_assignment -name TOP_LEVEL_ENTITY $PROC
-set_global_assignment -name VERILOG_FILE $PROC.v
-set_global_assignment -name VERILOG_FILE $HDLW/processor.v
-set_global_assignment -name VERILOG_FILE $HDLW/core.v
-set_global_assignment -name VERILOG_FILE $HDLW/ula.v
-set_global_assignment -name VERILOG_FILE $HDLW/instr_dec.v
-set_global_assignment -name VERILOG_FILE $HDLW/addr_dec.v
+set_global_assignment -name SYSTEMVERILOG_FILE $PROC.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/processor.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/ula.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/instr_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/addr_dec.sv
 set_global_assignment -name SDC_FILE clk.sdc
 set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 set_global_assignment -name OPTIMIZATION_MODE "${EFFORT:-HIGH PERFORMANCE EFFORT}"

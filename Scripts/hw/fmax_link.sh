@@ -6,7 +6,7 @@
 # Usage:  [TAG=<name>] [SEED=<n>] bash Scripts/hw/fmax_link.sh [device] [family]
 #         bash Scripts/hw/fmax_link.sh 5CSEBA6U23I7      # DE10-Nano
 #
-# Reads the regress-built .smoke/work/sapho_all_{a,b}/<name>/*.v (absolute
+# Reads the regress-built .smoke/work/sapho_all_{a,b}/<name>/*.sv (absolute
 # .mif paths, so the memories initialise). The top is Scripts/hw/linkall_top.v,
 # the pair as a board would hold it. The two clocks are declared asynchronous:
 # every path between them is a toma/cade bit (into a two-flip-flop
@@ -25,12 +25,12 @@ DIR="$OUT/linkall_${DEV}${TAG:+_$TAG}"
 TOP=linkall_top
 
 for p in sapho_all_a sapho_all_b; do
-    [ -f "$ROOT/.smoke/work/$p/$p/$p.v" ] || { echo "no .smoke/work/$p/$p/$p.v -- run Scripts/regress.sh first"; exit 1; }
+    [ -f "$ROOT/.smoke/work/$p/$p/$p.sv" ] || { echo "no .smoke/work/$p/$p/$p.sv -- run Scripts/regress.sh first"; exit 1; }
 done
 [ -x "$QUARTUS/quartus_map" ] || { echo "Quartus not at $QUARTUS (set QUARTUS=...)"; exit 1; }
 
 rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
-cp "$ROOT/.smoke/work/sapho_all_a/sapho_all_a/sapho_all_a.v" "$ROOT/.smoke/work/sapho_all_b/sapho_all_b/sapho_all_b.v" .
+cp "$ROOT/.smoke/work/sapho_all_a/sapho_all_a/sapho_all_a.sv" "$ROOT/.smoke/work/sapho_all_b/sapho_all_b/sapho_all_b.sv" .
 cp "$ROOT/Scripts/hw/linkall_top.v" "$ROOT/Scripts/hw/link_partner.v" .
 HDLW=$(cygpath -m "$ROOT/SAPHO" 2>/dev/null || echo "$ROOT/SAPHO")
 
@@ -50,13 +50,13 @@ set_global_assignment -name DEVICE $DEV
 set_global_assignment -name TOP_LEVEL_ENTITY $TOP
 set_global_assignment -name VERILOG_FILE $TOP.v
 set_global_assignment -name VERILOG_FILE link_partner.v
-set_global_assignment -name VERILOG_FILE sapho_all_a.v
-set_global_assignment -name VERILOG_FILE sapho_all_b.v
-set_global_assignment -name VERILOG_FILE $HDLW/processor.v
-set_global_assignment -name VERILOG_FILE $HDLW/core.v
-set_global_assignment -name VERILOG_FILE $HDLW/ula.v
-set_global_assignment -name VERILOG_FILE $HDLW/instr_dec.v
-set_global_assignment -name VERILOG_FILE $HDLW/addr_dec.v
+set_global_assignment -name SYSTEMVERILOG_FILE sapho_all_a.sv
+set_global_assignment -name SYSTEMVERILOG_FILE sapho_all_b.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/processor.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/ula.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/instr_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE $HDLW/addr_dec.sv
 set_global_assignment -name SDC_FILE clk.sdc
 set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"

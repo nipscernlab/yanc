@@ -51,20 +51,20 @@
 // Checked by Scripts/hw/tb_keyps2.v.
 
 module myKeyPS2 #(
-    parameter LAYOUT    = "ABNT2",  // "ABNT2" (the default) or "US"
-    parameter NUBITS    = 32,       // width of the word cade() returns
-    parameter DEPTH     = 4,        // characters the queue holds
-    parameter CLK_KHZ   = 25000,    // the clock: the 1 ms frame timeout and the ps2_clk filter
-    parameter LINK_SYNC = 0         // 1: the SAPHO on this block's clock (cade_sync)
+    parameter     LAYOUT    = "ABNT2",  // "ABNT2" (the default) or "US"
+    parameter int NUBITS    = 32,       // width of the word cade() returns
+    parameter int DEPTH     = 4,        // characters the queue holds
+    parameter int CLK_KHZ   = 25000,    // the clock: the 1 ms frame timeout and the ps2_clk filter
+    parameter int LINK_SYNC = 0         // 1: the SAPHO on this block's clock (cade_sync)
 ) (
-    input               clk,
-    input               rst,
-    input               ps2_clk,
-    input               ps2_dat,
-    output              taqui,     // to the SAPHO's taqui_k: the block's T bit
-    output [NUBITS-1:0] dado,      // to the SAPHO's cade_dado_k
-    input               cade,      // from the SAPHO's cade_k: the program's C bit
-    output              tem_tecla  // a character is waiting (the queue is not empty)
+    input  logic              clk,
+    input  logic              rst,
+    input  logic              ps2_clk,
+    input  logic              ps2_dat,
+    output logic              taqui,     // to the SAPHO's taqui_k: the block's T bit
+    output logic [NUBITS-1:0] dado,      // to the SAPHO's cade_dado_k
+    input  logic              cade,      // from the SAPHO's cade_k: the program's C bit
+    output logic              tem_tecla  // a character is waiting (the queue is not empty)
 );
 
     // the two wires, brought to clk, and ps2_clk filtered --------------------------
@@ -80,29 +80,29 @@ module myKeyPS2 #(
     // more above (32 at 100 MHz). A fixed 8 filtered only 80 ns at 100 MHz,
     // while the timeout below already follows CLK_KHZ (#182). Never below 8, so
     // the slower clocks keep the filter they had.
-    localparam integer FILT_T = (CLK_KHZ * 32 + 99999) / 100000;  // ceil(320 ns x f)
-    localparam integer FILT   = (FILT_T > 8) ? FILT_T : 8;
-    localparam integer HW     = $clog2(FILT);                     // hold's width
+    localparam int FILT_T = (CLK_KHZ * 32 + 99999) / 100000;  // ceil(320 ns x f)
+    localparam int FILT   = (FILT_T > 8) ? FILT_T : 8;
+    localparam int HW     = $clog2(FILT);                     // hold's width
 
-    reg [1:0] clk_s, dat_s;
-    always @(posedge clk) begin
+    logic [1:0] clk_s, dat_s;
+    always_ff @(posedge clk) begin
         clk_s <= {clk_s[0], ps2_clk};
         dat_s <= {dat_s[0], ps2_dat};
     end
 
-    reg          pc = 1'b1;  // the filtered ps2_clk
-    reg [HW-1:0] hold;  // cycles clk_s[1] has differed from pc
-    reg          fall;  // pc fell this cycle
+    logic          pc = 1'b1;  // the filtered ps2_clk
+    logic [HW-1:0] hold;  // cycles clk_s[1] has differed from pc
+    logic          fall;  // pc fell this cycle
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         fall <= 1'b0;
         if (rst) begin
             pc   <= 1'b1;
-            hold <= {HW{1'b0}};
-        end else if (clk_s[1] == pc) hold <= {HW{1'b0}};
+            hold <= '0;
+        end else if (clk_s[1] == pc) hold <= '0;
         else if (hold == FILT - 1) begin
             pc   <= clk_s[1];
-            hold <= {HW{1'b0}};
+            hold <= '0;
             fall <= pc;  // 1 -> 0
         end else hold <= hold + 1'b1;
     end
@@ -111,21 +111,21 @@ module myKeyPS2 #(
 
     // frame: 11 bits, LSB first, read on the falling edge --------------------------
 
-    localparam TW = $clog2(CLK_KHZ + 1);
+    localparam int TW = $clog2(CLK_KHZ + 1);
 
-    reg [  10:0] frame;  // shifted in from the top
-    reg [   3:0] nbits;
-    reg [TW-1:0] idle;  // cycles since the last edge
-    reg          got;  // the 11th bit came in
+    logic [  10:0] frame;  // shifted in from the top
+    logic [   3:0] nbits;
+    logic [TW-1:0] idle;  // cycles since the last edge
+    logic          got;  // the 11th bit came in
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         got <= 1'b0;
         if (rst) begin
             nbits <= 4'd0;
-            idle  <= {TW{1'b0}};
+            idle  <= '0;
         end else if (fall) begin
             frame <= {bit_in, frame[10:1]};
-            idle  <= {TW{1'b0}};
+            idle  <= '0;
             if (nbits == 4'd10) begin
                 nbits <= 4'd0;
                 got   <= 1'b1;
@@ -147,10 +147,9 @@ module myKeyPS2 #(
     // 8'h22 is the double quote and 8'h5C the backslash: a string escape is not
     // read alike by every tool (Quartus refuses "\\").
 
-    localparam ABNT2 = (LAYOUT == "ABNT2");
+    localparam bit ABNT2 = (LAYOUT == "ABNT2");
 
-    function [15:0] key;  // {with Shift, without}
-        input [7:0] sc;
+    function automatic logic [15:0] key(input logic [7:0] sc);  // {with Shift, without}
         case (sc)
             8'h0E:   key = ABNT2 ? {8'h22, "'"} : {"~", "`"};
             8'h36:   key = ABNT2 ? {8'd0, "6"} : {"^", "6"};  // ABNT2 Shift+6 is a diaeresis
@@ -215,21 +214,21 @@ module myKeyPS2 #(
     // Ctrl+A = 1 ... Ctrl+Z = 26 (Shift does not matter; Ctrl+H, I, J are 8, 9, 10,
     // backspace, tab and new line). Ctrl with any other key gives nothing.
 
-    reg brk, ext;  // F0 seen, E0 seen
-    reg lsh, rsh;  // Shift keys held
-    reg lct, rct;  // Ctrl keys held (left 14, right E0 14)
-    reg put;  // a character for the queue
-    reg [7:0] ch;
+    logic brk, ext;  // F0 seen, E0 seen
+    logic lsh, rsh;  // Shift keys held
+    logic lct, rct;  // Ctrl keys held (left 14, right E0 14)
+    logic put;  // a character for the queue
+    logic [7:0] ch;
 
     wire [15:0] k = key(code);
     wire letter = (k[7:0] >= "a") & (k[7:0] <= "z");
     // "a" = 0x61: its low 5 bits are 1
-    wire [ 7:0] chr    = (lct | rct) ? (letter ? {3'd0, k[4:0]} : 8'd0)
-    : (lsh | rsh) ? k[15:8] : k[7:0];
+    wire [7:0] ctrl = letter ? {3'd0, k[4:0]} : 8'd0;
+    wire [7:0] chr = (lct | rct) ? ctrl : (lsh | rsh) ? k[15:8] : k[7:0];
     // the extended keys that give a code: Page Up E0 7D -> -2, Page Down E0 7A -> -3
     wire [7:0] xchr = (code == 8'h7D) ? 8'hFE : (code == 8'h7A) ? 8'hFD : 8'd0;
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         put <= 1'b0;
         if (rst) begin
             brk <= 1'b0;
@@ -277,33 +276,33 @@ module myKeyPS2 #(
     // then `rdq` has the new word (a stale `rdq` exists only in a cycle nobody
     // reads it; Scripts/hw/tb_keyps2.v, with a guard removed, 2026-10-19).
 
-    localparam AW = (DEPTH > 1) ? $clog2(DEPTH) : 1;
+    localparam int AW = (DEPTH > 1) ? $clog2(DEPTH) : 1;
 
-    reg [7:0] mem [0:DEPTH-1];
-    reg [7:0] rdq;
-    reg [AW-1:0] head, tail;
-    reg  [AW : 0] count;
+    logic [7:0] mem [DEPTH];
+    logic [7:0] rdq;
+    logic [AW-1:0] head, tail;
+    logic [AW : 0] count;
 
-    wire          push = put & (count != DEPTH);  // full: the new character is dropped
-    wire          pop;
+    wire push = put & (count != DEPTH);  // full: the new character is dropped
+    logic pop;
 
-    function [AW-1:0] next;
-        input [AW-1:0] a;  // the address after a, wrapping
-        next = (a == DEPTH - 1) ? {AW{1'b0}} : a + 1'b1;
+    // the address after a, wrapping
+    function automatic logic [AW-1:0] next(input logic [AW-1:0] a);
+        next = (a == DEPTH - 1) ? '0 : a + 1'b1;
     endfunction
 
     wire [AW-1:0] rd_addr = pop ? next(head) : head;  // the head of the next cycle
 
-    always @(posedge clk) begin  // the memory: no reset, as a RAM block
+    always_ff @(posedge clk) begin  // the memory: no reset, as a RAM block
         if (push) mem[tail] <= ch;
         rdq <= mem[rd_addr];
     end
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
-            head  <= {AW{1'b0}};
-            tail  <= {AW{1'b0}};
-            count <= {(AW + 1) {1'b0}};
+            head  <= '0;
+            tail  <= '0;
+            count <= '0;
         end else begin
             if (push) tail <= next(tail);
             if (pop) head <= next(head);
@@ -313,15 +312,15 @@ module myKeyPS2 #(
 
     // link: the writer's side of the cade protocol -------------------------------------
 
-    reg t, offered;  // T bit; a character is on dado
+    logic t, offered;  // T bit; a character is on dado
 
-    wire c_in;  // the program's C, on this block's clock
+    logic c_in;  // the program's C, on this block's clock
     generate
-        if (LINK_SYNC) begin : csync
+        if (LINK_SYNC != 0) begin : gen_csync
             assign c_in = cade;
-        end else begin : csync
-            reg s1 = 1'b0, s2 = 1'b0;
-            always @(posedge clk) begin
+        end else begin : gen_csync
+            logic s1 = 1'b0, s2 = 1'b0;
+            always_ff @(posedge clk) begin
                 s1 <= cade;
                 s2 <= s1;
             end
@@ -329,19 +328,17 @@ module myKeyPS2 #(
         end
     endgenerate
 
-    assign pop = offered & (c_in == t);  // the program took it
-    assign taqui = t;
+    assign pop       = offered & (c_in == t);  // the program took it
+    assign taqui     = t;
     assign tem_tecla = (count != 0);
-    assign dado = $signed(
-            rdq
-        );  // sign-extended to NUBITS (a {0{..}} pad is not Verilog at NUBITS 8);
-            // still while offered: the head is not read anew
+    // sign-extended to NUBITS; still while offered: the head is not read anew
+    assign dado      = NUBITS'($signed(rdq));
 
     // On reset T takes the program's C: T == C means "nothing on offer", so a
     // reset of this block alone, with C at 1, does not hand the program a
     // phantom character.
 
-    always @(posedge clk) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
             t       <= c_in;
             offered <= 1'b0;

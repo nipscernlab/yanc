@@ -3,7 +3,8 @@
 // as the lexer scans the .asm ------------------------------------------------
 // ----------------------------------------------------------------------------
 
-#define NBITS_OPC 7 // must match NBOPCO in SAPHO/processor.v and core.v (instr_dec.v holds it to 7)
+#define NBITS_OPC                                                                                  \
+    7 // must match NBOPCO in SAPHO/processor.sv and core.sv (instr_dec.sv holds it to 7)
 
 // global includes
 #include <math.h>
@@ -511,7 +512,7 @@ void eval_init(int clk, int clk_n) {
         fatal(MSG_ERR_NO_INSTRUCTIONS);
     }
     // nor does one instruction: the instruction memory's address is
-    // $clog2(MINSTS) bits (processor.v), 0 for one word, and core.v's
+    // $clog2(MINSTS) bits (processor.sv), 0 for one word, and core.sv's
     // operand[MINSTW-1:0] would not elaborate (#190). Unlike the data memory
     // it is not padded: no program the compilers write has one instruction
     // (each starts with a NOP at 0), so only a hand-written .asm gets here,
@@ -521,7 +522,7 @@ void eval_init(int clk, int clk_n) {
     }
 
     // A data memory needs at least 2 words: its address is $clog2(MDATAS)
-    // bits wide (processor.v), and 1 word would make that 0 bits -- a [-1:0]
+    // bits wide (processor.sv), and 1 word would make that 0 bits -- a [-1:0]
     // bus the simulators and synthesis refuse. A program that uses fewer (a
     // button-to-LED loop uses 2, `out(0, in(0))` none) gets the memory padded
     // with zero words the program never addresses; eval_finish writes them.
@@ -593,7 +594,7 @@ static int div_len = 0;            // words of the whole sequence
 static char div_op[16], div_rd[8]; // the division, and the read it ends with
 
 // INC k writes k + 1 the cycle after its decode, on the data memory's one
-// write port, at the address it kept (core.v, inc_wr): the instruction right
+// write port, at the address it kept (core.sv, inc_wr): the instruction right
 // after it must not write a data word, and must not name k, whose read would
 // leave on the edge that writes it (#203)
 static int inc_left = 0; // 2: the INC's operand comes next; 1: the next instruction
@@ -994,7 +995,7 @@ void eval_finish() {
 
     // v[k) reverses the index's low FFTSIZ bits; the data memory must have at
     // least that many address bits, or the hardware's address is a reversed
-    // part-select (#168). A memory of exactly 2^FFTSIZ words is fine (core.v)
+    // part-select (#168). A memory of exactly 2^FFTSIZ words is fine (core.sv)
     if (opc_fft()) {
         int mdataw = 0;
         while ((1 << mdataw) < n_dat) {

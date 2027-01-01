@@ -14,7 +14,7 @@ Three pieces, in `Scripts/iss/`:
 
 - **`sapho_iss.c`, the instruction-set simulator.** It runs the program
   asmcomp built, from the two memory images and the parameters of the
-  generated top (`<proc>.v`), and prints one line per event, cycle by cycle:
+  generated top (`<proc>.sv`), and prints one line per event, cycle by cycle:
   the instruction address fetched (`F`), every data-memory write (`W`),
   input read (`I`) and output (`O`), and the depth of the data stack (`D`)
   and of the instruction stack (`R`) when it changes.
@@ -44,7 +44,7 @@ expects `iss_diff.sh` to fail.
 What each instruction does comes from the columns of
 `Compilers/common/isa.tsv` (accumulator, stack, operand, flow, I/O). What the
 ALU computes is the meaning `tb_ula.v` checks the ALU against, its `ref_*`
-functions ported to C. Nothing is copied from `instr_dec.v` or `core.v`, so a
+functions ported to C. Nothing is copied from `instr_dec.sv` or `core.sv`, so a
 decoder row or a core that does something else shows up as a difference.
 This is also what the table's header asked for: its effect columns were "a
 careful reading, not a measurement" until something ran them.
@@ -64,7 +64,7 @@ reads; so the stacks' depths are in the trace. A result left in the
 accumulator at the end of a block is lost to the load that starts the next
 one; so the generator stores it there, most of the time.
 
-**The interrupt as core.v gives it.** In the cycle the pin is high, the
+**The interrupt as core.sv gives it.** In the cycle the pin is high, the
 instruction in decode runs, the fetch goes to `ITRADD` and both stacks empty,
 with the push or pop of that instruction (#188); an `INC` in decode loses its
 write. The ISS does the same, and the generator starts the main program with
@@ -131,7 +131,7 @@ salt, which `iss_diff.sh` sets to the seed (`-l` on the ISS, `+LS` on the
 testbench). The partner never waits on anything but my side, so a program
 cannot deadlock.
 
-**My side as `core.v` builds it.** The ISS keeps, per link, T and the
+**My side as `core.sv` builds it.** The ISS keeps, per link, T and the
 "offered" bit of a `TOM`, C of a `CAD`, and the two flip-flops that bring the
 partner's bit onto my clock, which an `#LKSYNC` link does without. `TOM k`
 offers the accumulator and jumps to itself until the partner's C, as I see
@@ -198,7 +198,7 @@ link and on several, synchronized and `#LKSYNC` links of both kinds, both
 kinds on the same link, and a program whose only `TOM` link is `#LKSYNC`
 (seed 23), where `toma_dado` is the ALU's output and not a register. Seed 3
 hands over 6 words and seed 11 17. Four mutants of the link logic of
-`core.v`, now in `iss_mutants.sh`, were each caught by seed 3: `TOM` going on
+`core.sv`, now in `iss_mutants.sh`, were each caught by seed 3: `TOM` going on
 before the partner takes the word (from cycle 60), `TOM` or `CAD` seeing the
 partner through one flip-flop (from cycles 67 and 352), and `CAD` going on
 with no word offered (from cycle 348).
@@ -227,7 +227,7 @@ testbench asmcomp writes (`hdl.c`) runs it:
 - the link bursts, `TMB` and `CDB` (#262), run only this way (2026-12-30):
   the same partners take the stream's words, one a clock, and offer a `CDB`
   a word per handshake; the seeded partner and `tb_iss.v` do not know them;
-- the run lasts what the testbench beside the `.v` lasts. It runs N clocks
+- the run lasts what the testbench beside the `.sv` lasts. It runs N clocks
   in ten slices of N/10 periods; a word an `OUT` puts out in cycle N-3 or
   before reaches `output_N.txt`, one of cycle N-2 does not. This was
   measured, not derived: on the 31 C± tests that never halt, the last word
@@ -268,7 +268,7 @@ changed here.
 ## Not done
 
 - **An interrupt during a `TOM` or `CAD` wait.** The ISS leaves the links as
-  they are, as `core.v` does, but the generator never writes `#ITRAD` and
+  they are, as `core.sv` does, but the generator never writes `#ITRAD` and
   links together (#188), so that path is not compared.
 - **What the processor leaves undefined:** a stack past its depth, an
   address past the memory, a float that is not normalized at `#FROUND` 1 or

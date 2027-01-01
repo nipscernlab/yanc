@@ -5,7 +5,7 @@
 
 // global variables -----------------------------------------------------------
 
-// directories used to access the .mif and .v files
+// directories used to access the .mif and .sv files
 extern char *proc_dir; // processor directory
 extern char *temp_dir; // Tmp folder directory
 extern char *hdl_dir;  // HDL folder directory

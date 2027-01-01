@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Regress project pass VGATEXT: SAPHO/myKeyPS2.v and SAPHO/myVGAText.v on
+// Regress project pass VGATEXT: SAPHO/myKeyPS2.sv and SAPHO/myVGAText.sv on
 // whole processors, everything on one 25 MHz clock. One keyboard drives two
 // systems: the C+- SAPHO vga_cmm with a US keyboard block, the C++ SAPHO
 // vga_cpp with an ABNT2 one, both of 8 bits, each echoing the keys to its own

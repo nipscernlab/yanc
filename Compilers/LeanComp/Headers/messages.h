@@ -17,15 +17,15 @@ extern int lang_en;
     M("leancomp %s - o circuito dedicado de um programa do SAPHO\n"                                \
       "\n"                                                                                         \
       "Uso:\n"                                                                                     \
-      "  leancomp [opções] <pasta>/<nome>.v\n"                                                     \
+      "  leancomp [opções] <pasta>/<nome>.sv\n"                                                    \
       "\n"                                                                                         \
-      "Lê o processador que o asmcomp gerou (<nome>.v, <nome>_inst.mif,\n"                         \
+      "Lê o processador que o asmcomp gerou (<nome>.sv, <nome>_inst.mif,\n"                        \
       "<nome>_data.mif e data_map.txt, na mesma pasta) e escreve\n"                                \
-      "<nome>_lean.v: um circuito sem processador que põe nas portas os\n"                         \
-      "mesmos valores, na mesma ordem. Escreve também <nome>_lean_tb.v.\n"                         \
+      "<nome>_lean.sv: um circuito sem processador que põe nas portas os\n"                        \
+      "mesmos valores, na mesma ordem. Escreve também <nome>_lean_tb.sv.\n"                        \
       "\n"                                                                                         \
       "Opções:\n"                                                                                  \
-      "  --single         em vez do circuito dedicado, escreve <nome>_single.v: o próprio\n"       \
+      "  --single         em vez do circuito dedicado, escreve <nome>_single.sv: o próprio\n"      \
       "                   processador num arquivo só, com os módulos de SAPHO/ e as memórias\n"    \
       "  --chain <n>      quanta lógica cabe num ciclo, em somadores (padrão: 6, ou 5 com "        \
       "#CKSTEP)\n"                                                                                 \
@@ -44,15 +44,15 @@ extern int lang_en;
       "leancomp %s - the dedicated circuit of a SAPHO program\n"                                   \
       "\n"                                                                                         \
       "Usage:\n"                                                                                   \
-      "  leancomp [options] <folder>/<name>.v\n"                                                   \
+      "  leancomp [options] <folder>/<name>.sv\n"                                                  \
       "\n"                                                                                         \
-      "Reads the processor asmcomp generated (<name>.v, <name>_inst.mif,\n"                        \
+      "Reads the processor asmcomp generated (<name>.sv, <name>_inst.mif,\n"                       \
       "<name>_data.mif and data_map.txt, in the same folder) and writes\n"                         \
-      "<name>_lean.v: a circuit with no processor that puts the same values\n"                     \
-      "on the ports, in the same order. It also writes <name>_lean_tb.v.\n"                        \
+      "<name>_lean.sv: a circuit with no processor that puts the same values\n"                    \
+      "on the ports, in the same order. It also writes <name>_lean_tb.sv.\n"                       \
       "\n"                                                                                         \
       "Options:\n"                                                                                 \
-      "  --single         in place of the dedicated circuit, write <name>_single.v: the\n"         \
+      "  --single         in place of the dedicated circuit, write <name>_single.sv: the\n"        \
       "                   processor itself in one file, with SAPHO/'s modules and the memories\n"  \
       "  --chain <n>      how much logic fits in a cycle, in adders (default: 6, or 5 with "       \
       "#CKSTEP)\n"                                                                                 \
@@ -72,8 +72,8 @@ extern int lang_en;
     M("Erro: leancomp não entendeu '%s'.\n", "Error: leancomp did not understand '%s'.\n")
 
 #define MSG_LEAN_ERR_NOT_V                                                                         \
-    M("Erro: leancomp espera o <nome>.v que o asmcomp gerou, e recebeu '%s'.\n",                   \
-      "Error: leancomp takes the <name>.v asmcomp generated, and got '%s'.\n")
+    M("Erro: leancomp espera o <nome>.sv que o asmcomp gerou, e recebeu '%s'.\n",                  \
+      "Error: leancomp takes the <name>.sv asmcomp generated, and got '%s'.\n")
 
 #define MSG_LEAN_ERR_OPEN M("Erro: não consegui abrir %s.\n", "Error: could not open %s.\n")
 

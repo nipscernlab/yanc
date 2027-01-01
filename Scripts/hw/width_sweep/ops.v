@@ -1,5 +1,5 @@
 // The device under test of the width sweep: every ALU-style operator as a
-// CONTINUOUS assign in a pure signed context (the way ula.v writes them), plus
+// CONTINUOUS assign in a pure signed context (the way ula.sv writes them), plus
 // the unsigned forms. Nothing else: the question is the simulator, not YANC.
 module ops #(
     parameter W = 64

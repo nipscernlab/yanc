@@ -6,7 +6,7 @@ Usage:
 
 Each vector is an inner product sum(a[k] * b[k]) of SAPHO floats. Against the
 exact sum (Python integers, no rounding) it measures:
-  today  F_MLT then F_ADD per term, the Dirac loop of today, run on SAPHO/ula.v
+  today  F_MLT then F_ADD per term, the Dirac loop of today, run on SAPHO/ula.sv
          by tb.v at #FROUND 0, 1, 2 (measured, not modelled)
   F      fused multiply-add per term: the exact product added to the
          accumulator and rounded once per term (model)

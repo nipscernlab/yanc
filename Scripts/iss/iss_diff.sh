@@ -96,7 +96,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     fi
 
     # the run's length, and the interrupt cycles inside its first half
-    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" >/dev/null 2>"$d/iss0.err"; then
+    if ! "$ISS" "$d/rnd.sv" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" >/dev/null 2>"$d/iss0.err"; then
         echo "FAIL (seed $seed): sapho_iss"; cat "$d/iss0.err"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
     fi
@@ -110,7 +110,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         # an INC (it drops the write) or else where the data stack holds words
         # (it empties it)
         if [ $((seed % 4)) -eq 2 ]; then
-            "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -h >/dev/null 2>"$d/hot"
+            "$ISS" "$d/rnd.sv" "$d/rnd_inst.mif" "$d/rnd_data.mif" -h >/dev/null 2>"$d/hot"
             half=$((ncyc / 2))
             hot=$(awk -v h=$half '$1 == "inc" && $2 < h {print $2}' "$d/hot")
             [ -n "$hot" ] || hot=$(awk -v h=$half '$1 == "stk" && $2 < h {print $2}' "$d/hot")
@@ -122,32 +122,32 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         icyc="$a"; plus="+ITR0=$a"
         if [ $((seed % 4)) -eq 0 ] && [ $b -ne $a ]; then icyc="$a,$b"; plus="$plus +ITR1=$b"; fi
         # a restart makes the run longer: measure it again with the pulses
-        "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -i "$icyc" >/dev/null 2>"$d/iss0.err"
+        "$ISS" "$d/rnd.sv" "$d/rnd_inst.mif" "$d/rnd_data.mif" -i "$icyc" >/dev/null 2>"$d/iss0.err"
         ncyc=$(awk '/^cycles/ {print $2}' "$d/iss0.err")
     fi
-    if ! "$ISS" "$d/rnd.v" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" -n "$ncyc" ${icyc:+-i "$icyc"} \
+    if ! "$ISS" "$d/rnd.sv" "$d/rnd_inst.mif" "$d/rnd_data.mif" -l $seed "${pfi[@]}" -n "$ncyc" ${icyc:+-i "$icyc"} \
             > "$d/iss.trace" 2>"$d/iss.err"; then
         echo "FAIL (seed $seed): sapho_iss"; cat "$d/iss.err"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
     fi
 
-    nu=$(grep -o '\.NUBITS([0-9]*)' "$d/rnd.v" | grep -o '[0-9]*')
-    ni=$(grep -o 'output \[[0-9]*:0\] req_in' "$d/rnd.v" | grep -o '[0-9]*' | head -1)
-    no=$(grep -o 'output \[[0-9]*:0\] out_en' "$d/rnd.v" | grep -o '[0-9]*' | head -1)
-    cdef=""; grep -q '\.CAL(1)' "$d/rnd.v" && cdef="-DCAL"
+    nu=$(grep -o '\.NUBITS([0-9]*)' "$d/rnd.sv" | grep -o '[0-9]*')
+    ni=$(grep -o 'output \[[0-9]*:0\] req_in' "$d/rnd.sv" | grep -o '[0-9]*' | head -1)
+    no=$(grep -o 'output \[[0-9]*:0\] out_en' "$d/rnd.sv" | grep -o '[0-9]*' | head -1)
+    cdef=""; grep -q '\.CAL(1)' "$d/rnd.sv" && cdef="-DCAL"
     # the links the top has, 0 to 2 (tb_iss.v connects those)
     ldef=(); lt=0; lc=0
     for k in 0 1 2; do
-        grep -q "output toma_$k,"  "$d/rnd.v" && { ldef+=(T$k); lt=$((lt | 1 << k)); }
-        grep -q "output cade_$k,"  "$d/rnd.v" && { ldef+=(C$k); lc=$((lc | 1 << k)); }
+        grep -q "output toma_$k,"  "$d/rnd.sv" && { ldef+=(T$k); lt=$((lt | 1 << k)); }
+        grep -q "output cade_$k,"  "$d/rnd.sv" && { ldef+=(C$k); lc=$((lc | 1 << k)); }
     done
-    grep -q "output signed \[[0-9]*:0\] toma_dado" "$d/rnd.v" && ldef+=(TOMD)
+    grep -q "output signed \[[0-9]*:0\] toma_dado" "$d/rnd.sv" && ldef+=(TOMD)
     ldef+=("LT=3'd$lt" "LC=3'd$lc")
     ivl=(); for x in "${ldef[@]}"; do ivl+=("-D$x"); done
     plus="$plus +LS=$seed$pfp"
     if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU=$nu -DNI=$((ni+1)) -DNO=$((no+1)) $idef $cdef "${ivl[@]}" \
-            -o "$d/tb.vvp" Scripts/iss/tb_iss.v "$d/rnd.v" \
-            "$H/processor.v" "$H/core.v" "$H/ula.v" "$H/addr_dec.v" "$H/instr_dec.v" 2>"$d/iv.log"; then
+            -o "$d/tb.vvp" Scripts/iss/tb_iss.v "$d/rnd.sv" \
+            "$H/processor.sv" "$H/core.sv" "$H/ula.sv" "$H/addr_dec.sv" "$H/instr_dec.sv" 2>"$d/iv.log"; then
         echo "FAIL (seed $seed): elaboration"; head -5 "$d/iv.log"; fail=$((fail+1)); failed+=($seed)
         [ $KEEP -eq 1 ] && continue || break
     fi
@@ -163,7 +163,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         [ -n "$idef" ] && vdef+=(+define+ITR)
         [ -n "$cdef" ] && vdef+=(+define+CAL)
         for x in "${ldef[@]}"; do vdef+=("+define+$x"); done
-        if ! (cd "$d" && "$VERILATOR" --binary --timing -j 4 -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN                 -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY                 ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv                 "$ROOT/Scripts/iss/tb_iss.v" rnd.v "$H/processor.v" "$H/core.v" "$H/ula.v"                 "$H/addr_dec.v" "$H/instr_dec.v" >vl.log 2>&1); then
+        if ! (cd "$d" && "$VERILATOR" --binary --timing -j 4 -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN                 -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY                 ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv                 "$ROOT/Scripts/iss/tb_iss.v" rnd.sv "$H/processor.sv" "$H/core.sv" "$H/ula.sv"                 "$H/addr_dec.sv" "$H/instr_dec.sv" >vl.log 2>&1); then
             echo "FAIL (seed $seed): Verilator does not build it"; grep -m3 -i error "$d/vl.log"; ok=0
         else
             (cd "$d" && ./obj_dir/simv +N=$ncyc +T=vl.trace $plus >vlrun.log 2>&1)

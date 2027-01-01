@@ -7,7 +7,7 @@
 #         bash Scripts/hw/vfmax.sh sapho_all                 # ZYBO: xc7z010clg400-1
 #
 # <proc> is a processor the regress already built (.smoke/work/<proc>/<proc>/
-# <proc>.v; its two .mif are copied to the run folder, where Vivado looks). Results in .smoke/hw/<proc>_<part>/
+# <proc>.sv; its two .mif are copied to the run folder, where Vivado looks). Results in .smoke/hw/<proc>_<part>/
 # and appended to .smoke/hw/vfmax.txt. One run takes minutes to an hour; run one
 # at a time.
 set -e
@@ -16,7 +16,7 @@ PROC=$1; PART=${2:-xc7z010clg400-1}
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 VIVADO=${VIVADO:-/c/AMDDesignTools/2025.2/Vivado/bin/vivado.bat}
-TOP="$ROOT/.smoke/work/$PROC/$PROC/$PROC.v"
+TOP="$ROOT/.smoke/work/$PROC/$PROC/$PROC.sv"
 OUT="$ROOT/.smoke/hw"
 DIR="$OUT/${PROC}_${PART}${TAG:+_$TAG}"
 
@@ -31,9 +31,9 @@ W() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 # A copy of SAPHO/ with both memories asked into block RAM, as Quartus puts
 # them: left alone, Vivado builds the program ROM (its contents are known) out
 # of LUTs, which lengthens every path that ends at the instruction fetch.
-cp "${HDL:-$ROOT/SAPHO}"/*.v hdl/      # HDL=<dir>: a modified copy of SAPHO/ (an experiment)
-sed -i 's/^ *reg \[NBDATA-1:0\] mem *\[0:NADDRE-1\];/(* ram_style = "block", rom_style = "block" *) reg [NBDATA-1:0] mem [0:NADDRE-1];/' hdl/processor.v
-[ "$(grep -c 'rom_style = "block"' hdl/processor.v)" = 2 ] || { echo "vfmax: could not mark the memories"; exit 1; }
+cp "${HDL:-$ROOT/SAPHO}"/*.sv hdl/      # HDL=<dir>: a modified copy of SAPHO/ (an experiment)
+sed -i 's/^ *reg \[NBDATA-1:0\] mem *\[0:NADDRE-1\];/(* ram_style = "block", rom_style = "block" *) reg [NBDATA-1:0] mem [0:NADDRE-1];/' hdl/processor.sv
+[ "$(grep -c 'rom_style = "block"' hdl/processor.sv)" = 2 ] || { echo "vfmax: could not mark the memories"; exit 1; }
 # Vivado 2025.2 sometimes stops in opt_design with an empty "[Synth 20-411]"
 # (seen 3 times in 2026-10; the same run went through when repeated): up to 3
 # attempts on that error only.

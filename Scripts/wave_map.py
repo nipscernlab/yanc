@@ -416,7 +416,7 @@ def app_log(prog):
 def out_lag(prog):
     """clocks from an OUT on the instruction track to its word on the port's
     signal: one, or a whole step more with #CKSTEP n (the register step_out of
-    SAPHO/processor.v, #270)"""
+    SAPHO/processor.sv, #270)"""
     for ln in lines(os.path.join(prog.d, prog.name + ".asm")):
         p = ln.split()
         if len(p) > 1 and p[0] == "#CKSTEP" and int(p[1]) > 1:

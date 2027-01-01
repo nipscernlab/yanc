@@ -631,8 +631,8 @@ void warn(const char *fmt, ...);
       "Uso:\n"                                                                                     \
       "  asmcomp [opções] <arq.asm>\n"                                                             \
       "\n"                                                                                         \
-      "Escreve tudo na pasta do <arq.asm>: o processador (<nome>.v), as memórias\n"                \
-      "(<nome>_inst.mif, <nome>_data.mif), o testbench (<nome>_tb.v) e as tabelas da\n"            \
+      "Escreve tudo na pasta do <arq.asm>: o processador (<nome>.sv), as memórias\n"               \
+      "(<nome>_inst.mif, <nome>_data.mif), o testbench (<nome>_tb.sv) e as tabelas da\n"           \
       "forma de onda. Os arquivos que inicializam vetores e as entradas da simulação\n"            \
       "(input_N.txt, cade_k.txt) são lidos na pasta do fonte do programa.\n"                       \
       "\n"                                                                                         \
@@ -649,8 +649,8 @@ void warn(const char *fmt, ...);
       "Usage:\n"                                                                                   \
       "  asmcomp [options] <file.asm>\n"                                                           \
       "\n"                                                                                         \
-      "Writes everything to the folder of <file.asm>: the processor (<name>.v), the\n"             \
-      "memories (<name>_inst.mif, <name>_data.mif), the testbench (<name>_tb.v) and the\n"         \
+      "Writes everything to the folder of <file.asm>: the processor (<name>.sv), the\n"            \
+      "memories (<name>_inst.mif, <name>_data.mif), the testbench (<name>_tb.sv) and the\n"        \
       "waveform tables. The files that initialize arrays and the simulation inputs\n"              \
       "(input_N.txt, cade_k.txt) are read in the folder of the program's source.\n"                \
       "\n"                                                                                         \

@@ -6,7 +6,7 @@ import re, os, subprocess
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 out = os.path.join(root, '.smoke', 'hw', 'muxx')
 os.makedirs(out, exist_ok=True)
-src = open(root + '/SAPHO/ula.v', encoding='utf-8').read()
+src = open(root + '/SAPHO/ula.sv', encoding='utf-8').read()
 mux = re.search(r'module ula_mux\b.*?endmodule', src, re.S).group(0)
 open(out + '/ula_mux.v', 'w').write(mux + '\n')
 

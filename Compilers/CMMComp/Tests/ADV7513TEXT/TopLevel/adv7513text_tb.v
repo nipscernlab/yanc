@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Regress project pass ADV7513TEXT: SAPHO/myADV7513Text.v on a whole processor, the
+// Regress project pass ADV7513TEXT: SAPHO/myADV7513Text.sv on a whole processor, the
 // demonstration of the DE10-Nano (Boards/DE10-Nano/hdmi_text/hdmi_demo.cpp,
 // a C++ SAPHO of 8 bits) on one 25 MHz clock, as its top wires it, with the
 // I2C left at its own wait (262 ms, longer than this run, which checks that

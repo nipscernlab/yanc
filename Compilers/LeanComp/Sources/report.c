@@ -210,14 +210,15 @@ void report(void) {
         char *dir = exe_find_dir(cand), files[8192];
         fflush(stdout);
         if (dir) {
-            snprintf(files, sizeof files,
-                     "\"%s.v\" \"%s/processor.v\" \"%s/core.v\" \"%s/ula.v\" \"%s/addr_dec.v\" "
-                     "\"%s/instr_dec.v\"",
-                     prname, dir, dir, dir, dir, dir);
+            snprintf(
+                files, sizeof files,
+                "\"%s.sv\" \"%s/processor.sv\" \"%s/core.sv\" \"%s/ula.sv\" \"%s/addr_dec.sv\" "
+                "\"%s/instr_dec.sv\"",
+                prname, dir, dir, dir, dir, dir);
             measured = ys_run("sapho", files, "mem_instr mem_data", prname, &pa, &pf, &pr, &pd);
             if (measured) {
                 char top[1100];
-                snprintf(files, sizeof files, "\"%s_lean.v\"", prname);
+                snprintf(files, sizeof files, "\"%s_lean.sv\"", prname);
                 snprintf(top, sizeof top, "%s_lean", prname);
                 measured = ys_run("lean", files, NULL, top, &ca, &cf, &cr, &cd);
             }

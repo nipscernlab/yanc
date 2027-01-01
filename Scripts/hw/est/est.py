@@ -7,7 +7,7 @@ import concurrent.futures as cf, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YOSYS = os.environ.get('YOSYS') or shutil.which('yosys') or 'yosys'
-SRC = ['processor.v', 'core.v', 'ula.v', 'instr_dec.v', 'addr_dec.v']
+SRC = ['processor.sv', 'core.sv', 'ula.sv', 'instr_dec.sv', 'addr_dec.sv']
 
 GROUPS = {
     'mlt':   ['MLT', 'S_MLT'],
@@ -37,7 +37,7 @@ FAMILIES = {
 }
 
 def variant_top(keep):
-    s = open(os.path.join(HERE, 'sapho_all.v')).read()
+    s = open(os.path.join(HERE, 'sapho_all.sv')).read()
     for p in HEAVY:
         if p not in keep:
             s = re.sub(r'\.%s\(1\)' % p, '.%s(0)' % p, s)
@@ -47,11 +47,11 @@ def run(fam, var):
     d = os.path.join(HERE, 'runs', '%s_%s' % (fam, var))
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     keep = set(HEAVY) if var == 'full' else set(GROUPS.get(var, []))
-    open(os.path.join(d, 'sapho_all.v'), 'w').write(variant_top(keep))
+    open(os.path.join(d, 'sapho_all.sv'), 'w').write(variant_top(keep))
     for f in SRC: shutil.copy(os.path.join(HERE, f), d)
     syn, cells = FAMILIES[fam]
     open(os.path.join(d, 'r.ys'), 'w').write(
-        'read_verilog -defer sapho_all.v %s\nhierarchy -top sapho_all\n%s\n%s\nsta\n' % (' '.join(SRC), syn, cells))
+        'read_verilog -sv -defer sapho_all.sv %s\nhierarchy -top sapho_all\n%s\n%s\nsta\n' % (' '.join(SRC), syn, cells))
     subprocess.run([YOSYS, '-q', '-l', 'r.log', 'r.ys'], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t = None
     try:

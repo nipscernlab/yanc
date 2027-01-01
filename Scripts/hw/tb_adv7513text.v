@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Testbench of SAPHO/myADV7513Text.v (docs/design/adv7513-text.md). Two things:
+// Testbench of SAPHO/myADV7513Text.sv (docs/design/adv7513-text.md). Two things:
 //   - the screen: a myVGAText of reference takes the same reset and the same
 //     words through the toma link; every output of the block must be the
 //     reference's in every cycle (valeu; tx_hs, tx_vs and tx_de its hs, vs

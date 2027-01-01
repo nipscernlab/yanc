@@ -4,7 +4,7 @@
 :: the C++ front end (cppcomp) instead of the C+- one (cmmcomp).
 ::
 :: It takes one .cpp program and runs the full compile pipeline that turns it
-:: into the synthesizable Verilog (.v) of a SAPHO processor, then simulates it
+:: into the synthesizable Verilog (.sv) of a SAPHO processor, then simulates it
 :: and opens the result in GTKWave, where you can watch the processor execute
 :: its program instruction by instruction (and see each int/float variable
 :: tracked at its data-memory address, plus the current source line).
@@ -124,14 +124,14 @@ echo #### Running the Assembler (asmcomp)
 :: Build + run the simulation -------------------------------------------------
 
 set UPROC=%TMP_PRO%\%PROC%
-if not exist "%UPROC%.v" ( echo [single_proc_cpp] asmcomp did not produce "%UPROC%.v". & goto fail )
+if not exist "%UPROC%.sv" ( echo [single_proc_cpp] asmcomp did not produce "%UPROC%.sv". & goto fail )
 if /i "%SIM%"=="verilator" goto sim_verilator
 
 :: --- Icarus -----------------------------------------------------------------
 echo #### Running Icarus
 set TB_MOD=%PROC%_tb
 cd /d "%HDL_DIR%"
-"%IVERILOG%" -s %TB_MOD% -o "%TMP_PRO%\%PROC%.vvp" "%TMP_PRO%\%PROC%_tb.v" "%UPROC%.v" addr_dec.v instr_dec.v processor.v core.v ula.v
+"%IVERILOG%" -g2012 -s %TB_MOD% -o "%TMP_PRO%\%PROC%.vvp" "%TMP_PRO%\%PROC%_tb.sv" "%UPROC%.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv
 if not exist "%TMP_PRO%\%PROC%.vvp" ( echo [single_proc_cpp] iverilog failed to build the .vvp. & goto fail )
 
 echo #### Running VVP
@@ -150,9 +150,9 @@ echo #### Running Verilator (+define+YANC_TRACE, --binary --timing --trace-fst)
     -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH ^
     -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP ^
     --Mdir "%VL_DIR%" ^
-    "%TMP_PRO%\%PROC%_tb.v" "%UPROC%.v" ^
-    "%HDL_DIR%\processor.v" "%HDL_DIR%\core.v" "%HDL_DIR%\ula.v" ^
-    "%HDL_DIR%\addr_dec.v" "%HDL_DIR%\instr_dec.v"
+    "%TMP_PRO%\%PROC%_tb.sv" "%UPROC%.sv" ^
+    "%HDL_DIR%\processor.sv" "%HDL_DIR%\core.sv" "%HDL_DIR%\ula.sv" ^
+    "%HDL_DIR%\addr_dec.sv" "%HDL_DIR%\instr_dec.sv"
 
 echo #### Running the Verilator simulation
 cd /d "%TMP_PRO%"

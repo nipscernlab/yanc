@@ -355,7 +355,7 @@ int main(int argc, char *argv[])
   // (recursion, ...) it keeps the default, and the stacks may then be most
   // of the processor (#54): a warning, not an Info line
   // A program with #ITRAD walks it even with both depths set: a #PRACA pulse
-  // empties both stacks (core.v), so they must be empty right before the
+  // empties both stacks (core.sv), so they must be empty right before the
   // #ITRAD point on every path of the program that reaches it, or the pulse
   // would drop words the code after it still needs (#188).
   int d_how = ddepth_set ? ASM_DEPTH_SET : ASM_DEPTH_DEFAULT;

@@ -8,7 +8,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_nrm.v SAPHO/ula.v 2>"$TMP/e.log"; then
+if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_nrm.v SAPHO/ula.sv 2>"$TMP/e.log"; then
     echo "tb_nrm: ELABORATION FAILED"; head -10 "$TMP/e.log"; exit 1
 fi
 out=$(vvp -n "$TMP/tb.vvp" | grep -v '\$finish')

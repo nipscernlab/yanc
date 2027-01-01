@@ -1,6 +1,6 @@
 # A text screen through an ADV7513 HDMI transmitter: `myADV7513Text`
 
-Status: implemented 2026-11-05 (`SAPHO/myADV7513Text.v`, `Scripts/hw/tb_adv7513text.v`,
+Status: implemented 2026-11-05 (`SAPHO/myADV7513Text.sv`, `Scripts/hw/tb_adv7513text.v`,
 regress pass `ADV7513TEXT`, the DE10-Nano example in `Boards/DE10-Nano/hdmi_text/`);
 simulated, synthesized for the DE10-Nano, **not yet run on the board**. Marks:
 **fact** (read in code or a datasheet, or measured), **deduced** (to be

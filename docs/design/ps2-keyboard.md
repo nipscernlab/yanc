@@ -1,6 +1,6 @@
 # A PS/2 keyboard block for the SAPHO, read with `cade()`
 
-Status: implemented 2026-10-19 (`SAPHO/myKeyPS2.v`, `Scripts/hw/tb_keyps2.v`,
+Status: implemented 2026-10-19 (`SAPHO/myKeyPS2.sv`, `Scripts/hw/tb_keyps2.v`,
 regress pass `KEYPS2`); checked on the board by Dênis in his keyboard + VGA
 example (Luciano, 2026-10-27).
 Marks: **fact** (read in code or measured), **deduced** (to be checked on a
@@ -28,7 +28,7 @@ project:
 
 ## 2. Decided
 
-1. **A block in `SAPHO/`, like `myFIFO.v`**: on one side the PS/2 pins, on
+1. **A block in `SAPHO/`, like `myFIFO.sv`**: on one side the PS/2 pins, on
    the other the `cade` link pins (`taqui`, `cade_dado`, from the SAPHO
    `cade`). The program reads a key with `c = cade(k);` (Luciano).
 2. **The block delivers the character ready**: Shift, `E0`/`F0`
@@ -86,7 +86,7 @@ project:
 8. **The numeric keypad is dropped, for now** (Luciano): only the digit row
    types digits; the keypad keys (and keypad Enter, `E0 5A`) give nothing.
    (Its `/ * - +` are where they are on both layouts: an easy addition.)
-9. **Name `SAPHO/myKeyPS2.v`**, module `myKeyPS2` (Luciano).
+9. **Name `SAPHO/myKeyPS2.sv`**, module `myKeyPS2` (Luciano).
 10. **Queue size: parameter `DEPTH`, default 4, read synchronously**
     (Luciano, 2026-10-19; first 16 with an unregistered read). Measured on the
     DE2-115: 16 characters read without a register took 128 flip-flops and
@@ -140,8 +140,8 @@ everything you suggested"; what was left for later is in GitHub issue #3):
 
 ## 3. Specification (as implemented)
 
-**File and module.** `SAPHO/myKeyPS2.v`, module `myKeyPS2` (name: Luciano), beside
-`myFIFO.v`/`myDCFIFO.v`.
+**File and module.** `SAPHO/myKeyPS2.sv`, module `myKeyPS2` (name: Luciano), beside
+`myFIFO.sv`/`myDCFIFO.sv`.
 
 **Parameters.** `LAYOUT` ("ABNT2"): the key map, "ABNT2" or "US".
 `NUBITS` (32): width of the word handed to `cade()`, the character

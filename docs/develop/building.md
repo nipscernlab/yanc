@@ -60,8 +60,9 @@ rewritten with LF only by a fresh clone or, with no uncommitted work, by
 ## Testing
 
 ```sh
-bash Scripts/regress.sh            # the whole regression (about 30 minutes)
+bash Scripts/regress.sh            # the whole regression (about 25 minutes)
 bash Scripts/regress.sh --no-sim   # without simulating anything (a few minutes)
+bash Scripts/regress.sh --only=cmm_exp,test46,tb_ula   # only these tests and checks
 ```
 
 The regression builds the tools, compiles every test and compares its
@@ -109,6 +110,13 @@ works out the data stack's depth through every test's assembly and fails
 when a statement leaves a word on it. A change to the instruction
 table or to a message regenerates its page:
 `python3 Scripts/gen_isa_doc.py`, `python3 Scripts/gen_messages_doc.py`.
+
+A C± test that never ends (a `while (1)`) is simulated for the clocks of
+`Compilers/CMMComp/Tests/sim_clocks.txt`, two turns of its loop, and the
+instruction-set simulator checks the golden's 100,000 clocks. When such a test
+changes, or a new one enters, `python3 Scripts/sim_clocks.py
+.smoke/bin/sapho_iss` writes the list again; the regression fails when a test
+needs more clocks than the list gives.
 
 ## The setup script
 

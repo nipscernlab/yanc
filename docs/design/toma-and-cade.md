@@ -83,7 +83,7 @@ Reset clears T, C and W on both sides.
 address, decided where `JMP`/`JIZ` are decided (the prefetch, section 5).
 The operand is the instruction's own address, written as a label, as in
 `@fim JMP fim` (`@L TOM L`); neither needs a data operand. Neither has a
-row in `instr_dec.v` (like `JMP`/`JIZ`): an opcode without one decodes to
+row in `instr_dec.sv` (like `JMP`/`JIZ`): an opcode without one decodes to
 "pass the accumulator through the ALU", which is what a looping `TOM` needs.
 `CAD` loads the accumulator through `INN`'s path (`ula_in2_ctrl`) with
 `cade_dado` in place of `io_in`, raising no `req_in` outside.
@@ -143,7 +143,7 @@ link (deduced from the structure; to be measured, section 6).
 - `toma(e)` -> the value of `e` in the accumulator, then `@L TOM L`.
 - `y = cade();` -> `@L CAD L`, then `SET y`.
 - asmcomp and appcomp: the two mnemonics (operand class `code`, the own
-  label); `isa.tsv`, `asm_share.c`, `core.v`'s flow localparams and
+  label); `isa.tsv`, `asm_share.c`, `core.sv`'s flow localparams and
   `check_isa.py` in step. appcomp's lexer (`app.l`) is a sixth copy of the
   mnemonic list: it counts the instructions that size the instruction memory,
   and without `TOM`/`CAD` there `MINSTS` came out one short per use (the
@@ -190,7 +190,7 @@ link (deduced from the structure; to be measured, section 6).
 
 ## 5. Checked in the code, then in simulation (2026-10-07)
 
-Read in `SAPHO/core.v` first, then confirmed by three simulations of two
+Read in `SAPHO/core.sv` first, then confirmed by three simulations of two
 processors from hand-written assembly (Icarus, outside the regress):
 
 | test | result |
@@ -251,7 +251,7 @@ if every value arrives once and in order. Then a fixture in the regress
 - **A FIFO between the two with a status port read by `in()`** (the first
   proposal): works without touching the core, but every transfer needs a
   waiting loop in the program and two ports per side. Dropped for
-  transparency. `SAPHO/myFIFO.v` would not have served as is: it writes
+  transparency. `SAPHO/myFIFO.sv` would not have served as is: it writes
   `data` one cycle after `wrreq`, when a SAPHO's `out` bus has already
   changed (by reading at the time; confirmed in simulation on 2026-10-09,
   with two more defects, all fixed: docs/design/myfifo.md).
@@ -285,7 +285,7 @@ the code, what was measured and what is deduced is marked.
   late T makes the reader wait longer; a late C makes the writer wait
   longer. Order and "once and only once" hold as in one clock.
 
-### 8.2 What changed in the hardware (`SAPHO/core.v`)
+### 8.2 What changed in the hardware (`SAPHO/core.sv`)
 
 1. **A two flip-flop synchronizer on each incoming bit.** With `LINKAS = 1`,
    `taqui` enters the reader through two flip-flops on the reader's clock

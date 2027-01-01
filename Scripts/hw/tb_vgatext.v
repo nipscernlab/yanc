@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Testbench of SAPHO/myVGAText.v (docs/design/vga-text.md). It plays the
+// Testbench of SAPHO/myVGAText.sv (docs/design/vga-text.md). It plays the
 // SAPHO's side of the toma link (offers a word: flips T and waits for C), and
 // checks the block from outside where it can:
 //   - the picture, rebuilt from `ativo`, `pixel`, `hs` and `vs` alone, as a

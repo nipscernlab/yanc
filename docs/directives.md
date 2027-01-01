@@ -115,7 +115,7 @@ writes only what it changes. A C++ program says the same with
     most**, since the processor takes one a step. A partner that offers each
     word by `taqui` and waits for `cade` needs no care. In simulation a word
     that comes too soon is lost with a warning.
-  - **The timing constraint goes inside `<name>.v`**, as an attribute Quartus
+  - **The timing constraint goes inside `<name>.sv`**, as an attribute Quartus
     reads; there is no file to add. A tool that does not read it checks every
     path against one clock, and says that the processor does not close.
     `#PIPELN` works together with it.

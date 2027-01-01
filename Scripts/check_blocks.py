@@ -1,6 +1,6 @@
 """Check that a generated processor instantiates every optional block.
 
-Usage: python3 Scripts/check_blocks.py <proc.v> <SAPHO/processor.v> [exceptions]
+Usage: python3 Scripts/check_blocks.py <proc.sv> <SAPHO/processor.sv> [exceptions]
 
 Every opcode parameter of `processor` (the ones that gate a `generate` block:
 from P_LOD to the last one) must be passed as (1) in the generated top, and FFTSIZ,
@@ -23,7 +23,7 @@ if len(sys.argv) > 3:
 hdl = open(hdl_v, encoding='utf-8').read()
 head = hdl[hdl.index('module processor'):]
 head = head[:head.index(');')]
-params = re.findall(r'parameter\s+(\w+)\s*=', head)
+params = re.findall(r'parameter\s+(?:int\s+)?(\w+)\s*=', head)
 ops = params[params.index('P_LOD'):]
 
 top = open(proc_v, encoding='utf-8').read()

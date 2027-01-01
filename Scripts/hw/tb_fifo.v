@@ -1,12 +1,12 @@
 `timescale 1ns / 1ps
-// checks SAPHO/myFIFO.v against what a FIFO between two SAPHOs needs
-// (docs/design/myfifo.md). Each case prints PASS or FAIL; the myFIFO.v of
+// checks SAPHO/myFIFO.sv against what a FIFO between two SAPHOs needs
+// (docs/design/myfifo.md). Each case prints PASS or FAIL; the myFIFO.sv of
 // 2026-10-09 before its fix failed all three (the regress FIFO pass runs it):
 //   C1 the word is the one on `data` in the wrreq cycle (a SAPHO's out bus
 //      holds it for that cycle only);
 //   C2 a write into a full FIFO is refused and nothing stored is lost;
 //   C3 a word written into an empty FIFO can be read in the next cycle.
-// Run: iverilog -g2012 -s tb_fifo -o f.vvp Scripts/hw/tb_fifo.v SAPHO/myFIFO.v && vvp -n f.vvp
+// Run: iverilog -g2012 -s tb_fifo -o f.vvp Scripts/hw/tb_fifo.v SAPHO/myFIFO.sv && vvp -n f.vvp
 module tb_fifo;
     reg clk = 0;
     always #10 clk = ~clk;

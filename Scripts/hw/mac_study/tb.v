@@ -1,8 +1,8 @@
 `timescale 1ns / 1ps
-// Today's inner product, measured on SAPHO/ula.v (docs/design/array-unit.md,
+// Today's inner product, measured on SAPHO/ula.sv (docs/design/array-unit.md,
 // section 7, step 1): for each vector of vec.txt (mac.py gen), the Dirac loop
 // of today, LOD a0; F_MLT b0; then per term P_LOD_V a; F_MLT_V b; SF_ADD.
-// The ALU inputs as in core.v: in1 is the memory word or the popped stack,
+// The ALU inputs as in core.sv: in1 is the memory word or the popped stack,
 // in2 the accumulator, so F_MLT gets in1 = b, in2 = a, and SF_ADD in1 = the
 // sum so far, in2 = the product. Writes one result word per vector to
 // base_L<FR>.txt. Run through run.sh.

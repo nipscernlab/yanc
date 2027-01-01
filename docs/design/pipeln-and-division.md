@@ -148,7 +148,7 @@ Lessons from building it:
   ~3.1 ns a row do not fit in 5 cycles once each cut adds its register and
   routing. 6 stages did.
 - **The latency was a 32-bit constant.** `LAT_DIV = 6`, `LAT_FDIV = 5` were
-  fixed in `core.v`; the rows follow `NUBITS` (int) and `NBMANT`/`FROUND`
+  fixed in `core.sv`; the rows follow `NUBITS` (int) and `NBMANT`/`FROUND`
   (float), so a 16-bit processor would pause for nothing and a wider one
   would not pause enough. Any divider with a latency has to derive it from
   the widths, with the rows per cycle calibrated at more than one width
@@ -593,7 +593,7 @@ parameter; the 2-input mux and `is_norm` only with a normalised operation),
 row per operation guarded by its parameter, default 0), `pnorm` (`param`
 plus the normaliser's input mux `norm_mux` guarded the same way, default 0
 instead of `x`). All three simulated equal to stock on `cmm_cexp`,
-`sw_test`, `proc_fft`. The instruction decoder (`instr_dec.v`) already has
+`sw_test`, `proc_fft`. The instruction decoder (`instr_dec.sv`) already has
 that form: each row guarded by its parameter, default 0 (76 -> 31 ALUTs
 when it got it). The other core muxes are already chosen by `generate`
 (ALU input 2, jump target, return, interrupt, FFT index) or driven by a
@@ -690,7 +690,7 @@ before):
    fast mux as an OR of one term per operation the program has, the 2-input
    mux after it only with a normalised operation, `norm_mux` guarded by the
    same parameters (pay only for what you use).
-3. The tree count: `ula_lzc` in `SAPHO/ula.v` and `eq_norm.sh` kept as a
+3. The tree count: `ula_lzc` in `SAPHO/ula.sv` and `eq_norm.sh` kept as a
    test; `elab.sh`, `elab_single.sh` and `tb_alu.sh` on it.
 4. All: the regress, area (`area.sh`; fits: 3,558 ALMs in v7.1, 3,551 in
    `pnorm`), the Vivado side (not timed), a third seed.
@@ -732,7 +732,7 @@ Step 1b (Luciano's proposal, before the `JIZ`): `ula_mux` and the two input
 muxes of `norm_mux` became an OR of one term per operation, each term in a
 `generate` on its operation's parameter (absent: constant 0); an absent
 operator's output and `isp_push`/`isp_pop` without `CAL` are 0 instead of
-`x`. No `x` is left in `ula.v` or `core.v`, and since then no mux input may
+`x`. No `x` is left in `ula.sv` or `core.sv`, and since then no mux input may
 be a don't care (docs/design/README.md, "Rules for SAPHO/"). The ports are
 unchanged (AURORA's netlist viewer draws both modules). The ALU output mux
 went from 2.9 to 0.7 ns on the worst path; one seed, and the placement
@@ -746,7 +746,7 @@ normalised ALU operations; `JIZ` tests `|out_fast`. asmcomp inserts a `NOP`
 between an operation whose ALU result goes through the normaliser and a
 `JIZ` right after it (`asm_normnop`, Compilers/common; the list `norm_mn`
 includes `F_INN`/`PF_INN`, which convert through `I2F`, and
-`Scripts/check_isa.py` holds it to `instr_dec.v`), adjusting the
+`Scripts/check_isa.py` holds it to `instr_dec.sv`), adjusting the
 source-line map and `num_ins`. None of the 174 `.asm` the compilers write
 in the regress has the pattern: cmmcomp tests a float condition after
 `F2I`. A hand-written `.asm` with `F_ADD`/`F_MLT`/`I2F` before `JIZ` gave
@@ -781,7 +781,7 @@ chain (`eq_norm.sh`, nine formats, 200,000 inputs each). Neutral on the fit
 (+0.9 % clock, +28 ALMs, both within noise); Luciano kept it (log-depth,
 scales with the mantissa width).
 
-Step 4b (Luciano, for coherence): `instr_dec.v` loses its case inside a
+Step 4b (Luciano, for coherence): `instr_dec.sv` loses its case inside a
 function; every row is a term in a generate on its mnemonic's parameter,
 OR-ed, as in `ula_mux` (still continuous assignments, for Icarus at t=0).
 Equal to the old decoder on all 128 opcodes with three parameter sets (all
@@ -840,7 +840,7 @@ accumulator across the `NOP`s, so the compilers could not fill them: 1173
 real programs (Sqrt 15 %, #91). Issue #113 split the two words, the "new
 opcode" weighed above and set aside then:
 
-- **Hardware.** The division's row in `instr_dec.v` runs ALU operation 0 for
+- **Hardware.** The division's row in `instr_dec.sv` runs ALU operation 0 for
   `DIV`, `MOD` and their stack forms, the pass of the accumulator, and 52
   for `F_DIV` and `SF_DIV`, which `ula_mux` passes the accumulator for as
   well (`keep`). The dividers needed nothing: they take `in1` and `in2`

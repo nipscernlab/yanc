@@ -2,11 +2,12 @@
 // vhdlcomp -- the single file of a SAPHO processor in VHDL (#275) --------------
 // ----------------------------------------------------------------------------
 // It reads the Verilog leancomp wrote, one file that needs no other
-// (<name>_single.v, the processor, or <name>_lean.v, the dedicated circuit),
+// (<name>_single.sv, the processor, or <name>_lean.sv, the dedicated circuit),
 // and writes the same circuit in VHDL, for a project that is VHDL only.
 //
 // It is not a general converter: it takes the Verilog of SAPHO/ and of
-// leancomp, one clock and no latch, and anything else stops it with the line.
+// leancomp, one clock and no latch, and the SystemVerilog they are moving to
+// (#290); anything else stops it with the line.
 // A converter that guesses gives a circuit that compiles and computes wrong
 // (docs/design/vhdl.md: what Icarus Verilog's VHDL target did).
 //
@@ -121,13 +122,13 @@ static const char *text_of(const Buf *b) {
 // the tokens -------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-enum { T_END, T_ID, T_NUM, T_STR, T_ATTR, T_OP };
+enum { T_END, T_ID, T_NUM, T_FILL, T_STR, T_ATTR, T_OP };
 
 typedef struct {
     int k, line, w, s;
     u64 v;
     char *t;
-} Tok; // T_NUM: value, width, signed
+} Tok; // T_NUM: value, width, signed; T_FILL: '0 or '1, its value
 
 static Tok *tok;
 static int ntok, tp; // tp: the token being read
@@ -165,9 +166,9 @@ static int clog2(u64 n) {
 }
 
 static void lex(const char *p) {
-    static const char *const ops[] = {
-        ">>>", "<<<", "===", "!==", "<=", ">=", "==", "!=", "&&", "||",
-        "<<",  ">>",  "+:",  "-:",  "~&", "~|", "~^", "^~", "**", NULL};
+    static const char *const ops[] = {">>>", "<<<", "===", "!==", "<=", ">=", "==", "!=", "&&",
+                                      "||",  "<<",  ">>",  "+:",  "-:", "~&", "~|", "~^", "^~",
+                                      "**",  "::",  "++",  "--",  "+=", "-=", NULL};
     int line = 1, i;
     while (*p) {
         const char *a = p;
@@ -235,6 +236,16 @@ static void lex(const char *p) {
             }
             continue;
         }
+        if (p[0] == '\'' && p[1] == '(') { // a cast
+            p += 2;
+            new_tok(T_OP, line, a, 2);
+            continue;
+        }
+        if (p[0] == '\'' && (p[1] == '0' || p[1] == '1') && !id_char((unsigned char)p[2])) {
+            p += 2;
+            new_tok(T_FILL, line, a, 2)->v = (u64)(a[1] - '0');
+            continue;
+        }
         if (isdigit((unsigned char)*p) || *p == '\'') {
             u64 v = 0;
             int w = 32, s = 1, sized = 0;
@@ -245,7 +256,7 @@ static void lex(const char *p) {
                 }
                 p++;
             }
-            if (*p == '\'') {
+            if (*p == '\'' && p[1] != '(') {
                 int base = 0, d;
                 sized = p != a;
                 if (sized) {
@@ -361,20 +372,26 @@ enum {
     E_TER,
     E_CAT,
     E_REP,
-    E_CALL
+    E_CALL,
+    E_FILL, // '0 or '1, as wide as its context
+    E_CAST, // a'(b), b in a bits
+    E_PKG   // a, in the package t
 };
 struct Expr {
     int k, line, w, s;
     u64 v;
     const char *t;          // the name, or the operator
+    const char *pkg;        // E_CALL: the package of the function, NULL if none is named
     Expr *a, *b, *c, *next; // next: the list of a concatenation or of the arguments (first in a)
 };
 
 typedef struct Stmt Stmt;
-enum { S_BLOCK, S_IF, S_CASE, S_FOR, S_ASSIGN, S_NULL };
+enum { S_BLOCK, S_IF, S_CASE, S_FOR, S_ASSIGN, S_RETURN, S_NULL };
 struct Stmt {
     int k, line, nb;    // nb: a nonblocking assignment
-    Expr *lhs, *rhs;    // S_IF, S_CASE and S_FOR: the condition in rhs
+    int own;            // S_FOR: it declares its variable, for (int i = 0; ...)
+    Expr *lhs, *rhs;    // S_IF, S_CASE and S_FOR: the condition in rhs; S_RETURN: the function
+                        // and its value
     Stmt *a, *b, *next; // S_IF: then, else; S_BLOCK: the first; S_FOR: init, step
     Stmt *body;         // S_FOR
     struct Arm {
@@ -416,7 +433,9 @@ struct Item {
     Expr *lhs;     // I_ASSIGN
     Stmt *st;      // I_ALWAYS, I_INITIAL, I_FUNC
     const char *clk;   // I_ALWAYS: the clock (NULL: combinational)
+    int comb;          // I_ALWAYS: an always_comb, which must not hold a value
     Expr *from, *step; // I_FOR
+    int own;           // I_FOR: it declares its variable, for (genvar i = 0; ...)
     Item *a, *b,
         *next;        // I_IF: the two branches; I_FOR, I_BLOCK: the body; I_FUNC: its declarations
     Conn *par, *port; // I_INST
@@ -429,6 +448,16 @@ typedef struct Module {
     struct Module *next;
 } Module;
 static Module *mods;
+
+// a type a typedef names
+typedef struct Type {
+    const char *pkg, *name; // pkg: NULL for one of the module being read
+    Item d;                 // its range and sign, as a declaration has them
+    struct Type *next;
+} Type;
+static Type *types;
+static const char *cur_pkg; // the package being read, NULL in a module
+static const char *cur_fn;  // the function being read
 
 static Expr *new_e(int k, int line) {
     Expr *e = zalloc(sizeof *e);
@@ -461,6 +490,36 @@ static Expr *p_concat(void) // after the {
     }
 }
 
+static Expr *p_name(void);
+
+// e, or the cast it is the size of: e'(...)
+static Expr *p_cast(Expr *e) {
+    while (got("'(")) {
+        Expr *n = new_e(E_CAST, e->line);
+        n->a = e;
+        n->b = p_expr();
+        need(")");
+        e = n;
+    }
+    return e;
+}
+
+static Expr *num(u64 v, int line) {
+    Expr *e = new_e(E_NUM, line);
+    e->v = v;
+    e->w = 32;
+    e->s = 1;
+    return e;
+}
+
+static Expr *binary(const char *t, Expr *a, Expr *b) {
+    Expr *e = new_e(E_BIN, a->line);
+    e->t = t;
+    e->a = a;
+    e->b = b;
+    return e;
+}
+
 static Expr *p_primary(void) {
     Tok *t = &tok[tp];
     Expr *e;
@@ -470,6 +529,12 @@ static Expr *p_primary(void) {
         e->v = t->v;
         e->w = t->w;
         e->s = t->s;
+        return p_cast(e);
+    }
+    if (t->k == T_FILL) {
+        tp++;
+        e = new_e(E_FILL, t->line);
+        e->v = t->v;
         return e;
     }
     if (t->k == T_STR) {
@@ -481,13 +546,40 @@ static Expr *p_primary(void) {
     if (got("(")) {
         e = p_expr();
         need(")");
-        return e;
+        return p_cast(e);
     }
     if (got("{")) {
         return p_concat();
     }
+    return p_cast(p_name());
+}
+
+static Type *p_type_name(void);
+
+// a name with what follows it: a call's arguments, indices, a scope's names;
+// or a type, which only a cast can follow
+static Expr *p_name(void) {
+    Tok *t = &tok[tp];
+    Expr *e;
+    const char *pkg = NULL;
+    Type *ty = p_type_name();
+    if (ty) { // type'(...): the width of the type is the size of the cast
+        if (!is("'(")) {
+            need("'(");
+        }
+        if (ty->d.s) {
+            unsup(t->line, "a cast to a signed type");
+        }
+        return ty->d.m ? binary("+", binary("-", ty->d.m, ty->d.l), num(1, t->line))
+                       : num(1, t->line);
+    }
+    if (t->k == T_ID && tok[tp + 1].k == T_OP && !strcmp(tok[tp + 1].t, "::")) {
+        pkg = need_id();
+        need("::");
+    }
     e = new_e(E_ID, t->line);
     e->t = need_id();
+    e->pkg = pkg;
     if (is("(")) {
         Expr **q = &e->a;
         e->k = E_CALL;
@@ -501,6 +593,12 @@ static Expr *p_primary(void) {
             need(",");
         }
         return e;
+    }
+    if (pkg) {
+        Expr *n = new_e(E_PKG, t->line);
+        n->t = pkg;
+        n->a = e;
+        e = n;
     }
     for (;;) {
         Expr *n;
@@ -611,6 +709,22 @@ static Stmt *p_assign(void) // without the ;
 {
     Stmt *s = new_s(S_ASSIGN);
     s->lhs = p_lvalue();
+    if (got("++")) {
+        s->rhs = binary("+", s->lhs, num(1, s->line));
+        return s;
+    }
+    if (got("--")) {
+        s->rhs = binary("-", s->lhs, num(1, s->line));
+        return s;
+    }
+    if (got("+=")) {
+        s->rhs = binary("+", s->lhs, p_expr());
+        return s;
+    }
+    if (got("-=")) {
+        s->rhs = binary("-", s->lhs, p_expr());
+        return s;
+    }
     if (got("<=")) {
         s->nb = 1;
     } else {
@@ -618,6 +732,13 @@ static Stmt *p_assign(void) // without the ;
     }
     s->rhs = p_expr();
     return s;
+}
+
+// the name an end, an endmodule or an endfunction may repeat
+static void end_name(void) {
+    if (got(":")) {
+        need_id();
+    }
 }
 
 static Stmt *p_stmt(void) {
@@ -635,7 +756,12 @@ static Stmt *p_stmt(void) {
         for (q = &s->a; !got("end"); q = &(*q)->next) {
             *q = p_stmt();
         }
+        end_name();
         return s;
+    }
+    // what they promise a simulator does not change the circuit
+    if (is("unique") || is("unique0") || is("priority")) {
+        tp++;
     }
     if (is("if")) {
         s = new_s(S_IF);
@@ -679,6 +805,7 @@ static Stmt *p_stmt(void) {
         s = new_s(S_FOR);
         tp++;
         need("(");
+        s->own = got("int") || got("integer");
         s->a = p_assign();
         need(";");
         s->rhs = p_expr();
@@ -690,6 +817,18 @@ static Stmt *p_stmt(void) {
     }
     if (tok[tp].k == T_ID && tok[tp].t[0] == '$') {
         unsup(tok[tp].line, tok[tp].t);
+    }
+    if (is("return")) {
+        if (!cur_fn) {
+            unsup(tok[tp].line, "return");
+        }
+        s = new_s(S_RETURN);
+        tp++;
+        s->lhs = new_e(E_ID, s->line);
+        s->lhs->t = cur_fn;
+        s->rhs = p_expr();
+        need(";");
+        return s;
     }
     s = p_assign();
     need(";");
@@ -704,13 +843,138 @@ static Item *new_i(int k) {
 }
 
 static void p_range(Item *d) {
-    d->s = d->s || got("signed");
+    if (got("signed")) {
+        d->s = 1;
+    } else {
+        got("unsigned");
+    }
     if (got("[")) {
         d->m = p_expr();
         need(":");
         d->l = p_expr();
         need("]");
+        if (is("[")) {
+            unsup(tok[tp].line, "a packed array of more than one dimension");
+        }
     }
+}
+
+// an expression of the package pkg, read where its names are not known
+static Expr *in_pkg(const char *pkg, Expr *e) {
+    Expr *n;
+    if (!e || !pkg || (cur_pkg && !strcmp(pkg, cur_pkg))) {
+        return e;
+    }
+    n = new_e(E_PKG, e->line);
+    n->t = pkg;
+    n->a = e;
+    return n;
+}
+
+// the type named here, NULL (and nothing read) when there is none
+static Type *p_type_name(void) {
+    const char *pkg = cur_pkg, *name = tok[tp].t;
+    int n = 1;
+    Type *t, *r;
+    if (tok[tp].k != T_ID) {
+        return NULL;
+    }
+    if (tok[tp + 1].k == T_OP && !strcmp(tok[tp + 1].t, "::") && tok[tp + 2].k == T_ID) {
+        pkg = name;
+        name = tok[tp + 2].t;
+        n = 3;
+    }
+    for (t = types; t; t = t->next) {
+        if (!strcmp(t->name, name) && (pkg ? t->pkg && !strcmp(t->pkg, pkg) : !t->pkg)) {
+            break;
+        }
+    }
+    if (!t) {
+        return NULL;
+    }
+    tp += n;
+    r = zalloc(sizeof *r);
+    *r = *t;
+    r->d.m = in_pkg(t->pkg, t->d.m);
+    r->d.l = in_pkg(t->pkg, t->d.l);
+    return r;
+}
+
+// The type of a declaration, left in d: 1 when one is written, 0 when there is
+// at most a range. An int is integer, as Verilog's.
+static int p_type(Item *d) {
+    Type *t;
+    if (is("logic") || is("bit") || is("reg") || is("wire")) {
+        d->reg = !is("wire");
+        tp++;
+        p_range(d);
+        return 1;
+    }
+    if (got("int") || got("integer")) {
+        if (got("unsigned")) {
+            d->reg = 1;
+            d->m = num(31, tok[tp].line);
+            d->l = num(0, tok[tp].line);
+        } else {
+            got("signed");
+            d->integer = d->s = 1;
+        }
+        return 1;
+    }
+    t = p_type_name();
+    if (t) {
+        d->reg = 1;
+        d->m = t->d.m;
+        d->l = t->d.l;
+        d->s = t->d.s;
+        d->integer = t->d.integer;
+        return 1;
+    }
+    p_range(d);
+    return 0;
+}
+
+// an enum, its type left in d: each name is a localparam, added at q
+static Item **p_enum(Item *d, Item **q) {
+    Expr *prev = NULL;
+    need("enum");
+    if (is("{")) {
+        d->integer = d->s = 1;
+    } else {
+        p_type(d);
+    }
+    need("{");
+    do {
+        Item *i = zalloc(sizeof *i);
+        *i = *d;
+        i->k = I_LOCAL;
+        i->line = tok[tp].line;
+        i->name = need_id();
+        i->init = got("=") ? p_expr() : prev ? binary("+", prev, num(1, i->line)) : num(0, i->line);
+        prev = new_e(E_ID, i->line);
+        prev->t = i->name;
+        *q = i;
+        q = &i->next;
+    } while (got(","));
+    need("}");
+    d->reg = 1;
+    return q;
+}
+
+static Item **p_typedef(Item **q) {
+    Type *t = zalloc(sizeof *t);
+    need("typedef");
+    if (is("enum")) {
+        q = p_enum(&t->d, q);
+    } else if (!p_type(&t->d)) {
+        unsup(tok[tp].line, fmt("typedef %s", tok[tp].t));
+    }
+    t->pkg = cur_pkg;
+    t->name = need_id();
+    need(";");
+    t->next = types;
+    types = t;
+    return q;
 }
 
 // the names of a declaration, after its type (d has the type)
@@ -722,8 +986,12 @@ static Item **p_names(Item *d, Item **q) {
         i->name = need_id();
         if (got("[")) {
             i->dm = p_expr();
-            need(":");
-            i->dl = p_expr();
+            if (got(":")) {
+                i->dl = p_expr();
+            } else { // [n] is [0:n-1]
+                i->dl = binary("-", i->dm, num(1, i->line));
+                i->dm = num(0, i->line);
+            }
             need("]");
         }
         if (got("=")) {
@@ -746,11 +1014,15 @@ static Conn *p_conns(void) // after the (
         c->line = tok[tp].line;
         if (got(".")) {
             c->name = need_id();
-            need("(");
-            if (!is(")")) {
-                c->e = p_expr();
+            if (got("(")) {
+                if (!is(")")) {
+                    c->e = p_expr();
+                }
+                need(")");
+            } else { // .name is .name(name)
+                c->e = new_e(E_ID, c->line);
+                c->e->t = c->name;
             }
-            need(")");
         } else {
             c->e = p_expr();
         }
@@ -773,6 +1045,7 @@ static Item *p_gen_block(void) // the body of a generate if or for: an I_BLOCK
         while (!got("end")) {
             q = p_item(q);
         }
+        end_name();
     } else {
         p_item(q);
     }
@@ -797,28 +1070,38 @@ static Item **p_item(Item **q) {
     if (is("parameter") || is("localparam")) {
         i = new_i(is("parameter") ? I_PARAM : I_LOCAL);
         tp++;
-        if (got("integer")) {
-            i->integer = i->s = 1;
+        if (!got("string")) {
+            p_type(i);
         }
-        p_range(i);
         q = p_names(i, q);
         need(";");
         return q;
     }
-    if (is("wire") || is("reg")) {
-        i = new_i(I_NET);
-        i->reg = is("reg");
-        i->attr = attr;
-        tp++;
-        p_range(i);
-        q = p_names(i, q);
-        need(";");
-        return q;
+    if (is("typedef")) {
+        return p_typedef(q);
     }
-    if (is("integer") || is("genvar")) {
-        i = new_i(is("integer") ? I_INTEGER : I_GENVAR);
+    if (got("genvar")) {
+        i = new_i(I_GENVAR);
         i->integer = i->s = 1;
-        tp++;
+        q = p_names(i, q);
+        need(";");
+        return q;
+    }
+    if (is("always_latch") || is("import") || is("struct") || is("union") || is("interface")) {
+        unsup(tok[tp].line, tok[tp].t);
+    }
+    i = new_i(I_NET);
+    if (is("enum")) {
+        q = p_enum(i, q);
+        i->k = I_NET;
+    } else if (!p_type(i)) {
+        i = NULL;
+    }
+    if (i) { // a declaration
+        i->attr = attr;
+        if (i->integer) {
+            i->k = I_INTEGER;
+        }
         q = p_names(i, q);
         need(";");
         return q;
@@ -835,10 +1118,22 @@ static Item **p_item(Item **q) {
         need(";");
         return q;
     }
-    if (is("always")) {
+    if (is("always_comb")) {
+        i = new_i(I_ALWAYS);
+        i->comb = 1;
+        tp++;
+        i->st = p_stmt();
+        *q = i;
+        return &i->next;
+    }
+    if (is("always") || is("always_ff")) {
+        int ff = is("always_ff");
         i = new_i(I_ALWAYS);
         tp++;
         need("@");
+        if (ff && !(is("(") && !strcmp(tok[tp + 1].t, "posedge"))) {
+            unsup(i->line, "always_ff");
+        }
         if (!got("*")) {
             need("(");
             if (got("posedge")) {
@@ -876,17 +1171,20 @@ static Item **p_item(Item **q) {
         i = new_i(I_FOR);
         tp++;
         need("(");
+        i->own = got("genvar");
         i->name = need_id();
         need("=");
         i->from = p_expr();
         need(";");
         i->init = p_expr();
         need(";");
-        if (strcmp(need_id(), i->name)) {
-            unsup(i->line, "for");
+        {
+            Stmt *st = p_assign();
+            if (st->nb || st->lhs->k != E_ID || strcmp(st->lhs->t, i->name)) {
+                unsup(i->line, "for");
+            }
+            i->step = st->rhs;
         }
-        need("=");
-        i->step = p_expr();
         need(")");
         i->a = p_gen_block();
         *q = i;
@@ -902,33 +1200,32 @@ static Item **p_item(Item **q) {
         i = new_i(I_FUNC);
         tp++;
         got("automatic");
-        if (got("integer")) {
-            i->integer = i->s = 1;
-        }
-        p_range(i);
+        p_type(i);
         i->name = need_id();
+        cur_fn = i->name;
         d = &i->a;
         need("(");
         do {
             Item *a = new_i(I_NET);
             need("input");
+            p_type(a);
             a->dir = 1;
-            if (got("integer")) {
-                a->k = I_INTEGER;
-                a->integer = a->s = 1;
-            }
-            p_range(a);
+            a->k = a->integer ? I_INTEGER : I_NET;
             a->name = need_id();
             *d = a;
             d = &a->next;
         } while (got(","));
         need(")");
         need(";");
-        while (is("integer") || is("reg")) {
+        while (is("integer") || is("int") || is("reg") || is("logic") || is("bit")) {
             d = p_item(d);
         }
-        i->st = p_stmt();
-        need("endfunction");
+        i->st = new_s(S_BLOCK);
+        for (Stmt **st = &i->st->a; !got("endfunction"); st = &(*st)->next) {
+            *st = p_stmt();
+        }
+        end_name();
+        cur_fn = NULL;
         *q = i;
         return &i->next;
     }
@@ -949,6 +1246,7 @@ static Item **p_item(Item **q) {
 
 static void p_module(const char *attr) {
     Module *m = zalloc(sizeof *m), **mq;
+    Type *known = types; // the types of the module end with it
     Item **q;
     m->line = tok[tp].line;
     m->attr = attr;
@@ -961,10 +1259,9 @@ static void p_module(const char *attr) {
         do {
             if (got("parameter") || !d) {
                 d = new_i(I_PARAM);
-                if (got("integer")) {
-                    d->integer = d->s = 1;
+                if (!got("string")) {
+                    p_type(d);
                 }
-                p_range(d);
             }
             Item *i = zalloc(sizeof *i);
             *i = *d;
@@ -985,12 +1282,16 @@ static void p_module(const char *attr) {
                 d = new_i(I_NET);
                 d->dir = is("input") ? 1 : 2;
                 tp++;
-                if (got("reg")) {
-                    d->reg = 1;
-                } else {
-                    got("wire");
+                p_type(d);
+            } else if (d) { // a type of its own, and the direction of the port before
+                Item *t = new_i(I_NET);
+                t->dir = d->dir;
+                if (p_type(t)) {
+                    d = t;
                 }
-                p_range(d);
+            }
+            if (d && d->integer) {
+                unsup(tok[tp].line, "an int at a port");
             }
             if (!d) {
                 unsup(tok[tp].line, "a port with no direction");
@@ -1011,6 +1312,8 @@ static void p_module(const char *attr) {
     for (q = &m->items; !got("endmodule");) {
         q = p_item(q);
     }
+    end_name();
+    types = known;
     for (mq = &mods; *mq; mq = &(*mq)->next)
         ;
     *mq = m;
@@ -1053,6 +1356,25 @@ struct Scope {
     Sym *syms, *last;
     const char *prefix;
 };
+
+// the packages, each with its constants and functions
+typedef struct Package {
+    const char *name;
+    Scope *sc;
+    struct Package *next;
+} Package;
+static Package *packages;
+
+static Scope *pkg_scope(const char *name, int line) {
+    Package *p;
+    for (p = packages; p; p = p->next) {
+        if (!strcmp(p->name, name)) {
+            return p->sc;
+        }
+    }
+    fatal(MSG_VHDL_ERR_NAME, src_name, line, name);
+    return NULL;
+}
 
 static char **used;
 static int nused; // the VHDL names taken in this entity, in lower case
@@ -1189,6 +1511,16 @@ static u64 extend(Val a, int w, int s) {
 static void size(Expr *e, Scope *sc, int *w, int *s);
 static Val eval(Expr *e, Scope *sc);
 static Val eval_at(Expr *e, Scope *sc, int w, int s);
+static Val eval_to(Expr *e, Scope *sc, int w);
+
+// the function a call names, and the scope it is declared in
+static Sym *function_of(Expr *e, Scope *sc) {
+    Sym *y = find(e->pkg ? pkg_scope(e->pkg, e->line) : sc, e->t, e->line);
+    if (y->k != Y_FUNC) {
+        unsup(e->line, e->t);
+    }
+    return y;
+}
 
 static int cint(Expr *e, Scope *sc) {
     Val v = eval(e, sc);
@@ -1203,6 +1535,9 @@ static Sym *resolve(Expr *e, Scope *sc, Expr **mem, Expr **rest) {
     *rest = NULL;
     if (e->k == E_ID) {
         return find(sc, e->t, e->line);
+    }
+    if (e->k == E_PKG) {
+        return resolve(e->a, pkg_scope(e->t, e->line), mem, rest);
     }
     if (e->k == E_DOT) { // scope.name or scope[i].name
         Expr *b = e->a;
@@ -1292,6 +1627,18 @@ static void size(Expr *e, Scope *sc, int *w, int *s) {
     case E_STR:
         *w = 8;
         return;
+    case E_FILL:
+        return;
+    case E_PKG:
+        size(e->a, pkg_scope(e->t, e->line), w, s);
+        return;
+    case E_CAST:
+        size(e->b, sc, w, s);
+        *w = cint(e->a, sc);
+        if (*w < 1) {
+            unsup(e->line, "a cast to no bits");
+        }
+        return;
     case E_ID:
     case E_DOT:
     case E_IDX:
@@ -1365,9 +1712,9 @@ static void size(Expr *e, Scope *sc, int *w, int *s) {
             *s = 1;
             return;
         }
-        y = find(sc, e->t, e->line);
-        if (y->k != Y_FUNC) {
-            unsup(e->line, e->t);
+        y = function_of(e, sc);
+        if (e->pkg) {
+            sc = pkg_scope(e->pkg, e->line);
         }
         *w = y->fn->integer ? 32 : y->fn->m ? cint(y->fn->m, sc) - cint(y->fn->l, sc) + 1 : 1;
         *s = y->fn->s;
@@ -1382,7 +1729,12 @@ static int is_const(Expr *e, Scope *sc) {
     switch (e->k) {
     case E_NUM:
     case E_STR:
+    case E_FILL:
         return 1;
+    case E_PKG:
+        return is_const(e->a, pkg_scope(e->t, e->line));
+    case E_CAST:
+        return is_const(e->b, sc);
     case E_ID:
     case E_DOT:
     case E_IDX:
@@ -1419,13 +1771,14 @@ static int is_const(Expr *e, Scope *sc) {
 }
 
 static void run(Stmt *st, Scope *sc);
+static int returned; // the function being run has met a return
 
 static Val call(Expr *e, Scope *sc) {
     Sym *f, *y, *ret;
     Item *i;
     Expr *a;
     Val v;
-    int w, s;
+    int w, s, outer = returned;
     if (!strcmp(e->t, "$clog2")) {
         v = eval(e->a, sc);
         v.v = (u64)clog2(v.v);
@@ -1438,13 +1791,11 @@ static Val call(Expr *e, Scope *sc) {
         v.s = e->t[1] == 's';
         return v;
     }
-    f = find(sc, e->t, e->line);
-    if (f->k != Y_FUNC) {
-        unsup(e->line, e->t);
-    }
+    f = function_of(e, sc);
     size(e, sc, &w, &s);
     Scope *in = zalloc(sizeof *in);
-    for (in->up = sc; in->up->up && !find_in(in->up, e->t); in->up = in->up->up)
+    for (in->up = e->pkg ? pkg_scope(e->pkg, e->line) : sc; in->up->up && !find_in(in->up, e->t);
+         in->up = in->up->up)
         ; // where the function is declared
     ret = new_sym(in, Y_VAR, f->fn->name, e->line);
     ret->val.w = w;
@@ -1458,13 +1809,15 @@ static Val call(Expr *e, Scope *sc) {
             if (!a) {
                 unsup(e->line, e->t);
             }
-            v = eval(a, sc);
+            v = eval_to(a, sc, y->val.w);
             y->val.v = extend(v, y->val.w, v.s);
             y->bound = 1;
             a = a->next;
         }
     }
+    returned = 0;
     run(f->fn->st, in);
+    returned = outer;
     return ret->val;
 }
 
@@ -1474,6 +1827,17 @@ static Val eval(Expr *e, Scope *sc) {
     return eval_at(e, sc, w, s);
 }
 
+// the constant e as the right side of an assignment to w bits, at the width
+// it is computed in; over 64 bits only a '0 or a '1 looks at w
+static Val eval_to(Expr *e, Scope *sc, int w) {
+    int we, se;
+    size(e, sc, &we, &se);
+    if (e->k == E_FILL) {
+        return eval_at(e, sc, w, 0);
+    }
+    return eval_at(e, sc, w > we && w <= 64 ? w : we, se);
+}
+
 // the constant e in a context of width w and sign s
 static Val eval_at(Expr *e, Scope *sc, int w, int s) {
     Val v = {0, w, s}, a, b;
@@ -1481,11 +1845,24 @@ static Val eval_at(Expr *e, Scope *sc, int w, int s) {
     Sym *y;
     int wa, sa, wb, sb, i, n;
     const char *t = e->t;
-    if (w > 64 && e->k != E_NUM && e->k != E_ID) {
+    if (w > 64 && e->k != E_NUM && e->k != E_ID && e->k != E_FILL && e->k != E_PKG) {
         unsup(e->line, "a constant over 64 bits");
     }
     switch (e->k) {
     case E_STR:
+        return v;
+    case E_FILL:
+        v.v = e->v ? cut(~(u64)0, w) : 0;
+        v.s = s || w > 64; // the bits over 64 are the sign's
+        return v;
+    case E_PKG:
+        return eval_at(e->a, pkg_scope(e->t, e->line), w, s);
+    case E_CAST:
+        n = cint(e->a, sc);
+        a = eval_to(e->b, sc, n);
+        a.v = extend(a, n, a.s);
+        a.w = n;
+        v.v = extend(a, w, s);
         return v;
     case E_NUM:
         a.v = e->v;
@@ -1668,6 +2045,25 @@ static void for_set(Stmt *a, Scope *sc) {
     y->bound = 1;
 }
 
+static Scope *sub_scope(Scope *sc, const char *name, const char *prefix, int line);
+
+// the scope of a loop: with its variable, when it declares one
+static Scope *loop_scope(int own, const char *name, Scope *sc, int line) {
+    Sym *y;
+    if (!own) {
+        return sc;
+    }
+    sc = sub_scope(sc, NULL, sc->prefix, line);
+    y = new_sym(sc, Y_VAR, name, line);
+    y->val.w = 32;
+    y->val.s = 1;
+    return sc;
+}
+
+static Scope *for_scope(Stmt *st, Scope *sc) {
+    return loop_scope(st->own, st->a->lhs->t, sc, st->line);
+}
+
 #define MAX_TURNS 100000
 
 // statements whose values are known now: a function's, or an initial's
@@ -1682,7 +2078,7 @@ static void run(Stmt *st, Scope *sc) {
     case S_NULL:
         return;
     case S_BLOCK:
-        for (x = st->a; x; x = x->next) {
+        for (x = st->a; x && !returned; x = x->next) {
             run(x, sc);
         }
         return;
@@ -1694,7 +2090,8 @@ static void run(Stmt *st, Scope *sc) {
         }
         return;
     case S_FOR:
-        for (for_set(st->a, sc), n = 0; eval(st->rhs, sc).v; for_set(st->b, sc)) {
+        sc = for_scope(st, sc);
+        for (for_set(st->a, sc), n = 0; !returned && eval(st->rhs, sc).v; for_set(st->b, sc)) {
             if (++n > MAX_TURNS) {
                 unsup(st->line, "a loop that does not end");
             }
@@ -1721,11 +2118,13 @@ static void run(Stmt *st, Scope *sc) {
         }
         return;
     case S_ASSIGN:
+    case S_RETURN:
         y = resolve(st->lhs, sc, &m, &r);
         if (r) {
             unsup(st->line, "a constant's bits written");
         }
-        v = eval(st->rhs, sc);
+        returned = st->k == S_RETURN;
+        v = eval_to(st->rhs, sc, y->k == Y_NET ? y->w : y->val.w);
         if (y->k == Y_VAR) {
             y->val.v = extend(v, y->val.w, v.s);
             y->bound = 1;
@@ -1735,8 +2134,8 @@ static void run(Stmt *st, Scope *sc) {
             unsup(st->line, y->name);
         }
         v.v = extend(v, y->w, v.s);
+        v.s = y->w > 64 && v.s;
         v.w = y->w;
-        v.s = 0;
         if (!m) {
             y->init = v;
             y->has_init = 1;
@@ -2084,6 +2483,9 @@ static const char *paren(const char *t) {
 static const char *ex(Expr *e, Scope *sc, int w, int s, int to) {
     const char *t = e->t, *a, *b;
     int wa, sa, wb, sb;
+    if (e->k == E_FILL) {
+        return lit(e->v ? ~(u64)0 : 0, to, 1);
+    }
     if (is_const(e, sc)) {
         if (w <= 64 || e->k == E_NUM || e->k == E_ID) {
             return lit(eval_at(e, sc, w, s).v, to, s);
@@ -2112,6 +2514,11 @@ static const char *ex(Expr *e, Scope *sc, int w, int s, int to) {
         }
         size(e->a, sc, &wa, &sa);
         return fit(ex(e->a, sc, wa, sa, to < wa ? to : wa), to < wa ? to : wa, to, s);
+    case E_CAST:
+        size(e->b, sc, &wa, &sa);
+        wb = cint(e->a, sc);
+        return fit(ex(e->b, sc, wb > wa ? wb : wa, sa, to < wb ? to : wb), to < wb ? to : wb, to,
+                   s);
     case E_CAT:
         a = concat(e, sc, &wa);
         if (!wa) {
@@ -2404,11 +2811,12 @@ static void put_assign(Buf *o, int in, Expr *lhs, Expr *rhs, Scope *sc, int line
         }
         add(o, "%s <=", l);
         for (x = rhs; x->k == E_TER;) {
-            if (is_const(x->c, sc)) {
-                x = eval(x->c, sc).v ? x->a : x->b;
+            const char *c = cond(x->c, sc);
+            if (!strcmp(c, "true") || !strcmp(c, "false")) {
+                x = *c == 't' ? x->a : x->b;
                 continue;
             }
-            add(o, " %s when %s else", ex(x->a, sc, we, se, w), cond(x->c, sc));
+            add(o, " %s when %s else", ex(x->a, sc, we, se, w), c);
             x = x->b;
         }
         add(o, " %s;\n", ex(x, sc, we, se, w));
@@ -2474,6 +2882,7 @@ static void put_stmt(Buf *o, int in, Stmt *st, Scope *sc, int comb) {
         add(o, "end if;\n");
         return;
     case S_FOR:
+        sc = for_scope(st, sc);
         for (for_set(st->a, sc), n = 0; eval(st->rhs, sc).v; for_set(st->b, sc)) {
             if (++n > MAX_TURNS) {
                 unsup(st->line, "a loop that does not end");
@@ -2546,6 +2955,7 @@ static void written_by(Stmt *st, Scope *sc, Sym **v, int *n) {
         }
         return;
     case S_FOR:
+        sc = for_scope(st, sc);
         for_set(st->a, sc);
         written_by(st->body, sc, v, n);
         return;
@@ -2568,6 +2978,114 @@ static void written_by(Stmt *st, Scope *sc, Sym **v, int *n) {
             unsup(st->line, "over 64 nets in a block");
         }
         v[(*n)++] = y;
+        return;
+    }
+}
+
+// 1 when the labels of a case name every value of its w bits
+static int names_all(Stmt *st, Scope *sc, int w) {
+    struct Arm *arm;
+    Expr *l;
+    char *seen;
+    int n = 0;
+    if (w > 16) {
+        return 0;
+    }
+    seen = zalloc((size_t)1 << w);
+    for (arm = st->arms; arm; arm = arm->next) {
+        for (l = arm->labels; l; l = l->next) {
+            u64 v = eval(l, sc).v;
+            if (v < (u64)1 << w && !seen[v]) {
+                seen[v] = 1;
+                n++;
+            }
+        }
+    }
+    return n == 1 << w;
+}
+
+// marks in set the bits of the net y a statement gives a value on every path
+static void given(Stmt *st, Scope *sc, Sym *y, char *set) {
+    Stmt *x;
+    struct Arm *arm;
+    Expr *m, *r;
+    char *all, *one;
+    int w, s, i, n;
+    switch (st->k) {
+    case S_BLOCK:
+        for (x = st->a; x; x = x->next) {
+            given(x, sc, y, set);
+        }
+        return;
+    case S_IF:
+        if (is_const(st->rhs, sc)) {
+            x = eval(st->rhs, sc).v ? st->a : st->b;
+            if (x) {
+                given(x, sc, y, set);
+            }
+            return;
+        }
+        if (!st->b) {
+            return;
+        }
+        all = zalloc((size_t)y->w);
+        one = zalloc((size_t)y->w);
+        given(st->a, sc, y, all);
+        given(st->b, sc, y, one);
+        for (i = 0; i < y->w; i++) {
+            set[i] |= all[i] & one[i];
+        }
+        return;
+    case S_FOR:
+        sc = for_scope(st, sc);
+        for (for_set(st->a, sc), n = 0; eval(st->rhs, sc).v; for_set(st->b, sc)) {
+            if (++n > MAX_TURNS) {
+                unsup(st->line, "a loop that does not end");
+            }
+            given(st->body, sc, y, set);
+        }
+        return;
+    case S_CASE:
+        size(st->rhs, sc, &w, &s);
+        for (arm = st->arms; arm && arm->labels; arm = arm->next)
+            ;
+        if (!arm && !names_all(st, sc, w)) {
+            return; // some value takes none of the arms
+        }
+        all = zalloc((size_t)y->w);
+        memset(all, 1, (size_t)y->w);
+        for (arm = st->arms; arm; arm = arm->next) {
+            one = zalloc((size_t)y->w);
+            given(arm->s, sc, y, one);
+            for (i = 0; i < y->w; i++) {
+                all[i] &= one[i];
+            }
+        }
+        for (i = 0; i < y->w; i++) {
+            set[i] |= all[i];
+        }
+        return;
+    case S_ASSIGN:
+        if (resolve(st->lhs, sc, &m, &r) != y) {
+            return;
+        }
+        if (!r) {
+            memset(set, 1, (size_t)y->w);
+            return;
+        }
+        if (!is_const(r->b, sc)) {
+            return; // one bit, and not known which
+        }
+        n = sel_width(r, sc);
+        i = bit_pos(y, cint(r->k == E_RANGE ? r->c : r->b, sc));
+        if (r->k == E_MINUS) {
+            i -= n - 1;
+        }
+        for (; n > 0; n--, i++) {
+            if (i >= 0 && i < y->w) {
+                set[i] = 1;
+            }
+        }
         return;
     }
 }
@@ -2604,6 +3122,13 @@ static void put_always(Item *i, Scope *sc) {
         return;
     }
     written_by(st, sc, v, &n);
+    for (k = 0; i->comb && k < n; k++) {
+        char *set = zalloc((size_t)v[k]->w);
+        given(st, sc, v[k], set);
+        if (memchr(set, 0, (size_t)v[k]->w)) {
+            unsup(i->line, fmt("an always_comb that can leave %s with no value", v[k]->name));
+        }
+    }
     for (k = 0; k < n; k++) {
         v[k]->as_var = 1;
     }
@@ -2653,6 +3178,23 @@ static int nents;
 static Buf out; // the entities already written, a child before its parent
 
 static Ent *entity(Module *m, Val *pv, int top);
+
+static Val param_value(Item *p, Val v, Scope *sc);
+
+// the value e gives the parameter p; e is read in the scope at, p's range in sc
+static Val param_eval(Item *p, Expr *e, Scope *at, Scope *sc) {
+    Val v;
+    if (e->k == E_STR) {
+        v = (Val){0, 8, 0};
+    } else if (p->integer) {
+        v = eval_to(e, at, 32);
+    } else if (p->m) {
+        v = eval_to(e, at, cint(p->m, sc) - cint(p->l, sc) + 1);
+    } else {
+        v = eval(e, at);
+    }
+    return param_value(p, v, sc);
+}
 
 static Val param_value(Item *p, Val v, Scope *sc) {
     if (p->integer) {
@@ -2755,7 +3297,7 @@ static void collect(Item *i, Scope *sc, Todo ***q) {
         switch (i->k) {
         case I_PARAM:
         case I_LOCAL:
-            v = param_value(i, i->init->k == E_STR ? (Val){0, 8, 0} : eval(i->init, sc), sc);
+            v = param_eval(i, i->init, sc, sc);
             y = new_sym(sc, Y_CONST, i->name, i->line);
             y->val = v;
             break;
@@ -2763,9 +3305,10 @@ static void collect(Item *i, Scope *sc, Todo ***q) {
             y = new_net(sc, i);
             if (i->init) {
                 if (i->reg) {
-                    v = eval(i->init, sc);
+                    v = eval_to(i->init, sc, y->w);
                     y->init.v = extend(v, y->w, v.s);
                     y->init.w = y->w;
+                    y->init.s = y->w > 64 && v.s;
                     y->has_init = 1;
                 } else {
                     later(i, sc, q);
@@ -2779,6 +3322,12 @@ static void collect(Item *i, Scope *sc, Todo ***q) {
             if (x) {
                 y = new_net(sc, i);
                 y->w = 32;
+                if (i->init) {
+                    v = eval(i->init, sc);
+                    y->init.v = extend(v, 32, v.s);
+                    y->init.w = 32;
+                    y->has_init = 1;
+                }
                 break;
             }
             y = new_sym(sc, Y_VAR, i->name, i->line);
@@ -2806,15 +3355,16 @@ static void collect(Item *i, Scope *sc, Todo ***q) {
             }
             break;
         }
-        case I_FOR:
-            y = find(sc, i->name, i->line);
+        case I_FOR: {
+            Scope *lp = loop_scope(i->own, i->name, sc, i->line);
+            y = find(lp, i->name, i->line);
             if (y->k != Y_VAR) {
                 unsup(i->line, "for");
             }
-            v = eval(i->from, sc);
+            v = eval(i->from, lp);
             y->val.v = extend(v, 32, v.s);
             y->bound = 1;
-            for (n = 0; eval(i->init, sc).v; n++) {
+            for (n = 0; eval(i->init, lp).v; n++) {
                 const char *b = i->a->name;
                 int k = (int)as_signed(y->val.v, 32);
                 Scope *in;
@@ -2825,13 +3375,39 @@ static void collect(Item *i, Scope *sc, Todo ***q) {
                                fmt("%s%s%d_", sc->prefix, b ? fmt("%s_", b) : "g", k), i->line);
                 new_sym(in, Y_CONST, i->name, i->line)->val = y->val;
                 collect(i->a->a, in, q);
-                v = eval(i->step, sc);
+                v = eval(i->step, lp);
                 y->val.v = extend(v, 32, v.s);
             }
             y->bound = 0;
             break;
+        }
         default:
             later(i, sc, q);
+        }
+    }
+}
+
+// package name; ... endpackage: constants, types and functions
+static void p_package(void) {
+    Package *k = zalloc(sizeof *k);
+    Item *items = NULL, **q = &items;
+    Todo *todo = NULL, **tq = &todo;
+    need("package");
+    k->name = cur_pkg = need_id();
+    need(";");
+    while (!got("endpackage")) {
+        q = p_item(q);
+    }
+    end_name();
+    cur_pkg = NULL;
+    k->sc = zalloc(sizeof *k->sc);
+    k->sc->prefix = "";
+    k->next = packages;
+    packages = k;
+    collect(items, k->sc, &tq);
+    for (; items; items = items->next) {
+        if (items->k != I_PARAM && items->k != I_LOCAL && items->k != I_FUNC) {
+            unsup(items->line, "what a package has other than constants, types and functions");
         }
     }
 }
@@ -2875,12 +3451,7 @@ static void put_inst(Item *i, Scope *sc) {
             v = c->e;
             c = c->next;
         }
-        if (v) {
-            pv[k] = v->k == E_STR ? (Val){0, 8, 0} : eval(v, sc);
-        } else {
-            pv[k] = p->init->k == E_STR ? (Val){0, 8, 0} : eval(p->init, in);
-        }
-        pv[k] = param_value(p, pv[k], in);
+        pv[k] = v ? param_eval(p, v, sc, in) : param_eval(p, p->init, in, in);
         new_sym(in, Y_CONST, p->name, p->line)->val = pv[k];
     }
     for (c = i->par; c; c = c->next) {
@@ -2999,7 +3570,7 @@ static void put_decl(Buf *o, Sym *y, Buf *seen) {
             if (y->w > 1 && !y->init.v) {
                 add(o, " := (others => '0')");
             } else {
-                add(o, " := %s", lit(y->init.v, y->w, 0));
+                add(o, " := %s", lit(y->init.v, y->w, y->init.s));
             }
         }
         add(o, ";\n");
@@ -3012,7 +3583,7 @@ static void put_decl(Buf *o, Sym *y, Buf *seen) {
             for (i = k = 0; i < y->depth; i++) {
                 if (y->mset[i]) {
                     add(o, "%s%d => %s,", k++ % per ? " " : "\n    ", i,
-                        lit(y->minit[i].v, y->w, 0));
+                        lit(y->minit[i].v, y->w, y->minit[i].s));
                 }
             }
             if (k == y->depth) {
@@ -3132,8 +3703,9 @@ static Ent *entity(Module *m, Val *pv, int top) {
             unsup(p->line, "a memory at a port");
         }
         if (p->init) {
-            Val v = eval(p->init, sc);
+            Val v = eval_to(p->init, sc, y->w);
             y->init.v = extend(v, y->w, v.s);
+            y->init.s = y->w > 64 && v.s;
             y->has_init = 1;
         }
         // An output has a signal behind it, which can be read and can have a
@@ -3397,8 +3969,13 @@ int main(int argc, char **argv) {
         sarif_open(sarif, in, "vhdlcomp", YANC_VERSION);
     }
     n = (long)strlen(in);
-    if (n < 3 || strcmp(in + n - 2, ".v")) {
+    if (n > 2 && !strcmp(in + n - 2, ".v")) {
+        path = fmt("%.*s.vhd", (int)n - 2, in);
+    } else if (n > 3 && !strcmp(in + n - 3, ".sv")) {
+        path = fmt("%.*s.vhd", (int)n - 3, in);
+    } else {
         fatal(MSG_VHDL_ERR_EXT, in);
+        return 1;
     }
 
     f = fopen(in, "rb");
@@ -3422,6 +3999,10 @@ int main(int argc, char **argv) {
 
     lex(text);
     while (tok[tp].k != T_END) {
+        if (is("package")) {
+            p_package();
+            continue;
+        }
         attr = NULL;
         if (tok[tp].k == T_ATTR) {
             attr = tok[tp++].t;
@@ -3441,12 +4022,11 @@ int main(int argc, char **argv) {
     }
     pv = zalloc((size_t)(k + 1) * sizeof *pv);
     for (k = 0, i = m->params; i; i = i->next, k++) {
-        pv[k] = param_value(i, eval(i->init, sc), sc);
+        pv[k] = param_eval(i, i->init, sc, sc);
         new_sym(sc, Y_CONST, i->name, i->line)->val = pv[k];
     }
     entity(m, pv, 1);
 
-    path = fmt("%shd", in); // .v -> .vhd
     f = fopen(path, "wb");
     if (!f) {
         fatal(MSG_VHDL_ERR_OPEN, path);

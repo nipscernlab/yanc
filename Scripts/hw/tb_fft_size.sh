@@ -18,7 +18,7 @@ cp Scripts/hw/fft_size/* "$TMP/"
 rc=0
 H="$ROOT/SAPHO"
 if (cd "$TMP" && "$ROOT/bin/yanc" fit.asm >fit.log 2>&1 \
-     && iverilog -s fit_tb -o fit.vvp fit_tb.v fit.v "$H/addr_dec.v" "$H/instr_dec.v" "$H/processor.v" "$H/core.v" "$H/ula.v" 2>>fit.log \
+     && iverilog -g2012 -s fit_tb -o fit.vvp fit_tb.sv fit.sv "$H/addr_dec.sv" "$H/instr_dec.sv" "$H/processor.sv" "$H/core.sv" "$H/ula.sv" 2>>fit.log \
      && vvp fit.vvp >/dev/null 2>&1); then
     got=$(tr -d '\r' < "$TMP/output_0.txt" | tr '\n' ' ')
     if [ "$got" = "10 14 12 16 11 15 13 17 " ]; then echo "tb_fft_size: ok (an FFT array that is the whole memory)"

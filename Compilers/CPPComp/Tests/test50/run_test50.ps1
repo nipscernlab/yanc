@@ -67,7 +67,7 @@ Write-Host "==> asmcomp"
 & $ASMCOMP -f 100 -c 5000000 $asm
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-$uproc_v = "$od/$prname.v"
+$uproc_v = "$od/$prname.sv"
 if (-not (Test-Path $uproc_v)) { Write-Error "missing $uproc_v"; exit 1 }
 
 Write-Host "==> verilator build"
@@ -75,8 +75,8 @@ Write-Host "==> verilator build"
     -o "sim_$prname" -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN `
     -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT `
     -Wno-COMBDLY --no-timing --Mdir "$tmp/vl" `
-    $SIMMAIN $uproc_v "$HDL/processor.v" "$HDL/core.v" "$HDL/ula.v" `
-    "$HDL/addr_dec.v" "$HDL/instr_dec.v"
+    $SIMMAIN $uproc_v "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv" `
+    "$HDL/addr_dec.sv" "$HDL/instr_dec.sv"
 if ($LASTEXITCODE -ne 0) { Write-Error "verilator failed"; exit 1 }
 
 $infile = "$src_dir/$base.in"

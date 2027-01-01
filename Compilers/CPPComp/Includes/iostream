@@ -1,6 +1,6 @@
 #pragma once
-// CPPComp <iostream>: std::cout writes on the screen (SAPHO/myVGAText.v),
-// std::cin reads the keyboard (SAPHO/myKeyPS2.v), as on a PC:
+// CPPComp <iostream>: std::cout writes on the screen (SAPHO/myVGAText.sv),
+// std::cin reads the keyboard (SAPHO/myKeyPS2.sv), as on a PC:
 //   std::cout << "n = " << n << std::endl;
 //   std::cin >> n;                  // blanks skipped, as on a PC
 //   std::cin.getline(name, 40);     // a whole line

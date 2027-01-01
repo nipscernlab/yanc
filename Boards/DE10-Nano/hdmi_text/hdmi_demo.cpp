@@ -1,4 +1,4 @@
-// The demonstration of SAPHO/myADV7513Text.v on the DE10-Nano: a C++ SAPHO of
+// The demonstration of SAPHO/myADV7513Text.sv on the DE10-Nano: a C++ SAPHO of
 // 8 bits writes to the HDMI screen on link 1 with toma_sync, the same words a
 // program writes to myVGAText (docs/peripherals.md). The screen is a test
 // card for the picture: the title on the first line, the 95 printable

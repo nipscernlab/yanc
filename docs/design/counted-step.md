@@ -14,7 +14,7 @@ runs at 480 MHz is another design, still to be tried.
 in those registers has `n` clocks. The program does not know: it is the same
 instruction words, in the same order.
 
-At the pins the two paces meet. Four small modules of `SAPHO/processor.v` turn
+At the pins the two paces meet. Four small modules of `SAPHO/processor.sv` turn
 one into the other, and they exist only with the directive:
 
 | module | what it does |
@@ -42,8 +42,8 @@ The paths have `n` clocks only if the timing analyser is told so. In October
 the paused pipeline was refused a constraint of this kind ("a fit's Fmax must
 stay the global truth, with no constraint file a user can leave out", Luciano,
 2026-10-04, [pipeln-and-division.md](pipeln-and-division.md) section 2). Here
-nobody can leave it out: asmcomp writes it inside `<name>.v` (and leancomp
-inside `<name>_lean.v`, both from `Compilers/common/ck_step.c`), as an
+nobody can leave it out: asmcomp writes it inside `<name>.sv` (and leancomp
+inside `<name>_lean.sv`, both from `Compilers/common/ck_step.c`), as an
 `altera_attribute` with `SDC_STATEMENT`, with the clocks of the directive.
 And where it is not read, the mistake is on the safe side: every path is
 checked against one clock and the fit reports a processor that does not close.

@@ -2,11 +2,11 @@
 :: single_proc - end-to-end example of the YANC single-processor pipeline.
 ::
 :: It takes one C+- (.cmm) program and runs the full compile pipeline that
-:: turns it into the synthesizable Verilog (.v) of a SAPHO processor -- the
+:: turns it into the synthesizable Verilog (.sv) of a SAPHO processor -- the
 :: core you would synthesize onto an FPGA to actually run this code in
 :: hardware. It then runs the simulate-and-view routines: the simulator
-:: compiles the asm-generated testbench (<proc>_tb.v) together with that
-:: synthesizable <proc>.v, and the result is opened in GTKWave, where you can
+:: compiles the asm-generated testbench (<proc>_tb.sv) together with that
+:: synthesizable <proc>.sv, and the result is opened in GTKWave, where you can
 :: watch the processor execute its program instruction by instruction.
 ::
 :: The bundled example (proc_fft) computes an order-8 FFT, using the C+-
@@ -119,10 +119,10 @@ if /i "%SIM%"=="verilator" goto :sim_verilator
 
 :: --- Icarus -----------------------------------------------------------------
 echo #### Running Icarus
-:: The testbench asmcomp generated (<proc>_tb.v, in the output folder).
+:: The testbench asmcomp generated (<proc>_tb.sv, in the output folder).
 set TB_MOD=%PROC%_tb
 cd %HDL_DIR%
-%IVERILOG% -s %TB_MOD% -o %TMP_PRO%\%PROC%.vvp %TMP_PRO%\%PROC%_tb.v %UPROC%.v addr_dec.v instr_dec.v processor.v core.v ula.v
+%IVERILOG% -g2012 -s %TB_MOD% -o %TMP_PRO%\%PROC%.vvp %TMP_PRO%\%PROC%_tb.sv %UPROC%.sv addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv
 
 echo #### Running VVP
 cd %TMP_PRO%
@@ -140,9 +140,9 @@ echo #### Running Verilator (+define+YANC_TRACE, --binary --timing --trace-fst)
     -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH ^
     -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP ^
     --Mdir %VL_DIR% ^
-    %TMP_PRO%\%PROC%_tb.v %UPROC%.v ^
-    %HDL_DIR%\processor.v %HDL_DIR%\core.v %HDL_DIR%\ula.v ^
-    %HDL_DIR%\addr_dec.v %HDL_DIR%\instr_dec.v
+    %TMP_PRO%\%PROC%_tb.sv %UPROC%.sv ^
+    %HDL_DIR%\processor.sv %HDL_DIR%\core.sv %HDL_DIR%\ula.sv ^
+    %HDL_DIR%\addr_dec.sv %HDL_DIR%\instr_dec.sv
 
 echo #### Running the Verilator simulation
 cd %TMP_PRO%

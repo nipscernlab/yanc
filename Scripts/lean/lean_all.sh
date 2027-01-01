@@ -5,19 +5,21 @@
 #
 # Each test named (a folder of Compilers/CMMComp/Tests or
 # Compilers/CPPComp/Tests with <test>.cmm or <test>.cpp; with none, every
-# one) is built with yanc in .smoke/lean_all/<test> and goes through
+# one) is built with yanc in .smoke/lean_all/<test> (lean_all--single, lean_all--size
+# with -s, -z) and goes through
 # Scripts/lean/lean_check.sh: the circuit leancomp writes and the
 # instruction-set simulator, on the test's own input files, must put the
 # same values on each output port. A program leancomp does not cover is
 # counted apart, not a failure.
 #
 #   -q   print only the failures and the summary
-#   -s   check <test>_single.v, the processor in one file (yanc --single), in
+#   -s   check <test>_single.sv, the processor in one file (yanc --single), in
 #        place of the dedicated circuit
 #   -z   check the smallest circuit (yanc --lean=size)
 #
 # The tools come from BIN (default: bin/, what `make` builds); the
-# simulator is built here. The whole suite takes about 20 minutes on the lab
+# simulator is built here. JOBS tests run at once (default 4), and each of the
+# three forms has its own folder, so they may run side by side. The whole suite takes about 20 minutes on the lab
 # machine, a dozen tests about one: Scripts/regress.sh runs the list in
 # Scripts/lean/regress_list.txt, and the whole suite is for a change to
 # leancomp or to what asmcomp writes for it. Exit status 1 on any failure.
@@ -32,7 +34,8 @@ while [ "$1" = "-q" ] || [ "$1" = "-s" ] || [ "$1" = "-z" ]; do
 done
 if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-$ROOT/bin}
-OUT="$ROOT/.smoke/lean_all"
+JOBS=${JOBS:-4}
+OUT="$ROOT/.smoke/lean_all$SINGLE"
 rm -rf "$OUT"; mkdir -p "$OUT/bin"
 if ! gcc -O2 -Wall -Werror -o "$OUT/bin/sapho_iss$EXE" Scripts/iss/sapho_iss.c -lm 2>"$OUT/gcc.log"; then
     echo "lean_all: sapho_iss.c does not build"; cat "$OUT/gcc.log"; exit 1
@@ -44,20 +47,33 @@ if [ $# -eq 0 ]; then
                  t=$(basename "$d"); [ -f "$d$t.cmm" ] || [ -f "$d$t.cpp" ] && echo "$t"; done)
 fi
 
-pass=0; skip=0; fail=0; failed=()
-for t in "$@"; do
+one() {   # one <test>: its line, PASS, SKIP or FAIL
+    local t="$1" d src w r
     d=$(ls -d "Compilers/CMMComp/Tests/$t/" "Compilers/CPPComp/Tests/$t/" 2>/dev/null | head -1)
     src=$(ls "$d$t.cmm" "$d$t.cpp" 2>/dev/null | head -1)
-    if [ -z "$src" ]; then echo "FAIL (lean:$t): no such test"; fail=$((fail + 1)); failed+=("$t"); continue; fi
+    [ -n "$src" ] || { echo "FAIL (lean:$t): no such test"; return; }
     w="$OUT/$t"; mkdir -p "$w"; cp "$d"* "$w/" 2>/dev/null
-    if ! "$BIN/yanc$EXE" "$w/$(basename "$src")" > "$w/yanc.log" 2>&1; then
-        echo "FAIL (lean:$t): yanc did not build it"; fail=$((fail + 1)); failed+=("$t"); continue
-    fi
-    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$OUT/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$w/$t.v" $SINGLE 2>&1 | tail -1)
+    "$BIN/yanc$EXE" "$w/$(basename "$src")" > "$w/yanc.log" 2>&1 || { echo "FAIL (lean:$t): yanc did not build it"; return; }
+    r=$(LEANCOMP="$BIN/leancomp$EXE" ISS="$OUT/bin/sapho_iss$EXE" bash Scripts/lean/lean_check.sh "$w/$t.sv" $SINGLE 2>&1 | tail -1)
     case "$r" in
-        PASS*) pass=$((pass + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;
-        SKIP*) skip=$((skip + 1)); [ $QUIET -eq 1 ] || echo "$r"; rm -rf "$w" ;;
-        *)     fail=$((fail + 1)); failed+=("$t"); echo "$r" ;;
+        PASS*|SKIP*) echo "$r"; rm -rf "$w" ;;
+        *)           echo "FAIL (lean:$t): ${r#FAIL *: }" ;;
+    esac
+}
+for t in "$@"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
+    one "$t" > "$OUT/$t.line" &
+done
+wait
+
+# the lines in the tests' order; a test that left none is a failure
+pass=0; skip=0; fail=0; failed=()
+for t in "$@"; do
+    r=$(cat "$OUT/$t.line")
+    case "$r" in
+        PASS*) pass=$((pass + 1)); [ $QUIET -eq 1 ] || echo "$r" ;;
+        SKIP*) skip=$((skip + 1)); [ $QUIET -eq 1 ] || echo "$r" ;;
+        *)     fail=$((fail + 1)); failed+=("$t"); echo "${r:-FAIL (lean:$t): its process ended without a result}" ;;
     esac
 done
 
@@ -67,5 +83,5 @@ if [ $fail -eq 0 ]; then
     else echo "lean_all: $pass circuits give their processors' outputs; leancomp does not cover $skip programs"; fi
     exit 0
 fi
-echo "lean_all: $fail of $((pass + fail)) circuits differ: ${failed[*]} (their runs are in .smoke/lean_all/)"
+echo "lean_all: $fail of $((pass + fail)) circuits differ: ${failed[*]} (their runs are in ${OUT#"$ROOT/"}/)"
 exit 1

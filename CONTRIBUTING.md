@@ -62,7 +62,7 @@ Verilog is laid out by verible-verilog-format v0.0-4318-g18044dc8, from the
 the laboratory's settings. CI does not check it yet:
 
 ```sh
-git ls-files '*.v' | xargs verible-verilog-format --flagfile=verible-format.flags --inplace
+git ls-files '*.v' '*.sv' | xargs verible-verilog-format --flagfile=verible-format.flags --inplace
 ```
 
 The tables of one row per operation in `SAPHO/` stand between

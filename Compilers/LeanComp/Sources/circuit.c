@@ -1,5 +1,5 @@
 // ----------------------------------------------------------------------------
-// the dedicated circuit, <name>_lean.v ----------------------------------------
+// the dedicated circuit, <name>_lean.sv ----------------------------------------
 // ----------------------------------------------------------------------------
 
 #include "../Headers/circuit.h"
@@ -73,7 +73,7 @@ static void emit_ports(void) {
 // The counted step (#CKSTEP, #270, docs/design/counted-step.md): the circuit on
 // a clock faster than its logic. It steps once every CKSTEP clocks, as the
 // processor does, between the modules the processor has at its pins
-// (SAPHO/processor.v, copied after the circuit). The top holds the timing
+// (SAPHO/processor.sv, copied after the circuit). The top holds the timing
 // constraint and one instance, p_<name>, which names the paths for it.
 static void emit_step_top(void) {
     char inst[1100];
@@ -1163,9 +1163,9 @@ void emit(void) {
 
     mux_n = 0;
 
-    P("// %s_lean.v -- the dedicated circuit of %s, written by leancomp %s (#266).\n", prname,
+    P("// %s_lean.sv -- the dedicated circuit of %s, written by leancomp %s (#266).\n", prname,
       prname, YANC_VERSION);
-    P("// It does on the ports what the processor in %s.v does, with no processor:\n", prname);
+    P("// It does on the ports what the processor in %s.sv does, with no processor:\n", prname);
     P("// the same values in the same order, in fewer cycles. Not to be edited:\n");
     P("// run yanc again.\n\n");
     if (CKSTEP > 1) {

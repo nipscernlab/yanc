@@ -26,7 +26,7 @@ static int i_x(int i) {
 
 _Noreturn static void refuse(int i) {
     char path[2048];
-    snprintf(path, sizeof path, "%s/%s.v", prdir, prname);
+    snprintf(path, sizeof path, "%s/%s.sv", prdir, prname);
     fatal(MSG_LEAN_ERR_UNSUPPORTED, MNE[i_op(i)], i, path);
 }
 

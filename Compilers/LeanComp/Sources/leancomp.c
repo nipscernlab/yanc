@@ -1,9 +1,9 @@
 // ----------------------------------------------------------------------------
 // leancomp -- the dedicated circuit of a SAPHO program (#266) ------------------
 // ----------------------------------------------------------------------------
-// It reads the processor asmcomp generated -- the parameters of <name>.v, the
+// It reads the processor asmcomp generated -- the parameters of <name>.sv, the
 // two memories and data_map.txt (where each array is) -- and writes
-// <name>_lean.v: a state machine with the registers, the memories and the
+// <name>_lean.sv: a state machine with the registers, the memories and the
 // operators the program needs, and no processor. Each output port receives
 // the same values in the same order, and each input port is read the same
 // number of times in the same order; the cycles between them change.
@@ -89,7 +89,7 @@ int NARROW = 1;
 int MEASURE = 1;
 const char *REPORT;
 
-// the command line: the options, and the processor's .v, which it returns
+// the command line: the options, and the processor's .sv, which it returns
 static const char *read_args(int argc, char **argv) {
     const char *vfile = NULL;
     int i;
@@ -137,11 +137,11 @@ static const char *read_args(int argc, char **argv) {
     return vfile;
 }
 
-// prdir and prname, from <folder>/<name>.v
+// prdir and prname, from <folder>/<name>.sv
 static void name_processor(const char *vfile) {
     int n = (int)strlen(vfile);
     char *p;
-    if (n < 3 || strcmp(vfile + n - 2, ".v")) {
+    if (n < 4 || strcmp(vfile + n - 3, ".sv")) {
         fatal(MSG_LEAN_ERR_NOT_V, vfile);
     }
     prdir = zalloc((size_t)n + 2);
@@ -160,7 +160,7 @@ static void name_processor(const char *vfile) {
         strcpy(prname, prdir);
         strcpy(prdir, ".");
     }
-    prname[strlen(prname) - 2] = 0;
+    prname[strlen(prname) - 3] = 0;
 }
 
 // what the processor's top says of it
@@ -235,10 +235,10 @@ static void read_memories(void) {
     dmem = read_mif(path, &MDATAS);
 }
 
-// The Verilog of a file named <name>_<what>.v, written by write
+// The Verilog of a file named <name>_<what>.sv, written by write
 static void write_file(const char *what, void (*write)(void)) {
     char path[4096];
-    snprintf(path, sizeof path, "%s/%s_%s.v", prdir, prname, what);
+    snprintf(path, sizeof path, "%s/%s_%s.sv", prdir, prname, what);
     fo = fopen(path, "w");
     if (!fo) {
         fatal(MSG_LEAN_ERR_WRITE, path);
@@ -255,7 +255,7 @@ static void write_single(void) {
     SUF = "single";
     read_memories();
     write_file("single", emit_single);
-    snprintf(path, sizeof path, "%s/%s_single_tb.v", prdir, prname);
+    snprintf(path, sizeof path, "%s/%s_single_tb.sv", prdir, prname);
     emit_tb(path);
     printf(MSG_SINGLE_DONE, prname, MINSTS, MDATAS, prname);
 }
@@ -264,7 +264,7 @@ static void write_single(void) {
 static void read_program(void) {
     char path[4096];
     int i;
-    snprintf(path, sizeof path, "%s/%s.v", prdir, prname);
+    snprintf(path, sizeof path, "%s/%s.sv", prdir, prname);
     if (ITRADD > 0) {
         fatal(MSG_LEAN_ERR_FEATURE, MSG_LEAN_WORD_ITR, path);
     }
@@ -378,7 +378,7 @@ static void write_circuit(void) {
     share_temps();
     dry = 0;
     write_file("lean", emit);
-    snprintf(path, sizeof path, "%s/%s_lean_tb.v", prdir, prname);
+    snprintf(path, sizeof path, "%s/%s_lean_tb.sv", prdir, prname);
     emit_tb(path);
 }
 

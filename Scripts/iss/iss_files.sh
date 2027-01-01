@@ -7,7 +7,9 @@
 # outputs go to output_N.txt and toma_k.txt. Here each test the regression
 # built runs that way, and what it writes must be what the simulation wrote:
 #   - a C± test with a golden_sim/ folder (Compilers/CMMComp/Tests/<t>/):
-#     every output_N.txt of golden_sim/, and no other;
+#     every output_N.txt of golden_sim/, and no other. A test of
+#     Tests/sim_clocks.txt, which the regression simulates for two turns of
+#     its loop, runs here for its golden's 100,000 clocks;
 #   - a C++ test (Compilers/CPPComp/Tests/testN/): output_0.txt against
 #     golden.txt, and toma_k.txt against golden_toma_k.txt when there is one.
 #     A test with testN.in runs under the Verilator harness, which feeds
@@ -66,9 +68,10 @@ if [ "$WC" != "-" ]; then
         [ -f "$d/$t.cmm" ] || continue          # DTW, LINK: several processors, a top of their own
         [ "$t" = ResetCheck ] && continue
         w="$WC/$t/$t"
-        if [ ! -s "$w/$t.v" ]; then verdict "$t" " not built in $WC" /dev/null; continue; fi
+        if [ ! -s "$w/$t.sv" ]; then verdict "$t" " not built in $WC" /dev/null; continue; fi
         o="$TMP/cmm/$t"; mkdir -p "$o"
-        "$ISS" "$w/$t.v" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$d" -o "$o" -q 2>"$o/err"
+        n=(); grep -q "^$t " Compilers/CMMComp/Tests/sim_clocks.txt && n=(-n 99998)     # the golden's 100,000 clocks
+        "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$d" -o "$o" -q "${n[@]}" 2>"$o/err"
         st=$?; why=""
         [ $st -ne 0 ] && why=" the ISS stopped (status $st)"
         for g in "$d"/golden_sim/output_*.txt; do
@@ -86,14 +89,14 @@ if [ "$WP" != "-" ]; then
         t=$(basename "$d")
         [ -f "$d/golden.txt" ] || continue
         w="$WP/$t/$t"
-        if [ ! -s "$w/$t.v" ]; then verdict "$t" " not built in $WP" /dev/null; continue; fi
+        if [ ! -s "$w/$t.sv" ]; then verdict "$t" " not built in $WP" /dev/null; continue; fi
         o="$TMP/cpp/$t"; mkdir -p "$o"; din="$d"; n=(); lines=""
         if [ -f "$d/$t.in" ]; then
             din="$o/in"; mkdir -p "$din"; cp "$d/$t.in" "$din/input_0.txt"
             c=200000000; [ -f "$d/$t.clocks" ] && c=$(tr -d '[:space:]' <"$d/$t.clocks")
             n=(-n "$c"); lines=$(grep -c '' "$d/golden.txt")
         fi
-        "$ISS" "$w/$t.v" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$din" -o "$o" -q "${n[@]}" 2>"$o/err"
+        "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$din" -o "$o" -q "${n[@]}" 2>"$o/err"
         st=$?; why=""
         [ $st -ne 0 ] && why=" the ISS stopped (status $st)"
         same "$d/golden.txt" "$o/output_0.txt" $lines || why="$why output_0.txt differs from golden.txt"

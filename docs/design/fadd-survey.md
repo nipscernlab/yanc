@@ -15,7 +15,7 @@ normaliser was about 2 ns behind the add (note 4.2).
 
 ## 1. What limits today
 
-`ula_denorm` (fact, read in `SAPHO/ula.v`): both exponent differences
+`ula_denorm` (fact, read in `SAPHO/ula.sv`): both exponent differences
 `d12 = e1-e2` and `d21 = e2-e1` in parallel; the sign of `d12` (`swap`)
 picks the larger operand, the shift amount (`d12` or `d21`) and the two
 mantissas; one right shifter on the smaller mantissa; the sticky bit from a

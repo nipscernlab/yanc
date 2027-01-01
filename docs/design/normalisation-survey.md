@@ -15,7 +15,7 @@ is the add itself and the exponent alignment
 
 ## 1. The block being replaced
 
-`ula_norm` in `SAPHO/ula.v` (fact, read in the code): a leading-zero count
+`ula_norm` in `SAPHO/ula.sv` (fact, read in the code): a leading-zero count
 over `W = MAN+G` bits (26 at `#FROUND 2`: 23 + 3 extra bits), a left shift
 by that count, the exponent minus the count, then at `#FROUND 2` a
 round-to-nearest-even increment on the mantissa (a carry chain) with the
@@ -116,7 +116,7 @@ to and from the DSP column may cost more than the soft shift saves.
 
 ### 2.4 Rounding only where it can be non-zero (7)
 
-Deduced from the operators in `SAPHO/ula.v`, not read in a source in this
+Deduced from the operators in `SAPHO/ula.sv`, not read in a source in this
 form: at `#FROUND 2` the rounding increment can be non-zero only when the
 normalising shift is 0 or 1.
 

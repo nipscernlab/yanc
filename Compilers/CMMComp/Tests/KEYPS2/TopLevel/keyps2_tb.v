@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Regress project pass KEYPS2: SAPHO/myKeyPS2.v wired to whole processors.
+// Regress project pass KEYPS2: SAPHO/myKeyPS2.sv wired to whole processors.
 // One keyboard drives two blocks: a US one on the C+- SAPHO kbd_cmm and an
 // ABNT2 one on the C++ SAPHO kbd_cpp, both with an 8-bit word, both reading
 // with cade_sync(0) and echoing to port 0. The keys typed have the same

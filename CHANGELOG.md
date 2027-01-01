@@ -42,7 +42,7 @@ tags consumed by Aurora.
   `yanc` also writes that file's circuit in VHDL-93 (`<name>_single.vhd`,
   `<name>_lean.vhd`), for a project that must be VHDL only. The new tool
   `vhdlcomp` translates the Verilog YANC generates and refuses what it does
-  not know.
+  not know. It also reads SystemVerilog, which `SAPHO/` is written in (#290).
 - **`#CKSTEP n`: the processor on a clock faster than its logic (#270).** An
   instruction takes `n` clocks (3 to 16), and the pins, the ports, the links
   and the bursts do on the fast clock what they do without it. The multicycle
@@ -166,6 +166,17 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
+- **The files of `SAPHO/` are `.sv`, no longer `.v` (#290).** SAPHO moves to
+  SystemVerilog. A project names the new files, and the tool has to read them as
+  SystemVerilog: `iverilog -g2012 -y "$SAPHO" -Y .sv`, `SYSTEMVERILOG_FILE` in
+  Quartus, `read_verilog -sv` in Vivado and Yosys. The modules, their ports and
+  their parameters have the names of before.
+- **The Verilog files YANC writes are `.sv`, no longer `.v` (#290):**
+  `<name>.sv`, `<name>_tb.sv`, `<name>_lean.sv`, `<name>_lean_tb.sv`,
+  `<name>_single.sv` and `<name>_single_tb.sv`. Each one is read as
+  SystemVerilog, like SAPHO's files. `leancomp` and `sapho_iss` take the
+  `<name>.sv`. The `.vhd` files of `--vhdl` keep their names. A `<name>.v` an
+  earlier version wrote stays in the folder: delete it, since nothing updates it.
 - **The data pins of a processor are `in_sig` and `out_sig` (#275).** They
   were `in` and `out`, reserved words in VHDL; now a processor and a
   dedicated circuit have the same pins in Verilog and in VHDL. **A top level

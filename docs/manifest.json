@@ -769,12 +769,12 @@
                 "kind": "array_table"
               },
               {
-                "path": "gain.v",
+                "path": "gain.sv",
                 "base": "output_dir",
                 "kind": "processor"
               },
               {
-                "path": "gain_tb.v",
+                "path": "gain_tb.sv",
                 "base": "output_dir",
                 "kind": "testbench"
               },
@@ -857,12 +857,12 @@
                 "kind": "array_table"
               },
               {
-                "path": "gain.v",
+                "path": "gain.sv",
                 "base": "output_dir",
                 "kind": "processor"
               },
               {
-                "path": "gain_tb.v",
+                "path": "gain_tb.sv",
                 "base": "output_dir",
                 "kind": "testbench"
               },
@@ -872,12 +872,12 @@
                 "kind": "instruction_table"
               },
               {
-                "path": "gain_lean.v",
+                "path": "gain_lean.sv",
                 "base": "output_dir",
                 "kind": "dedicated_circuit"
               },
               {
-                "path": "gain_lean_tb.v",
+                "path": "gain_lean_tb.sv",
                 "base": "output_dir",
                 "kind": "dedicated_circuit_testbench"
               }

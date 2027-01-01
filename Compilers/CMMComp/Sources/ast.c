@@ -1505,7 +1505,7 @@ static expr ast_emit_expr_impl(expr_node *n) {
         // the address), skipping the index materialise + indirect LDI; a
         // comp array reads both halves that way. A reversed index v[k)
         // is the same word the hardware reads: the low #FFTSIZ bits of k
-        // reversed, the others kept (core.v rel_addr). 2D falls through
+        // reversed, the others kept (core.sv rel_addr). 2D falls through
         // to the indirect path.
         if (!n->right && n->left->kind == EXPR_LITERAL && v_table[n->id].type >= TY_INT &&
             v_table[n->id].type <= TY_COMP) {

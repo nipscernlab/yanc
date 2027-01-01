@@ -136,10 +136,10 @@ int op_form(int op, int *base) {
     return F_NONE;
 }
 
-// An operation the circuit leaves to SAPHO's own arithmetic unit (ula.v,
+// An operation the circuit leaves to SAPHO's own arithmetic unit (ula.sv,
 // copied into the file): the float ones and the divisions, so that every
 // result is the processor's bit for bit. Returns the unit's operation
-// number (instr_dec.v), 0 for an operation written here; *start gets the
+// number (instr_dec.sv), 0 for an operation written here; *start gets the
 // number a division gives the unit when it starts, *lat the steps from
 // there to its result.
 int HAS_IDIV;
@@ -192,7 +192,7 @@ int ula_code(int op, int *start, int *lat) {
     case F2I:
         c = 27;
         break;
-    // ula.v: IDIV_STG 5; F_DIV 4, or 5 when it shares the integer divider
+    // ula.sv: IDIV_STG 5; F_DIV 4, or 5 when it shares the integer divider
     case O_QUO:
         c = 6;
         st = 0;
