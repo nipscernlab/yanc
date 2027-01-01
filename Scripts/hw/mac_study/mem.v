@@ -4,7 +4,7 @@
 //
 //   MODE 0  simple dual port, one read and one write port: today's mem_data
 //   MODE 1  true dual port, two ports that each read or write
-// (two banks of half the depth were left out by Luciano, 2026-10-24)
+// (two banks of half the depth were left out)
 
 module mem_sdp #(parameter W = 32, D = 1024) (
 	input                      clk, we,

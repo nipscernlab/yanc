@@ -9,7 +9,7 @@
 // Bit-reversed READ alone (ILI, no ISI in the program): writes x[k] = k in
 // natural order and reads x[k), so the output is the 3-bit reversal of
 // 0..7: 0 4 2 6 1 5 3 7. The read address must carry the reversal even when
-// no bit-reversed store is present (TODO.md item 18: it did not).
+// no bit-reversed store is present (it once did not).
 
 int x[8];
 

@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
     // truncate: `fscanf("%d")` into an int saturates at INT_MAX on overflow, so
     // 3000000000, 2^31 and 4294967295 all arrived as 0x7fffffff and the bits
     // were lost. Icarus's $fscanf takes the low 32 bits instead, and that is
-    // the behaviour both simulators now share (TODO.md item 11(b)).
+    // the behaviour both simulators now share.
     std::vector<int> inputs;
     if (in_path) {
         FILE* f = fopen(in_path, "r");

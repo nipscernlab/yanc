@@ -10,7 +10,7 @@
 // a host run means printing the host value with %d too.
 //
 // `cmm_bigin` is the C+- twin of this test, run under Icarus with the same
-// six input words. TODO item 11(b).
+// six input words.
 
 void main(void) {
     for (int k = 0; k < 6; k++) {

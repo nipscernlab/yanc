@@ -1,4 +1,4 @@
-"""Float constants end to end, from the C± source to the data .mif (TODO.md item 5, step 5).
+"""Float constants end to end, from the C± source to the data .mif.
 
 Usage: python3 Scripts/check_const_e2e.py <cmmcomp> <asmcomp> <work dir>
 

@@ -4741,7 +4741,7 @@ static void emit_initz(const char *base, int off, type *t, initz *z) {
 // constructor) on that first pass and never again, so a function that is
 // never called never builds its static. The word `__once_<name>` guards it,
 // zeroed for every static at main entry (so a reset re-runs them) and set
-// after the initialiser (TODO.md item 11(d), in the git history).
+// after the initialiser.
 static void emit_static_guard_open(const char *aname, char **l_done) {
     char *l_init = fresh_label("st_init");
     *l_done = fresh_label("st_done");

@@ -3,8 +3,8 @@
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-// Float literals in every form C writes them (TODO item 5, step 4,
-// 2026-10-21): an exponent, a leading or trailing point, leading zeros, an
+// Float literals in every form C writes
+// them: an exponent, a leading or trailing point, leading zeros, an
 // f/F/l/L suffix, in floats, comps, comp negation and brace lists. Before
 // it, C± had no exponent and a comp literal kept 6 decimals: 1e-8+2e-8i was
 // 0+0i. Expected (hand-computed, fout truncates):

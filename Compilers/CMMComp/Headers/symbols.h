@@ -27,7 +27,7 @@ typedef struct symbol {
     int qual; // SQ_NONE, SQ_STATIC or SQ_CONST (types.h): static or const in front of an array
 } symbol;
 
-// the longest name a program may write (issue #66, Luciano 2026-11-03). It
+// the longest name a program may write (issue #66). It
 // is a rule of the language, not the size of a buffer: every name lives in a
 // block of its own exact size. The limit comes from the tools after YANC: the
 // longest name built from a user name, a local comp's imaginary part

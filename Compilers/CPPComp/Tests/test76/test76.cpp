@@ -5,7 +5,7 @@
 // compared how MANY objects were built, so it never saw this.
 //
 // Each static now carries a `__once` word, zeroed at main entry and set after
-// the initialiser runs. TODO item 11(d).
+// the initialiser runs.
 
 int g_made = 0;
 struct Cnt { int id; Cnt() { g_made = g_made + 1; id = g_made; } };

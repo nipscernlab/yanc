@@ -4,7 +4,7 @@
 // carry bled into the exponent and the value encoded as 0.0 — so e.g.
 // 1.99999988f (= 2 - 2^-23) silently became 0. Each constant below sits on a
 // power-of-two boundary; multiplied by 1000 and truncated it must NOT be 0.
-// Since the exact encoder (yanc_num, TODO 5) each decimal is rounded ONCE,
+// Since the exact encoder (yanc_num) each decimal is rounded ONCE,
 // straight to the 23-bit SAPHO mantissa -- not first to a 24-bit IEEE float
 // and then again. Next to 2 the SAPHO step is 2^-22, so 1.99999988 lies
 // between 2 - 2^-22 = 1.99999976 (1.18e-7 away) and 2.0 (1.20e-7 away): the

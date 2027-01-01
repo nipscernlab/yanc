@@ -3,8 +3,8 @@
 #NBEXPO 8
 #NUIOIN 1
 #NUIOOU 1
-// A declaration list with an initializer on any of its names, as in C
-// (TODO 34, 2026-10-23). Global and local, int, float and comp; a later
+// A declaration list with an initializer on any of its names, as in C:
+// global and local, int, float and comp; a later
 // name may read an earlier one of the same list. Expected (hand-computed):
 //   global  int   ga = 3, gb, gc = ga + 4;  gb = 1     -> 3 1 7
 //   global  float gf, gg = 2.5;  gf = gg * 2.0         -> times 4: 20 10

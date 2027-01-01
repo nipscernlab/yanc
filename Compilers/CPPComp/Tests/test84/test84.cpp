@@ -1,5 +1,5 @@
-// Float constants far from 1 survive the trip to the assembler (TODO 5, step
-// 3). cppcomp printed them with %.20f while the assembler's lexer rejected an
+// Float constants far from 1 survive the trip to the
+// assembler. cppcomp printed them with %.20f while the assembler's lexer rejected an
 // exponent: 1e-25f became "0.00000000000000000000" = 0 and anything above
 // ~1e75 overflowed the buffer. Now it prints %.17g ("1e-25") and the lexers
 // read the exponent, which yanc_num rounds once. Only robust results are

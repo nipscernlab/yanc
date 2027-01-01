@@ -213,7 +213,7 @@ def addr(src):
 
 
 def split(src):
-    """addr with the ALU output split instead of copied (Luciano, 2026-10-15):
+    """addr with the ALU output split instead of copied:
     one mux of the operations that do not go through the normaliser (out_fast,
     for JIZ and the indirect index), and a 2-input mux after it choosing the
     normaliser's output for the operations that need it (out, for the
@@ -258,8 +258,8 @@ ARMS = [(0, 'in2', None), (1, 'in1', None), (2, 'add', 'ADD'), (3, 'smx', 'F_ADD
 
 
 def param(src):
-    """split with both muxes generated from the opcode parameters (Luciano,
-    2026-10-15): the fast mux has one term per non-normalised operation the
+    """split with both muxes generated from the opcode parameters:
+    the fast mux has one term per non-normalised operation the
     program has, OR-ed (no x arms at all); the 2-input mux and is_norm exist
     only when the program has a normalised operation."""
     d, ula, core = fresh('param', src)
@@ -305,8 +305,8 @@ def param(src):
 
 
 def pcase(src):
-    """param with the fast mux in the instruction decoder's style (Luciano,
-    2026-10-15): a function with one case row per non-normalised operation,
+    """param with the fast mux in the instruction decoder's style:
+    a function with one case row per non-normalised operation,
     each row guarded by its opcode parameter, default 0, driven by a
     continuous assignment (as instr_dec.v: an always @ (*) would stay X in
     Icarus until an input changes)."""
@@ -763,8 +763,8 @@ def twopath(src):
 
 
 def sepadd(src, name='sepadd', two_path=False):
-    """pnorm with F_ADD/F_SU1/F_SU2 as a separate circuit (Luciano,
-    2026-10-16): its own normaliser and rounding (a private ula_norm), its
+    """pnorm with F_ADD/F_SU1/F_SU2 as a separate circuit:
+    its own normaliser and rounding (a private ula_norm), its
     result a third input of the final mux, out of the shared normaliser's
     input mux and never into the fast mux (JIZ, indirect index). two_path:
     the near/far adder of twopath inside, then only the rounding."""

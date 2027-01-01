@@ -1,7 +1,7 @@
 // INT_MIN / -1 is the one signed quotient that does not fit in a word. Verilog
 // defines it as the wrapped result (INT_MIN) and Icarus computed that, but
 // Verilator's runtime guarded the host divide trap and returned 0, so the same
-// program printed different numbers under the two simulators (TODO item 11a).
+// program printed different numbers under the two simulators.
 // `ula_div` now names the case, and this test pins the answer on both.
 //
 // Everything here is a run-time value: a literal INT_MIN / -1 would be folded

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The dedicated circuit may only shrink (Luciano, 2026-12-31).
+# The dedicated circuit may only shrink.
 #
 # Usage:  bash Scripts/lean/lean_area.sh [base]
 #

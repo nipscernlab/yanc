@@ -829,7 +829,7 @@ endmodule
 // the quotient is negative when the signs differ, the remainder takes the
 // dividend's sign. INT_MIN / -1, the one quotient that does not fit, wraps
 // to INT_MIN by itself (|INT_MIN| / 1 negated in NUBITS bits), which is what
-// Verilog defines and what both simulators now agree on (TODO 11a). A zero
+// Verilog defines and what both simulators now agree on. A zero
 // divisor: every row finds that it fits, an all-ones quotient that the sign
 // correction leaves -1 (dividend >= 0) or makes 1 (dividend < 0), and the
 // dividend as the remainder; the manual defines it so (issue #34).
@@ -1223,8 +1223,7 @@ module ula_nrm
 // back to truncate toward zero. It was written as `in/NUGAIN`, a divider the
 // synthesiser then had to simplify (#160). Dropping the low bits alone (a
 // floor, no correction) costs nothing but rounds negatives down, a bias of
-// up to one unit; kept as C, at about 27 LUT4 per unit (Yosys, 32 bits),
-// decided by Luciano on 2026-11-08.
+// up to one unit; kept as C, at about 27 LUT4 per unit (Yosys, 32 bits).
 localparam integer K = $clog2(NUGAIN);
 
 generate if (K == 0) begin : by_one
