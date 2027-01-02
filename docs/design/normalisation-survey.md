@@ -13,6 +13,9 @@ Decision (Luciano): `pnorm` stays, the normaliser unchanged. The next study
 is the add itself and the exponent alignment
 ([fadd-survey.md](fadd-survey.md)).
 
+> The scripts `eq_norm.sh` and `fit_normalisers_resume.sh` left the repository on 2027-01-02,
+> when nothing used them any more; they are in commit aa062364.
+
 ## 1. The block being replaced
 
 `ula_norm` in `SAPHO/ula.sv` (fact, read in the code): a leading-zero count

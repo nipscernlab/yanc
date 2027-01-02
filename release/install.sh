@@ -17,8 +17,8 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "$(uname -s)" in
-    MINGW*|MSYS*|UCRT*|CLANG*) MSYS2=1 ;;
-    *)                         MSYS2=0 ;;
+    MINGW* | MSYS* | UCRT* | CLANG*) MSYS2=1 ;;
+    *) MSYS2=0 ;;
 esac
 
 if [ "$MSYS2" = 1 ]; then
@@ -30,7 +30,7 @@ if [ "$MSYS2" = 1 ]; then
     fi
     # After MSYS2's own folders, so that nothing here shadows them.
     if ! printf '# YANC on the PATH, written by %s\nexport PATH="$PATH:%s"\n' \
-            "$HERE/install.sh" "$HERE/bin" > "$PROFILE" 2>/dev/null; then
+        "$HERE/install.sh" "$HERE/bin" >"$PROFILE" 2>/dev/null; then
         echo "cannot write $PROFILE; add this line to ~/.bashrc instead:"
         echo "  export PATH=\"\$PATH:$HERE/bin\""
         exit 1
@@ -43,7 +43,7 @@ else
         if [ "${1:-}" = "--uninstall" ]; then
             rm -f "$DEST/$t"
         else
-            printf '#!/bin/sh\n# YANC launcher, written by %s\nexec "%s" "$@"\n' "$HERE/install.sh" "$HERE/bin/$t" > "$DEST/$t"
+            printf '#!/bin/sh\n# YANC launcher, written by %s\nexec "%s" "$@"\n' "$HERE/install.sh" "$HERE/bin/$t" >"$DEST/$t"
             chmod +x "$DEST/$t"
         fi
     done
@@ -89,26 +89,29 @@ if [ "$MSYS2" = 1 ]; then
     fi
     P=${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}
     pk=""
-    case "$missing" in *iverilog*|*vvp*) pk="$pk $P-iverilog" ;; esac
+    case "$missing" in *iverilog* | *vvp*) pk="$pk $P-iverilog" ;; esac
     case "$missing" in *gtkwave*) pk="$pk $P-gtkwave" ;; esac
     if [ -n "$pk" ]; then
         echo "missing:$missing"
         printf "install them now with  pacman -S%s ? [y/N] " "$pk"
-        ans=""; read -r ans || ans=""
-        case "$ans" in y|Y) pacman -S --needed --noconfirm $pk ;; esac
+        ans=""
+        read -r ans || ans=""
+        case "$ans" in y | Y) pacman -S --needed --noconfirm $pk ;; esac
     fi
     if [ -n "$vl_missing" ]; then
         vk="$P-verilator $P-lz4 $P-libatomic make $P-gcc $P-python"
         echo "Verilator, the faster simulator (optional), lacks:$vl_missing"
         printf "install it now with  pacman -S %s ? [y/N] " "$vk"
-        ans=""; read -r ans || ans=""
-        case "$ans" in y|Y) pacman -S --needed --noconfirm $vk ;; esac
+        ans=""
+        read -r ans || ans=""
+        case "$ans" in y | Y) pacman -S --needed --noconfirm $vk ;; esac
     fi
     if [ -n "$ys_missing" ]; then
         echo "Yosys (optional) is missing: with it, yanc --lean compares the logic of the processor and of the dedicated circuit."
         printf "install it now with  pacman -S %s ? [y/N] " "$P-yosys"
-        ans=""; read -r ans || ans=""
-        case "$ans" in y|Y) pacman -S --needed --noconfirm "$P-yosys" ;; esac
+        ans=""
+        read -r ans || ans=""
+        case "$ans" in y | Y) pacman -S --needed --noconfirm "$P-yosys" ;; esac
     fi
     echo "Open a NEW UCRT64 terminal and type: yanc -h"
 else

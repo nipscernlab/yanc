@@ -21,7 +21,7 @@
 command -v cygpath >/dev/null 2>&1 && TMP="$(cygpath -m "$TMP")"
 export TMP TEMP="$TMP" TMPDIR="$TMP"
 
-tb_build_verilator() {   # tb_build_verilator <folder> <bench> <params> <source ...>
+tb_build_verilator() { # tb_build_verilator <folder> <bench> <params> <source ...>
     local d="$1" bench="$2" p g=(); shift 2
     for p in $1; do g+=("-G$p"); done
     shift
@@ -34,8 +34,11 @@ tb_build_verilator() {   # tb_build_verilator <folder> <bench> <params> <source 
 
 tb_run() {
     local sim=verilator bench params d out rc=0 p g=()
-    [ "$1" = -i ] && { sim=icarus; shift; }
-    bench="$1"; params="$2"; shift 2
+    [ "$1" = -i ] && {
+        sim=icarus; shift
+    }
+    bench="$1"
+    params="$2"; shift 2
     [ -n "$VERILATOR" ] && [ "${TB_SIM:-}" != icarus ] || sim=icarus
     d=$(mktemp -d "$TMP/run.XXXXXX")
     if [ $sim = verilator ]; then

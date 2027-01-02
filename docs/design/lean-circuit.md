@@ -17,8 +17,9 @@ written for the experiment, and `proc_sim`, the float filter of
 `Compilers/CMMComp/Tests/proc_sim` (23 bits). The same random inputs went to
 both, and the outputs were compared line by line under Icarus: 5,000 outputs
 for `fir8` and 8,000 for `proc_sim`, equal. The hand-made `proc_sim` used the
-float units of `SAPHO/ula.sv` as they are. The hand-made circuits are in
-`Scripts/lean/handmade/`; nothing builds or checks them.
+float units of `SAPHO/ula.sv` as they are. The hand-made `proc_sim` is
+in `Scripts/lean/handmade/`, and the two hand-made `fir8` are there in commit
+aa062364; nothing builds or checks them.
 
 Measured: Quartus Prime Lite 25.1, Cyclone V 5CSEMA5F31C6, a 10 ns clock
 asked, HIGH PERFORMANCE EFFORT, seeds 1 to 3, the mean of the three (the

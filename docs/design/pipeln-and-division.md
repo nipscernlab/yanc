@@ -19,6 +19,10 @@ The code that was built stays in the history of main: step 1 is commit
 e2ca31b, step 2 is commit 3fe1967 (`git show 3fe1967`), and the commit that
 added this file returns `SAPHO/` to 954c853.
 
+> The scripts `eq_norm.sh`, `fit_normalisers_resume.sh`, `mux_x_cost.py`
+> and those of `Scripts/hw/opmix/` left the repository on 2027-01-02,
+> when nothing used them any more; they are in commit aa062364.
+
 ## 1. Why: the factor table
 
 The processor's clock is set by the slowest operation the program uses. Each

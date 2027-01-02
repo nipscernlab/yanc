@@ -4,25 +4,26 @@
 #   python -m pip install -r docs/requirements.txt
 #   python -m sphinx -W -b html docs docs/_build/html
 
-import os, re
+import os
+import re
 
 here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, '..', 'Compilers', 'yanc_version.h'), encoding='utf-8') as f:
+with open(os.path.join(here, "..", "Compilers", "yanc_version.h"), encoding="utf-8") as f:
     m = re.search(r'#define\s+YANC_VERSION\s+"([^"]+)"', f.read())
-release = m.group(1) if m else 'dev'
+release = m.group(1) if m else "dev"
 version = release
 
-project = 'YANC'
-author = 'NIPS-CERN'
-copyright = 'NIPS-CERN, Universidade Federal de Juiz de Fora'
+project = "YANC"
+author = "NIPS-CERN"
+copyright = "NIPS-CERN, Universidade Federal de Juiz de Fora"
 
-extensions = ['myst_parser']
-source_suffix = {'.md': 'markdown'}
-root_doc = 'index'
-exclude_patterns = ['_build']
+extensions = ["myst_parser"]
+source_suffix = {".md": "markdown"}
+root_doc = "index"
+exclude_patterns = ["_build"]
 
-myst_heading_anchors = 3          # [text](page.md#a-heading) links work as on GitHub
+myst_heading_anchors = 3  # [text](page.md#a-heading) links work as on GitHub
 
-html_theme = 'furo'
-html_title = f'YANC {release}'
+html_theme = "furo"
+html_title = f"YANC {release}"
 html_static_path = []

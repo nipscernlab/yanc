@@ -15,7 +15,9 @@ for L in 0 1 2; do
         echo "$out"
         case $out in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
     else
-        echo "FROUND=$L: ELABORATION FAILED"; head -10 "$TMP/e.log"; rc=1
+        echo "FROUND=$L: ELABORATION FAILED"
+        head -10 "$TMP/e.log"
+        rc=1
     fi
 done
 exit $rc

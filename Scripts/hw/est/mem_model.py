@@ -3,12 +3,14 @@ model of a block RAM: the address ends in a register, the data starts at a
 register, and nothing in between. The read data mixes a free-running LFSR
 with the address (and, for the data memory, the write port), so no input is
 optimised away and no output is a constant."""
-import os, re
+
+import os
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-p = os.path.join(HERE, 'processor.sv')
+p = os.path.join(HERE, "processor.sv")
 s = open(p).read()
 
-instr = '''module mem_instr
+instr = """module mem_instr
 #(
 	parameter NADDRE =  8,
 	parameter NBDATA = 12,
@@ -26,8 +28,8 @@ always @ (posedge clk) begin
 	data <= lfsr ^ addr;
 end
 endmodule
-'''
-data = '''module mem_data
+"""
+data = """module mem_data
 #(
 	parameter NADDRE =  8,
 	parameter NBDATA = 32,
@@ -46,10 +48,12 @@ always @ (posedge clk) begin
 	data_out <= lfsr ^ addr_rd ^ addr_wr ^ (wr ? data_in : 0);
 end
 endmodule
-'''
-a = s.index('module mem_instr'); b = s.index('endmodule', a) + len('endmodule')
+"""
+a = s.index("module mem_instr")
+b = s.index("endmodule", a) + len("endmodule")
 s = s[:a] + instr + s[b:]
-a = s.index('module mem_data'); b = s.index('endmodule', a) + len('endmodule')
+a = s.index("module mem_data")
+b = s.index("endmodule", a) + len("endmodule")
 s = s[:a] + data + s[b:]
-open(p, 'w').write(s)
-print('ok')
+open(p, "w").write(s)
+print("ok")

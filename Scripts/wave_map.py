@@ -92,21 +92,47 @@ the folder of the run replaced by $DIR), the variables, then each source
 line followed by the instructions the waveform shows on it. The regression
 keeps that as golden_map.txt, so a change to any of it shows up for review.
 """
+
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONT = tuple(",(+-*/&|=<>")                      # a line ending so continues
-DIV_START = ("DIV", "S_DIV", "MOD", "S_MOD", "F_DIV", "SF_DIV")   # read STG-1 words later
-MLT_START = ("MLT", "S_MLT", "MLT_V", "MLH", "S_MLH",              # option 2 of #PIPELN, the product a word later
-             "F_ADD", "F_ADD_V", "SF_ADD", "F_SU1", "F_SU2",        # option 4, a normalised result too
-             "SF_SU1", "SF_SU2", "F_MLT", "F_MLT_V", "SF_MLT",      # (asm_share.c's nslot_mn, #240)
-             "F_QUO", "I2F", "I2F_M", "P_I2F_M", "F_INN", "PF_INN")
+CONT = tuple(",(+-*/&|=<>")  # a line ending so continues
+DIV_START = ("DIV", "S_DIV", "MOD", "S_MOD", "F_DIV", "SF_DIV")  # read STG-1 words later
+MLT_START = (
+    "MLT",
+    "S_MLT",
+    "MLT_V",
+    "MLH",
+    "S_MLH",  # option 2 of #PIPELN, the product a word later
+    "F_ADD",
+    "F_ADD_V",
+    "SF_ADD",
+    "F_SU1",
+    "F_SU2",  # option 4, a normalised result too
+    "SF_SU1",
+    "SF_SU2",
+    "F_MLT",
+    "F_MLT_V",
+    "SF_MLT",  # (asm_share.c's nslot_mn, #240)
+    "F_QUO",
+    "I2F",
+    "I2F_M",
+    "P_I2F_M",
+    "F_INN",
+    "PF_INN",
+)
 HEAD = re.compile(r"\b(while|for|do|if|else|switch)\b")
-JUMP_FAMILY = [("__Lwh", "while|for|do"), ("__Lif", "if|else"), ("__Lpow", "pow"),
-               ("__Lflr", "floor"), ("__Lcel", "ceil"),
-               ("__switch", "switch|case|default"), ("__sw", "switch|case|default")]
+JUMP_FAMILY = [
+    ("__Lwh", "while|for|do"),
+    ("__Lif", "if|else"),
+    ("__Lpow", "pow"),
+    ("__Lflr", "floor"),
+    ("__Lcel", "ceil"),
+    ("__switch", "switch|case|default"),
+    ("__sw", "switch|case|default"),
+]
 
 
 def fail(msg):
@@ -133,11 +159,11 @@ def asm_program(path):
     ins, labels, carry = [], [], []
     for ln in lines(path):
         ln = ln.split("//")[0].strip()
-        while ln.startswith("@"):                 # one or more labels
+        while ln.startswith("@"):  # one or more labels
             parts = ln.split(None, 1)
             carry.append(parts[0][1:])
             ln = parts[1].strip() if len(parts) > 1 else ""
-        if not ln or ln.startswith("#"):          # a label alone is on the next instruction
+        if not ln or ln.startswith("#"):  # a label alone is on the next instruction
             continue
         labels.append(carry)
         carry = []
@@ -202,7 +228,10 @@ class Program:
 
         words = [ln for ln in lines(os.path.join(d, f"{name}_inst.mif")) if ln.strip()]
         if len(words) != len(self.trad):
-            fail(f"{name}_inst.mif has {len(words)} words, trad_opcode.txt {len(self.trad)} addresses")
+            fail(
+                f"{name}_inst.mif has {len(words)} words, trad_opcode.txt {len(self.trad)} "
+                f"addresses"
+            )
 
         self.num_ins, self.variables, self.var_of, self.lang = None, [], {}, "C+-"
         for ln in lines(os.path.join(d, "prog_log.txt")):
@@ -212,14 +241,14 @@ class Program:
             if len(p) == 2 and p[0] == "num_ins":
                 self.num_ins = int(p[1])
             elif p and p[0] in ("srcdir",):
-                continue                          # the folder of the run
+                continue  # the folder of the run
             else:
                 self.variables.append(ln)
                 if len(p) == 3 and p[0] != "lang":
                     f, v = p[0], p[1]
                     asm = v if f == "global" else f"{f}_{v}"
                     if v.endswith("_i") and asm[:-2] in self.var_of:
-                        continue                  # the imaginary half of a comp
+                        continue  # the imaginary half of a comp
                     self.var_of[asm] = v
                     self.var_of[asm + "_i"] = v
         if self.num_ins is None:
@@ -248,7 +277,10 @@ class Program:
 
         asm, self.labels = asm_program(os.path.join(d, f"{name}.asm"))
         if len(asm) != len(self.trad):
-            fail(f"{name}.asm has {len(asm)} instructions, trad_opcode.txt {len(self.trad)} addresses")
+            fail(
+                f"{name}.asm has {len(asm)} instructions, trad_opcode.txt {len(self.trad)} "
+                f"addresses"
+            )
         for k, ins in enumerate(asm):
             if ins != self.trad[k]:
                 fail(f"address {k}: the .asm has '{ins}', trad_opcode.txt '{self.trad[k]}'")
@@ -256,7 +288,7 @@ class Program:
         pos = sorted(k for k in self.text if k > 0)
         stripped = strip_comments([self.text[k] for k in pos])
         self.code = dict(self.text)
-        self.code.update(zip(pos, stripped))
+        self.code.update(zip(pos, stripped, strict=False))
         self.funcs = functions(self.code)
 
     def start(self, s):
@@ -274,7 +306,7 @@ class Program:
         io = isa_io()
         bad = []
         cur_f, prev, seen = None, None, set()
-        div = None            # (prev before it, its line) after a division's start
+        div = None  # (prev before it, its line) after a division's start
         for a in range(self.num_ins):
             for lb in self.labels[a]:
                 if lb in self.funcs:
@@ -288,31 +320,64 @@ class Program:
                 st = self.stmt(s)
                 in_f = next((f for f, (b, e) in self.funcs.items() if b <= s <= e), None)
                 if in_f != cur_f:
-                    bad.append(("function", a, f"the address is in {cur_f or 'no function'}, line {s} in {in_f or 'no function'}"))
-                if arg in self.var_of and not re.search(r"\b" + re.escape(self.var_of[arg]) + r"\b", st):
+                    bad.append(
+                        (
+                            "function",
+                            a,
+                            f"the address is in {cur_f or 'no function'}, line {s} in "
+                            f"{in_f or 'no function'}",
+                        )
+                    )
+                if arg in self.var_of and not re.search(
+                    r"\b" + re.escape(self.var_of[arg]) + r"\b", st
+                ):
                     bad.append(("variable", a, f"line {s} does not name '{self.var_of[arg]}'"))
-                if mn == "CAL" and arg in self.funcs and not re.search(r"\b" + re.escape(arg) + r"\s*\(", st):
+                if (
+                    mn == "CAL"
+                    and arg in self.funcs
+                    and not re.search(r"\b" + re.escape(arg) + r"\s*\(", st)
+                ):
                     bad.append(("call", a, f"line {s} does not call {arg}"))
                 if mn in io and not re.search(r"\b\w+\s*\(", st):
                     bad.append(("io", a, f"line {s} calls nothing"))
                 back_ok = HEAD.search(self.code.get(s, ""))
-                slot = div is not None and mn in (("SET", "PSH", "SET_V") if div[2] else ("SET", "PSH"))
-                if slot:                              # held to the statement before the division
+                slot = div is not None and mn in (
+                    ("SET", "PSH", "SET_V") if div[2] else ("SET", "PSH")
+                )
+                if slot:  # held to the statement before the division
                     prev = div[0]
-                if prev is not None and prev > 0 and s < prev and not back_ok and self.start(prev) > s:
+                if (
+                    prev is not None
+                    and prev > 0
+                    and s < prev
+                    and not back_ok
+                    and self.start(prev) > s
+                ):
                     bad.append(("order", a, f"line {s} after line {prev}"))
-                if s in seen and prev is not None and prev != s and not back_ok and self.start(prev) > s:
+                if (
+                    s in seen
+                    and prev is not None
+                    and prev != s
+                    and not back_ok
+                    and self.start(prev) > s
+                ):
                     bad.append(("together", a, f"line {s} again after line {prev}"))
                 if mn in ("JMP", "JIZ", "JNZ"):
                     for pre, kw in JUMP_FAMILY:
                         if arg.startswith(pre):
-                            if not re.search(r"\b(" + kw + r"|break|continue|if|switch|case|default)\b", st):
+                            if not re.search(
+                                r"\b(" + kw + r"|break|continue|if|switch|case|default)\b", st
+                            ):
                                 bad.append(("jump", a, f"line {s} is not a {kw.split('|')[0]}"))
                             break
-            if s > 0 and slot:                        # the division's statement goes on
+            if s > 0 and slot:  # the division's statement goes on
                 prev, div = div[1], None
             else:
-                div = (prev, s, mn in MLT_START) if (mn in DIV_START or mn in MLT_START) and s > 0 else None
+                div = (
+                    (prev, s, mn in MLT_START)
+                    if (mn in DIV_START or mn in MLT_START) and s > 0
+                    else None
+                )
                 prev = s
             seen.add(s)
             if mn in ("JMP", "JIZ", "JNZ", "RET", "CAL"):
@@ -385,12 +450,19 @@ def selftest(prog):
             for a, s in enumerate(line):
                 if s <= 0:
                     continue
-                edge = (a == 0 or line[a - 1] != s) if which == "first" else (a + 1 == n or line[a + 1] != s)
+                edge = (
+                    (a == 0 or line[a - 1] != s)
+                    if which == "first"
+                    else (a + 1 == n or line[a + 1] != s)
+                )
                 if edge:
                     m[a] = g(s, step)
             cases.append((f"the {which} instruction of every line on {way}", m))
         for mn in ("LOD", "SET", "OUT", "JMP", "JIZ", "JNZ", "CAL"):
-            m = [g(s, step) if s > 0 and prog.trad[a].split()[0] == mn else s for a, s in enumerate(line)]
+            m = [
+                g(s, step) if s > 0 and prog.trad[a].split()[0] == mn else s
+                for a, s in enumerate(line)
+            ]
             cases.append((f"every {mn} on {way}", m))
     mid = n // 2
     cases.append(("the map shifted by one address", line[:mid] + [line[mid - 1]] + line[mid:-1]))
@@ -433,12 +505,12 @@ def check_vcd(prog, path):
     def signed(v, bits):
         return v - (1 << bits) if v >= 1 << (bits - 1) else v
 
-    def float_of(v):                               # a word of SAPHO's float format
+    def float_of(v):  # a word of SAPHO's float format
         e = signed((v >> nm) & ((1 << ne) - 1), ne)
         m = v & ((1 << nm) - 1)
-        return (-m if (v >> (nm + ne)) & 1 else m) * 2.0 ** e
+        return (-m if (v >> (nm + ne)) & 1 else m) * 2.0**e
 
-    def to_int(x):                                 # F2I: truncate; past the word, wrap or saturate
+    def to_int(x):  # F2I: truncate; past the word, wrap or saturate
         k = int(x)
         lo, hi = -(1 << (n - 1)), (1 << (n - 1)) - 1
         if w["fround"] == 0:
@@ -491,7 +563,7 @@ def check_vcd(prog, path):
                 if missing:
                     fail(f"{path} lacks {', '.join(missing)}")
                 break
-        id_of = {v: k for k, v in ids.items()}
+        {v: k for k, v in ids.items()}
 
         # out(p, x) / fout(p, x) of a plain variable, by address. The source
         # is read as written, before its macros, so the value that goes out
@@ -513,12 +585,16 @@ def check_vcd(prog, path):
             for name in (f"{fn}_{m.group(2)}", m.group(2)):
                 sig = next((i for i, (asm, _) in mirror.items() if asm == name), None)
                 k = a - 1
-                if k >= 0 and prog.trad[k].split()[0] == "F2I":   # F2I_M x names x
+                if k >= 0 and prog.trad[k].split()[0] == "F2I":  # F2I_M x names x
                     k -= 1
                 if sig is not None and (k < 0 or prog.trad[k].split()[1:2] != [name]):
-                    break                          # the word is not x's alone
+                    break  # the word is not x's alone
                 if sig is not None:
-                    outs[a] = (int(ins[1]), sig, m.group(1) == "fout" or prog.trad[a - 1].split()[0] in ("F2I", "F2I_M"))
+                    outs[a] = (
+                        int(ins[1]),
+                        sig,
+                        m.group(1) == "fout" or prog.trad[a - 1].split()[0] in ("F2I", "F2I_M"),
+                    )
                     break
 
         val, seen, changed, echanged = {}, set(), set(), set()
@@ -526,14 +602,16 @@ def check_vcd(prog, path):
         tracks = writes = outputs = stores = 0
         t = None
 
-        def settle(now):                           # the state after time t, before time now
+        def settle(now):  # the state after time t, before time now
             nonlocal tracks, writes, outputs, stores
             a, s = val.get("valr2"), val.get("linetabs")
             if a is not None and s is not None and a < prog.num_ins:
                 tracks += 1
                 if s != prog.line[a]:
-                    fail(f"at time {t}: the waveform shows line {s} for address {a} "
-                         f"('{prog.trad[a]}'), which is on line {prog.line[a]}")
+                    fail(
+                        f"at time {t}: the waveform shows line {s} for address {a} "
+                        f"('{prog.trad[a]}'), which is on line {prog.line[a]}"
+                    )
             for i in changed:
                 writes += 1
                 ins = prog.trad[a].split() if a is not None and a < len(prog.trad) else ["?"]
@@ -546,8 +624,10 @@ def check_vcd(prog, path):
                 if inc[:1] in (["INC"], ["P_INC"]) and inc[1:2] == [mirror[i][0]]:
                     continue
                 if not (ins[0] in ("SET", "SET_P") and len(ins) > 1 and ins[1] == mirror[i][0]):
-                    fail(f"at time {t}: the waveform's '{mirror[i][0]}' changes while the "
-                         f"instruction is '{' '.join(ins)}' (address {a}), not a SET of it")
+                    fail(
+                        f"at time {t}: the waveform's '{mirror[i][0]}' changes while the "
+                        f"instruction is '{' '.join(ins)}' (address {a}), not a SET of it"
+                    )
             changed.clear()
             for i in echanged:
                 stores += 1
@@ -556,8 +636,10 @@ def check_vcd(prog, path):
                     continue
                 arr, j = elem[i]
                 if not (ins[0] in isa_stores() and len(ins) > 1 and ins[1] == arr):
-                    fail(f"at time {t}: the waveform's '{arr}[{j}]' changes while the "
-                         f"instruction is '{' '.join(ins)}' (address {a}), not a store into it")
+                    fail(
+                        f"at time {t}: the waveform's '{arr}[{j}]' changes while the "
+                        f"instruction is '{' '.join(ins)}' (address {a}), not a store into it"
+                    )
             echanged.clear()
             if a is not None and a in outs and period is not None:
                 port, sig, trunc = outs[a]
@@ -583,8 +665,10 @@ def check_vcd(prog, path):
                     ok = signed(got, n) == want
                     got = signed(got, n)
                 if not ok:
-                    fail(f"at time {due}: port {port} puts out {got}, but the waveform shows "
-                         f"'{mirror[sig][0]}' = {want} at the out of address {at}")
+                    fail(
+                        f"at time {due}: port {port} puts out {got}, but the waveform shows "
+                        f"'{mirror[sig][0]}' = {want} at the out of address {at}"
+                    )
 
         for ln in fh:
             c = ln[0]
@@ -625,16 +709,21 @@ def check_vcd(prog, path):
             settle(float("inf"))
     if tracks == 0:
         fail(f"{path}: no cycle to check")
-    print(f"wave_map: the waveform agrees with the program: tracks at {tracks} changes, "
-          f"{writes} writes of a variable, {stores} writes of an array element, "
-          f"{outputs} outputs of a variable")
+    print(
+        f"wave_map: the waveform agrees with the program: tracks at {tracks} changes, "
+        f"{writes} writes of a variable, {stores} writes of an array element, "
+        f"{outputs} outputs of a variable"
+    )
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")     # the same map whatever the console
+    sys.stdout.reconfigure(encoding="utf-8")  # the same map whatever the console
     args = sys.argv[1:]
     if len(args) < 2:
-        fail("usage: wave_map.py <output folder> <name> [<messages file> | --vcd <file> | --selftest]")
+        fail(
+            "usage: wave_map.py <output folder> <name> [<messages file> | --vcd <file> | "
+            "--selftest]"
+        )
     prog = Program(args[0], args[1])
     # part 2's rules read C±: a C++ program's functions, names and lines
     # (methods, templates, the inliner, the headers) need rules of their own
