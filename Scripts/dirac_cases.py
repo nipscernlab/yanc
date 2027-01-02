@@ -16,6 +16,7 @@ it was. A case the other cmmcomp rejects is counted apart, as new.
 
 Exit status 0 when every case does what the table says, 1 otherwise.
 """
+
 import os
 import subprocess
 import sys
@@ -79,7 +80,7 @@ def main():
     if "--ref" in args:
         k = args.index("--ref")
         ref = args[k + 1]
-        del args[k:k + 2]
+        del args[k : k + 2]
     if len(args) != 2:
         sys.exit(__doc__)
     root, cmmcomp = args

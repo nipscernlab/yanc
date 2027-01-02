@@ -21,30 +21,30 @@ from pathlib import Path
 # WINDOW_LEN=100 (test-local reduction; user's source is 1000).
 # X_LEN = WINDOW_LEN - M_PULSE + 1 = 100 - 15 + 1 = 86.
 ARRAYS = [
-    ("y_input",  100),
-    ("h_hat",     15),
-    ("x_hat",     86),
-    ("y_hat",    100),
-    ("g",         15),
-    ("x_tilde",  100),
+    ("y_input", 100),
+    ("h_hat", 15),
+    ("x_hat", 86),
+    ("y_hat", 100),
+    ("g", 15),
+    ("x_tilde", 100),
     # localizer probe arrays (test50-only): each starts as a 1-element scalar
     # then the 3 inverse-FIR intermediates. delta_pos is an integer; the YANC
     # driver scales it by GAIN_OUT so descaling here gives the integer back.
-    ("delta_pos",      1),
-    ("solve_ok",       1),
+    ("delta_pos", 1),
+    ("solve_ok", 1),
     ("probe_A_row_0", 15),
-    ("probe_b_orig",  15),
-    ("probe_g_raw",   15),
+    ("probe_b_orig", 15),
+    ("probe_g_raw", 15),
     # Stage-2 probe: re-do the calibration externally in the test driver,
     # see whether a parallel implementation gets the same wrong g or the
     # correct one. probe_g_calibrated should match host's g.txt up to
     # rounding if the calibration math itself works.
-    ("probe_gh",      29),
-    ("probe_peak",     1),
-    ("probe_pk",       1),
+    ("probe_gh", 29),
+    ("probe_peak", 1),
+    ("probe_pk", 1),
     ("probe_g_calibrated", 15),
 ]
-EXPECTED_TOTAL = sum(n for _, n in ARRAYS)   # 509
+EXPECTED_TOTAL = sum(n for _, n in ARRAYS)  # 509
 
 
 def read_int_lines(path: Path) -> list[int]:
@@ -94,18 +94,28 @@ def compare(ref: list[float], cand: list[float]) -> tuple[float, float, float]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("yanc_output", type=Path,
-                    help="output_0.txt from CPPComp/.work/test50/Simulation/")
-    ap.add_argument("reference_dir", type=Path,
-                    help="directory with reference {y_input,h_hat,...}.txt")
-    ap.add_argument("--gain-out", type=float, default=1e6,
-                    help="GAIN_OUT used in test50.cpp (default 1e6)")
-    ap.add_argument("--abs-tol", type=float, default=1e-2,
-                    help="absolute tolerance (default 1e-2 -- relaxed for YANC float drift)")
-    ap.add_argument("--rel-tol", type=float, default=5e-2,
-                    help="relative tolerance (default 5e-2)")
-    ap.add_argument("--write-dir", type=Path, default=None,
-                    help="if given, write descaled YANC arrays as text files here")
+    ap.add_argument(
+        "yanc_output", type=Path, help="output_0.txt from CPPComp/.work/test50/Simulation/"
+    )
+    ap.add_argument(
+        "reference_dir", type=Path, help="directory with reference {y_input,h_hat,...}.txt"
+    )
+    ap.add_argument(
+        "--gain-out", type=float, default=1e6, help="GAIN_OUT used in test50.cpp (default 1e6)"
+    )
+    ap.add_argument(
+        "--abs-tol",
+        type=float,
+        default=1e-2,
+        help="absolute tolerance (default 1e-2 -- relaxed for YANC float drift)",
+    )
+    ap.add_argument("--rel-tol", type=float, default=5e-2, help="relative tolerance (default 5e-2)")
+    ap.add_argument(
+        "--write-dir",
+        type=Path,
+        default=None,
+        help="if given, write descaled YANC arrays as text files here",
+    )
     args = ap.parse_args()
 
     ints = read_int_lines(args.yanc_output)
@@ -121,7 +131,7 @@ def main() -> int:
     failed = False
     cursor = 0
     for name, n in ARRAYS:
-        chunk_int = ints[cursor:cursor + n]
+        chunk_int = ints[cursor : cursor + n]
         cursor += n
         yanc_vals = [v / args.gain_out for v in chunk_int]
 

@@ -12,6 +12,7 @@ usage: python3 Scripts/dirac_ref.py [repo-root]           print the output
                                                           golden_sim/output_0.txt
        python3 Scripts/dirac_ref.py [repo-root] --write   write golden_sim
 """
+
 import os
 import sys
 
@@ -35,8 +36,10 @@ def vm(x, X):
 
 
 def mm(X, Y):
-    return [[sum(X[r][j] * Y[j][c] for j in range(len(Y))) for c in range(len(Y[0]))]
-            for r in range(len(X))]
+    return [
+        [sum(X[r][j] * Y[j][c] for j in range(len(Y))) for c in range(len(Y[0]))]
+        for r in range(len(X))
+    ]
 
 
 def dot(x, y):
@@ -95,29 +98,33 @@ def output():
     o += mv(M, mv(M, a))
     x = 3 * 3 + dot(a, mv(M, mv(M, mv(M, e))))
     o += [x]
-    o += [p + 3 * q for p, q in zip(mv(M, mv(M, a)), e)]   # tw(2.0) = 3
-    o += [2 * p + (x - 1) * q for p, q in zip(a, e)]       # tw(1.0) = 2
-    o += mv(M, mv(M, [2 * q for q in e]))                  # w after tw(1.0)
+    o += [p + 3 * q for p, q in zip(mv(M, mv(M, a)), e)]  # tw(2.0) = 3
+    o += [2 * p + (x - 1) * q for p, q in zip(a, e)]  # tw(1.0) = 2
+    o += mv(M, mv(M, [2 * q for q in e]))  # w after tw(1.0)
     return o
 
 
 def main():
-    args = [x for x in sys.argv[1:] if not x.startswith('--')]
-    root = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-    gold = os.path.join(root, 'Compilers', 'CMMComp', 'Tests', 'dirac_shapes', 'golden_sim', 'output_0.txt')
-    text = ''.join('%d\n' % v for v in output())
-    if '--write' in sys.argv:
+    args = [x for x in sys.argv[1:] if not x.startswith("--")]
+    root = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    gold = os.path.join(
+        root, "Compilers", "CMMComp", "Tests", "dirac_shapes", "golden_sim", "output_0.txt"
+    )
+    text = "".join("%d\n" % v for v in output())
+    if "--write" in sys.argv:
         os.makedirs(os.path.dirname(gold), exist_ok=True)
-        open(gold, 'w', newline='\n').write(text)
-    elif '--check' in sys.argv:
-        got = open(gold).read().replace('\r', '')
+        open(gold, "w", newline="\n").write(text)
+    elif "--check" in sys.argv:
+        got = open(gold).read().replace("\r", "")
         if got != text:
-            sys.exit('dirac_ref: golden_sim/output_0.txt of dirac_shapes is not what the '
-                     'statements compute')
-        print('dirac_ref: golden_sim of dirac_shapes is the reference (%d values)' % len(output()))
+            sys.exit(
+                "dirac_ref: golden_sim/output_0.txt of dirac_shapes is not what the "
+                "statements compute"
+            )
+        print("dirac_ref: golden_sim of dirac_shapes is the reference (%d values)" % len(output()))
     else:
         sys.stdout.write(text)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

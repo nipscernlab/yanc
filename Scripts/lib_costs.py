@@ -31,92 +31,104 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, 'docs', 'library.md')
+PAGE = os.path.join(ROOT, "docs", "library.md")
 
 # (name as the table writes it, the call with x as argument, takes a comp)
 FUNCS = [
-    ('`sqrt(x)`', 'sqrt(X)', True),
-    ('`exp(x)`', 'exp(X)', True),
-    ('`log(x)`', 'log(X)', True),
-    ('`sin(x)`', 'sin(X)', True),
-    ('`cos(x)`', 'cos(X)', True),
-    ('`tan(x)`', 'tan(X)', True),
-    ('`atan(x)`', 'atan(X)', True),
-    ('`sinh(x)`, `cosh(x)`', 'sinh(X)', False),
-    ('`tanh(x)`', 'tanh(X)', False),
-    ('`pow(x, y)`', 'pow(X, fin(0))', False),
-    ('`floor(x)`', 'floor(X)', False),
-    ('`ceil(x)`', 'ceil(X)', False),
-    ('`round(x)`', 'round(X)', False),
+    ("`sqrt(x)`", "sqrt(X)", True),
+    ("`exp(x)`", "exp(X)", True),
+    ("`log(x)`", "log(X)", True),
+    ("`sin(x)`", "sin(X)", True),
+    ("`cos(x)`", "cos(X)", True),
+    ("`tan(x)`", "tan(X)", True),
+    ("`atan(x)`", "atan(X)", True),
+    ("`sinh(x)`, `cosh(x)`", "sinh(X)", False),
+    ("`tanh(x)`", "tanh(X)", False),
+    ("`pow(x, y)`", "pow(X, fin(0))", False),
+    ("`floor(x)`", "floor(X)", False),
+    ("`ceil(x)`", "ceil(X)", False),
+    ("`round(x)`", "round(X)", False),
 ]
 
-REAL = 'void main() { fout(0, %s); }\n'
-COMP = 'void main() { comp z = %s; fout(0, real(z)); fout(0, imag(z)); }\n'
-CPLX = 'complex(fin(0), fin(0))'
+REAL = "void main() { fout(0, %s); }\n"
+COMP = "void main() { comp z = %s; fout(0, real(z)); fout(0, imag(z)); }\n"
+CPLX = "complex(fin(0), fin(0))"
 
 
 def yanc():
-    y = os.environ.get('YANC_EXE') or os.path.join(ROOT, 'bin', 'yanc')
-    if not os.path.exists(y) and os.path.exists(y + '.exe'):
-        y += '.exe'
+    y = os.environ.get("YANC_EXE") or os.path.join(ROOT, "bin", "yanc")
+    if not os.path.exists(y) and os.path.exists(y + ".exe"):
+        y += ".exe"
     return y
 
 
 def measure(src, tmp, n=[0]):
     n[0] += 1
-    d = os.path.join(tmp, 'p%d' % n[0])
+    d = os.path.join(tmp, "p%d" % n[0])
     os.makedirs(d)
-    f = os.path.join(d, 'p%d.cmm' % n[0])
-    with open(f, 'w', encoding='utf8') as fh:
+    f = os.path.join(d, "p%d.cmm" % n[0])
+    with open(f, "w", encoding="utf8") as fh:
         fh.write(src)
-    r = subprocess.run([yanc(), os.path.basename(f)], cwd=d, capture_output=True, text=True,
-                       encoding='utf8', errors='replace')
-    m = re.search(r'memories\s+(\d+) instructions, (\d+) data words', r.stdout + r.stderr)
+    r = subprocess.run(
+        [yanc(), os.path.basename(f)],
+        cwd=d,
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        errors="replace",
+    )
+    m = re.search(r"memories\s+(\d+) instructions, (\d+) data words", r.stdout + r.stderr)
     if not m:
-        sys.exit('lib_costs.py: yanc did not build\n%s%s' % (src, r.stdout + r.stderr))
+        sys.exit("lib_costs.py: yanc did not build\n%s%s" % (src, r.stdout + r.stderr))
     return int(m.group(1)), int(m.group(2))
 
 
 def table():
     with tempfile.TemporaryDirectory() as tmp:
-        bi, bd = measure(REAL % 'fin(0)', tmp)
+        bi, bd = measure(REAL % "fin(0)", tmp)
         ci, cd = measure(COMP % CPLX, tmp)
-        rows = ['| function | cost: instructions, data words | also takes a `comp` |',
-                '|---|---|---|']
+        rows = [
+            "| function | cost: instructions, data words | also takes a `comp` |",
+            "|---|---|---|",
+        ]
         for name, call, comp in FUNCS:
-            i, d = measure(REAL % call.replace('X', 'fin(0)'), tmp)
-            cell = 'no'
+            i, d = measure(REAL % call.replace("X", "fin(0)"), tmp)
+            cell = "no"
             if comp:
-                zi, zd = measure(COMP % call.replace('X', CPLX), tmp)
-                cell = 'yes (%d, %d)' % (zi - ci, zd - cd)
-            rows.append('| %s | %d, %d | %s |' % (name, i - bi, d - bd, cell))
-        return '\n'.join(rows), (bi, bd), (ci, cd)
+                zi, zd = measure(COMP % call.replace("X", CPLX), tmp)
+                cell = "yes (%d, %d)" % (zi - ci, zd - cd)
+            rows.append("| %s | %d, %d | %s |" % (name, i - bi, d - bd, cell))
+        return "\n".join(rows), (bi, bd), (ci, cd)
 
 
 def page_table():
-    text = open(PAGE, encoding='utf8').read()
-    m = re.search(r'<!-- lib-costs -->\n(.*?)\n<!-- /lib-costs -->', text, re.S)
+    text = open(PAGE, encoding="utf8").read()
+    m = re.search(r"<!-- lib-costs -->\n(.*?)\n<!-- /lib-costs -->", text, re.S)
     if not m:
-        sys.exit('lib_costs.py: no <!-- lib-costs --> block in docs/library.md')
+        sys.exit("lib_costs.py: no <!-- lib-costs --> block in docs/library.md")
     return m.group(1).strip()
 
 
 def main():
     got, base, cbase = table()
-    if '--check' in sys.argv:
+    if "--check" in sys.argv:
         want = page_table()
         if got != want:
-            print('lib_costs: docs/library.md differs from what yanc builds now; measured:')
+            print("lib_costs: docs/library.md differs from what yanc builds now; measured:")
             print(got)
             return 1
-        print('lib_costs: %d functions, the page agrees (base %d, %d; comp base %d, %d)'
-              % (len(FUNCS), base[0], base[1], cbase[0], cbase[1]))
+        print(
+            "lib_costs: %d functions, the page agrees (base %d, %d; comp base %d, %d)"
+            % (len(FUNCS), base[0], base[1], cbase[0], cbase[1])
+        )
         return 0
     print(got)
-    print('\nbase program: %d instructions, %d data words; comp base: %d, %d'
-          % (base[0], base[1], cbase[0], cbase[1]))
+    print(
+        "\nbase program: %d instructions, %d data words; comp base: %d, %d"
+        % (base[0], base[1], cbase[0], cbase[1])
+    )
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

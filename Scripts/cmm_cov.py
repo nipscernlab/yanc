@@ -23,6 +23,7 @@ cell, NAME[ROWxCOL]), the line's text (for a cell, its template).
 
 usage: python3 Scripts/cmm_cov.py <repo root> <out dir>
 """
+
 import os
 import re
 import shutil
@@ -40,7 +41,9 @@ os.makedirs(os.path.join(dst, "Sources"))
 # the calls that write assembly: add_instr, add_sinst, mac_cat (a float
 # routine of Includes/ appended whole) and the fprintf of the Dirac
 # temporaries' #array directive (dirac.c)
-CALL = re.compile(r'\b(add_instr|add_sinst|mac_cat)\s*\(|\b(fprintf)(?=\s*\(\s*f\s*,\s*"#array)\s*\(')
+CALL = re.compile(
+    r'\b(add_instr|add_sinst|mac_cat)\s*\(|\b(fprintf)(?=\s*\(\s*f\s*,\s*"#array)\s*\('
+)
 FUNC = re.compile(r"^[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;]*\)\s*\{?\s*$")
 
 
@@ -70,9 +73,9 @@ def code_end(line, in_block):
     return len(line), in_block
 
 
-PLACES = ["IM", "IA", "FM", "FA", "CM", "CA"]       # tpl.h: PL_IM .. PL_CA, PL_N
+PLACES = ["IM", "IA", "FM", "FA", "CM", "CA"]  # tpl.h: PL_IM .. PL_CA, PL_N
 PL_N = len(PLACES)
-CELL_FREE, CELL_LIVE = PL_N * PL_N, 2 * PL_N * PL_N   # a table's slots: the cell, then by acc state
+CELL_FREE, CELL_LIVE = PL_N * PL_N, 2 * PL_N * PL_N  # a table's slots: the cell, then by acc state
 TABLE = re.compile(r"static const char \*const (\w+)\[PL_N\]\[PL_N\] = \{(.*?)\n\};", re.S)
 TOKEN = re.compile(r'/\*.*?\*/|"((?:[^"\\]|\\.)*)"|\bNULL\b|[{},]', re.S)
 
@@ -105,10 +108,16 @@ def table_cells(body, at):
 # a cell is checked before it is counted: a slip in one shows here, not only
 # as wrong assembly or a fatal error once some test reaches the cell
 TPL_C = open(os.path.join(cmm, "Sources", "tpl.c"), encoding="utf-8").read()
-WARNINGS = set(re.findall(r'\{"(MSG_\w+)",', TPL_C))     # tpl_warn's names
+WARNINGS = set(re.findall(r'\{"(MSG_\w+)",', TPL_C))  # tpl_warn's names
 TOKENS = re.compile(r"\$(ar|ai|br|bi|[abLCF1-9])?")
-MEMORY = {"a": ("IM", "FM"), "b": ("IM", "FM"),          # where each name exists:
-          "ar": ("CM",), "ai": ("CM",), "br": ("CM",), "bi": ("CM",)}   # an operand in memory
+MEMORY = {
+    "a": ("IM", "FM"),
+    "b": ("IM", "FM"),  # where each name exists:
+    "ar": ("CM",),
+    "ai": ("CM",),
+    "br": ("CM",),
+    "bi": ("CM",),
+}  # an operand in memory
 
 
 def well_formed(fname, body, tname, start, end):
@@ -118,8 +127,10 @@ def well_formed(fname, body, tname, start, end):
     its use passes, or a ?MSG_ that tpl_warn does not know."""
     uses = [m for m in re.finditer(r"\b%s\b" % tname, body) if not start <= m.start() < end]
     if len(uses) != 1:
-        sys.exit("cmm_cov: %s is used %d times; the check of its $n expects one use" % (tname, len(uses)))
-    call = body[uses[0].start():body.find(";", uses[0].start())]
+        sys.exit(
+            "cmm_cov: %s is used %d times; the check of its $n expects one use" % (tname, len(uses))
+        )
+    call = body[uses[0].start() : body.find(";", uses[0].start())]
     words = re.search(r"\(const char \*const\[\]\)\{([^}]*)\}", call)
     n_words = len(words.group(1).split(",")) if words else 0
     rows = table_cells(TABLE.search(body, start).group(2), 0)
@@ -131,26 +142,32 @@ def well_formed(fname, body, tname, start, end):
             for line in tpl.split("\n"):
                 if line.startswith("?"):
                     if line[1:] not in WARNINGS:
-                        sys.exit("cmm_cov: %s gives %s, which tpl_warn does not know" % (where, line[1:]))
+                        sys.exit(
+                            "cmm_cov: %s gives %s, which tpl_warn does not know" % (where, line[1:])
+                        )
                     continue
                 for m in TOKENS.finditer(line):
                     t = m.group(1)
                     if t is None:
                         sys.exit("cmm_cov: %s has a $ tpl.c does not expand: %s" % (where, line))
                     if t in MEMORY and PLACES[x if t[0] == "a" else y] not in MEMORY[t]:
-                        sys.exit("cmm_cov: %s uses $%s, a name its operand (%s) has not"
-                                 % (where, t, PLACES[x if t[0] == "a" else y]))
+                        sys.exit(
+                            "cmm_cov: %s uses $%s, a name its operand (%s) has not"
+                            % (where, t, PLACES[x if t[0] == "a" else y])
+                        )
                     if t.isdigit() and int(t) > n_words:
-                        sys.exit("cmm_cov: %s uses $%s, its use passes %d words" % (where, t, n_words))
+                        sys.exit(
+                            "cmm_cov: %s uses $%s, its use passes %d words" % (where, t, n_words)
+                        )
 
 
 sites = []
-slots = 0          # the cov_hit numbers handed out; a NULL cell takes one but is no site
+slots = 0  # the cov_hit numbers handed out; a NULL cell takes one but is no site
 src = os.path.join(cmm, "Sources")
 for name in sorted(os.listdir(src)):
     path = os.path.join(src, name)
     if name in ("lex.yy.c", "y.tab.c", "y.tab.h"):
-        continue                                    # generated: made again from the copies
+        continue  # generated: made again from the copies
     if not name.endswith(".c"):
         shutil.copy(path, os.path.join(dst, "Sources", name))
         continue
@@ -165,13 +182,13 @@ for name in sorted(os.listdir(src)):
         for m in CALL.finditer(ln):
             if m.start() >= cut or in_block:
                 break
-            if re.search(r"\bvoid\s*$", ln[:m.start()]):      # the definition, a prototype
+            if re.search(r"\bvoid\s*$", ln[: m.start()]):  # the definition, a prototype
                 continue
             fn = m.group(1) or m.group(2)
             k = slots
             slots += 1
             sites.append((k, name, i, func, ln.strip()[:160]))
-            new += ln[last:m.start()] + "(cov_hit(%d), %s)(" % (k, fn)
+            new += ln[last : m.start()] + "(cov_hit(%d), %s)(" % (k, fn)
             last, mine = m.end(), True
         out_lines.append(new + ln[last:])
         in_block = in_block_next
@@ -192,8 +209,12 @@ for name in sorted(os.listdir(src)):
                     # both operands in memory, and a load that depends on the acc: a site
                     # for each state (an operand in the acc is a pending value itself, so
                     # such a cell always runs with the acc live)
-                    sites.append((slots + CELL_FREE + x * PL_N + y, name, line, where + " acc free", text))
-                    sites.append((slots + CELL_LIVE + x * PL_N + y, name, line, where + " acc live", text))
+                    sites.append(
+                        (slots + CELL_FREE + x * PL_N + y, name, line, where + " acc free", text)
+                    )
+                    sites.append(
+                        (slots + CELL_LIVE + x * PL_N + y, name, line, where + " acc live", text)
+                    )
                 else:
                     sites.append((slots + x * PL_N + y, name, line, where, text))
         slots += 3 * PL_N * PL_N
@@ -203,24 +224,33 @@ for name in sorted(os.listdir(src)):
         parts, last = [], 0
         for m in use.finditer(body):
             if start <= m.start() < end:
-                continue                                  # the definition
+                continue  # the definition
             if not (m.group(1) and m.group(2)):
-                sys.exit("cmm_cov: %s:%d uses %s other than as %s[x][y]"
-                         % (name, body.count("\n", 0, m.start()) + 1, tname, tname))
-            parts.append(body[last:m.start()] + "cov_cell(%d, %s, %s, %s)"
-                         % (k0, tname, m.group(1)[1:-1], m.group(2)[1:-1]))
+                sys.exit(
+                    "cmm_cov: %s:%d uses %s other than as %s[x][y]"
+                    % (name, body.count("\n", 0, m.start()) + 1, tname, tname)
+                )
+            parts.append(
+                body[last : m.start()]
+                + "cov_cell(%d, %s, %s, %s)" % (k0, tname, m.group(1)[1:-1], m.group(2)[1:-1])
+            )
             last = m.end()
         body = "".join(parts) + body[last:]
     if tables:
-        body = body.replace('#include "../Headers/tpl.h"\n', '#include "../Headers/tpl.h"\n'
-                            "const char *cov_cell(int k0, const char *const (*t)[PL_N], int x, int y);\n", 1)
+        body = body.replace(
+            '#include "../Headers/tpl.h"\n',
+            '#include "../Headers/tpl.h"\n'
+            "const char *cov_cell(int k0, const char *const (*t)[PL_N], int x, int y);\n",
+            1,
+        )
         if "cov_cell(int k0" not in body:
             sys.exit("cmm_cov: %s has a table but does not include tpl.h" % name)
     if mine:
         body = "void cov_hit(int k);\n" + body
     open(os.path.join(dst, "Sources", name), "w", encoding="utf-8").write(body)
 
-open(os.path.join(dst, "Sources", "cov.c"), "w").write(r'''#include <stdio.h>
+open(os.path.join(dst, "Sources", "cov.c"), "w").write(
+    r"""#include <stdio.h>
 #include <stdlib.h>
 #include "../Headers/tpl.h"
 static unsigned char seen[%d];
@@ -243,7 +273,9 @@ const char *cov_cell(int k0, const char *const (*t)[PL_N], int x, int y)
     }
     return t[x][y];
 }
-''' % (slots, slots))
+"""
+    % (slots, slots)
+)
 
 with open(os.path.join(dst, "sites.tsv"), "w", encoding="utf-8") as f:
     for s in sites:

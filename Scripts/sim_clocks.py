@@ -20,26 +20,27 @@ Usage: python3 Scripts/sim_clocks.py <sapho_iss> [work] [--check]
   --check  exit 1 when a test of the list needs more clocks than the list
            gives; without it, the list is rewritten
 """
+
 import concurrent.futures
 import os
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TESTS = os.path.join(ROOT, 'Compilers', 'CMMComp', 'Tests')
-LIST = os.path.join(TESTS, 'sim_clocks.txt')
-CLOCKS = 100000             # what regress.sh gives asmcomp
-RUN = CLOCKS - 2            # the cycles the testbench shows of them (sapho_iss.c)
-MARGIN = 50                 # the reset and the pipeline
-WORTH = CLOCKS // 2         # a test that needs more than this is left whole
+TESTS = os.path.join(ROOT, "Compilers", "CMMComp", "Tests")
+LIST = os.path.join(TESTS, "sim_clocks.txt")
+CLOCKS = 100000  # what regress.sh gives asmcomp
+RUN = CLOCKS - 2  # the cycles the testbench shows of them (sapho_iss.c)
+MARGIN = 50  # the reset and the pipeline
+WORTH = CLOCKS // 2  # a test that needs more than this is left whole
 # left whole: regress.sh compares all the words of sapho_all's links with
 # model.py, and ResetCheck has a testbench of its own
-WHOLE = {'sapho_all', 'ResetCheck'}
+WHOLE = {"sapho_all", "ResetCheck"}
 
-HEADER = '''# The clocks the regression simulates of each test that never ends: what its
+HEADER = """# The clocks the regression simulates of each test that never ends: what its
 # trace needs to show two turns of its loop. "<test> <clocks>" a line, written
 # by Scripts/sim_clocks.py, which says how; a test not here runs its 100,000.
-'''
+"""
 
 
 def cycles_needed(trace):
@@ -66,58 +67,84 @@ def measure(iss, work, test):
     """The clocks the test needs; None when it ends by itself or does not repeat."""
     folder = os.path.join(work, test, test)
     base = os.path.join(folder, test)
-    out = os.path.join(work, test, 'sim_clocks')
+    out = os.path.join(work, test, "sim_clocks")
     os.makedirs(out, exist_ok=True)
     run = subprocess.run(
-        [iss, base + '.sv', base + '_inst.mif', base + '_data.mif', '-n', str(RUN),
-         '-d', os.path.join(TESTS, test), '-o', out],
-        capture_output=True, text=True, check=False)
+        [
+            iss,
+            base + ".sv",
+            base + "_inst.mif",
+            base + "_data.mif",
+            "-n",
+            str(RUN),
+            "-d",
+            os.path.join(TESTS, test),
+            "-o",
+            out,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if run.returncode:
-        sys.exit(f'sim_clocks: {test}: {run.stderr.strip()}')
+        sys.exit(f"sim_clocks: {test}: {run.stderr.strip()}")
     cycles = [[] for _ in range(RUN + 2)]
     for line in run.stdout.splitlines():
-        cycle, what = line.split(' ', 1)
+        cycle, what = line.split(" ", 1)
         cycles[int(cycle)].append(what)
-    trace = [hash('\n'.join(events)) for events in cycles[:RUN]]
+    trace = [hash("\n".join(events)) for events in cycles[:RUN]]
     if trace[-1] == trace[-2] == trace[-3]:
-        return None         # the halt loop: the testbench stops there by itself
+        return None  # the halt loop: the testbench stops there by itself
     need = cycles_needed(trace)
     return need + MARGIN if need is not None else None
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != '--check']
+    args = [a for a in sys.argv[1:] if a != "--check"]
     if not args:
         sys.exit(__doc__)
     iss = os.path.abspath(args[0])
-    work = os.path.abspath(args[1] if len(args) > 1 else os.path.join(ROOT, '.smoke', 'work'))
-    check = '--check' in sys.argv
+    work = os.path.abspath(args[1] if len(args) > 1 else os.path.join(ROOT, ".smoke", "work"))
+    check = "--check" in sys.argv
     listed = {}
     if os.path.exists(LIST):
-        with open(LIST, encoding='utf-8') as f:
-            listed = {n: int(c) for n, c in (l.split() for l in f if l.strip() and l[0] != '#')}
-    tests = sorted(listed) if check else sorted(
-        t for t in os.listdir(TESTS) if t not in WHOLE
-        and os.path.isdir(os.path.join(TESTS, t, 'golden_sim'))
-        and os.path.exists(os.path.join(TESTS, t, t + '.cmm'))
-        and os.path.exists(os.path.join(work, t, t, t + '.sv')))
+        with open(LIST, encoding="utf-8") as f:
+            listed = {n: int(c) for n, c in (l.split() for l in f if l.strip() and l[0] != "#")}
+    tests = (
+        sorted(listed)
+        if check
+        else sorted(
+            t
+            for t in os.listdir(TESTS)
+            if t not in WHOLE
+            and os.path.isdir(os.path.join(TESTS, t, "golden_sim"))
+            and os.path.exists(os.path.join(TESTS, t, t + ".cmm"))
+            and os.path.exists(os.path.join(work, t, t, t + ".sv"))
+        )
+    )
     with concurrent.futures.ProcessPoolExecutor(4) as pool:
         need = dict(zip(tests, pool.map(measure, [iss] * len(tests), [work] * len(tests), tests)))
     if check:
         bad = [t for t in tests if need[t] is None or need[t] > listed[t]]
         for t in bad:
-            print(f'sim_clocks: {t} needs {need[t] or CLOCKS} clocks, the list gives {listed[t]}'
-                  ' (run Scripts/sim_clocks.py)')
+            print(
+                f"sim_clocks: {t} needs {need[t] or CLOCKS} clocks, the list gives {listed[t]}"
+                " (run Scripts/sim_clocks.py)"
+            )
         if not bad:
-            print(f'sim_clocks: {len(tests)} tests, each shows two turns of its loop'
-                  ' in the clocks of the list')
+            print(
+                f"sim_clocks: {len(tests)} tests, each shows two turns of its loop"
+                " in the clocks of the list"
+            )
         sys.exit(1 if bad else 0)
     short = {t: n for t, n in need.items() if n is not None and n <= WORTH}
-    with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(HEADER + ''.join(f'{t} {n}\n' for t, n in short.items()))
-    print(f'sim_clocks: {len(short)} tests shortened, {sum(short.values())} clocks'
-          f' in place of {CLOCKS * len(short)}')
+    with open(LIST, "w", encoding="utf-8", newline="\n") as f:
+        f.write(HEADER + "".join(f"{t} {n}\n" for t, n in short.items()))
+    print(
+        f"sim_clocks: {len(short)} tests shortened, {sum(short.values())} clocks"
+        f" in place of {CLOCKS * len(short)}"
+    )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -22,6 +22,7 @@ generated tests of Scripts/cov_tests.py end every statement with one.
 usage: python3 Scripts/stack_balance.py [repo-root]       every test's golden.asm
        python3 Scripts/stack_balance.py [repo-root] x.asm  those files only
 """
+
 import glob
 import os
 import re
@@ -59,7 +60,7 @@ def parse(path):
 def check(path):
     ins, lab = parse(path)
     errors = []
-    routines = {}                                    # entry -> (depth per instruction, net)
+    routines = {}  # entry -> (depth per instruction, net)
 
     def walk(entry, stack_of_calls=()):
         if entry in routines:
@@ -90,16 +91,19 @@ def check(path):
                 nxt = [(i + 1, d)]
             for k, v in nxt:
                 if k >= len(ins):
-                    continue                         # the end of the code
+                    continue  # the end of the code
                 if k not in dep:
-                    dep[k] = v; work.append(k)
+                    dep[k] = v
+                    work.append(k)
                 elif dep[k] != v:
-                    errors.append("line %d: two paths reach it with stack depths %d and %d"
-                                  % (ins[k][2], dep[k], v))
+                    errors.append(
+                        "line %d: two paths reach it with stack depths %d and %d"
+                        % (ins[k][2], dep[k], v)
+                    )
         routines[entry] = (dep, net or 0)
         return routines[entry]
 
-    def after(m, d):                                  # the depth once the instruction ran
+    def after(m, d):  # the depth once the instruction ran
         return d + {"push": 1, "pop": -1}.get(isa[m]["stack"], 0)
 
     main_dep, _ = walk(0)
@@ -113,7 +117,7 @@ def check(path):
     for entry, (dep, _) in routines.items():
         if entry == 0:
             continue
-        k = entry                                     # the prologue: the parameters' SET / SET_P
+        k = entry  # the prologue: the parameters' SET / SET_P
         while k < len(ins) and ins[k][0] in ("SET", "SET_P") and k in dep:
             k += 1
         base = dep.get(k)
@@ -121,13 +125,17 @@ def check(path):
             m, opnd, n = ins[i]
             d = after(m, d)
             if isa[m]["io"] == "out" and base is not None and d != base:
-                errors.append("line %d: %s %s, in a function, %d word(s) off its stack"
-                              % (n, m, opnd, d - base))
+                errors.append(
+                    "line %d: %s %s, in a function, %d word(s) off its stack"
+                    % (n, m, opnd, d - base)
+                )
     return errors
 
 
 bad = 0
-tests = files or sorted(glob.glob(os.path.join(root, "Compilers", "CMMComp", "Tests", "*", "golden.asm")))
+tests = files or sorted(
+    glob.glob(os.path.join(root, "Compilers", "CMMComp", "Tests", "*", "golden.asm"))
+)
 for path in tests:
     errs = check(path)
     if errs:
