@@ -15,13 +15,14 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-. "$SELF_DIR/env.sh"
-cd "$ROOT_DIR"
+# shellcheck source=Scripts/env.sh
+. "${SELF_DIR}/env.sh"
+cd "${ROOT_DIR}" || exit
 
 # --- Args: --sim iverilog|verilator (default iverilog), --no-view ------------
 SIM=iverilog
 VIEW=1
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --sim)
             SIM="${2:-}"; shift 2
@@ -40,28 +41,28 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
-case "$SIM" in
+case "${SIM}" in
     iverilog | icarus) SIM=iverilog ;;
     verilator | vl) SIM=verilator ;;
     *)
-        echo "[single_proc_cpp] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1
+        echo "[single_proc_cpp] --sim must be 'iverilog' or 'verilator' (got '${SIM}')"; exit 1
         ;;
 esac
 
 # --- Tools: binaries always, the chosen simulator, GTKWave only if viewing --
-[ -x "$YANC_BIN/cppcomp" ] || {
-    echo "[single_proc_cpp] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1
+[[ -x "${YANC_BIN}/cppcomp" ]] || {
+    echo "[single_proc_cpp] binaries missing in ${YANC_BIN} - run Scripts/setup.sh first."; exit 1
 }
-if [ "$SIM" = iverilog ]; then
-    [ -n "$IVERILOG" ] || {
+if [[ "${SIM}" == iverilog ]]; then
+    [[ -n "${IVERILOG}" ]] || {
         echo "[single_proc_cpp] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
     }
 else
-    [ -n "$VERILATOR" ] || {
+    [[ -n "${VERILATOR}" ]] || {
         echo "[single_proc_cpp] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
     }
 fi
-[ "$VIEW" = 1 ] && [ -z "$GTKWAVE" ] && {
+[[ "${VIEW}" == 1 ]] && [[ -z "${GTKWAVE}" ]] && {
     echo "[single_proc_cpp] gtkwave not found - run Scripts/setup.sh, or pass --no-view."; exit 1
 }
 
@@ -72,69 +73,70 @@ FRE_CLK=100       # processor operating frequency in MHz
 NUM_CLK=100000    # number of clocks to simulate
 
 # --- Repo sources, read in place (never written to) -------------------------
-HDL_DIR="$ROOT_DIR/SAPHO"
-BIN_DIR="$YANC_BIN"
-SRC_PROC="$ROOT_DIR/Compilers/CPPComp/Tests/$PROC"
+HDL_DIR="${ROOT_DIR}/SAPHO"
+BIN_DIR="${YANC_BIN}"
+SRC_PROC="${ROOT_DIR}/Compilers/CPPComp/Tests/${PROC}"
 
 # --- Work area: the only files this script creates (Teste/ is gitignored) ---
-WORK="$ROOT_DIR/Teste"
-rm -rf "$WORK"
-SRC_DIR="$WORK/$PROC"    # the project: the .cpp and its own files
-TMP_PRO="$SRC_DIR/$PROC" # the output folder: asm, Verilog, tables, sim cwd
-VL_DIR="$TMP_PRO/vl"
+WORK="${ROOT_DIR}/Teste"
+rm -rf "${WORK}"
+SRC_DIR="${WORK}/${PROC}"    # the project: the .cpp and its own files
+TMP_PRO="${SRC_DIR}/${PROC}" # the output folder: asm, Verilog, tables, sim cwd
+VL_DIR="${TMP_PRO}/vl"
 
-mkdir -p "$WORK"
-cp -r "$SRC_PROC" "$SRC_DIR"
-mkdir -p "$TMP_PRO"
+mkdir -p "${WORK}"
+cp -R "${SRC_PROC}" "${SRC_DIR}"
+mkdir -p "${TMP_PRO}"
 
 # --- Compile: C++ -> asm -> Verilog -----------------------------------------
 echo "#### Running the C++ compiler (cppcomp)"
-"$BIN_DIR/cppcomp" -o "$TMP_PRO" "$SRC_DIR/$FNAM"
+"${BIN_DIR}/cppcomp" -o "${TMP_PRO}" "${SRC_DIR}/${FNAM}"
 
-ASM_FILE="$TMP_PRO/$PROC.asm"
+ASM_FILE="${TMP_PRO}/${PROC}.asm"
 
 echo "#### Running the Assembler (asmcomp)"
-"$BIN_DIR/asmcomp" -f "$FRE_CLK" -c "$NUM_CLK" "$ASM_FILE"
+"${BIN_DIR}/asmcomp" -f "${FRE_CLK}" -c "${NUM_CLK}" "${ASM_FILE}"
 
 # --- Build + run the simulation ---------------------------------------------
-UPROC="$TMP_PRO/$PROC"
-if [ "$SIM" = iverilog ]; then
+UPROC="${TMP_PRO}/${PROC}"
+if [[ "${SIM}" == iverilog ]]; then
     echo "#### Running Icarus"
     TB_MOD="${PROC}_tb"
-    (cd "$HDL_DIR" && "$IVERILOG" -g2012 -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
-        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv)
+    (cd "${HDL_DIR}" && "${IVERILOG}" -g2012 -s "${TB_MOD}" -o "${TMP_PRO}/${PROC}.vvp" \
+        "${TMP_PRO}/${PROC}_tb.sv" "${UPROC}.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv)
 
     echo "#### Running VVP"
-    cd "$TMP_PRO"
-    "$VVP" "$PROC.vvp" -fst
-    WAVE="$TMP_PRO/$TB_MOD.fst"
-    GTKW_OUT="$TMP_PRO/$TB_MOD.gtkw"
+    cd "${TMP_PRO}" || exit
+    "${VVP}" "${PROC}.vvp" -fst
+    WAVE="${TMP_PRO}/${TB_MOD}.fst"
+    GTKW_OUT="${TMP_PRO}/${TB_MOD}.gtkw"
 else
     echo "#### Running Verilator (+define+YANC_TRACE, --binary --timing --trace-fst)"
-    "$VERILATOR" --binary --timing --trace-fst +define+YANC_TRACE \
+    "${VERILATOR}" --binary --timing --trace-fst +define+YANC_TRACE \
         --top-module "${PROC}_tb" \
         -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH \
         -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP \
-        --Mdir "$VL_DIR" \
-        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" \
-        "$HDL_DIR/processor.sv" "$HDL_DIR/core.sv" "$HDL_DIR/ula.sv" \
-        "$HDL_DIR/addr_dec.sv" "$HDL_DIR/instr_dec.sv"
+        --Mdir "${VL_DIR}" \
+        "${TMP_PRO}/${PROC}_tb.sv" "${UPROC}.sv" \
+        "${HDL_DIR}/processor.sv" "${HDL_DIR}/core.sv" "${HDL_DIR}/ula.sv" \
+        "${HDL_DIR}/addr_dec.sv" "${HDL_DIR}/instr_dec.sv"
 
     echo "#### Running the Verilator simulation"
-    cd "$TMP_PRO"
-    "$VL_DIR/V${PROC}_tb"
-    WAVE="$TMP_PRO/${PROC}_tb.fst"
-    GTKW_OUT="$TMP_PRO/${PROC}_tb.gtkw"
+    cd "${TMP_PRO}" || exit
+    "${VL_DIR}/V${PROC}_tb"
+    WAVE="${TMP_PRO}/${PROC}_tb.fst"
+    GTKW_OUT="${TMP_PRO}/${PROC}_tb.gtkw"
 fi
 
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------
 echo "#### Generating the .gtkw layout (gen_gtkw)"
-"$BIN_DIR/gen_gtkw" "$WAVE" "$GTKW_OUT" "$SRC_DIR" "$BIN_DIR/comp2gtkw"
-if [ "$VIEW" = 0 ]; then
-    echo "#### --no-view: skipping GTKWave. Waveform: $WAVE"
-    cd "$ROOT_DIR"; exit 0
+"${BIN_DIR}/gen_gtkw" "${WAVE}" "${GTKW_OUT}" "${SRC_DIR}" "${BIN_DIR}/comp2gtkw"
+if [[ "${VIEW}" == 0 ]]; then
+    echo "#### --no-view: skipping GTKWave. Waveform: ${WAVE}"
+    cd "${ROOT_DIR}" || exit; exit 0
 fi
 echo "#### Launching GTKWave"
-"$GTKWAVE" $(gtkwave_opts) "$WAVE" -a "$GTKW_OUT"
+# shellcheck disable=SC2046 # the words are the options
+"${GTKWAVE}" $(gtkwave_opts) "${WAVE}" -a "${GTKW_OUT}"
 
-cd "$ROOT_DIR"
+cd "${ROOT_DIR}" || exit

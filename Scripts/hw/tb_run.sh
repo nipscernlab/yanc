@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the tb_*.sh of the long testbenches: builds and runs one
 # configuration of a testbench of this folder.
 #
@@ -14,52 +15,54 @@
 # Prints what the bench prints. Status 1 when it does not build, when a line
 # says FAIL or when no line says ": ok".
 
+# shellcheck source=Scripts/env.sh
 . Scripts/env.sh
+# shellcheck source=Scripts/vl_make.sh
 . Scripts/vl_make.sh
 
 # g++ needs its temporary folder in Windows form under MSYS2
-command -v cygpath >/dev/null 2>&1 && TMP="$(cygpath -m "$TMP")"
-export TMP TEMP="$TMP" TMPDIR="$TMP"
+command -v cygpath >/dev/null 2>&1 && TMP="$(cygpath -m "${TMP}")"
+export TMP TEMP="${TMP}" TMPDIR="${TMP}"
 
 tb_build_verilator() { # tb_build_verilator <folder> <bench> <params> <source ...>
     local d="$1" bench="$2" p g=(); shift 2
-    for p in $1; do g+=("-G$p"); done
+    for p in $1; do g+=("-G${p}"); done
     shift
-    "$VERILATOR" --cc --exe --main --timing --top-module tb --Mdir "$d" -o sim \
+    "${VERILATOR}" --cc --exe --main --timing --top-module tb --Mdir "${d}" -o sim \
         -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
-        ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} \
-        "${g[@]}" "Scripts/hw/$bench.v" "$@" || return 1
-    vl_make "$d" Vtb sim "$TMP/runtime"
+        ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} \
+        "${g[@]}" "Scripts/hw/${bench}.v" "$@" || return 1
+    vl_make "${d}" Vtb sim "${TMP}/runtime"
 }
 
 tb_run() {
     local sim=verilator bench params d out rc=0 p g=()
-    [ "$1" = -i ] && {
+    [[ "$1" == -i ]] && {
         sim=icarus; shift
     }
     bench="$1"
     params="$2"; shift 2
-    [ -n "$VERILATOR" ] && [ "${TB_SIM:-}" != icarus ] || sim=icarus
-    d=$(mktemp -d "$TMP/run.XXXXXX")
-    if [ $sim = verilator ]; then
-        tb_build_verilator "$d" "$bench" "$params" "$@" >"$d/build.log" 2>&1 || rc=1
+    [[ -n "${VERILATOR}" ]] && [[ "${TB_SIM:-}" != icarus ]] || sim=icarus
+    d=$(mktemp -d "${TMP}/run.XXXXXX")
+    if [[ ${sim} == verilator ]]; then
+        tb_build_verilator "${d}" "${bench}" "${params}" "$@" >"${d}/build.log" 2>&1 || rc=1
     else
-        for p in $params; do g+=("-Ptb.$p"); done
-        "$IVERILOG" -g2012 -s tb "${g[@]}" -o "$d/tb.vvp" "Scripts/hw/$bench.v" "$@" >"$d/build.log" 2>&1 || rc=1
+        for p in ${params}; do g+=("-Ptb.${p}"); done
+        "${IVERILOG}" -g2012 -s tb "${g[@]}" -o "${d}/tb.vvp" "Scripts/hw/${bench}.v" "$@" >"${d}/build.log" 2>&1 || rc=1
     fi
-    if [ $rc -ne 0 ]; then
-        echo "$params: FAIL, it does not build ($sim)"
-        grep -iE 'error|undefined' "$d/build.log" | head -10
+    if [[ ${rc} -ne 0 ]]; then
+        echo "${params}: FAIL, it does not build (${sim})"
+        grep -iE 'error|undefined' "${d}/build.log" | head -10
         return 1
     fi
-    if [ $sim = verilator ]; then
-        out=$("$d/sim" +verilator+rand+reset+2 +verilator+seed+1 2>&1) || rc=1
+    if [[ ${sim} == verilator ]]; then
+        out=$("${d}/sim" +verilator+rand+reset+2 +verilator+seed+1 2>&1) || rc=1
     else
-        out=$("$VVP" -n "$d/tb.vvp" 2>&1) || rc=1
+        out=$("${VVP}" -n "${d}/tb.vvp" 2>&1) || rc=1
     fi
-    printf '%s\n' "$out" | tr -d '\r' | grep -vE '\$finish|^- S i m|^- Verilator:'
-    case $out in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
-    [ $rc -eq 0 ] || echo "$params: FAIL ($sim)"
-    rm -rf "$d"
-    return $rc
+    printf '%s\n' "${out}" | tr -d '\r' | grep -vE "\\\$finish|^- S i m|^- Verilator:"
+    case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
+    [[ ${rc} -eq 0 ]] || echo "${params}: FAIL (${sim})"
+    rm -rf "${d}"
+    return "${rc}"
 }

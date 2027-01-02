@@ -1,2 +1,7 @@
 # Reference ShellCheck configuration of nipscernlab, GUIDELINES.md section 6.
 enable=all
+# Tighter than the reference: the scripts that are sourced are read too.
+external-sources=true
+# An exception to the reference, recorded in issue #296: exit codes that set -e or a
+# command substitution hides.
+disable=SC2310,SC2311,SC2312

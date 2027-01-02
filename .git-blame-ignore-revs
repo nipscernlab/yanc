@@ -12,3 +12,5 @@ c9ecad4f1d20f8fd5740e71a0ee4beea8b3d676d
 
 # style: format the shell scripts with the laboratory's shfmt
 6cf3e53a479e3ed89178279c335f8cca7da3fae4
+# braces around the variables of the shell scripts
+76981d8be284a95c6d77b40125d81d6e9a894333
