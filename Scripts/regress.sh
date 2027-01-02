@@ -222,6 +222,7 @@ CPP_DEFS="-DCFG_NUBITS=$CFG_NUBITS -DCFG_NUGAIN=$CFG_NUGAIN \
 # there are no machine-specific hardcoded tool paths here. A pre-set env var
 # (e.g. CI, or a non-default Verilator) still wins.
 . "$ROOT/Scripts/env.sh"
+. "$ROOT/Scripts/vl_make.sh"
 
 # Every Icarus run writes its waveform as FST, as the manual's commands do
 # (vvp -fst): IVERILOG_DUMPER is how vvp takes that option from the
@@ -1041,22 +1042,37 @@ pass_linkall() {
         proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
         cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
     done
-    if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" \
-            "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
-            "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
-            "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v" >/dev/null 2>&1; then
-        echo "FAIL ($proj): iverilog exited non-zero"
-        fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
-    fi
-    if [ "$project_ok" -eq 1 ]; then
-        pushd "$proj_tmp" >/dev/null
-        "$VVP" "$proj_tmp/$proj.vvp" >/dev/null 2>&1
-        vvp_status=$?
-        if [ $vvp_status -ne 0 ]; then vvp_once_more "$proj" "$proj_tmp/$proj.vvp"; vvp_status=$?; fi
-        popd >/dev/null
-        if [ $vvp_status -ne 0 ]; then
-            echo "FAIL ($proj): vvp exited non-zero"
+    la_vs=("$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv"
+           "${proc_vs[@]}" "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v")
+    if [ "$project_ok" -eq 1 ] && [ -n "${VERILATOR:-}" ]; then
+        # five processors with every instruction: six times as fast under
+        # Verilator, its build included, as under Icarus
+        if ! { "$VERILATOR" --cc --exe --main --timing --top-module linkall_tb --Mdir "$proj_tmp/obj" -o sim \
+                -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
+                ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${la_vs[@]}" &&
+               vl_make "$proj_tmp/obj" Vlinkall_tb sim "$proj_tmp/runtime"; } >"$proj_tmp/verilator.log" 2>&1; then
+            echo "FAIL ($proj): Verilator does not build it"
+            grep -iE 'error|undefined' "$proj_tmp/verilator.log" | head -5 | sed 's/^/    /'
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        elif ! (cd "$proj_tmp" && ./obj/sim +verilator+rand+reset+2 +verilator+seed+1) >/dev/null 2>&1; then
+            echo "FAIL ($proj): the simulation exited non-zero"
+            fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        fi
+    elif [ "$project_ok" -eq 1 ]; then
+        if ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" "${la_vs[@]}" >/dev/null 2>&1; then
+            echo "FAIL ($proj): iverilog exited non-zero"
+            fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        fi
+        if [ "$project_ok" -eq 1 ]; then
+            pushd "$proj_tmp" >/dev/null
+            "$VVP" "$proj_tmp/$proj.vvp" >/dev/null 2>&1
+            vvp_status=$?
+            if [ $vvp_status -ne 0 ]; then vvp_once_more "$proj" "$proj_tmp/$proj.vvp"; vvp_status=$?; fi
+            popd >/dev/null
+            if [ $vvp_status -ne 0 ]; then
+                echo "FAIL ($proj): vvp exited non-zero"
+                fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+            fi
         fi
     fi
     if [ "$project_ok" -eq 1 ]; then
