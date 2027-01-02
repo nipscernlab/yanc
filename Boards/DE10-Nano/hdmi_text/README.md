@@ -17,7 +17,7 @@ Terasic DE10-Nano, Cyclone V SE 5CSEBA6U23I7, HDMI transmitter ADV7513.
 In this folder, in the MSYS2 UCRT64 terminal (Windows) or a shell (Linux):
 
 ```sh
-yanc hdmi_demo.cpp                     # writes hdmi_demo/: the processor and its .mif
+yanc -o hdmi_demo hdmi_demo.cpp        # writes hdmi_demo/: the processor and its .mif
 quartus_sh --flow compile de10nano_hdmi
 ```
 

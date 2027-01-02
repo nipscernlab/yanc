@@ -34,8 +34,8 @@ void main()
 ```
 
 `yanc twice.cmm` turns this file into the processor `twice` (the file's
-name), in the folder `twice/`. The file's name becomes the name of a Verilog
-module, so it has to be one: letters, digits and `_`, not starting with a
+name), in this file's folder (`-o` names another). The file's name becomes the
+name of a Verilog module, so it has to be one: letters, digits and `_`, not starting with a
 digit, and not a Verilog keyword (`begin.cmm` or `my-prog.cmm` are refused;
 rename the file). The lines starting with `#` configure the
 processor: here, one input port and one output port. The other settings have

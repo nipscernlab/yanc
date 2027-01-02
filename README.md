@@ -36,7 +36,7 @@ With `--lean`, `yanc` also writes the program's dedicated circuit: one
 Verilog file with no processor, a state machine that puts the same values on
 the same ports in fewer clocks, and says how it compares with the
 processor; with `--single`, the processor itself in one file that needs no
-other; and with `--vhdl`, that one file in VHDL too (see [The command line](docs/command-line.md#the-dedicated-circuit-lean)).
+other; and with `--vhdl`, that one file in VHDL too (see [The command line](docs/command-line.md#the-dedicated-circuit---lean)).
 
 ## Quick start
 
