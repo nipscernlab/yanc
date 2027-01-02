@@ -30,8 +30,8 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-. "$SELF_DIR/env.sh"
-cd "$ROOT_DIR"
+. "${SELF_DIR}/env.sh"
+cd "${ROOT_DIR}"
 
 # --- Pick the simulator (--sim iverilog|verilator, default iverilog) ---------
 SIM=iverilog
@@ -51,26 +51,26 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
-case "$SIM" in
+case "${SIM}" in
     iverilog | icarus) SIM=iverilog ;;
     verilator | vl) SIM=verilator ;;
     *)
-        echo "[multi_proc] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1
+        echo "[multi_proc] --sim must be 'iverilog' or 'verilator' (got '${SIM}')"; exit 1
         ;;
 esac
 
 # --- Tools: the binaries and the chosen simulator; GTKWave only to view -----
-[ -x "$YANC_BIN/cmmcomp" ] || {
-    echo "[multi_proc] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1
+[ -x "${YANC_BIN}/cmmcomp" ] || {
+    echo "[multi_proc] binaries missing in ${YANC_BIN} - run Scripts/setup.sh first."; exit 1
 }
 # without GTKWave the run still simulates and writes the .fst and .gtkw (#117)
-[ -n "$GTKWAVE" ] || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
-if [ "$SIM" = iverilog ]; then
-    [ -n "$IVERILOG" ] || {
+[ -n "${GTKWAVE}" ] || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
+if [ "${SIM}" = iverilog ]; then
+    [ -n "${IVERILOG}" ] || {
         echo "[multi_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
     }
 else
-    [ -n "$VERILATOR" ] || {
+    [ -n "${VERILATOR}" ] || {
         echo "[multi_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
     }
 fi
@@ -87,84 +87,84 @@ VL_WARN=(-Wno-lint -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLE
     -Wno-PINMISSING -Wno-SELRANGE -Wno-TIMESCALEMOD -Wno-INITIALDLY)
 
 # --- Repo sources, read in place (never written to) -------------------------
-HDL_DIR="$ROOT_DIR/SAPHO"
-BIN_DIR="$YANC_BIN"
-TESTS_DIR="$ROOT_DIR/Compilers/CMMComp/Tests"
+HDL_DIR="${ROOT_DIR}/SAPHO"
+BIN_DIR="${YANC_BIN}"
+TESTS_DIR="${ROOT_DIR}/Compilers/CMMComp/Tests"
 
 # --- Work area: the only files this script creates (Teste/ is gitignored) ---
-WORK="$ROOT_DIR/Teste"
-rm -rf "$WORK"
-USER_DIR="$WORK/Projetos" # writable copies of the projects we compile
-TMP_DIR="$WORK/Temp"
-PROJ_DIR="$USER_DIR/$PROJET"
-TOPL_DIR="$PROJ_DIR/TopLevel"
-VL_DIR="$TMP_DIR/vl"
+WORK="${ROOT_DIR}/Teste"
+rm -rf "${WORK}"
+USER_DIR="${WORK}/Projetos" # writable copies of the projects we compile
+TMP_DIR="${WORK}/Temp"
+PROJ_DIR="${USER_DIR}/${PROJET}"
+TOPL_DIR="${PROJ_DIR}/TopLevel"
+VL_DIR="${TMP_DIR}/vl"
 
 # Only the inputs are copied: the project's TopLevel/ (user testbench, top-level
 # Verilog and stimulus) and each processor's project (its .cmm and own files).
 # Each processor compiles into its output folder Temp/<proc>/, which is also
 # what gen_gtkw reads (one folder per processor under Temp/).
-mkdir -p "$TMP_DIR" "$TOPL_DIR"
-cp -r "$TESTS_DIR/$PROJET/TopLevel/." "$TOPL_DIR/"
+mkdir -p "${TMP_DIR}" "${TOPL_DIR}"
+cp -r "${TESTS_DIR}/${PROJET}/TopLevel/." "${TOPL_DIR}/"
 for i in "${PROC_LIST[@]}"; do
-    cp -r "$TESTS_DIR/$i" "$USER_DIR/$i"
+    cp -r "${TESTS_DIR}/${i}" "${USER_DIR}/${i}"
 done
 
 # --- Compile each processor: C+- -> asm -> Verilog --------------------------
 for i in "${PROC_LIST[@]}"; do
-    "$BIN_DIR/cmmcomp" -o "$TMP_DIR/$i" --wave-arrays "$USER_DIR/$i/$i.cmm"
+    "${BIN_DIR}/cmmcomp" -o "${TMP_DIR}/${i}" --wave-arrays "${USER_DIR}/${i}/${i}.cmm"
 done
 for i in "${PROC_LIST[@]}"; do
-    "$BIN_DIR/asmcomp" "$TMP_DIR/$i/$i.asm"
+    "${BIN_DIR}/asmcomp" "${TMP_DIR}/${i}/${i}.asm"
 done
 
 # --- Build + run the simulation ---------------------------------------------
-cd "$TMP_DIR"
-HDL_V=("$HDL_DIR"/*.sv)
-TOP_V=("$TOPL_DIR"/*.v)
+cd "${TMP_DIR}"
+HDL_V=("${HDL_DIR}"/*.sv)
+TOP_V=("${TOPL_DIR}"/*.v)
 PRO_V=()
-for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.sv"); done
+for i in "${PROC_LIST[@]}"; do PRO_V+=("${TMP_DIR}/${i}/${i}.sv"); done
 
-if [ "$SIM" = iverilog ]; then
+if [ "${SIM}" = iverilog ]; then
     echo "#### Running Icarus"
-    "$IVERILOG" -g2012 -s "$TB" -o "$TMP_DIR/$PROJET.vvp" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
+    "${IVERILOG}" -g2012 -s "${TB}" -o "${TMP_DIR}/${PROJET}.vvp" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
 
     # Stage the files the run reads with relative paths into the CWD (= TMP_DIR).
     echo "#### Running VVP"
-    for f in "$TOPL_DIR"/*.txt; do [ -e "$f" ] && cp "$f" .; done
+    for f in "${TOPL_DIR}"/*.txt; do [ -e "${f}" ] && cp "${f}" .; done
     for i in "${PROC_LIST[@]}"; do
-        cp "$TMP_DIR/$i/${i}_inst.mif" .
-        cp "$TMP_DIR/$i/${i}_data.mif" .
-        cp "$TMP_DIR/$i/pc_${i}_mem.txt" .
+        cp "${TMP_DIR}/${i}/${i}_inst.mif" .
+        cp "${TMP_DIR}/${i}/${i}_data.mif" .
+        cp "${TMP_DIR}/${i}/pc_${i}_mem.txt" .
     done
     # +WAVE arms the tb's $dumpvars (off by default: the regression runs without)
-    "$VVP" "$PROJET.vvp" -fst +WAVE
+    "${VVP}" "${PROJET}.vvp" -fst +WAVE
 else
     echo "#### Running Verilator (+define+YANC_TRACE, --binary --timing --trace-fst)"
-    "$VERILATOR" --binary --timing --trace-fst +define+YANC_TRACE --top-module "$TB" \
-        ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} \
-        "${VL_WARN[@]}" --Mdir "$VL_DIR" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
+    "${VERILATOR}" --binary --timing --trace-fst +define+YANC_TRACE --top-module "${TB}" \
+        ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} \
+        "${VL_WARN[@]}" --Mdir "${VL_DIR}" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
 
     # Stage the files the run reads with relative paths into the CWD (= TMP_DIR).
-    for f in "$TOPL_DIR"/*.txt; do [ -e "$f" ] && cp "$f" .; done
+    for f in "${TOPL_DIR}"/*.txt; do [ -e "${f}" ] && cp "${f}" .; done
     for i in "${PROC_LIST[@]}"; do
-        cp "$TMP_DIR/$i/${i}_inst.mif" .
-        cp "$TMP_DIR/$i/${i}_data.mif" .
-        cp "$TMP_DIR/$i/pc_${i}_mem.txt" .
+        cp "${TMP_DIR}/${i}/${i}_inst.mif" .
+        cp "${TMP_DIR}/${i}/${i}_data.mif" .
+        cp "${TMP_DIR}/${i}/pc_${i}_mem.txt" .
     done
 
     echo "#### Running the Verilator simulation"
     # +WAVE arms the tb's $dumpvars (off by default so the heavy sim doesn't crash).
-    "$VL_DIR/V$TB" +WAVE
+    "${VL_DIR}/V${TB}" +WAVE
 fi
 
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------
 echo "#### Generating the .gtkw layout (gen_gtkw)${GTKWAVE:+ and launching GTKWave}"
-"$BIN_DIR/gen_gtkw" "$TMP_DIR/$TB.fst" "$TMP_DIR/$TB.gtkw" "$TMP_DIR" "$BIN_DIR/comp2gtkw"
-if [ -n "$GTKWAVE" ]; then
-    "$GTKWAVE" $(gtkwave_opts) "$TMP_DIR/$TB.fst" -a "$TMP_DIR/$TB.gtkw"
+"${BIN_DIR}/gen_gtkw" "${TMP_DIR}/${TB}.fst" "${TMP_DIR}/${TB}.gtkw" "${TMP_DIR}" "${BIN_DIR}/comp2gtkw"
+if [ -n "${GTKWAVE}" ]; then
+    "${GTKWAVE}" $(gtkwave_opts) "${TMP_DIR}/${TB}.fst" -a "${TMP_DIR}/${TB}.gtkw"
 else
-    echo "[multi_proc] no gtkwave: the waveform is $TMP_DIR/$TB.fst, its layout $TMP_DIR/$TB.gtkw"
+    echo "[multi_proc] no gtkwave: the waveform is ${TMP_DIR}/${TB}.fst, its layout ${TMP_DIR}/${TB}.gtkw"
 fi
 
-cd "$ROOT_DIR"
+cd "${ROOT_DIR}"

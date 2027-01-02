@@ -8,9 +8,9 @@
 # Exit status 1 if a mutant survives, or a change no longer applies (the
 # line it edits moved: the mutant then tests nothing).
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$ROOT" || exit 1
+cd "${ROOT}" || exit 1
 N=12
-while getopts "n:" o; do case $o in n) N=$OPTARG ;; *) exit 2 ;; esac; done
+while getopts "n:" o; do case ${o} in n) N=${OPTARG} ;; *) exit 2 ;; esac; done
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -39,20 +39,20 @@ MUTANTS=(
 survived=0
 stale=0
 for m in "${MUTANTS[@]}"; do
-    IFS='|' read -r name file expr <<<"$m"
-    rm -rf "$TMP/H"
-    cp -r SAPHO "$TMP/H"
-    sed -i "$expr" "$TMP/H/$file"
-    if cmp -s "SAPHO/$file" "$TMP/H/$file"; then
-        echo "STALE   $name: the change no longer applies to $file"
+    IFS='|' read -r name file expr <<<"${m}"
+    rm -rf "${TMP}/H"
+    cp -r SAPHO "${TMP}/H"
+    sed -i "${expr}" "${TMP}/H/${file}"
+    if cmp -s "SAPHO/${file}" "${TMP}/H/${file}"; then
+        echo "STALE   ${name}: the change no longer applies to ${file}"
         stale=$((stale + 1)); continue
     fi
-    if bash Scripts/iss/iss_diff.sh -n "$N" -q -H "$TMP/H" >"$TMP/out" 2>&1; then
-        echo "SURVIVED $name ($N seeds)"
+    if bash Scripts/iss/iss_diff.sh -n "${N}" -q -H "${TMP}/H" >"${TMP}/out" 2>&1; then
+        echo "SURVIVED ${name} (${N} seeds)"
         survived=$((survived + 1))
     else
-        echo "caught  $name: $(grep -m1 '^FAIL' "$TMP/out" | sed 's/:.*//')"
+        echo "caught  ${name}: $(grep -m1 '^FAIL' "${TMP}/out" | sed 's/:.*//')"
     fi
 done
-echo "iss_mutants: ${#MUTANTS[@]} mutants, $survived survived, $stale stale"
-[ $survived -eq 0 ] && [ $stale -eq 0 ]
+echo "iss_mutants: ${#MUTANTS[@]} mutants, ${survived} survived, ${stale} stale"
+[ ${survived} -eq 0 ] && [ ${stale} -eq 0 ]

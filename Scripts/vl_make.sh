@@ -12,10 +12,10 @@
 #   longer than the run, and -O2 costs more than it gives back.
 vl_make() {
     local d="$1" prefix="$2" target="$3" runtime="$4" old=() o
-    if [ -d "$runtime" ]; then
-        cp "$runtime"/*.o "$d" || return 1
-        for o in "$runtime"/*.o; do old+=(-o "$(basename "$o")"); done
+    if [ -d "${runtime}" ]; then
+        cp "${runtime}"/*.o "${d}" || return 1
+        for o in "${runtime}"/*.o; do old+=(-o "$(basename "${o}")"); done
     fi
-    make -C "$d" -f "$prefix.mk" VM_PARALLEL_BUILDS=0 OPT_FAST=-O1 OPT_SLOW=-O1 "${old[@]}" "$target" || return 1
-    [ -d "$runtime" ] || { mkdir "$runtime" && cp "$d"/verilated*.o "$runtime"; }
+    make -C "${d}" -f "${prefix}.mk" VM_PARALLEL_BUILDS=0 OPT_FAST=-O1 OPT_SLOW=-O1 "${old[@]}" "${target}" || return 1
+    [ -d "${runtime}" ] || { mkdir "${runtime}" && cp "${d}"/verilated*.o "${runtime}"; }
 }

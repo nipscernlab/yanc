@@ -5,19 +5,19 @@
 #
 # Usage: bash Scripts/hw/tb_scl.sh
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$ROOT" || exit 1
+cd "${ROOT}" || exit 1
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 rc=0
 for L in 0 1 2; do
-    if iverilog -g2012 -s tb -Ptb.FROUND=$L -o "$TMP/tb.vvp" Scripts/hw/tb_scl.v SAPHO/ula.sv 2>"$TMP/e.log"; then
-        out=$(vvp -n "$TMP/tb.vvp" | grep -v '\$finish')
-        echo "$out"
-        case $out in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
+    if iverilog -g2012 -s tb -Ptb.FROUND=${L} -o "${TMP}/tb.vvp" Scripts/hw/tb_scl.v SAPHO/ula.sv 2>"${TMP}/e.log"; then
+        out=$(vvp -n "${TMP}/tb.vvp" | grep -v '\$finish')
+        echo "${out}"
+        case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
     else
-        echo "FROUND=$L: ELABORATION FAILED"
-        head -10 "$TMP/e.log"
+        echo "FROUND=${L}: ELABORATION FAILED"
+        head -10 "${TMP}/e.log"
         rc=1
     fi
 done
-exit $rc
+exit ${rc}

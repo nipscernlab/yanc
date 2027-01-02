@@ -7,14 +7,14 @@
 # RESOLUCAO 480 when not given (#232). Under Verilator, or Icarus
 # without it (Scripts/hw/tb_run.sh). Exit status 1 on any mismatch.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$ROOT" || exit 1
+cd "${ROOT}" || exit 1
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 . Scripts/hw/tb_run.sh
 rc=0
 for CFG in ${@:-8:1:0 32:0:11 8:1:11:600}; do
-    IFS=: read -r N LS WB RES <<<"$CFG"
-    tb_run tb_adv7513text "NUBITS=$N LINK_SYNC=$LS WAIT_BITS=$WB RESOLUCAO=${RES:-480}" \
+    IFS=: read -r N LS WB RES <<<"${CFG}"
+    tb_run tb_adv7513text "NUBITS=${N} LINK_SYNC=${LS} WAIT_BITS=${WB} RESOLUCAO=${RES:-480}" \
         SAPHO/myADV7513Text.sv SAPHO/myVGAText.sv || rc=1
 done
-exit $rc
+exit ${rc}

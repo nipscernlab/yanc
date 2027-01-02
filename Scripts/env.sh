@@ -23,12 +23,12 @@
 
 # Resolve repo root from this file's location (works whether sourced or run).
 _yanc_env_self="${BASH_SOURCE[0]:-$0}"
-SCRIPTS_DIR="$(cd "$(dirname "$_yanc_env_self")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
-YANC_BIN="$ROOT_DIR/bin"
+SCRIPTS_DIR="$(cd "$(dirname "${_yanc_env_self}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+YANC_BIN="${ROOT_DIR}/bin"
 
 # Resolved tool paths cached by Scripts/setup.sh (machine-specific, gitignored)
-[ -f "$SCRIPTS_DIR/tools.local.sh" ] && . "$SCRIPTS_DIR/tools.local.sh"
+[ -f "${SCRIPTS_DIR}/tools.local.sh" ] && . "${SCRIPTS_DIR}/tools.local.sh"
 
 # PATH fallbacks for anything the cache did not provide
 : "${IVERILOG:=$(command -v iverilog 2>/dev/null || true)}"
@@ -43,9 +43,9 @@ YANC_BIN="$ROOT_DIR/bin"
 # only a runner about to open GTKWave asks it.
 gtkwave_opts() {
     local help o
-    help="$("$GTKWAVE" --help 2>&1 || true)"
+    help="$("${GTKWAVE}" --help 2>&1 || true)"
     for o in --dark --zoom-fit --left-justify; do
-        case "$help" in *"$o"*) printf ' %s' "$o" ;; esac
+        case "${help}" in *"${o}"*) printf ' %s' "${o}" ;; esac
     done
 }
 
