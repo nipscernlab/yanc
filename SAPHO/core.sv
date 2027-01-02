@@ -1593,7 +1593,9 @@ module core #(
     logic ex_inc;
     generate
         if ((INC | P_INC) != 0) begin : g_inc_ex
-            logic r;
+            // the same start as inc_w (g_inc_wr, below): without #PRACA the two are
+            // equal, and the synthesis keeps one
+            logic r = 1'b0;
             always_ff @(posedge clk)
                 if (ce)
                     if (rst) r <= 1'b0;
