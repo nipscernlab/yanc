@@ -47,6 +47,7 @@ YANC="${YANC_EXE:-$ROOT/bin/yanc}"; [ -f "$YANC" ] || YANC="$YANC.exe"
 if [ $VL -eq 1 ]; then
     VERILATOR="${VERILATOR:-$(command -v verilator 2>/dev/null)}"
     [ -n "$VERILATOR" ] || { echo "iss_diff: -V and no verilator (Scripts/setup.sh)"; exit 1; }
+    . Scripts/vl_make.sh
     if [ -z "${YANC_VL_CFLAGS+set}" ]; then
         case "$(uname -s)" in MINGW*|MSYS*|UCRT*|CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;; *) YANC_VL_CFLAGS="" ;; esac
     fi
@@ -163,7 +164,11 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         [ -n "$idef" ] && vdef+=(+define+ITR)
         [ -n "$cdef" ] && vdef+=(+define+CAL)
         for x in "${ldef[@]}"; do vdef+=("+define+$x"); done
-        if ! (cd "$d" && "$VERILATOR" --binary --timing -j 4 -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN                 -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY                 ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv                 "$ROOT/Scripts/iss/tb_iss.v" rnd.sv "$H/processor.sv" "$H/core.sv" "$H/ula.sv"                 "$H/addr_dec.sv" "$H/instr_dec.sv" >vl.log 2>&1); then
+        if ! (cd "$d" && "$VERILATOR" --cc --exe --main --timing -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN \
+                -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY \
+                ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${vdef[@]}" --top-module tb -o simv \
+                "$ROOT/Scripts/iss/tb_iss.v" rnd.sv "$H/processor.sv" "$H/core.sv" "$H/ula.sv" \
+                "$H/addr_dec.sv" "$H/instr_dec.sv" && vl_make obj_dir Vtb simv "$TMP/runtime") >"$d/vl.log" 2>&1; then
             echo "FAIL (seed $seed): Verilator does not build it"; grep -m3 -i error "$d/vl.log"; ok=0
         else
             (cd "$d" && ./obj_dir/simv +N=$ncyc +T=vl.trace $plus >vlrun.log 2>&1)
