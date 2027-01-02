@@ -342,9 +342,9 @@ module tb_iss;
                 last_d = `PINST.core.sp.fl_cnt;
             end
 `ifdef CAL
-            if (`PINST.core.instr_fetch.isp_blk.isp.fl_cnt != last_r) begin
-                $fdisplay(fd, "%0d R %0h", cnext - 1, `PINST.core.instr_fetch.isp_blk.isp.fl_cnt);
-                last_r = `PINST.core.instr_fetch.isp_blk.isp.fl_cnt;
+            if (`PINST.core.instr_fetch.g_isp_blk.isp.fl_cnt != last_r) begin
+                $fdisplay(fd, "%0d R %0h", cnext - 1, `PINST.core.instr_fetch.g_isp_blk.isp.fl_cnt);
+                last_r = `PINST.core.instr_fetch.g_isp_blk.isp.fl_cnt;
             end
 `else
             if (last_r != 0) begin

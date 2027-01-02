@@ -192,7 +192,7 @@ int ula_code(int op, int *start, int *lat) {
     case F2I:
         c = 27;
         break;
-    // ula.sv: IDIV_STG 5; F_DIV 4, or 5 when it shares the integer divider
+    // ula.sv: IdivStg 5; F_DIV 4, or 5 when it shares the integer divider
     case O_QUO:
         c = 6;
         st = 0;

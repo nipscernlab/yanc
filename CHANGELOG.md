@@ -168,6 +168,11 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
+- **The blocks inside SAPHO's modules have other names.** Each `generate` block
+  starts with `g_` (`op_fadd` is `g_op_fadd`, `isp_blk` is `g_isp_blk`), and
+  some constants have another case (`OP_JMP` is `OpJmp`), the names the
+  laboratory's linter asks for. The circuit is the same. A timing constraint, a
+  testbench or a waveform layout that reaches a signal by its path has to follow.
 - **The files of `SAPHO/` are `.sv`, no longer `.v` (#290).** SAPHO moves to
   SystemVerilog. A project names the new files, and the tool has to read them as
   SystemVerilog: `iverilog -g2012 -y "$SAPHO" -Y .sv`, `SYSTEMVERILOG_FILE` in

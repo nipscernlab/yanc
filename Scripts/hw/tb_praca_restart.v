@@ -31,9 +31,9 @@ module tb_praca_restart;
     );
 
     wire [7:0] ia = dut.p_praca_restart.core.instr_addr;
-    wire [2:0] scnt = dut.p_praca_restart.core.instr_fetch.isp_blk.isp.fl_cnt;
+    wire [2:0] scnt = dut.p_praca_restart.core.instr_fetch.g_isp_blk.isp.fl_cnt;
     wire [2:0] dcnt = dut.p_praca_restart.core.sp.fl_cnt;
-    wire       sovf = dut.p_praca_restart.core.instr_fetch.isp_blk.isp.fl_overflow;
+    wire       sovf = dut.p_praca_restart.core.instr_fetch.g_isp_blk.isp.fl_overflow;
     wire       dovf = dut.p_praca_restart.core.sp.fl_overflow;
     wire [7:0] SD = dut.p_praca_restart.core.SDEPTH;
     wire [7:0] DD = dut.p_praca_restart.core.DDEPTH;

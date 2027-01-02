@@ -718,7 +718,7 @@ module tb_ula;
                     // the operands enter at this clock, under the start's operation
                     // (52 for F_DIV, 0 for DIV and MOD: the start keeps the
                     // accumulator, #113); NOPs with other operands; the read
-                    lat = (op == 7) ? dut.FDIV_STG - 1 : dut.IDIV_STG - 1;
+                    lat = (op == 7) ? dut.FdivStg - 1 : dut.IdivStg - 1;
                     op  = (op == 7) ? 52 : 0;
                     #1;
                     clk = 1;

@@ -130,21 +130,21 @@ module myVGAText #(
     // verilog_format: on
 
     localparam logic [111:0] M = modo(RESOLUCAO);
-    localparam logic [10:0] H_ACTIVE = M[111:101];
-    localparam logic [10:0] H_FRONT = M[100:90];
-    localparam logic [10:0] H_SYNC = M[89:79];
-    localparam logic [10:0] H_TOTAL = M[67:57];
-    localparam logic [10:0] V_ACTIVE = M[56:46];
-    localparam logic [10:0] V_FRONT = M[45:35];
-    localparam logic [10:0] V_SYNC = M[34:24];
-    localparam logic [10:0] V_TOTAL = M[12:2];
-    localparam bit H_POL = M[1];
-    localparam bit V_POL = M[0];
+    localparam logic [10:0] HActive = M[111:101];
+    localparam logic [10:0] HFront = M[100:90];
+    localparam logic [10:0] HSync = M[89:79];
+    localparam logic [10:0] HTotal = M[67:57];
+    localparam logic [10:0] VActive = M[56:46];
+    localparam logic [10:0] VFront = M[45:35];
+    localparam logic [10:0] VSync = M[34:24];
+    localparam logic [10:0] VTotal = M[12:2];
+    localparam bit HPol = M[1];
+    localparam bit VPol = M[0];
 
-    localparam int COLS = H_ACTIVE / 8;
-    localparam int ROWS = V_ACTIVE / 16;  // 600 / 16 = 37.5: 37 lines, the last 8 pixel lines dark
-    localparam int MEM_ROWS = ROWS + HIST_LINES;  // the ring of lines
-    localparam int CELLS = MEM_ROWS * COLS;
+    localparam int COLS = HActive / 8;
+    localparam int ROWS = VActive / 16;  // 600 / 16 = 37.5: 37 lines, the last 8 pixel lines dark
+    localparam int MemRows = ROWS + HIST_LINES;  // the ring of lines
+    localparam int CELLS = MemRows * COLS;
     localparam int CW = $clog2(COLS);  // a column
     localparam int RW = $clog2(ROWS);  // a screen line
     localparam int AW = $clog2(CELLS);  // a memory address
@@ -168,7 +168,7 @@ module myVGAText #(
     // visible first, then the front porch, the sync pulse and the back porch
 
     logic [10:0] hc, vc;  // up to 1799 x 1065 (1280x960 and 1280x1024)
-    wire h_end = (hc == H_TOTAL - 1);
+    wire h_end = (hc == HTotal - 1);
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -176,14 +176,14 @@ module myVGAText #(
             vc <= 11'd0;
         end else if (h_end) begin
             hc <= 11'd0;
-            vc <= (vc == V_TOTAL - 1) ? 11'd0 : vc + 11'd1;
+            vc <= (vc == VTotal - 1) ? 11'd0 : vc + 11'd1;
         end else hc <= hc + 11'd1;
     end
 
-    wire           vis0 = (hc < H_ACTIVE) & (vc < V_ACTIVE);
+    wire           vis0 = (hc < HActive) & (vc < VActive);
     wire           txt0 = vis0 & (vc < ROWS * 16);  // a text line (all of vis0 but at 600)
-    wire           hs0 = ((hc >= H_ACTIVE + H_FRONT) & (hc < H_ACTIVE + H_FRONT + H_SYNC)) ~^ H_POL;
-    wire           vs0 = ((vc >= V_ACTIVE + V_FRONT) & (vc < V_ACTIVE + V_FRONT + V_SYNC)) ~^ V_POL;
+    wire           hs0 = ((hc >= HActive + HFront) & (hc < HActive + HFront + HSync)) ~^ HPol;
+    wire           vs0 = ((vc >= VActive + VFront) & (vc < VActive + VFront + VSync)) ~^ VPol;
     wire  [CW-1:0] cx = hc[CW+2:3];  // the cell's column, 0 to COLS-1 when visible
 
     // ----------------------------------------------------------------------------
@@ -205,7 +205,7 @@ module myVGAText #(
     // one line down after every 16 pixel lines; a scroll shows from the next frame
     always_ff @(posedge clk)
         if (rst) rbase <= '0;
-        else if (h_end && vc == V_TOTAL - 1) rbase <= vaddr;
+        else if (h_end && vc == VTotal - 1) rbase <= vaddr;
         else if (h_end && vc[3:0] == 4'd15) rbase <= down(rbase);
 
     logic [6:0] smem[CELLS];  // 7-bit codes: only ASCII is written
@@ -594,8 +594,8 @@ module myVGAText #(
         if (rst) begin  // syncs inactive, the screen dark
             {px2, px1, row2, row1} <= 14'd0;
             {vis2, vis1, txt2, txt1, cur2, cur1} <= 6'd0;
-            {hs2, hs1} <= {2{~H_POL}};
-            {vs2, vs1} <= {2{~V_POL}};
+            {hs2, hs1} <= {2{~HPol}};
+            {vs2, vs1} <= {2{~VPol}};
         end else begin
             {px2, px1}   <= {px1, hc[2:0]};
             {row2, row1} <= {row1, vc[3:0]};
@@ -617,8 +617,8 @@ module myVGAText #(
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            hs    <= ~H_POL;
-            vs    <= ~V_POL;
+            hs    <= ~HPol;
+            vs    <= ~VPol;
             ativo <= 1'b0;
             pixel <= 1'b0;
         end else begin

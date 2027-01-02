@@ -358,7 +358,7 @@ of step, the same open problem as the interrupt (section 6).
   `LINKALL` pair (8.6) is the design to take there. The
   Quartus constraints to write and check there: a false path (or a
   `set_max_delay`) into the first synchronizer stage of `taqui` and `valeu`
-  (`*tom_link.sync.s1`, `*cad_link.sync.s1`), and a `set_max_delay` of one
+  (`*tom_link.g_sync.s1`, `*cad_link.g_sync.s1`), and a `set_max_delay` of one
   reader period on `toma_dado -> cade_dado`. The exact `.sdc` lines are not
   written yet.
 - **Latency:** each value pays about 2 synchronizer cycles on each side on

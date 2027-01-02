@@ -51,6 +51,7 @@
 // Checked by Scripts/hw/tb_keyps2.v.
 
 module myKeyPS2 #(
+    // verilog_lint: waive explicit-parameter-storage-type (Icarus 13 stops on == of a typed string)
     parameter     LAYOUT    = "ABNT2",  // "ABNT2" (the default) or "US"
     parameter int NUBITS    = 32,       // width of the word cade() returns
     parameter int DEPTH     = 4,        // characters the queue holds
@@ -80,9 +81,9 @@ module myKeyPS2 #(
     // more above (32 at 100 MHz). A fixed 8 filtered only 80 ns at 100 MHz,
     // while the timeout below already follows CLK_KHZ (#182). Never below 8, so
     // the slower clocks keep the filter they had.
-    localparam int FILT_T = (CLK_KHZ * 32 + 99999) / 100000;  // ceil(320 ns x f)
-    localparam int FILT   = (FILT_T > 8) ? FILT_T : 8;
-    localparam int HW     = $clog2(FILT);                     // hold's width
+    localparam int FiltT = (CLK_KHZ * 32 + 99999) / 100000;  // ceil(320 ns x f)
+    localparam int FILT  = (FiltT > 8) ? FiltT : 8;
+    localparam int HW    = $clog2(FILT);                     // hold's width
 
     logic [1:0] clk_s, dat_s;
     always_ff @(posedge clk) begin

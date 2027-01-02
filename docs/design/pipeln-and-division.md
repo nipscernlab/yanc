@@ -448,8 +448,8 @@ set_false_path -to   [get_registers {*my_idiv|div_array:arr|cut[*}]
 set_false_path -from [get_registers {*my_idiv|div_array:arr|cut[*}]
 set_false_path -to   [get_registers {*my_fdiv|div_array:arr|cut[*}]
 set_false_path -from [get_registers {*my_fdiv|div_array:arr|cut[*}]
-set_false_path -through [get_cells -compatibility_mode {*op_fadd.my_fadd|*}]
-set_false_path -through [get_cells -compatibility_mode {*op_denorm.denorm|*}]
+set_false_path -through [get_cells -compatibility_mode {*g_op_fadd.my_fadd|*}]
+set_false_path -through [get_cells -compatibility_mode {*g_op_denorm.denorm|*}]
 ```
 
 and `report_timing -setup -npaths 5000 -detail summary` (and
@@ -496,7 +496,7 @@ dividers excluded; each float path ends at two places, the program counter
 | with `F_ADD` excluded too, `I2F_M`: memory -> `NEG_M` 3.2 -> convert 8.4 -> normaliser 16.9 -> ALU mux | -30.4 (~24.8 MHz) | -26.7 (~27.3 MHz) |
 
 Two facts follow. The `JIZ` decision adds about 4 ns to every path that
-ends at the PC. The shared normaliser (`op_smx.norm_mux`) is 44-48 % of
+ends at the PC. The shared normaliser (`g_op_smx.norm_mux`) is 44-48 % of
 each float path, `F_ADD` and `I2F_M` alike. 55 % of the delay is
 interconnect: seeds give a few per cent, not more.
 
