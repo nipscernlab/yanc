@@ -4,8 +4,8 @@
 // expected word. Vectors the model marks out of range (or overflowing the
 // window of B) are counted apart. Run through check.sh.
 module tb_mac;
-    parameter VAR = 2, NB = 32, M = 23, E = 8, W = 64, LGN = 10, XB = 12, FR = 2;
-    parameter EXP = "exp.txt";
+    parameter int VAR = 2, NB = 32, M = 23, E = 8, W = 64, LGN = 10, XB = 12, FR = 2;
+    parameter string EXP = "exp.txt";
     reg clk = 0;
     always #5 clk = ~clk;
     reg clr = 0, en = 0;
@@ -13,33 +13,52 @@ module tb_mac;
     reg signed [XB-1:0] lsb = 0;
     wire [NB-1:0] res;
     generate
-        if (VAR == 0) begin : va
-            mac_a #(NB, M, E, W, FR) u (
-                clk,
-                clr,
-                en,
-                a,
-                b,
-                res
+        if (VAR == 0) begin : g_va
+            mac_a #(
+                .NB(NB),
+                .M (M),
+                .E (E),
+                .W (W),
+                .FR(FR)
+            ) u (
+                .clk(clk),
+                .clr(clr),
+                .en (en),
+                .a  (a),
+                .b  (b),
+                .res(res)
             );
-        end else if (VAR == 1) begin : vb
-            mac_b #(NB, M, E, W, XB, FR) u (
-                clk,
-                clr,
-                en,
-                a,
-                b,
-                lsb,
-                res
+        end else if (VAR == 1) begin : g_vb
+            mac_b #(
+                .NB(NB),
+                .M (M),
+                .E (E),
+                .W (W),
+                .XB(XB),
+                .FR(FR)
+            ) u (
+                .clk(clk),
+                .clr(clr),
+                .en (en),
+                .a  (a),
+                .b  (b),
+                .lsb(lsb),
+                .res(res)
             );
-        end else begin : vc
-            mac_c #(NB, M, E, LGN, FR) u (
-                clk,
-                clr,
-                en,
-                a,
-                b,
-                res
+        end else begin : g_vc
+            mac_c #(
+                .NB (NB),
+                .M  (M),
+                .E  (E),
+                .LGN(LGN),
+                .FR (FR)
+            ) u (
+                .clk(clk),
+                .clr(clr),
+                .en (en),
+                .a  (a),
+                .b  (b),
+                .res(res)
             );
         end
     endgenerate

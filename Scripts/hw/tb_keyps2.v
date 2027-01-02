@@ -31,14 +31,15 @@
 //
 // Run:  iverilog -g2012 -s tb -Ptb.LAYOUT=\"ABNT2\" -o k.vvp Scripts/hw/tb_keyps2.v SAPHO/myKeyPS2.sv && vvp -n k.vvp
 //       (Scripts/hw/tb_keyps2.sh runs both layouts at two clocks)
-module tb;
+module tb_keyps2;
 
+    // verilog_lint: waive explicit-parameter-storage-type (Icarus 13 stops on == of a typed string)
     parameter LAYOUT = "US";
-    parameter integer CLK_KHZ = 2000;  // small by default: the same circuit, fewer cycles to simulate
+    parameter integer CLK_KHZ = 2000;  // small by default: the same circuit, fewer cycles
     parameter integer DEPTH = 4;  // the block's default
     parameter integer LINK_SYNC = 0;  // the block's default: the reader on another clock
 
-    localparam ABNT2 = (LAYOUT == "ABNT2");
+    localparam bit ABNT2 = (LAYOUT == "ABNT2");
 
     reg clk = 0, rst = 1;
     always #(500000.0 / CLK_KHZ) clk = ~clk;
@@ -67,9 +68,9 @@ module tb;
 
     // ---------------------------------------------------------------- keyboard --
 
-    localparam HALF = 40000;  // ns: half a bit at 12.5 kHz
+    localparam int HALF = 40000;  // ns: half a bit at 12.5 kHz
 
-    task frame;  // one byte; bad = 1 sends a wrong parity
+    task automatic frame;  // one byte; bad = 1 sends a wrong parity
         input [7:0] b;
         input bad;
         reg [10:0] f;
@@ -88,7 +89,7 @@ module tb;
 
     localparam real GLITCH = 2.0e6 / CLK_KHZ;  // ns: 2 cycles of clk
 
-    task bouncy;  // one byte, ps2_clk bouncing at every edge
+    task automatic bouncy;  // one byte, ps2_clk bouncing at every edge
         input [7:0] b;
         reg [10:0] f;
         integer j;
@@ -108,7 +109,7 @@ module tb;
         end
     endtask
 
-    task cut;  // a frame that stops after 5 bits
+    task automatic cut;  // a frame that stops after 5 bits
         input [7:0] b;
         reg [10:0] f;
         integer j;
@@ -124,25 +125,25 @@ module tb;
         end
     endtask
 
-    task press;
+    task automatic press;
         input [7:0] sc;
         frame(sc, 0);
     endtask
-    task solta;
+    task automatic solta;
         input [7:0] sc;
         begin
             frame(8'hF0, 0);
             frame(sc, 0);
         end
     endtask
-    task tap;
+    task automatic tap;
         input [7:0] sc;
         begin
             press(sc);
             solta(sc);
         end
     endtask
-    task tap_ext;
+    task automatic tap_ext;
         input [7:0] sc;
         begin
             frame(8'hE0, 0);
@@ -155,9 +156,9 @@ module tb;
 
     // ------------------------------------------------------------ expectations --
 
-    reg [7:0] exp[0:1023];
+    reg [7:0] exp[1024];
     integer nexp = 0;
-    task want;
+    task automatic want;
         input [7:0] ch;
         begin
             exp[nexp] = ch;
@@ -167,12 +168,11 @@ module tb;
 
     // ------------------------------------------------- the SAPHO side (reader) --
 
-    reg [7:0] got[0:1023];
+    reg [7:0] got[1024];
     integer ngot = 0, dly = 0, errs = 0;
-    reg     run = 1;
-    integer seed = 7;
+    reg run = 1;
 
-    reg     rclk = 0;  // the reader's own clock, 1.6 times the block's
+    reg rclk = 0;  // the reader's own clock, 1.6 times the block's
     always #(500000.0 / CLK_KHZ / 1.6) rclk = ~rclk;
     wire rck = LINK_SYNC ? clk : rclk;
     reg ts1 = 0, ts2 = 0;  // T through two flip-flops of the reader's clock
@@ -193,15 +193,15 @@ module tb;
                 got[ngot] = dado[7:0];
                 ngot = ngot + 1;
                 c <= ~c;
-                dly = {$random(seed)} % 4;
+                dly = $urandom % 4;
             end else dly = dly - 1;
         end
     end
 
     // ------------------------------------------------------------------ scancodes --
 
-    reg [7:0] letter[0:25];  // a..z
-    reg [7:0] digit [ 0:9];  // 1..9, 0
+    reg [7:0] letter[26];  // a..z
+    reg [7:0] digit [10];  // 1..9, 0
     initial begin
         letter[0]  = 8'h1C;
         letter[1]  = 8'h32;
@@ -242,7 +242,7 @@ module tb;
     end
 
     // the shifted digit row, 1..0
-    function [7:0] shifted_digit;
+    function automatic [7:0] shifted_digit;
         input integer k;
         case (k)
             0:       shifted_digit = "!";
@@ -259,9 +259,9 @@ module tb;
     endfunction
 
     // the punctuation keys: scancode, then {US, US+Shift, ABNT2, ABNT2+Shift}
-    localparam NP = 14;
-    reg [ 7:0] psc[0:NP-1];
-    reg [31:0] pch[0:NP-1];
+    localparam int NP = 14;
+    reg [ 7:0] psc[NP];
+    reg [31:0] pch[NP];
     initial begin
         psc[0]  = 8'h0E;
         pch[0]  = {"`", "~", "'", "\""};
@@ -293,7 +293,7 @@ module tb;
         pch[13] = {" ", " ", " ", " "};
     end
 
-    function [7:0] pchar;
+    function automatic [7:0] pchar;
         input integer k;
         input sh;
         pchar = ABNT2 ? (sh ? pch[k][7:0] : pch[k][15:8]) : (sh ? pch[k][23:16] : pch[k][31:24]);

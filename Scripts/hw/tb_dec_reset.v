@@ -5,7 +5,7 @@
 // the input port's FIFO) leave the processor as they are: in reset they must
 // be 0 whatever the opcode, and out of reset they must follow it. Opcodes
 // from Compilers/common/isa.tsv: SET 5, SET_P 6, STI 7, INN 11, P_INN 13.
-module tb;
+module tb_dec_reset;
 
     reg clk = 0, rst = 1;
     reg [6:0] opcode = 0;
@@ -19,24 +19,25 @@ module tb;
         .INN  (1),
         .P_INN(1)
     ) dut (
-        clk,
-        1'b1,
-        rst,
-        opcode,
-        push,
-        pop,
-        ula_op,
-        mem_wr,
-        req_in,
-        out_en,
-        ldi,
-        sti,
-        fft
+        .clk(clk),
+        .ce(1'b1),
+        .rst(rst),
+        .opcode(opcode),
+        .push(push),
+        .pop(pop),
+        .ula_op(ula_op),
+        .mem_wr(mem_wr),
+        .req_in(req_in),
+        .out_en(out_en),
+        .ldi(ldi),
+        .sti(sti),
+        .fft(fft)
     );
 
     integer errs = 0;
 
-    task check(input [6:0] op, input r, input want_wr, input want_in);
+    task automatic check(input logic [6:0] op, input logic r, input logic want_wr,
+                         input logic want_in);
         begin
             opcode = op;
             rst = r;

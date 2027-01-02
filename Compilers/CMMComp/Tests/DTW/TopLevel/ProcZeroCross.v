@@ -17,7 +17,7 @@ module ProcZeroCross (
     reg signed [31:0] in_proc;
 
     // Multiplex
-    always @(*) begin
+    always_comb begin
         case (req_in)
             2'b01:   in_proc = in0;  //out0[22:0];
             2'b10:   in_proc = in1;

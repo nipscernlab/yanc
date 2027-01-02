@@ -2,7 +2,7 @@
 // CONTINUOUS assign in a pure signed context (the way ula.sv writes them), plus
 // the unsigned forms. Nothing else: the question is the simulator, not YANC.
 module ops #(
-    parameter W = 64
+    parameter int W = 64
 ) (
     input  signed [W-1:0] a,
     b,

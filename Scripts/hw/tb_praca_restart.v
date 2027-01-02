@@ -15,7 +15,7 @@
 // the script checks in the output, and the TOM after the restart hands over
 // the word offered before the pulse, not its own (the handshake is not
 // undone, docs/directives.md).
-module tb;
+module tb_praca_restart;
 
     reg clk = 0, rst = 1, itr = 0;
     always #5 clk = ~clk;
@@ -23,11 +23,11 @@ module tb;
     wire signed [7:0] out;
     wire        [0:0] out_en;
     praca_restart dut (
-        clk,
-        rst,
-        out,
-        out_en,
-        itr
+        .clk(clk),
+        .rst(rst),
+        .out_sig(out),
+        .out_en(out_en),
+        .itr(itr)
     );
 
     wire [7:0] ia = dut.p_praca_restart.core.instr_addr;
@@ -72,7 +72,7 @@ module tb;
         end
 
     // wait until both stacks are full (the program is in c, after its pushes)
-    task wait_deep;
+    task automatic wait_deep;
         begin
             k = 0;
             @(negedge clk);

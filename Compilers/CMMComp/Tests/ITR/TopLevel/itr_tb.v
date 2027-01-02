@@ -41,7 +41,7 @@ module itr_tb;
 
     // itr up for three clocks, changed on the falling edge, away from the
     // processor's
-    task pulse;
+    task automatic pulse;
         begin
             @(negedge clk) itr = 1;
             repeat (3) @(negedge clk);
@@ -49,7 +49,7 @@ module itr_tb;
         end
     endtask
 
-    task close_all;
+    task automatic close_all;
         begin
             $fdisplay(f_chg, "%0d", n_chg);
             $fclose(f_out);

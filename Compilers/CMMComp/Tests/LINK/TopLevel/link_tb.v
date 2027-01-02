@@ -134,7 +134,7 @@ module link_tb;
             n_pp_cpp = n_pp_cpp + 1;
         end
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(f_link);
             $fclose(f_pp);

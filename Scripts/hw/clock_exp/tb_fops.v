@@ -8,7 +8,7 @@
 //            and I2F_M only (to the others they are unnormalised floats)
 //   RAW = 1: any 32-bit pattern (unnormalised floats too)
 module tb_fops;
-    parameter NUBITS = 32, MAN = 23, EXP = 8, FROUND = 0, RAW = 0, N = 20000;
+    parameter int NUBITS = 32, MAN = 23, EXP = 8, FROUND = 0, RAW = 0, N = 20000;
     reg [5:0] op;
     reg [NUBITS-1:0] a, b;
     wire [NUBITS-1:0] out, out_fast;
@@ -39,15 +39,15 @@ module tb_fops;
         .ce(1'b1)
     );
 
-    integer seed, k, i, t, de;
-    reg [ 5:0] ops[0:7];
+    integer k, i, t, de;
+    reg [ 5:0] ops[8];
     reg [63:0] r;
 
-    function [NUBITS-1:0] fnum(input integer e, input [MAN-1:0] m, input s);
+    function automatic [NUBITS-1:0] fnum(input integer e, input logic [MAN-1:0] m, input logic s);
         fnum = {s, e[EXP-1:0], m};
     endfunction
 
-    task one;
+    task automatic one;
         begin
             for (i = 0; i < 8; i = i + 1) begin
                 op = ops[i];
@@ -76,45 +76,40 @@ module tb_fops;
         ops[5] = 25;
         ops[6] = 26;
         ops[7] = 46;
-        seed   = 4321 + RAW;
         for (k = 0; k < N; k = k + 1) begin
             isint = 0;
             if (RAW) begin
-                r = {$random(seed), $random(seed)};
+                r = {$urandom, $urandom};
                 a = r[NUBITS-1:0];
-                r = {$random(seed), $random(seed)};
+                r = {$urandom, $urandom};
                 b = r[NUBITS-1:0];
             end else begin
-                r  = {$random(seed), $random(seed)};
+                r  = {$urandom, $urandom};
                 ma = r[MAN-1:0] | ({{MAN - 1{1'b0}}, 1'b1} << (MAN - 1));
                 ea = $signed(r[63:64-EXP]);  // any exponent, the zero code too
                 if (ea == -(1 << (EXP - 1))) ma = 0;  // the zero code carries a zero mantissa
-                t  = {$random(seed)} % 8;
-                de = (t < 5) ? (t % 3) : ({$random(seed)} % (2 * MAN));  // mostly 0, 1, 2 apart
-                if ($random(seed) & 1) de = -de;
+                t  = $urandom % 8;
+                de = (t < 5) ? (t % 3) : ($urandom % (2 * MAN));  // mostly 0, 1, 2 apart
+                if ($urandom & 1) de = -de;
                 eb = ea + de;
                 if (eb > (1 << (EXP - 1)) - 1) eb = (1 << (EXP - 1)) - 1;
                 if (eb < -(1 << (EXP - 1)) + 1) eb = -(1 << (EXP - 1)) + 1;
-                r = {$random(seed), $random(seed)};
-                case ({$random(
-                    seed
-                )} % 4)  // the other mantissa
-                    0, 1:
-                    mb = ma ^
-                        (r[MAN-1:0] >> ({$random(seed)} % MAN));  // close: shares the top bits
+                r = {$urandom, $urandom};
+                case ($urandom % 4)  // the other mantissa
+                    0, 1: mb = ma ^ (r[MAN-1:0] >> ($urandom % MAN));  // close: shares the top bits
                     2: mb = r[MAN-1:0];
-                    3: mb = ma;
+                    default: mb = ma;
                 endcase
                 mb = mb | ({{MAN - 1{1'b0}}, 1'b1} << (MAN - 1));
-                if ({$random(seed)} % 50 == 0) begin
+                if ($urandom % 50 == 0) begin
                     eb = -(1 << (EXP - 1));
                     mb = 0;
                 end
                 a = fnum(ea, ma, r[63]);
                 b = fnum(eb, mb, r[62]);
-                if ({$random(seed)} % 4 == 0) begin  // integers for I2F / I2F_M
-                    r = {$random(seed), $random(seed)};
-                    b = r[NUBITS-1:0] >> ({$random(seed)} % NUBITS);
+                if ($urandom % 4 == 0) begin  // integers for I2F / I2F_M
+                    r = {$urandom, $urandom};
+                    b = r[NUBITS-1:0] >> ($urandom % NUBITS);
                     if (r[63]) b = -b;
                     a = b;
                     isint = 1;

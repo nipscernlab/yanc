@@ -17,9 +17,9 @@
 
 // stage 1: m1*m2 (2M bits), e1+e2, sign; a zero mantissa gives a zero product
 module mac_prod #(
-    parameter NB = 32,
-    M = 23,
-    E = 8
+    parameter int NB = 32,
+    parameter int M  = 23,
+    parameter int E  = 8
 ) (
     input                       clk,
     en,
@@ -41,12 +41,12 @@ endmodule
 
 // the rounding at the end: |acc| normalised to M bits, rounded, exponent lsb + shift
 module mac_round #(
-    parameter NB = 32,
-    M = 23,
-    E = 8,
-    W = 64,
-    XB = 12,
-    FR = 2
+    parameter int NB = 32,
+    parameter int M  = 23,
+    parameter int E  = 8,
+    parameter int W  = 64,
+    parameter int XB = 12,
+    parameter int FR = 2
 ) (
     input  signed [ W-1:0] acc,
     input  signed [XB-1:0] lsb,  // the weight of the accumulator's bit 0
@@ -55,7 +55,7 @@ module mac_round #(
     wire         neg = acc[W-1];
     wire [W-1:0] mag = neg ? -acc : acc;  // -(-2^(W-1)) is 2^(W-1) read unsigned
     integer k, n;
-    always @(*) begin
+    always_comb begin
         n = 0;
         for (k = 0; k < W; k = k + 1) if (mag[k]) n = k + 1;
     end
@@ -64,7 +64,7 @@ module mac_round #(
     reg         [   M:0] q;
     reg                  up;
     reg signed  [XB+1:0] eo;
-    always @(*) begin
+    always_comb begin
         if (sh > 0) begin
             q   = mag >> sh;
             low = mag & (({{W{1'b0}}, 1'b1} << (sh - 1)) - 1);  // below the half bit
@@ -87,11 +87,11 @@ endmodule
 
 // C: full-range long accumulator (Kulisch). LSB weight 2^(2*emin) = 2^-(2^E).
 module mac_c #(
-    parameter NB = 32,
-    M = 23,
-    E = 8,
-    LGN = 10,
-    FR = 2
+    parameter int NB  = 32,
+    parameter int M   = 23,
+    parameter int E   = 8,
+    parameter int LGN = 10,
+    parameter int FR  = 2
 ) (
     input           clk,
     clr,
@@ -100,20 +100,24 @@ module mac_c #(
     b,
     output [NB-1:0] res
 );
-    localparam W  = 2 * M + (1 << (E + 1)) - 1 + LGN;
-    localparam XB = E + 3;
+    localparam int W  = 2 * M + (1 << (E + 1)) - 1 + LGN;
+    localparam int XB = E + 3;
     wire v1, s1;
     wire signed [E:0] e1;
     wire [2*M-1:0] m1;
-    mac_prod #(NB, M, E) p (
-        clk,
-        en,
-        a,
-        b,
-        v1,
-        s1,
-        e1,
-        m1
+    mac_prod #(
+        .NB(NB),
+        .M (M),
+        .E (E)
+    ) p (
+        .clk(clk),
+        .en (en),
+        .a  (a),
+        .b  (b),
+        .v  (v1),
+        .s  (s1),
+        .e  (e1),
+        .m  (m1)
     );
     wire       [E+1:0] off = e1 + (1 << E);  // 0 .. 2^(E+1)-2
     wire       [W-1:0] placed = {{W - 2 * M{1'b0}}, m1} << off;
@@ -128,10 +132,17 @@ module mac_c #(
         if (clr) acc <= 0;
         else if (v2) acc <= acc + p2;
     wire signed [XB-1:0] lsb = -(1 << E);
-    mac_round #(NB, M, E, W, XB, FR) r (
-        acc,
-        lsb,
-        res
+    mac_round #(
+        .NB(NB),
+        .M (M),
+        .E (E),
+        .W (W),
+        .XB(XB),
+        .FR(FR)
+    ) r (
+        .acc(acc),
+        .lsb(lsb),
+        .res(res)
     );
 endmodule
 
@@ -139,12 +150,12 @@ endmodule
 // outside (a register the program would write). Products below the window
 // are cut (toward zero); a sum above it wraps.
 module mac_b #(
-    parameter NB = 32,
-    M = 23,
-    E = 8,
-    W = 64,
-    XB = 12,
-    FR = 2
+    parameter int NB = 32,
+    parameter int M  = 23,
+    parameter int E  = 8,
+    parameter int W  = 64,
+    parameter int XB = 12,
+    parameter int FR = 2
 ) (
     input                  clk,
     clr,
@@ -157,15 +168,19 @@ module mac_b #(
     wire v1, s1;
     wire signed [E:0] e1;
     wire [2*M-1:0] m1;
-    mac_prod #(NB, M, E) p (
-        clk,
-        en,
-        a,
-        b,
-        v1,
-        s1,
-        e1,
-        m1
+    mac_prod #(
+        .NB(NB),
+        .M (M),
+        .E (E)
+    ) p (
+        .clk(clk),
+        .en (en),
+        .a  (a),
+        .b  (b),
+        .v  (v1),
+        .s  (s1),
+        .e  (e1),
+        .m  (m1)
     );
     wire signed [XB:0] off = e1 - lsb;
     wire [W+2*M-1:0] wide = {{W{1'b0}}, m1};
@@ -180,10 +195,17 @@ module mac_b #(
     always @(posedge clk)
         if (clr) acc <= 0;
         else if (v2) acc <= acc + p2;
-    mac_round #(NB, M, E, W, XB, FR) r (
-        acc,
-        lsb,
-        res
+    mac_round #(
+        .NB(NB),
+        .M (M),
+        .E (E),
+        .W (W),
+        .XB(XB),
+        .FR(FR)
+    ) r (
+        .acc(acc),
+        .lsb(lsb),
+        .res(res)
     );
 endmodule
 
@@ -193,11 +215,11 @@ endmodule
 // toward minus infinity), the add, one shift right when the sum leaves the
 // range. Never normalised to the left; a zero accumulator takes the product.
 module mac_a #(
-    parameter NB = 32,
-    M = 23,
-    E = 8,
-    W = 54,
-    FR = 2
+    parameter int NB = 32,
+    parameter int M  = 23,
+    parameter int E  = 8,
+    parameter int W  = 54,
+    parameter int FR = 2
 ) (
     input           clk,
     clr,
@@ -206,19 +228,23 @@ module mac_a #(
     b,
     output [NB-1:0] res
 );
-    localparam XB = E + 4;
+    localparam int XB = E + 4;
     wire v1, s1;
     wire signed [E:0] e1;
     wire [2*M-1:0] m1;
-    mac_prod #(NB, M, E) p (
-        clk,
-        en,
-        a,
-        b,
-        v1,
-        s1,
-        e1,
-        m1
+    mac_prod #(
+        .NB(NB),
+        .M (M),
+        .E (E)
+    ) p (
+        .clk(clk),
+        .en (en),
+        .a  (a),
+        .b  (b),
+        .v  (v1),
+        .s  (s1),
+        .e  (e1),
+        .m  (m1)
     );
     wire [W:0] up = {{W + 1 - 2 * M{1'b0}}, m1} << (W - 2 * M);  // the product at the top of W bits
     reg v2;
@@ -254,24 +280,32 @@ module mac_a #(
                 ea  <= en_;
             end
         end
-    mac_round #(NB, M, E, W + 1, XB, FR) r (
-        acc,
-        ea,
-        res
+    mac_round #(
+        .NB(NB),
+        .M (M),
+        .E (E),
+        .W (W + 1),
+        .XB(XB),
+        .FR(FR)
+    ) r (
+        .acc(acc),
+        .lsb(ea),
+        .res(res)
     );
 endmodule
 
 // The block as fitted: inputs and output registered, so every timed path
 // starts and ends at a register. VAR: 0 = A, 1 = B, 2 = C.
+// verilog_lint: waive module-filename (the variants and their top share a file)
 module mac_fit #(
-    parameter VAR = 2,
-    NB = 32,
-    M = 23,
-    E = 8,
-    W = 64,
-    LGN = 10,
-    XB = 12,
-    FR = 2
+    parameter int VAR = 2,
+    parameter int NB  = 32,
+    parameter int M   = 23,
+    parameter int E   = 8,
+    parameter int W   = 64,
+    parameter int LGN = 10,
+    parameter int XB  = 12,
+    parameter int FR  = 2
 ) (
     input                  clk,
     clr,
@@ -293,33 +327,52 @@ module mac_fit #(
     end
     wire [NB-1:0] r;
     generate
-        if (VAR == 0) begin : va
-            mac_a #(NB, M, E, W, FR) u (
-                clk,
-                clr_r,
-                en_r,
-                a_r,
-                b_r,
-                r
+        if (VAR == 0) begin : g_va
+            mac_a #(
+                .NB(NB),
+                .M (M),
+                .E (E),
+                .W (W),
+                .FR(FR)
+            ) u (
+                .clk(clk),
+                .clr(clr_r),
+                .en (en_r),
+                .a  (a_r),
+                .b  (b_r),
+                .res(r)
             );
-        end else if (VAR == 1) begin : vb
-            mac_b #(NB, M, E, W, XB, FR) u (
-                clk,
-                clr_r,
-                en_r,
-                a_r,
-                b_r,
-                lsb_r,
-                r
+        end else if (VAR == 1) begin : g_vb
+            mac_b #(
+                .NB(NB),
+                .M (M),
+                .E (E),
+                .W (W),
+                .XB(XB),
+                .FR(FR)
+            ) u (
+                .clk(clk),
+                .clr(clr_r),
+                .en (en_r),
+                .a  (a_r),
+                .b  (b_r),
+                .lsb(lsb_r),
+                .res(r)
             );
-        end else begin : vc
-            mac_c #(NB, M, E, LGN, FR) u (
-                clk,
-                clr_r,
-                en_r,
-                a_r,
-                b_r,
-                r
+        end else begin : g_vc
+            mac_c #(
+                .NB (NB),
+                .M  (M),
+                .E  (E),
+                .LGN(LGN),
+                .FR (FR)
+            ) u (
+                .clk(clk),
+                .clr(clr_r),
+                .en (en_r),
+                .a  (a_r),
+                .b  (b_r),
+                .res(r)
             );
         end
     endgenerate

@@ -16,7 +16,7 @@ module ProcDTWv4 (
     reg signed [31:0] in_proc;
 
     // Multiplex
-    always @(*) begin
+    always_comb begin
         case (req_in)
             3'b001:  in_proc = in0;  //out0[31:0];
             3'b010:  in_proc = in1;

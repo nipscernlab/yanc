@@ -1,5 +1,6 @@
 // What SystemVerilog adds to the Verilog vhdlcomp takes (#290), for
 // vhdl_all.sh: the module drives itself, and y must be the same in VHDL.
+// verilog_lint: waive package-filename (the package and its module share a file)
 package sv1_pkg;
     parameter int WIDE = 12;
     localparam logic [7:0] ONES = '1;

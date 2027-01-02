@@ -4,9 +4,9 @@
 // PROCEDURALLY here -- so a simulator that gets one
 // context right and the other wrong is caught as such.
 `timescale 1ns / 1ps
-module tb;
-    parameter W   = 64;
-    parameter VEC = "vec.txt";
+module tb_width;
+    parameter int W = 64;
+    parameter string VEC = "vec.txt";
 
     reg signed [W-1:0] a, b;
     wire signed [W-1:0] add, sub, mul, div, mod, shl, shr, sra;
@@ -14,22 +14,22 @@ module tb;
     wire lt, gt, ult, eq;
 
     ops #(W) dut (
-        a,
-        b,
-        add,
-        sub,
-        mul,
-        div,
-        mod,
-        shl,
-        shr,
-        sra,
-        udiv,
-        umod,
-        lt,
-        gt,
-        ult,
-        eq
+        .a(a),
+        .b(b),
+        .add(add),
+        .sub(sub),
+        .mul(mul),
+        .div(div),
+        .mod(mod),
+        .shl(shl),
+        .shr(shr),
+        .sra(sra),
+        .udiv(udiv),
+        .umod(umod),
+        .lt(lt),
+        .gt(gt),
+        .ult(ult),
+        .eq(eq)
     );
 
     // expected, from the oracle
@@ -42,10 +42,10 @@ module tb;
     reg p_lt, p_gt, p_ult, p_eq;
 
     integer f, n, rc, k;
-    integer c[0:13];  // continuous-assign mismatches per op
-    integer p[0:13];  // procedural mismatches per op
+    integer c[14];  // continuous-assign mismatches per op
+    integer p[14];  // procedural mismatches per op
 
-    task chk;
+    task automatic chk;
         input integer idx;
         input [W-1:0] got_c, got_p, exp;
         input integer wide;
@@ -143,12 +143,12 @@ module tb;
         end
         $fclose(f);
         $display("ICARUS W=%0d vectors=%0d", W, n);
-        $display(
-            "  cont: add %0d sub %0d mul %0d div %0d mod %0d udiv %0d umod %0d shl %0d shr %0d sra %0d lt %0d gt %0d ult %0d eq %0d",
-            c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13]);
-        $display(
-            "  proc: add %0d sub %0d mul %0d div %0d mod %0d udiv %0d umod %0d shl %0d shr %0d sra %0d lt %0d gt %0d ult %0d eq %0d",
-            p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]);
+        $display({"  cont: add %0d sub %0d mul %0d div %0d mod %0d udiv %0d umod %0d ",
+                  "shl %0d shr %0d sra %0d lt %0d gt %0d ult %0d eq %0d"}, c[0], c[1], c[2], c[3],
+                     c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13]);
+        $display({"  proc: add %0d sub %0d mul %0d div %0d mod %0d udiv %0d umod %0d ",
+                  "shl %0d shr %0d sra %0d lt %0d gt %0d ult %0d eq %0d"}, p[0], p[1], p[2], p[3],
+                     p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]);
         $finish;
     end
 endmodule

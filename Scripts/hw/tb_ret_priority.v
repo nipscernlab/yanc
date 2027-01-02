@@ -5,7 +5,7 @@
 // 9. With a RET in decode, the fetch address must be 0 during a reset and the
 // #ITRAD address during an interrupt, not the return address; after the
 // interrupt the program writes 9.
-module tb;
+module tb_ret_priority;
 
     reg clk = 0, rst = 1, itr = 0;
     always #5 clk = ~clk;
@@ -14,31 +14,31 @@ module tb;
     wire        [0:0] out_en;
 
     ret_priority dut (
-        clk,
-        rst,
-        out,
-        out_en,
-        itr
+        .clk(clk),
+        .rst(rst),
+        .out_sig(out),
+        .out_en(out_en),
+        .itr(itr)
     );
 
     // the instruction in decode, and the address fetched next
     wire [6:0] opcode = dut.p_ret_priority.core.instr_fetch.pf.opcode;
     wire [7:0] addr = dut.p_ret_priority.core.instr_fetch.addr;
-    localparam OP_RET = 20;
+    localparam int OpRet = 20;
     wire [7:0] ITRADD = dut.p_ret_priority.core.ITRADD;  // the #ITRAD address asmcomp gave
 
     integer errs = 0, got9 = 0, k;
     always @(posedge clk) if (!rst && out_en && out == 9) got9 = 1;
 
-    task wait_ret;
+    task automatic wait_ret;
         begin
             k = 0;
             @(negedge clk);
-            while (opcode != OP_RET && k < 200) begin
+            while (opcode != OpRet && k < 200) begin
                 @(negedge clk);
                 k = k + 1;
             end
-            if (opcode != OP_RET) begin
+            if (opcode != OpRet) begin
                 errs = errs + 1;
                 $display("FAIL: no RET reached");
             end

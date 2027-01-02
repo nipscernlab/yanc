@@ -20,7 +20,7 @@ module maq_estados (
     (* syn_encoding = "safe" *) reg [1:0] state;
 
     // Declare states
-    parameter S0 = 0, S1 = 1, S2 = 2, S3 = 3;
+    parameter int S0 = 0, S1 = 1, S2 = 2, S3 = 3;
 
     // Output depends only on the state
     always @(state) begin
@@ -44,12 +44,15 @@ module maq_estados (
         if (rst_geral) state <= S0;
         else
             case (state)
-                S0: if (flag_zc) state <= S1;
- else state <= S0;
+                S0:
+                if (flag_zc) state <= S1;
+                else state <= S0;
                 S1: state <= S2;
                 S2: state <= S3;
-                S3: if (almost_empty_FIFO) state <= S0;
- else state <= S3;
+                S3:
+                if (almost_empty_FIFO) state <= S0;
+                else state <= S3;
+                default: state <= S0;
             endcase
     end
 

@@ -9,7 +9,7 @@
 // word (mem[0] and the accumulator) and showed whatever came out. Since #113
 // only the reading words run the ALU operations 6, 8 and 7; a division's
 // start runs 0 (DIV, MOD) or 52 (F_DIV), where both monitors show 0.
-module tb;
+module tb_div_monitor;
 
     reg clk = 0, rst = 1;
     always #5 clk = ~clk;
@@ -18,18 +18,18 @@ module tb;
     wire signed [31:0] out;
     wire [0:0] req_in, out_en;
     div_monitor dut (
-        clk,
-        rst,
-        in,
-        out,
-        req_in,
-        out_en
+        .clk(clk),
+        .rst(rst),
+        .in_sig(in),
+        .out_sig(out),
+        .req_in(req_in),
+        .out_en(out_en)
     );
 
     wire [5:0] op = dut.p_div_monitor.core.ula.op;
     real di, df;
-    always @(*) di = dut.p_div_monitor.core.ula.delta_int;
-    always @(*) df = dut.p_div_monitor.core.ula.delta_float;
+    always_comb di = dut.p_div_monitor.core.ula.delta_int;
+    always_comb df = dut.p_div_monitor.core.ula.delta_float;
 
     // port 0 gives 100, then -7: the word changes after the edge that reads it
     // (nonblocking), as a FIFO's would

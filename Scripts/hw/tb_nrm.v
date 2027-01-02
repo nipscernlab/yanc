@@ -2,39 +2,60 @@
 // ula_nrm against the division it replaced (#160): every 8-bit input, for
 // NUGAIN 1 to 64, against Verilog's signed /, which truncates toward zero as
 // C does. tb_ula checks NRM at its NUGAIN of 128 only.
-module tb;
+module tb_nrm;
     reg signed [7:0] x;
     integer v, bad = 0;
     wire signed [7:0] o1, o2, o4, o8, o16, o32, o64;
-    ula_nrm #(8, 1) n1 (
-        x,
-        o1
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(1)
+    ) n1 (
+        .in (x),
+        .out(o1)
     );
-    ula_nrm #(8, 2) n2 (
-        x,
-        o2
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(2)
+    ) n2 (
+        .in (x),
+        .out(o2)
     );
-    ula_nrm #(8, 4) n4 (
-        x,
-        o4
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(4)
+    ) n4 (
+        .in (x),
+        .out(o4)
     );
-    ula_nrm #(8, 8) n8 (
-        x,
-        o8
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(8)
+    ) n8 (
+        .in (x),
+        .out(o8)
     );
-    ula_nrm #(8, 16) n16 (
-        x,
-        o16
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(16)
+    ) n16 (
+        .in (x),
+        .out(o16)
     );
-    ula_nrm #(8, 32) n32 (
-        x,
-        o32
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(32)
+    ) n32 (
+        .in (x),
+        .out(o32)
     );
-    ula_nrm #(8, 64) n64 (
-        x,
-        o64
+    ula_nrm #(
+        .NUBITS(8),
+        .NUGAIN(64)
+    ) n64 (
+        .in (x),
+        .out(o64)
     );
-    task chk(input signed [7:0] got, input integer g);
+    task automatic chk(input logic signed [7:0] got, input integer g);
         reg signed [7:0] want;
         begin
             want = x / g;

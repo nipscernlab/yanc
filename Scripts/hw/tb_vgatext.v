@@ -29,7 +29,7 @@
 // picture back to the end of the text. The read address stays inside the
 // memory in the visible window.
 // Run: bash Scripts/hw/tb_vgatext.sh
-module tb;
+module tb_vgatext;
 
     parameter integer NUBITS     = 8;
     parameter integer LINK_SYNC  = 0;
@@ -62,16 +62,30 @@ module tb;
     );
 
     // the mode, from the VESA DMT table, written here apart from the block's
-    localparam H_ACTIVE = RESOLUCAO == 600 ? 800  : RESOLUCAO == 768 ? 1024 : RESOLUCAO >= 960 ? 1280 : 640;
-    localparam H_FRONT  = RESOLUCAO == 600 ? 40   : RESOLUCAO == 768 ? 24   : RESOLUCAO == 960 ? 96 : RESOLUCAO == 1024 ? 48 : 16;
-    localparam H_SYNC   = RESOLUCAO == 600 ? 128  : RESOLUCAO == 768 ? 136  : RESOLUCAO >= 960 ? 112  : 96;
-    localparam H_TOTAL  = RESOLUCAO == 600 ? 1056 : RESOLUCAO == 768 ? 1344 : RESOLUCAO == 960 ? 1800 : RESOLUCAO == 1024 ? 1688 : 800;
-    localparam V_ACTIVE = RESOLUCAO == 480 ? 480 : RESOLUCAO;
-    localparam H_POL = (RESOLUCAO == 600 || RESOLUCAO >= 960) ? 1 : 0;  // 1: the pulse is high
-    localparam V_POL = H_POL;
-    localparam COLS = H_ACTIVE / 8, ROWS = V_ACTIVE / 16, CELLS = (ROWS + HIST_LINES) * COLS;
-    wire    hp = (hs === H_POL);  // the pulses, whatever the polarity
-    wire    vp = (vs === V_POL);
+    localparam int HActive = RESOLUCAO == 600 ? 800
+        : RESOLUCAO == 768 ? 1024
+        : RESOLUCAO >= 960 ? 1280
+        : 640;
+    localparam int HFront = RESOLUCAO == 600 ? 40
+        : RESOLUCAO == 768 ? 24
+        : RESOLUCAO == 960 ? 96
+        : RESOLUCAO == 1024 ? 48
+        : 16;
+    localparam int HSync = RESOLUCAO == 600 ? 128
+        : RESOLUCAO == 768 ? 136
+        : RESOLUCAO >= 960 ? 112
+        : 96;
+    localparam int HTotal = RESOLUCAO == 600 ? 1056
+        : RESOLUCAO == 768 ? 1344
+        : RESOLUCAO == 960 ? 1800
+        : RESOLUCAO == 1024 ? 1688
+        : 800;
+    localparam int VActive = RESOLUCAO == 480 ? 480 : RESOLUCAO;
+    localparam int HPol = (RESOLUCAO == 600 || RESOLUCAO >= 960) ? 1 : 0;  // 1: the pulse is high
+    localparam int VPol = HPol;
+    localparam int COLS = HActive / 8, ROWS = VActive / 16, CELLS = (ROWS + HIST_LINES) * COLS;
+    wire    hp = (hs === HPol);  // the pulses, whatever the polarity
+    wire    vp = (vs === VPol);
 
     integer errs = 0;
     reg     mon = 1;  // the monitor below: off for the reset cases
@@ -84,7 +98,7 @@ module tb;
         end
     // the outputs never x after reset; no pixel outside the visible window
     always @(posedge clk)
-        if (!rst && (hs === 1'bx || vs === 1'bx || ativo === 1'bx || (!ativo && pixel !== 1'b0))) begin
+        if (!rst && ((^{hs, vs, ativo}) === 1'bx || (!ativo && pixel !== 1'b0))) begin
             errs = errs + 1;
             if (errs < 12)
                 $display("  outputs hs %b vs %b ativo %b pixel %b", hs, vs, ativo, pixel);
@@ -93,7 +107,7 @@ module tb;
     // ------------------------------------------------------------------- toma --
 
     integer wait_cycles;
-    task toma;
+    task automatic toma;
         input integer v;
         begin
             @(posedge clk);
@@ -113,7 +127,7 @@ module tb;
             @(posedge clk);  // the write lands the cycle after C flips
         end
     endtask
-    task say;
+    task automatic say;
         input [8*40-1:0] s;
         integer k;
         reg [7:0] ch;
@@ -127,7 +141,7 @@ module tb;
 
     // --------------------------------------------- the screen, through top ---
 
-    function [6:0] at;
+    function automatic [6:0] at;
         input integer r, c;
         integer m;
         begin
@@ -136,7 +150,7 @@ module tb;
             at = dut.smem[m+c];
         end
     endfunction
-    task want_text;
+    task automatic want_text;
         input integer r, c;
         input [8*20-1:0] s;
         input integer n;
@@ -153,7 +167,7 @@ module tb;
             end
         end
     endtask
-    task want_cursor;
+    task automatic want_cursor;
         input integer r, c;
         begin
             if (dut.crow !== r || dut.ccol !== c) begin
@@ -162,7 +176,7 @@ module tb;
             end
         end
     endtask
-    task want_blank_line;
+    task automatic want_blank_line;
         input integer r;
         integer k;
         begin
@@ -177,7 +191,7 @@ module tb;
 
     // ------------------------------------------- the picture, as a monitor ---
 
-    reg pic[0:1279][0:1023];  // what the monitor shows
+    reg pic[1280][1024];  // what the monitor shows
     integer x = 0, y = 0, frame_done = 0;
     reg ativo_d = 0, vp_d = 0;
     // timing as seen on the pins
@@ -199,16 +213,16 @@ module tb;
             if (hp && !hp_d) begin  // the hs pulse starts
                 hper = hcnt;
                 hcnt = 0;
-                if (h_from_vis != H_FRONT && y > 0 && y < V_ACTIVE) begin
+                if (h_from_vis != HFront && y > 0 && y < VActive) begin
                     errs = errs + 1;
                     $display("  the hs pulse starts %0d pixels after the visible line, want %0d",
-                             h_from_vis, H_FRONT);
+                             h_from_vis, HFront);
                 end
             end else hcnt = hcnt + 1;
             if (hp) hlow = hlow + 1;
-            if (!hp && hp_d && hlow != H_SYNC) begin
+            if (!hp && hp_d && hlow != HSync) begin
                 errs = errs + 1;
-                $display("  hs pulse %0d, want %0d", hlow, H_SYNC);
+                $display("  hs pulse %0d, want %0d", hlow, HSync);
             end
             if (!hp && hp_d) hlow = 0;
             if (vp && !vp_d) begin
@@ -222,7 +236,7 @@ module tb;
         end
 
     // rows 0-15 of 'A' in Modern DOS 8x16, copied from the font by hand
-    reg [7:0] glyph_A[0:15];
+    reg [7:0] glyph_A[16];
     initial begin
         glyph_A[0]  = 8'h00;
         glyph_A[1]  = 8'h00;
@@ -242,7 +256,7 @@ module tb;
         glyph_A[15] = 8'h00;
     end
 
-    task check_cell_A;
+    task automatic check_cell_A;
         input integer r, c;
         integer i, j;
         reg [7:0] b;
@@ -257,7 +271,7 @@ module tb;
             end
         end
     endtask
-    function [7:0] cell_row;
+    function automatic [7:0] cell_row;
         input integer r, c, j;
         integer i;
         begin
@@ -265,7 +279,7 @@ module tb;
         end
     endfunction
 
-    task one_frame;
+    task automatic one_frame;
         integer f;
         begin
             f = frame_done;
@@ -278,7 +292,7 @@ module tb;
     integer k;
     initial begin
         #190
-        if (hs !== (H_POL ? 1'b0 : 1'b1) || vs !== (V_POL ? 1'b0 : 1'b1) || ativo !== 1'b0 || pixel !== 1'b0) begin
+        if ({hs, vs, ativo, pixel} !== {HPol == 0, VPol == 0, 2'b00}) begin
             errs = errs + 1;
             $display("  during reset: hs %b vs %b ativo %b pixel %b", hs, vs, ativo, pixel);
         end
@@ -355,27 +369,27 @@ module tb;
             $display("  the cursor's underline does not blink off");
         end
         release dut.frames;
-        if (vis_w !== H_ACTIVE) begin
+        if (vis_w !== HActive) begin
             errs = errs + 1;
-            $display("  a visible line has %0d pixels, want %0d", vis_w, H_ACTIVE);
+            $display("  a visible line has %0d pixels, want %0d", vis_w, HActive);
         end
-        if (vis_lines !== V_ACTIVE) begin
+        if (vis_lines !== VActive) begin
             errs = errs + 1;
-            $display("  a frame has %0d visible lines, want %0d", vis_lines, V_ACTIVE);
+            $display("  a frame has %0d visible lines, want %0d", vis_lines, VActive);
         end
-        if (hper !== H_TOTAL - 1) begin
+        if (hper !== HTotal - 1) begin
             errs = errs + 1;
-            $display("  hs period %0d, want %0d", hper + 1, H_TOTAL);
+            $display("  hs period %0d, want %0d", hper + 1, HTotal);
         end
         // the pixel lines below the last text line (600: 592 to 599) stay dark, though
         // the scan reads a memory line there ("Hello" is on the line it reads at 600)
-        for (y = ROWS * 16; y < V_ACTIVE; y = y + 1)
-        for (x = 0; x < H_ACTIVE; x = x + 1)
+        for (y = ROWS * 16; y < VActive; y = y + 1)
+        for (x = 0; x < HActive; x = x + 1)
         if (pic[x][y] !== 1'b0) begin
             errs = errs + 1;
             if (errs < 12) $display("  pixel (%0d,%0d) below the text is lit", x, y);
-            x = H_ACTIVE;
-            y = V_ACTIVE;
+            x = HActive;
+            y = VActive;
         end
         x = 0;
         y = 0;

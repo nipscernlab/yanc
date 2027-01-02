@@ -39,7 +39,7 @@
 `ifndef LC
 `define LC 3'b000
 `endif
-module tb;
+module tb_iss;
 
     reg clk = 0, rst = 1, itr = 0;
     always #5 clk = ~clk;
@@ -103,7 +103,7 @@ module tb;
     );
 
     // the input: the k-th read of the run at port p, as sapho_iss.c's iss_in
-    function [31:0] iss_in(input [31:0] k, input [31:0] p);
+    function automatic [31:0] iss_in(input logic [31:0] k, input logic [31:0] p);
         reg [31:0] h;
         begin
             h = (k * 32'd2654435761) ^ (p * 32'd40503);
@@ -118,7 +118,7 @@ module tb;
     // the links' partner, as sapho_iss.c's lk_hash, lk_delay and lk_word
     reg [31:0] lsalt = 0;
 
-    function [31:0] lk_hash(input [31:0] a, input [31:0] b);
+    function automatic [31:0] lk_hash(input logic [31:0] a, input logic [31:0] b);
         reg [31:0] h;
         begin
             h = (a * 32'd2654435761) ^ (b * 32'd40503) ^ 32'h9e3779b9;
@@ -129,7 +129,7 @@ module tb;
         end
     endfunction
 
-    function integer lk_delay(input [31:0] j, input integer k, input integer dir);
+    function automatic integer lk_delay(input logic [31:0] j, input integer k, input integer dir);
         reg [31:0] h;
         begin
             h = lk_hash(j ^ (lsalt * 32'd7919), 32'd64 + 4 * k + dir);
@@ -143,10 +143,10 @@ module tb;
     always @(posedge clk) if (!rst && dut.proc_req_in) nin <= nin + 1;
 
     // the interrupt cycles
-    integer nitr = 0, itrc[0:7], iv, ncyc, fd;
+    integer nitr = 0, itrc[8], iv, ncyc, fd;
     reg [8*256-1:0] tfile;
 
-    function integer in_itr(input integer c);
+    function automatic integer in_itr(input integer c);
         integer q;
         begin
             in_itr = 0;
@@ -158,10 +158,10 @@ module tb;
     reg     run = 0;
 
     // the partner read from a file (+P): what it serves, its records and answers
-    integer f_lat                                               [0:2];
+    integer f_lat                                               [3];
     reg [2:0] f_tom = 0, f_cad = 0, f_trig = 0, f_ask = 0;
-    integer ri_r[0:4095], ri_j[0:4095], an_k[0:4095], an_j[0:4095];
-    reg [31:0] ri_w[0:4095], an_i[0:4095], an_w[0:4095];
+    integer ri_r[4096], ri_j[4096], an_k[4096], an_j[4096];
+    reg [31:0] ri_w[4096], an_i[4096], an_w[4096];
     integer nrec = 0, nri = 0, nan = 0, rnext = 0, pfd, pk, pa, pj, q;
     reg [31:0] pw, pi;
     reg [  8*8-1:0] tok;
@@ -209,12 +209,12 @@ module tb;
     // per link k: on a TOM link the partner takes (take), on a CAD link the
     // seeded partner offers (offer) at the end of this cycle; it acts on the
     // edges that end cycle 0 on
-    integer pdt[0:2], pdc[0:2];
-    reg [31:0] pjt[0:2], pjc[0:2];
+    integer pdt[3], pdc[3];
+    reg [31:0] pjt[3], pjc[3];
     wire [2:0] take, offer;
     genvar gk;
     generate
-        for (gk = 0; gk < 3; gk = gk + 1) begin : lk
+        for (gk = 0; gk < 3; gk = gk + 1) begin : g_lk
             initial begin
                 pdt[gk] = 0;
                 pdc[gk] = 0;
@@ -252,7 +252,7 @@ module tb;
     // the words on the CAD links: the seeded partner's next word when it offers;
     // from a file, the next record when a trigger link takes a word, then the
     // answers to the word taken on an ask link, link by link as sapho_iss.c
-    reg [`NU-1:0] nd[0:2];
+    reg [`NU-1:0] nd[3];
     integer lk_i, lk_q;
     always @(posedge clk)
         if (run) begin

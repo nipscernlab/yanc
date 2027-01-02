@@ -41,7 +41,7 @@ project_new mac_fit -overwrite
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE ${DEV}
 set_global_assignment -name TOP_LEVEL_ENTITY mac_fit
-set_global_assignment -name VERILOG_FILE mac.v
+set_global_assignment -name SYSTEMVERILOG_FILE mac.v
 set_global_assignment -name SDC_FILE clk.sdc
 set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
@@ -106,7 +106,7 @@ else
     VIVADO=${VIVADO:-/c/AMDDesignTools/2025.2/Vivado/bin/vivado.bat}
     PART=${PART:-xc7z010clg400-1}
     cat >run.tcl <<EOF
-read_verilog mac.v
+read_verilog -sv mac.v
 synth_design -top mac_fit -part ${PART} -mode out_of_context -generic VAR=${VAR} -generic NB=${NB} -generic M=${M} -generic E=${E} -generic W=${W} -generic LGN=${LGN} -generic XB=${XB} -generic FR=${FR}
 create_clock -period ${PERIOD:-10}.000 -name clk [get_ports clk]
 opt_design

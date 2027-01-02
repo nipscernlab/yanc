@@ -18,13 +18,13 @@
 // are counted and printed as `info`, not as failures - see ula_fcmp's comment.
 //
 // Run: bash Scripts/hw/tb_alu.sh   (four formats x three #FROUND levels)
-module tb;
+module tb_alu;
 
-    parameter                 NUBITS = 32;
-    parameter                 MAN    = 23;
-    parameter                 EXP    = 8;
-    parameter                 FROUND = 0;
-    parameter                 N      = 4000;
+    parameter  int            NUBITS = 32;
+    parameter  int            MAN    = 23;
+    parameter  int            EXP    = 8;
+    parameter  int            FROUND = 0;
+    parameter  int            N      = 4000;
 
     // exponent window of the generated floats: the full format range, except that
     // a double cannot hold 2**(e-MAN) for an 11-bit exponent, so it is clipped
@@ -35,19 +35,17 @@ module tb;
 
     // ------------------------------------------------------------------ random --
 
-    integer seed = 1;
-
-    // 16 bits at a time: `| $random` on a wider word would sign-extend and bias it
-    function [15:0] r16;
+    // 16 bits at a time: $urandom gives 32, which would leave the top of a wider word at 0
+    function automatic [15:0] r16;
         input integer d;
         reg [15:0] c;
         begin
-            c   = $random(seed);
+            c   = $urandom;
             r16 = c;
         end
     endfunction
 
-    function [NUBITS-1:0] rnd;
+    function automatic [NUBITS-1:0] rnd;
         input integer d;
         integer j;
         begin
@@ -63,14 +61,19 @@ module tb;
     reg  [       5:0] op;
     wire [NUBITS-1:0] sh;
 
-    ula_shift #(NUBITS, 1, 1, 1) dut_shift (
-        op,
-        a,
-        b,
-        sh
+    ula_shift #(
+        .NUBITS(NUBITS),
+        .SHL(1),
+        .SHR(1),
+        .SRS(1)
+    ) dut_shift (
+        .op (op),
+        .in1(a),
+        .in2(b),
+        .out(sh)
     );
 
-    function [NUBITS-1:0] ref_shift;
+    function automatic [NUBITS-1:0] ref_shift;
         input [5:0] o;
         input [NUBITS-1:0] x, n;
         begin
@@ -89,19 +92,18 @@ module tb;
 
     // one divider for both (ula_idiv): five cycles, a new pair may enter every
     // cycle, the results come out four cycles later -- as QUO / REM read them
-    localparam DLAT = 4;  // ula_idiv's STG - 1
+    localparam int DLAT = 4;  // ula_idiv's STG - 1
     reg clk = 0;
     always #5 clk = ~clk;
     ula_idiv #(NUBITS) dut_idiv (
-        d1,
-        d2,
-        dq,
-        dr,
-        clk,
-        1'b1
+        .in1(d1),
+        .in2(d2),
+        .quo(dq),
+        .rem(dr),
+        .clk(clk),
+        .ce (1'b1)
     );
-    reg signed [NUBITS-1:0]
-        hq[0:DLAT-1], hr[0:DLAT-1], h1[0:DLAT-1], h2[0:DLAT-1];  // expected, oldest first
+    reg signed [NUBITS-1:0] hq[DLAT], hr[DLAT], h1[DLAT], h2[DLAT];  // expected, oldest first
     integer kd;
 
     // The reference: Verilog's own signed / and %, and for a zero divisor what
@@ -116,14 +118,14 @@ module tb;
     // another reference. Never use an unsigned `/` in a check: Icarus gets it wrong from
     // 36 bits up in a continuous assign and from 64 bits up in a procedural one
     // (measured with a Python bigint oracle, 3000 vectors per width).
-    function signed [NUBITS-1:0] ref_div;
+    function automatic signed [NUBITS-1:0] ref_div;
         input signed [NUBITS-1:0] a, b;
         begin
             ref_div = (b != 0) ? a / b : (a < 0) ? 1 : -1;
         end
     endfunction
 
-    function signed [NUBITS-1:0] ref_mod;
+    function automatic signed [NUBITS-1:0] ref_mod;
         input signed [NUBITS-1:0] a, b;
         begin
             ref_mod = (b != 0) ? a % b : a;
@@ -135,12 +137,16 @@ module tb;
     reg [MAN+EXP:0] fin;
     wire signed [MAN+EXP:0] f2i;
 
-    ula_f2i #(MAN, EXP, FROUND) dut_f2i (
-        fin,
-        f2i
+    ula_f2i #(
+        .MAN(MAN),
+        .EXP(EXP),
+        .FROUND(FROUND)
+    ) dut_f2i (
+        .in (fin),
+        .out(f2i)
     );
 
-    function signed [MAN+EXP:0] ref_f2i;
+    function automatic signed [MAN+EXP:0] ref_f2i;
         input [MAN+EXP:0] w;
         reg s;
         reg [EXP-1:0] ef, shf;
@@ -166,14 +172,18 @@ module tb;
     reg [NUBITS-1:0] c1, c2;
     wire [NUBITS-1:0] les, gre;
 
-    ula_fcmp #(NUBITS, MAN, EXP) dut_cmp (
-        c1,
-        c2,
-        les,
-        gre
+    ula_fcmp #(
+        .NUBITS(NUBITS),
+        .MAN(MAN),
+        .EXP(EXP)
+    ) dut_cmp (
+        .in1(c1),
+        .in2(c2),
+        .les(les),
+        .gre(gre)
     );
 
-    function real fval;
+    function automatic real fval;
         input [NUBITS-1:0] w;
         reg                  ws;
         reg signed [  EXP:0] we;
@@ -188,7 +198,7 @@ module tb;
     endfunction
 
     // one float of population `pop`: 0 = what the machine holds, 1 = arbitrary bits
-    task gen_float;
+    task automatic gen_float;
         output [NUBITS-1:0] w;
         reg                  s;
         reg signed [  EXP:0] e;
@@ -342,7 +352,10 @@ module tb;
 
         if (errs_shift + errs_div + errs_f2i + errs_cmp == 0)
             $display(
-                "%0d/%0d/%0d FROUND=%0d: ok (shift %0d, div %0d, f2i %0d, cmp %0d vectors; info: %0d of %0d out-of-format compares differ from the true value)",
+                {
+                    "%0d/%0d/%0d FROUND=%0d: ok (shift %0d, div %0d, f2i %0d, cmp %0d vectors; ",
+                    "info: %0d of %0d out-of-format compares differ from the true value)"
+                },
                 NUBITS,
                 MAN,
                 EXP,

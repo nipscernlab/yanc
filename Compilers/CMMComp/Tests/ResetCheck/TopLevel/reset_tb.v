@@ -22,10 +22,10 @@ module reset_tb ();
     wire [0:0] out_en;
 
     ResetCheck proc (
-        clk,
-        rst,
-        out,
-        out_en
+        .clk(clk),
+        .rst(rst),
+        .out_sig(out),
+        .out_en(out_en)
     );
 
     integer fd;
@@ -40,6 +40,7 @@ module reset_tb ();
         rst = 1;
         #10 rst = 0;
         // waveform is opt-in (debug only); the regression reads output_reset.txt
+        // verilog_lint: waive plusarg-assignment (a flag, it has no value)
         if ($test$plusargs("WAVE")) begin
             $dumpfile("reset_tb.fst");
             $dumpvars(0, reset_tb);

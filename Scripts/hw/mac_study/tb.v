@@ -7,7 +7,7 @@
 // sum so far, in2 = the product. Writes one result word per vector to
 // base_L<FR>.txt. Run through run.sh.
 module tb;
-    parameter NB = 32, NM = 23, NE = 8, FR = 0;
+    parameter int NB = 32, NM = 23, NE = 8, FR = 0;
     reg [NB-1:0] a, b, acc;
     wire [NB-1:0] prod, sum, of1, of2;
     reg clk = 0;

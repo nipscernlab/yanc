@@ -4,7 +4,7 @@
 // operand and result words; check.py compares them with the exact results
 // (docs/design/fround1-subtraction.md). Run through run.sh.
 module tb;
-    parameter FR = 1;
+    parameter int FR = 1;
     reg [5:0] op = 6'd3;
     reg [31:0] in1, in2;
     wire [31:0] out, of;
@@ -25,18 +25,18 @@ module tb;
         .clk(clk),
         .ce(1'b1)
     );
-    integer seed = 7, k, t, f;
+    integer k, t, f;
     // a normalized float of value in [2^lo, 2^hi), random sign
-    function [31:0] rf;
+    function automatic [31:0] rf;
         input integer lo, hi;
         reg [22:0] m;
         integer e;
         reg [31:0] r;
         begin
-            r  = $random(seed);
+            r  = $urandom;
             m  = {1'b1, r[21:0]};
-            e  = lo + ($unsigned($random(seed)) % (hi - lo)) - 22;
-            rf = {$random(seed) & 1'b1, e[7:0], m};
+            e  = lo + ($urandom % (hi - lo)) - 22;
+            rf = {$urandom & 1'b1, e[7:0], m};
         end
     endfunction
     initial begin

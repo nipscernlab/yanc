@@ -36,7 +36,7 @@
 // LES is in1 < in2).
 //
 // Run: bash Scripts/hw/tb_ula.sh   (formats x #FROUND levels)
-module tb;
+module tb_ula;
 
     parameter integer NUBITS = 32;
     parameter integer MAN = 23;
@@ -55,7 +55,7 @@ module tb;
     localparam signed [EXP:0] EMIN = -(1 << (EXP - 1));  // minimum exponent
     localparam signed [EXP:0] EMAX = (1 << (EXP - 1)) - 1;  // maximum exponent
     // the canonical zero: +, minimum exponent, zero mantissa
-    localparam [NUBITS-1:0] ZERO = {1'b0, 1'b1, {(NUBITS - 2) {1'b0}}};
+    localparam logic [NUBITS-1:0] ZERO = {1'b0, 1'b1, {(NUBITS - 2) {1'b0}}};
 
     // ------------------------------------------------------------- the ALU ---
 
@@ -133,19 +133,17 @@ module tb;
 
     // ------------------------------------------------------------ random ---
 
-    integer seed = 1;
-
-    // 16 bits at a time: `| $random` on a wider word would sign-extend and bias it
-    function [15:0] r16;
+    // 16 bits at a time: $urandom gives 32, which would leave the top of a wider word at 0
+    function automatic [15:0] r16;
         input integer d;
         reg [15:0] c;
         begin
-            c   = $random(seed);
+            c   = $urandom;
             r16 = c;
         end
     endfunction
 
-    function [NUBITS-1:0] rnd;
+    function automatic [NUBITS-1:0] rnd;
         input integer d;
         integer j;
         begin
@@ -156,7 +154,7 @@ module tb;
     endfunction
 
     // an integer operand: random, or one of the edges
-    function [NUBITS-1:0] gen_int;
+    function automatic [NUBITS-1:0] gen_int;
         input integer d;
         begin
             case (r16(
@@ -178,7 +176,7 @@ module tb;
     // exponent field (level 0 does not canonicalize; levels 1 and 2 flush
     // denormals and keep the zero +0 at the minimum exponent). Exponents favour
     // both ends of the range.
-    function [NUBITS-1:0] gen_float;
+    function automatic [NUBITS-1:0] gen_float;
         input integer d;
         reg                  s;
         reg signed [  EXP:0] e;
@@ -223,22 +221,22 @@ module tb;
 
     // ------------------------------------------------------- the format ---
 
-    function f_sgn;
+    function automatic f_sgn;
         input [NUBITS-1:0] w;
         f_sgn = w[MAN+EXP];
     endfunction
-    function signed [EXP:0] f_exp;
+    function automatic signed [EXP:0] f_exp;
         input [NUBITS-1:0] w;
         f_exp = $signed(w[MAN+EXP-1:MAN]);
     endfunction
-    function [MAN-1:0] f_man;
+    function automatic [MAN-1:0] f_man;
         input [NUBITS-1:0] w;
         f_man = w[MAN-1:0];
     endfunction
 
     // the real value (the comparison): the mantissa has at most 52 bits and the
     // exponent stays within a double's range for EXP <= 10
-    function real fval;
+    function automatic real fval;
         input [NUBITS-1:0] w;
         integer e;  // not inside the **: Verilator 5.050 loses the sign of f_exp there
         begin
@@ -251,7 +249,7 @@ module tb;
 
     // a word with this sign, exponent and mantissa; a zero mantissa at
     // #FROUND >= 1 is the canonical zero whatever the sign
-    function [NUBITS-1:0] fword;
+    function automatic [NUBITS-1:0] fword;
         input s;
         input [EXP-1:0] e;
         input [MAN-1:0] m;
@@ -265,7 +263,7 @@ module tb;
     // comment, decided 2026-10-18): a zero mantissa or a level-0 denormal gives
     // e + MAN-1 as if normalized (the machine's zero: EMIN + MAN-1, "very small"),
     // and only the all-zero word gives 0.
-    function signed [NUBITS-1:0] ref_xpo;
+    function automatic signed [NUBITS-1:0] ref_xpo;
         input [NUBITS-1:0] w;
         integer j, top;
         reg [MAN-1:0] m;
@@ -281,8 +279,8 @@ module tb;
 
     // F2I: truncation toward zero of the value; at #FROUND >= 1 saturating to
     // INT_MIN/INT_MAX past the word (level 0 wraps: the low bits of the integer)
-    localparam WM = MAN + (1 << (EXP - 1)) + 1;  // the integer part of the largest float
-    function signed [NUBITS-1:0] ref_f2i;
+    localparam int WM = MAN + (1 << (EXP - 1)) + 1;  // the integer part of the largest float
+    function automatic signed [NUBITS-1:0] ref_f2i;
         input [NUBITS-1:0] w;
         reg [WM-1:0] mag;
         reg signed [EXP:0] e;
@@ -304,7 +302,7 @@ module tb;
     // of its range and the mantissa stays; at >= 1, as the normaliser, a result
     // below the range is the canonical zero and one above it the largest float
     // of the sign (#184)
-    function [NUBITS-1:0] ref_scl;
+    function automatic [NUBITS-1:0] ref_scl;
         input signed [NUBITS-1:0] k;
         input [NUBITS-1:0] w;
         reg signed [NUBITS+1:0] e;
@@ -323,13 +321,13 @@ module tb;
 
     // ------------------------------------------- the operations that round ---
 
-    localparam WX = MAN + (1 << EXP) + 8;  // any two operands aligned exactly
+    localparam int WX = MAN + (1 << EXP) + 8;  // any two operands aligned exactly
 
     // value = s * M * 2^E, encoded: normalized to the MAN-bit mantissa; mode 2
     // rounds to the nearest, ties to even, mode 1 truncates, both saturating on
     // overflow and flushing to the canonical zero below the smallest normal;
     // mode 0 truncates and wraps the exponent (level 0)
-    function [NUBITS-1:0] pack;
+    function automatic [NUBITS-1:0] pack;
         input integer mode;
         input s;
         input [WX-1:0] M;
@@ -369,7 +367,7 @@ module tb;
     // smaller exponent is shifted to the other's last bit and cut there (the
     // first operand is the larger on equal exponents, as ula_denorm orders them);
     // level 1 truncates the result, level 0 drops one more bit first
-    function [NUBITS-1:0] ref_fadd;
+    function automatic [NUBITS-1:0] ref_fadd;
         input [NUBITS-1:0] x, y;
         integer ex, ey, em, eb, sh;
         reg [WX-1:0] A, B, S;
@@ -435,7 +433,7 @@ module tb;
     endfunction
 
     // x * y: the exact product at levels 1 and 2; level 0 keeps its top MAN bits
-    function [NUBITS-1:0] ref_fmlt;
+    function automatic [NUBITS-1:0] ref_fmlt;
         input [NUBITS-1:0] x, y;
         reg [WX-1:0] P;
         begin
@@ -449,7 +447,7 @@ module tb;
 
     // int -> float: the whole word at levels 1 and 2; level 0 reads the low
     // NBMANT bits as a signed number (docs/floating-point.md)
-    function [NUBITS-1:0] ref_i2f;
+    function automatic [NUBITS-1:0] ref_i2f;
         input signed [NUBITS-1:0] x;
         reg [WX-1:0] M;
         reg signed [MAN-1:0] lo;
@@ -471,7 +469,7 @@ module tb;
 
     // F_ROT: the power of two nearest the square root, 2^((e + MAN-1) / 2) with
     // the operand's sign (the seed of sqrt; the mantissa is not read)
-    function [NUBITS-1:0] ref_frot;
+    function automatic [NUBITS-1:0] ref_frot;
         input [NUBITS-1:0] x;
         integer h;
         begin
@@ -484,7 +482,7 @@ module tb;
     // a sticky bit for the remainder), truncated or rounded; a zero divisor
     // saturates with the quotient's sign. Level 0: the MAN-bit slice
     // floor(m1 * 2^(MAN-1) / m2), a zero keeping the sign (normalized divisor)
-    function [NUBITS-1:0] ref_fdiv;
+    function automatic [NUBITS-1:0] ref_fdiv;
         input [NUBITS-1:0] x, y;
         reg [WX-1:0] A, Q, Rm;
         reg sq;
@@ -508,20 +506,20 @@ module tb;
         end
     endfunction
 
-    function [NUBITS-1:0] neg_f;
+    function automatic [NUBITS-1:0] neg_f;
         input [NUBITS-1:0] x;
         neg_f = {~x[MAN+EXP], x[MAN+EXP-1:0]};
     endfunction
 
     // ------------------------------------------------- what each op means ---
 
-    function [NUBITS-1:0] b2w;
+    function automatic [NUBITS-1:0] b2w;
         input b;
         b2w = {{(NUBITS - 1) {1'b0}}, b};
     endfunction
 
     // the high word of the signed 2*NUBITS-bit product, for MLH
-    function [NUBITS-1:0] mlh_ref;
+    function automatic [NUBITS-1:0] mlh_ref;
         input signed [NUBITS-1:0] a, b;
         reg signed [2*NUBITS-1:0] p;
         begin
@@ -530,7 +528,7 @@ module tb;
         end
     endfunction
 
-    function [NUBITS-1:0] ref_op;
+    function automatic [NUBITS-1:0] ref_op;
         input [5:0] o;
         input signed [NUBITS-1:0] a, b;  // in1 (memory), in2 (accumulator)
         begin
@@ -599,7 +597,7 @@ module tb;
 
     // the operands each op takes: 0 int/int, 1 float/float, 2 int k / float x
     // (F_SCL), 3 int word / shift amount
-    function integer kind;
+    function automatic integer kind;
         input [5:0] o;
         case (o)
             6'd10, 6'd13, 6'd14, 6'd17, 6'd18, 6'd21, 6'd22, 6'd27, 6'd28,
@@ -613,26 +611,29 @@ module tb;
     endfunction
 
     // the operations that go through the normalizer: out_fast does not carry them
-    function is_round;
+    function automatic is_round;
         input [5:0] o;
-        is_round = (o == 3 || o == 5 || o == 7 || o == 25 || o == 26 || o == 46 || o == 47 || o == 48);
+        case (o)
+            3, 5, 7, 25, 26, 46, 47, 48: is_round = 1;
+            default: is_round = 0;
+        endcase
     endfunction
 
     // the divisions: their result is read STG-1 cycles after the operands
-    function is_div;
+    function automatic is_div;
         input [5:0] o;
         is_div = (o == 6 || o == 7 || o == 8);
     endfunction
 
     // every operation, 0 to 53 (without ADDS, all but the three adds; without
     // DIVS, but DIV and MOD)
-    localparam NOPS = 54 - ((ADDS != 0) ? 0 : 3) - ((DIVS != 0) ? 0 : 2);
-    reg [5:0] ops[0:NOPS-1];
+    localparam int NOPS = 54 - ((ADDS != 0) ? 0 : 3) - ((DIVS != 0) ? 0 : 2);
+    reg [5:0] ops[NOPS];
     initial begin : list
         integer j, n;
         n = 0;
         for (j = 0; j <= 53; j = j + 1)
-        if ((ADDS != 0 || !(j == 3 || j == 47 || j == 48)) && (DIVS != 0 || !(j == 6 || j == 8))) begin
+        if ((ADDS != 0 || j != 3 && j != 47 && j != 48) && (DIVS != 0 || j != 6 && j != 8)) begin
             if (n < NOPS) ops[n] = j;
             n = n + 1;
         end
@@ -644,7 +645,7 @@ module tb;
 
     // ------------------------------------------------------------- run ---
 
-    integer k, j, c, lat, errs, total, bad[0:63];
+    integer k, j, c, lat, errs, total, bad[64];
     reg [NUBITS-1:0] want, a_s, b_s;
     reg signed [NUBITS-1:0] kk;
 

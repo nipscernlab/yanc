@@ -8,7 +8,7 @@ module edge5 (
     input [7:0] d,
     output reg [7:0] q = 0
 );
-    reg [7:0] mem[0:4];
+    reg [7:0] mem[5];
     always @(posedge clk) begin
         if (wr) mem[wa] <= d;
         q <= mem[a];

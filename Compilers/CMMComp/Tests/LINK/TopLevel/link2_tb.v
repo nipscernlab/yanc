@@ -120,7 +120,7 @@ module link2_tb;
             n_pp = n_pp + 1;
         end
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(f_fs);
             $fclose(f_sf);

@@ -7,10 +7,10 @@
 // and a synchronized one. It is a circuit: LINKALL simulates with it, and
 // linkall_top.v and a board need it, or sapho_all waits for ever.
 module link_partner #(
-    parameter NUBITS = 32,
-    parameter FIRST  = 1,
-    parameter LAST   = 99,
-    parameter N      = 8
+    parameter int NUBITS = 32,
+    parameter int FIRST  = 1,
+    parameter int LAST   = 99,
+    parameter int N      = 8
 ) (
     input                          clk,
     rst,

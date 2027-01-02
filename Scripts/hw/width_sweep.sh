@@ -24,7 +24,7 @@ for W in ${WIDTHS}; do
     echo "################ W=${W} ################"
     python3 "${S}/gen_vectors.py" "${W}" "${N}" 1 "${D}/vec_${W}.txt" >/dev/null || exit 1
 
-    if iverilog -g2012 -s tb -Ptb.W="${W}" -Ptb.VEC="\"${D}/vec_${W}.txt\"" -o "${D}/tb_${W}.vvp" "${S}/tb_width.v" "${S}/ops.v" 2>"${D}/iv_${W}.log"; then
+    if iverilog -g2012 -s tb_width -Ptb_width.W="${W}" -Ptb_width.VEC="\"${D}/vec_${W}.txt\"" -o "${D}/tb_${W}.vvp" "${S}/tb_width.v" "${S}/ops.v" 2>"${D}/iv_${W}.log"; then
         s=$(date +%s%N)
         vvp -n "${D}/tb_${W}.vvp" | grep -vF "\$finish"
         e=$(date +%s%N)

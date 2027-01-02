@@ -341,7 +341,7 @@ module linkall_tb;
             nfb = nfb + 1;
         end
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(fa1);
             $fclose(fb1);

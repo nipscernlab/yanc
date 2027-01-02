@@ -28,11 +28,11 @@ tb_build_verilator() { # tb_build_verilator <folder> <bench> <params> <source ..
     local d="$1" bench="$2" p g=(); shift 2
     for p in $1; do g+=("-G${p}"); done
     shift
-    "${VERILATOR}" --cc --exe --main --timing --top-module tb --Mdir "${d}" -o sim \
+    "${VERILATOR}" --cc --exe --main --timing --top-module "${bench}" --Mdir "${d}" -o sim \
         -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
         ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} \
         "${g[@]}" "Scripts/hw/${bench}.v" "$@" || return 1
-    vl_make "${d}" Vtb sim "${TMP}/runtime"
+    vl_make "${d}" "V${bench}" sim "${TMP}/runtime"
 }
 
 tb_run() {
@@ -47,8 +47,8 @@ tb_run() {
     if [[ ${sim} == verilator ]]; then
         tb_build_verilator "${d}" "${bench}" "${params}" "$@" >"${d}/build.log" 2>&1 || rc=1
     else
-        for p in ${params}; do g+=("-Ptb.${p}"); done
-        "${IVERILOG}" -g2012 -s tb "${g[@]}" -o "${d}/tb.vvp" "Scripts/hw/${bench}.v" "$@" >"${d}/build.log" 2>&1 || rc=1
+        for p in ${params}; do g+=("-P${bench}.${p}"); done
+        "${IVERILOG}" -g2012 -s "${bench}" "${g[@]}" -o "${d}/tb.vvp" "Scripts/hw/${bench}.v" "$@" >"${d}/build.log" 2>&1 || rc=1
     fi
     if [[ ${rc} -ne 0 ]]; then
         echo "${params}: FAIL, it does not build (${sim})"

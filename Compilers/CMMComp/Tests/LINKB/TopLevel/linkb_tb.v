@@ -83,7 +83,7 @@ module linkb_tb;
         end
     always @(posedge clk_f) if (!rst_f && w_en[0]) done = 1;
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(fs);
             $fclose(fa);

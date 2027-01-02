@@ -5,7 +5,7 @@ module ene_rom (
     input [8:0] addr,
     output reg [22:0] q
 );
-    reg [22:0] m[0:511];
+    reg [22:0] m[512];
 `ifndef YOSYS
     initial $readmemb("ene.mif", m);
 `endif
