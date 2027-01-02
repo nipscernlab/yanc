@@ -12,6 +12,7 @@
 #include "../Headers/variaveis.h"
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
+#include "../Headers/output.h"
 #include "../../common/xstr.h"
 
 // ----------------------------------------------------------------------------
@@ -122,7 +123,7 @@ void sim_init(int clk, int clk_n) {
     // open the opcode translation file in the Temp folder
     char path[2048];
     snprintf(path, sizeof(path), "%s/trad_opcode.txt", temp_dir);
-    f_tran = fopen(path, "w");
+    f_tran = out_open(path);
 
     clk_frq = clk;   // simulation clock frequency
     clk_num = clk_n; // number of clocks to simulate
@@ -140,7 +141,7 @@ int sim_get_fim() {
     return sim_fim;
 } // returns the @fim address
 void sim_finish() {
-    fclose(f_tran);
+    out_close(f_tran, "trad_opcode.txt");
 } // closes the translation file
 
 // ----------------------------------------------------------------------------

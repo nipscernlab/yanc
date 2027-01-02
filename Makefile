@@ -75,7 +75,7 @@ CMMCOMP_C := ast.c arrlife.c data_assign.c data_declar.c data_use.c interrupt.c 
              functions.c labels.c oper.c control_flow.c stdlib.c convert.c symbols.c \
              array_index.c global.c macros.c messages.c args.c dirac.c diag.c acc.c tpl.c
 ASMCOMP_C := eval.c labels.c opcodes.c variaveis.c t2t.c hdl.c simulacao.c \
-             array.c messages.c args.c pass1.c
+             array.c messages.c args.c pass1.c output.c
 CPPCOMP_C := main.c messages.c types.c symtab.c ast.c codegen.c cpppp.c
 LEANCOMP_C := leancomp.c util.c processor.c isa.c memory.c graph.c blocks.c flow.c rotate.c \
               variables.c range.c narrow.c schedule.c verilog.c mux.c single.c circuit.c \

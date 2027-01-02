@@ -13,6 +13,7 @@
 // local includes
 #include "../Headers/pass1.h"
 #include "../Headers/messages.h"
+#include "../Headers/output.h"
 #include "../../common/xstr.h"
 #include "../../common/asm_share.h"
 
@@ -368,7 +369,7 @@ void p1_finish(void) {
     fprintf(f_log, "n_ins %d\n", n_ins);
     fprintf(f_log, "n_dat %d\n", v_count);
     fprintf(f_log, "max_io %d\n", max_io);
-    fclose(f_log);
+    out_close(f_log, "app_log.txt");
 
     asm_div_program(has_idiv, has_fdiv); // the words the second pass wants after each division
 

@@ -2721,7 +2721,28 @@ check_driver() {
     done
     ( cd "$sar" && ! "$CPPC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig \
         && ! "$YANC" --sarif w.cpp w.cpp >/dev/null 2>&1 && cmp -s w.cpp ../w.orig ) || r12=1
-    for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data"; do
+    # a file that cannot be written or that is empty is an error, never "good to
+    # go" nor a crash (#247); and the filter of GTKWave's complex numbers gives
+    # back a word that is not one
+    wr="$drv/write"; mkdir -p "$wr"; cp "$CMM_ROOT/Tests/sw_test/golden.asm" "$wr/w.asm"
+    r13=0
+    for f in w_inst.mif w_data.mif w.sv w_tb.sv trad_opcode.txt data_map.txt app_log.txt; do
+        rm -rf "$wr/$f"; mkdir "$wr/$f"           # a folder where the file goes
+        "$ASMCOMP" "$wr/w.asm" > "$wr/out" 2> "$wr/err"; rc=$?
+        [ $rc -eq 1 ] && grep -qF "$f" "$wr/err" && ! grep -q 'good to go' "$wr/out" || r13=1
+        rmdir "$wr/$f"
+    done
+    "$ASMCOMP" "$wr/w.asm" >/dev/null 2>&1 || r13=1
+    : > "$wr/w_inst.mif"; "$BIN_DIR/leancomp$EXE" --no-measure "$wr/w.sv" > "$wr/out" 2>&1; rc=$?
+    [ $rc -eq 1 ] && grep -qF 'w_inst.mif has no instruction' "$wr/out" || r13=1
+    if gcc -O2 -Wall -Werror -o "$wr/comp2gtkw$EXE" "$ROOT/Scripts/comp2gtkw.c" -lm; then
+        ones=$(printf '%0300d' 0 | tr 0 1)
+        [ "$(printf '%s\n' "$ones" xz 00010111 0000010000000011"01110000"11101000 | "$wr/comp2gtkw$EXE" | tr -d '\r' | tr '\n' ' ')" \
+            = "$ones xz 00010111 0.000 -2.000i " ] || r13=1
+    else
+        r13=1
+    fi
+    for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data" "13 a file it cannot write or read stops it"; do
         n="${t%% *}"; eval "r=\$r$n"
         if [ "$r" -eq 0 ]; then echo "PASS (yanc:${t#* })"; pass=$((pass+1))
         else echo "FAIL (yanc:${t#* })"; fail=$((fail+1)); failed_names+=("yanc$n"); fi

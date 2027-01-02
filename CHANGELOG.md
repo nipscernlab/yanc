@@ -212,6 +212,12 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`asmcomp` said "good to go" when it could not write a file**, or crashed.
+  Each file it writes is now checked when it is created and when it is closed,
+  so a full disk or a file held open by another program is an error (#247).
+- **`leancomp` crashed on an empty `<name>_inst.mif`.** It now says so.
+- **`comp2gtkw`, the filter GTKWave shows complex numbers with**, wrote past its
+  arrays on a word that is not one of ours. It now gives the word back.
 - **`asmcomp`'s report named the int to float converter twice** when the program
   used it first from `fin()` with a value already in the accumulator (`PF_INN`),
   and counted one ALU block too many. The processor was right.

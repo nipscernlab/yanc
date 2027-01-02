@@ -231,6 +231,9 @@ static void read_memories(void) {
     char path[4096];
     snprintf(path, sizeof path, "%s/%s_inst.mif", prdir, prname);
     imem = read_mif(path, &MINSTS);
+    if (MINSTS == 0) { // asmcomp stopped before it wrote the program
+        fatal(MSG_LEAN_ERR_EMPTY, path);
+    }
     snprintf(path, sizeof path, "%s/%s_data.mif", prdir, prname);
     dmem = read_mif(path, &MDATAS);
 }

@@ -326,6 +326,7 @@ value. What the common ones mean and how to get past them is in
 - Error: the program has a single instruction. The instruction memory needs at least 2 words (its address would have 0 bits); a one-instruction program does nothing, and the compilers always start with a NOP at address 0.
 - Error: where the heck is the file <name>?
 - Error: couldn't open the file '<name>' for the life of me!!
+- Error: could not write the file '<name>'.
 - Error: couldn't create the file <name>/app\_log.txt.
 - Error in the #arrayo of '<name>': '<name>' is not an array declared before it.
 - Error in the #arrayo of '<name>': words <n> to <n> run past the end of '<name>', which has <n>.
@@ -460,6 +461,7 @@ value. What the common ones mean and how to get past them is in
 - Error: leancomp did not understand '<name>'.
 - Error: leancomp takes the <name>.sv asmcomp generated, and got '<name>'.
 - Error: could not open <name>.
+- Error: <name> has no instruction.
 - Error: could not write <name>.
 - Error: SAPHO/ does not have what was expected of module <name>; are leancomp and the SAPHO/ folder of different versions?
 - Error: instruction <n> has opcode <n>, which does not exist.
