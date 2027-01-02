@@ -24,4 +24,4 @@ for FMT in "16 10 5" "23 16 6" "32 23 8"; do
         tb_run ${ICARUS} tb_ula "NUBITS=$1 MAN=$2 EXP=$3 FROUND=$4 ADDS=$5 DIVS=$5 N=${N}" SAPHO/ula.sv || rc=1
     done
 done
-exit ${rc}
+exit "${rc}"

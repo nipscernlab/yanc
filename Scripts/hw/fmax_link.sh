@@ -73,21 +73,21 @@ project_close
 EOF
 
 "${QUARTUS}/quartus_sh" -t proj.tcl >tcl.log 2>&1
-"${QUARTUS}/quartus_map" ${TOP} >map.log 2>&1 || {
+"${QUARTUS}/quartus_map" "${TOP}" >map.log 2>&1 || {
     echo "MAP FAILED"
     grep -m5 'Error' map.log; exit 1
 }
-"${QUARTUS}/quartus_fit" ${TOP} >fit.log 2>&1 || {
+"${QUARTUS}/quartus_fit" "${TOP}" >fit.log 2>&1 || {
     echo "FIT FAILED"
     grep -m5 'Error' fit.log; exit 1
 }
-"${QUARTUS}/quartus_sta" ${TOP} >sta.log 2>&1 || {
+"${QUARTUS}/quartus_sta" "${TOP}" >sta.log 2>&1 || {
     echo "STA FAILED"
     grep -m5 'Error' sta.log; exit 1
 }
 
-ALM=$(grep -m1 -E 'Logic utilization \(in ALMs\)|Total logic elements' ${TOP}.fit.summary | sed 's/^[^:]*: *//')
-FMAX=$(grep -A8 -E 'Slow 1[12]00mV (85|100)C Model Fmax Summary' ${TOP}.sta.rpt \
+ALM=$(grep -m1 -E 'Logic utilization \(in ALMs\)|Total logic elements' "${TOP}".fit.summary | sed 's/^[^:]*: *//')
+FMAX=$(grep -A8 -E 'Slow 1[12]00mV (85|100)C Model Fmax Summary' "${TOP}".sta.rpt \
     | grep 'MHz' | awk -F';' '{gsub(/ /,"",$2); gsub(/ /,"",$4); printf "%s=%s ", $4, $2}')
 echo "linkall (sapho_all_a -> sapho_all_b, two clocks) ${DEV}${TAG:+ (${TAG})}${SEED:+ seed ${SEED}}: ${FMAX} logic=${ALM}" | tee -a "${OUT}/fmax.txt"
 

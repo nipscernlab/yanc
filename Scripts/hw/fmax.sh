@@ -88,7 +88,7 @@ project_close
 EOF
 
 "${QUARTUS}/quartus_sh" -t proj.tcl >tcl.log 2>&1
-"${QUARTUS}/quartus_map" ${PROC} >map.log 2>&1 || {
+"${QUARTUS}/quartus_map" "${PROC}" >map.log 2>&1 || {
     echo "${PROC}: MAP FAILED"
     grep -m5 'Error' map.log; exit 1
 }
@@ -99,22 +99,22 @@ fi
 # MAPONLY=1: stop after synthesis (minutes, not the hour of a fit) and report
 # its area estimate -- enough to compare two variants' logic, not their clock
 if [[ -n "${MAPONLY}" ]]; then
-    EST=$(grep -m1 'Estimate of Logic utilization (ALMs needed)' ${PROC}.map.rpt | awk -F';' '{print $3}' | tr -d ' ')
+    EST=$(grep -m1 'Estimate of Logic utilization (ALMs needed)' "${PROC}".map.rpt | awk -F';' '{print $3}' | tr -d ' ')
     echo "${PROC} ${DEV}${TAG:+ (${TAG})}: synthesis estimate ALMs=${EST} (MAPONLY)" | tee -a "${OUT}/fmax.txt"
     exit 0
 fi
-"${QUARTUS}/quartus_fit" ${PROC} >fit.log 2>&1 || {
+"${QUARTUS}/quartus_fit" "${PROC}" >fit.log 2>&1 || {
     echo "${PROC}: FIT FAILED"
     grep -m5 'Error' fit.log; exit 1
 }
-"${QUARTUS}/quartus_sta" ${PROC} >sta.log 2>&1 || {
+"${QUARTUS}/quartus_sta" "${PROC}" >sta.log 2>&1 || {
     echo "${PROC}: STA FAILED"
     grep -m5 'Error' sta.log; exit 1
 }
 
-ALM=$(grep -m1 -E 'Logic utilization \(in ALMs\)|Total logic elements' ${PROC}.fit.summary | sed 's/^[^:]*: *//')
+ALM=$(grep -m1 -E 'Logic utilization \(in ALMs\)|Total logic elements' "${PROC}".fit.summary | sed 's/^[^:]*: *//')
 # the hot slow corner: 85C for commercial parts (C6), 100C for industrial (I7, DE10-Nano)
-FMAX=$(grep -A6 -E 'Slow 1[12]00mV (85|100)C Model Fmax Summary' ${PROC}.sta.rpt \
+FMAX=$(grep -A6 -E 'Slow 1[12]00mV (85|100)C Model Fmax Summary' "${PROC}".sta.rpt \
     | grep -m1 'MHz' | awk -F';' '{print $2}' | tr -d ' ')
 echo "${PROC} ${DEV}${FR:+ FROUND=${FR}}${TAG:+ (${TAG})}${SEED:+ seed ${SEED}}${PERIOD:+ period ${PERIOD}}${EFFORT:+ effort ${EFFORT}}: Fmax=${FMAX} logic=${ALM}" | tee -a "${OUT}/fmax.txt"
 

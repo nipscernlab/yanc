@@ -117,7 +117,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         pfi=(-p "${d}/partner.txt")
         pfp=" +P=partner.txt"
     fi
-    if ! ${PY} -I Scripts/iss/rand_asm.py ${seed} --size ${SIZE} ${itr} "${pfa[@]}" >"${d}/rnd.asm" 2>"${d}/gen.log"; then
+    if ! ${PY} -I Scripts/iss/rand_asm.py "${seed}" --size ${SIZE} ${itr} "${pfa[@]}" >"${d}/rnd.asm" 2>"${d}/gen.log"; then
         echo "FAIL (seed ${seed}): rand_asm.py"
         cat "${d}/gen.log"
         fail=$((fail + 1))
@@ -133,7 +133,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     fi
 
     # the run's length, and the interrupt cycles inside its first half
-    if ! "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -l ${seed} "${pfi[@]}" >/dev/null 2>"${d}/iss0.err"; then
+    if ! "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -l "${seed}" "${pfi[@]}" >/dev/null 2>"${d}/iss0.err"; then
         echo "FAIL (seed ${seed}): sapho_iss"
         cat "${d}/iss0.err"
         fail=$((fail + 1))
@@ -154,8 +154,8 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         if [[ $((seed % 4)) -eq 2 ]]; then
             "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -h >/dev/null 2>"${d}/hot"
             half=$((ncyc / 2))
-            hot=$(awk -v h=${half} '$1 == "inc" && $2 < h {print $2}' "${d}/hot")
-            [[ -n "${hot}" ]] || hot=$(awk -v h=${half} '$1 == "stk" && $2 < h {print $2}' "${d}/hot")
+            hot=$(awk -v h="${half}" '$1 == "inc" && $2 < h {print $2}' "${d}/hot")
+            [[ -n "${hot}" ]] || hot=$(awk -v h="${half}" '$1 == "stk" && $2 < h {print $2}' "${d}/hot")
             if [[ -n "${hot}" ]]; then
                 set -- ${hot}
                 k=$(((seed / 4) % $# + 1))
@@ -172,7 +172,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -i "${icyc}" >/dev/null 2>"${d}/iss0.err"
         ncyc=$(awk '/^cycles/ {print $2}' "${d}/iss0.err")
     fi
-    if ! "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -l ${seed} "${pfi[@]}" -n "${ncyc}" ${icyc:+-i "${icyc}"} \
+    if ! "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -l "${seed}" "${pfi[@]}" -n "${ncyc}" ${icyc:+-i "${icyc}"} \
         >"${d}/iss.trace" 2>"${d}/iss.err"; then
         echo "FAIL (seed ${seed}): sapho_iss"
         cat "${d}/iss.err"
@@ -205,7 +205,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     ivl=()
     for x in "${ldef[@]}"; do ivl+=("-D${x}"); done
     plus="${plus} +LS=${seed}${pfp}"
-    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU=${nu} -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef} ${cdef} "${ivl[@]}" \
+    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU="${nu}" -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef} ${cdef} "${ivl[@]}" \
         -o "${d}/tb.vvp" Scripts/iss/tb_iss.v "${d}/rnd.sv" \
         "${H}/processor.sv" "${H}/core.sv" "${H}/ula.sv" "${H}/addr_dec.sv" "${H}/instr_dec.sv" 2>"${d}/iv.log"; then
         echo "FAIL (seed ${seed}): elaboration"
@@ -214,7 +214,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         failed+=(${seed})
         [[ ${KEEP} -eq 1 ]] && continue || break
     fi
-    (cd "${d}" && vvp -n tb.vvp +N=${ncyc} +T=rtl.trace ${plus} >vvp.log 2>&1)
+    (cd "${d}" && vvp -n tb.vvp +N="${ncyc}" +T=rtl.trace ${plus} >vvp.log 2>&1)
 
     # in cycle order, the lines of one cycle in one order on both sides
     LC_ALL=C sort -k1,1n -k2 "${d}/iss.trace" >"${d}/a"
@@ -235,7 +235,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
             grep -m3 -i error "${d}/vl.log"
             ok=0
         else
-            (cd "${d}" && ./obj_dir/simv +N=${ncyc} +T=vl.trace ${plus} >vlrun.log 2>&1)
+            (cd "${d}" && ./obj_dir/simv +N="${ncyc}" +T=vl.trace ${plus} >vlrun.log 2>&1)
             compare Verilator "${d}/vl.trace" || ok=0
         fi
     fi

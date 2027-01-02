@@ -42,7 +42,7 @@ rm -rf "${OUT}"
 for m in size speed; do
     mkdir -p "${OUT}/${m}"
     cp Scripts/lean/weights/* "${OUT}/${m}/"
-    "${BIN}/yanc${EXE}" --lean=${m} "${OUT}/${m}/weights.cmm" >"${OUT}/${m}.log" 2>&1 &
+    "${BIN}/yanc${EXE}" --lean="${m}" "${OUT}/${m}/weights.cmm" >"${OUT}/${m}.log" 2>&1 &
 done
 wait
 
@@ -57,7 +57,7 @@ for m in size speed; do
         fail=1; continue
     fi
     n=$(($3 + $4))
-    max=$(limit ${m} <"${LIMITS}")
+    max=$(limit "${m}" <"${LIMITS}")
     told="${told}${told:+, }${m} ${n}"
     if [[ "${have}" != "${want}" ]]; then continue; fi
     if [[ "${n}" -gt "${max}" ]]; then
@@ -75,8 +75,8 @@ done
 if [[ -n "${BASE}" ]]; then
     old=$(git show "${BASE}:${LIMITS}" 2>/dev/null)
     for m in size speed; do
-        was=$(printf '%s\n' "${old}" | limit ${m})
-        now=$(limit ${m} <"${LIMITS}")
+        was=$(printf '%s\n' "${old}" | limit "${m}")
+        now=$(limit "${m}" <"${LIMITS}")
         if [[ -n "${was}" ]] && [[ "${now}" -gt "${was}" ]]; then
             echo "FAIL (lean_area ${m}): ${LIMITS} raises the limit from ${was} to ${now}, and it only goes down"
             fail=1
@@ -86,4 +86,4 @@ fi
 if [[ ${fail} -eq 0 ]] && [[ "${have}" != "${want}" ]]; then
     echo "lean_area: ${told} logic elements by this Yosys; the limits are for YoWASP's ${want}, in CI"; exit 2
 fi
-exit ${fail}
+exit "${fail}"

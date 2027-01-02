@@ -61,5 +61,5 @@ tb_run() {
     case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
     [[ ${rc} -eq 0 ]] || echo "${params}: FAIL (${sim})"
     rm -rf "${d}"
-    return ${rc}
+    return "${rc}"
 }

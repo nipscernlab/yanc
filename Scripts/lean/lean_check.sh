@@ -73,7 +73,7 @@ cp "${DIR}"/input_*.txt "${DIR}"/cade_*.txt "${W}/lean/" 2>/dev/null
     || {
         echo "FAIL (${S}:${NAME}): the circuit does not compile: $(head -2 "${W}/lean/iverilog.log" | tr '\n' ' ')"; exit 1
     }
-run=$(cd "${W}/lean" && vvp -n lean.vvp +cycles=${cyc} 2>&1 | grep '^lean:')
+run=$(cd "${W}/lean" && vvp -n lean.vvp +cycles="${cyc}" 2>&1 | grep '^lean:')
 lcyc=$(echo "${run}" | awk '{print $2}')
 
 bad=""
@@ -89,8 +89,8 @@ for f in "${W}"/iss/output_*.txt "${W}"/iss/toma_*.txt; do
     total_i=$((total_i + ni))
     total_l=$((total_l + nl))
     n=$((ni < nl ? ni : nl))
-    if ! cmp -s <(head -n ${n} "${f}" | tr -d '\r') <(head -n ${n} "${g}" | tr -d '\r'); then
-        d=$(diff <(head -n ${n} "${f}" | tr -d '\r') <(head -n ${n} "${g}" | tr -d '\r') | head -1)
+    if ! cmp -s <(head -n "${n}" "${f}" | tr -d '\r') <(head -n "${n}" "${g}" | tr -d '\r'); then
+        d=$(diff <(head -n "${n}" "${f}" | tr -d '\r') <(head -n "${n}" "${g}" | tr -d '\r') | head -1)
         bad="${bad} ${p} differs (line ${d})"
     elif [[ ${nl} -lt ${ni} ]] && ! echo "${run}" | grep -q halted && [[ ${S} == lean ]]; then
         bad="${bad} ${p}: the circuit wrote ${nl} lines, the processor ${ni}"

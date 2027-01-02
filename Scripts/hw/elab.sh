@@ -13,7 +13,7 @@ rc=0
 for L in 0 1 2; do
     for FMT in "32 23 8" "16 10 5"; do
         set -- ${FMT}
-        if iverilog -g2012 -s ula -Pula.FROUND=${L} -Pula.NUBITS=$1 -Pula.NBMANT=$2 -Pula.NBEXPO=$3 \
+        if iverilog -g2012 -s ula -Pula.FROUND="${L}" -Pula.NUBITS="$1" -Pula.NBMANT="$2" -Pula.NBEXPO="$3" \
             ${OPS} -o /dev/null SAPHO/ula.sv 2>"${TMP}/e.log"; then
             echo "$1/$2/$3 FROUND=${L}: ok"
         else
@@ -32,4 +32,4 @@ verilator --lint-only -Wno-fatal -Wno-DECLFILENAME -Wno-UNUSEDPARAM -Wno-UNUSEDS
     -GI2F=1 -GF2I=1 -GF_NEG=1 -GF_LES=1 -GF_GRE=1 SAPHO/ula.sv 2>&1 \
     | grep -v '^%Warning-\(WIDTH\|UNOPTFLAT\|CASEINCOMPLETE\)' | head -30
 echo "lint done"
-exit ${rc}
+exit "${rc}"

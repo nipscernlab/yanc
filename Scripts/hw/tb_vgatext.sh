@@ -21,4 +21,4 @@ for N in ${@:-8 32}; do
         tb_run ${ICARUS} tb_vgatext "NUBITS=${N} RESOLUCAO=$1 HIST_LINES=$2 LINK_SYNC=$3 SKEW=$4" SAPHO/myVGAText.sv || rc=1
     done
 done
-exit ${rc}
+exit "${rc}"

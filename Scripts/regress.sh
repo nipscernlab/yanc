@@ -292,7 +292,7 @@ vvp_capture() { # vvp_capture <name> <dir> <file.vvp>: VVP_OUT, and vvp's exit s
         rc=$?
         n=$((n + 1))
     done
-    return ${rc}
+    return "${rc}"
 }
 
 # Examples to exclude from the standalone simulation phase (still run cmmcomp
@@ -1820,7 +1820,7 @@ pass_reset() {
                 anchor_ok=0
             else
                 head -n "${blen}" "${out_f}" >"${rtmp}/burst_boot.txt"
-                for k in $(seq 2 ${nbursts}); do
+                for k in $(seq 2 "${nbursts}"); do
                     head -n $((blen * k)) "${out_f}" | tail -n "${blen}" >"${rtmp}/burst_rst.txt"
                     same "${rtmp}/burst_boot.txt" "${rtmp}/burst_rst.txt" || anchor_ok=0
                 done
@@ -2552,7 +2552,7 @@ check_sapho_all() {
     sa_bad=$(tr -d '\r' <"${sa}/golden_sim/output_1.txt" | awk 'NR==FNR {w[NR-1]=$0; n=NR; next} $0 != w[(FNR-1)%n] {b++} END {print b+0; if (!FNR) print "no words"}' "${TMP_DIR}/sa_port1.txt" -)
     if [[ "${NO_SIM}" -eq 0 ]]; then
         for k in 0 1; do
-            python3 "${sa}/model.py" "${sa_in}" --toma${k} | tr -d '\r' >"${TMP_DIR}/sa_toma${k}.txt"
+            python3 "${sa}/model.py" "${sa_in}" --toma"${k}" | tr -d '\r' >"${TMP_DIR}/sa_toma${k}.txt"
             same "${TMP_DIR}/sa_toma${k}.txt" "${WORK_DIR}/sapho_all/sapho_all/toma_${k}.txt" || sa_bad="${sa_bad} toma_${k}"
         done
     fi
@@ -3061,19 +3061,19 @@ check_driver() {
     cp "${sar}/w.cpp" "${drv}/w.orig"
     r12=0
     for l in en pt; do
-        (cd "${drv}" && ! "${YANC}" -S --lang=${l} --sarif w.sarif "Erro ü/w.cpp" >w.txt 2>&1 \
-            && "${YANC}" -S --lang=${l} --sarif ok.sarif "Erro ü/ok.cpp" >ok.txt 2>&1) \
+        (cd "${drv}" && ! "${YANC}" -S --lang="${l}" --sarif w.sarif "Erro ü/w.cpp" >w.txt 2>&1 \
+            && "${YANC}" -S --lang="${l}" --sarif ok.sarif "Erro ü/ok.cpp" >ok.txt 2>&1) \
             && grep -q '"startLine": 3' "${drv}/w.sarif" && grep -q "\"language\": \"${l}\"" "${drv}/w.sarif" \
             && ! grep -q '"error"' "${drv}/ok.sarif" && grep -q '"warning"' "${drv}/ok.sarif" || r12=1
         if command -v python3 >/dev/null 2>&1; then
             python3 "${ROOT}/Scripts/check_sarif.py" "${drv}/w.sarif" "${drv}/w.txt" "${drv}" \
                 && python3 "${ROOT}/Scripts/check_sarif.py" "${drv}/ok.sarif" "${drv}/ok.txt" "${drv}" || r12=1
         fi
-        (cd "${drv}" && ! "${YANC}" -S --lang=${l} --sarif c.sarif "Erro ü/c.cmm" >c.txt 2>&1) \
+        (cd "${drv}" && ! "${YANC}" -S --lang="${l}" --sarif c.sarif "Erro ü/c.cmm" >c.txt 2>&1) \
             && grep -q '"warning".*"startLine": 3}' "${drv}/c.sarif" && grep -q '"error".*"startLine": 4}' "${drv}/c.sarif" || r12=1
-        (cd "${drv}" && ! "${YANC}" --lang=${l} --sarif d.sarif "Erro ü/d.cmm" >d.out 2>&1 \
-            && ! "${YANC}" --lang=${l} --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" >i.out 2>&1 \
-            && ! "${BIN_DIR}/vhdlcomp${EXE}" --lang=${l} --sarif v.sarif lean/m.sv >/dev/null 2>&1) \
+        (cd "${drv}" && ! "${YANC}" --lang="${l}" --sarif d.sarif "Erro ü/d.cmm" >d.out 2>&1 \
+            && ! "${YANC}" --lang="${l}" --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" >i.out 2>&1 \
+            && ! "${BIN_DIR}/vhdlcomp${EXE}" --lang="${l}" --sarif v.sarif lean/m.sv >/dev/null 2>&1) \
             && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "${drv}/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "${drv}/i.sarif" \
             && grep -q '"error".*/m\.sv"}, "region": {"startLine": 2}' "${drv}/v.sarif" && [[ -z "$(find "${drv}" -maxdepth 1 -name '*.part')" ]] || r12=1
         if command -v python3 >/dev/null 2>&1; then
@@ -3168,8 +3168,8 @@ on() {
 } # on <flag...>: all of them
 
 # the longest first, so that the run does not end waiting for one of them
-on ${SIM} && for i in 1 2 3 4 5 6; do job "vhdl-${i}" check_vhdl "${i}/6"; done
-if on ${CMM} ${SIM}; then
+on "${SIM}" && for i in 1 2 3 4 5 6; do job "vhdl-${i}" check_vhdl "${i}/6"; done
+if on "${CMM}" "${SIM}"; then
     for t in tb_ula tb_keyps2 tb_adv7513text tb_vgatext tb_alu tb_nrm tb_dec_reset tb_ret_priority \
         tb_praca_restart tb_ckstep tb_toaqui_return tb_div_monitor tb_scl tb_fft_size; do
         job "${t}" check_tb "${t}"
@@ -3177,14 +3177,14 @@ if on ${CMM} ${SIM}; then
 fi
 
 job_tests=${job_n}
-if on ${CMM}; then
+if on "${CMM}"; then
     for d in "${CMM_ROOT}"/Tests/*/; do
         d="${d%/}"
         t="${d##*/}"
         [[ -f "${d}/${t}.cmm" ]] && job "${t}" cmm_test "${d}/${t}.cmm"
     done
 fi
-if on ${CPP}; then
+if on "${CPP}"; then
     for d in "${CPP_ROOT}"/Tests/test*/; do
         d="${d%/}"
         job "${d##*/}" cpp_test "${d}/"
@@ -3192,9 +3192,9 @@ if on ${CPP}; then
 fi
 job_tests_end=${job_n}
 
-on ${CMM} ${SIM} && job iss_diff check_iss_diff
-on ${CMM} ${SIM} && job iss_diff-verilator check_iss_diff_vl
-if on ${SIM}; then
+on "${CMM}" "${SIM}" && job iss_diff check_iss_diff
+on "${CMM}" "${SIM}" && job iss_diff-verilator check_iss_diff_vl
+if on "${SIM}"; then
     job lean check_lean
     job lean_size check_lean_size
     job lean_linkb check_lean_linkb
@@ -3211,17 +3211,17 @@ if on ${PY}; then
 else
     echo "the checks in Python are skipped: no python3"
 fi
-on ${CMM} && job cmm_unit check_cmm_unit
-on ${CMM} && job hdl_lint check_lint
-on ${CMM} ${PY} && job fround_mean check_fround_mean
-on ${CMM} && job neg_cmm check_neg_cmm
-on ${CPP} && job neg_cpp check_neg_cpp
+on "${CMM}" && job cmm_unit check_cmm_unit
+on "${CMM}" && job hdl_lint check_lint
+on "${CMM}" ${PY} && job fround_mean check_fround_mean
+on "${CMM}" && job neg_cmm check_neg_cmm
+on "${CPP}" && job neg_cpp check_neg_cpp
 job yanc check_driver
 
 job_need "${job_tests}" "${job_tests_end}"
-if on ${CMM}; then
+if on "${CMM}"; then
     job LINKALL pass_linkall
-    if on ${SIM}; then
+    if on "${SIM}"; then
         job DTW pass_dtw
         job LINK pass_link
         job LINK3 pass_link3
@@ -3235,12 +3235,12 @@ if on ${CMM}; then
     fi
 fi
 job iss_files check_iss_files
-on ${CMM} ${PY} && job sim_clocks check_sim_clocks
-on ${CMM} ${PY} && job sapho_all-blocks check_sapho_all
-on ${CMM} && job sapho_min check_sapho_min
+on "${CMM}" ${PY} && job sim_clocks check_sim_clocks
+on "${CMM}" ${PY} && job sapho_all-blocks check_sapho_all
+on "${CMM}" && job sapho_min check_sapho_min
 job_wait
 
-on ${CMM} ${CPP} ${PY} && job api check_api
+on "${CMM}" "${CPP}" ${PY} && job api check_api
 job_wait
 printf '%s\n' "${job_secs[@]}" | sort -rn >"${JOB_DIR}/seconds.txt"
 echo ""

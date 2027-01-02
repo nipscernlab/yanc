@@ -42,4 +42,4 @@ else
     tail -3 "${TMP}/short.log"
     rc=1
 fi
-exit ${rc}
+exit "${rc}"

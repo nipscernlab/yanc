@@ -77,7 +77,7 @@ if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=$(cd "${BIN:-${ROOT}/bin}" && pwd)
 JOBS=${JOBS:-4}
 LIMIT=${LIMIT:-300}
-for x in ghdl iverilog; do command -v ${x} >/dev/null || {
+for x in ghdl iverilog; do command -v "${x}" >/dev/null || {
     echo "vhdl_all: no ${x}"; exit 2
 }; done
 [[ -x "${BIN}/vhdlcomp${EXE}" ]] || {
@@ -135,7 +135,7 @@ sv() {
     for s in 93 08; do
         mkdir -p "${s}"
         rm -f sv1_vhdl.txt
-        { ghdl -a --std=${s} --workdir="${s}" sv1.vhd sv1_tb.vhd && ghdl -e --std=${s} --workdir="${s}" -o "sv1_tb${EXE}" sv1_tb && "./sv1_tb${EXE}" --ieee-asserts=disable-at-0; } >log 2>&1 \
+        { ghdl -a --std="${s}" --workdir="${s}" sv1.vhd sv1_tb.vhd && ghdl -e --std="${s}" --workdir="${s}" -o "sv1_tb${EXE}" sv1_tb && "./sv1_tb${EXE}" --ieee-asserts=disable-at-0; } >log 2>&1 \
             || {
                 echo "GHDL, VHDL-${s}: $(grep -m1 error log)"; return 1
             }
@@ -167,7 +167,7 @@ check() {
     }
     mkdir -p "${m}.93" "${m}.08" "${m}.a" "${m}.b"
     for s in 08 93; do
-        ghdl -a --std=${s} --workdir="${m}.${s}" "${m}.vhd" >"${m}.log" 2>&1 || {
+        ghdl -a --std="${s}" --workdir="${m}.${s}" "${m}.vhd" >"${m}.log" 2>&1 || {
             echo "GHDL, VHDL-${s}: $(grep -m1 error "${m}.log")"; return 1
         }
     done
@@ -213,7 +213,7 @@ check() {
         (
             iverilog -g2012 -s "${m}_tb" -o "${m}.${s}/x.vvp" "${m}.${s}/tb.v" "${p}" >"${m}.log" 2>&1 || exit 1
             cd "${m}.${s}" || exit 1
-            timeout "${LIMIT}" vvp -n x.vvp +cycles=${CYC} >all.txt 2>&1 || exit $?
+            timeout "${LIMIT}" vvp -n x.vvp +cycles="${CYC}" >all.txt 2>&1 || exit $?
             grep '^lean:' all.txt >run.txt
         )
         rc=$?
@@ -254,7 +254,7 @@ check() {
             echo "GHDL's simulation: $(grep -m1 error "${m}.log")"; return 1
         }
     mkdir -p "${m}.c"
-    (cd "${m}.c" && vvp -n "../${m}.a/x.vvp" +cycles=${SIM} >run.txt 2>&1)
+    (cd "${m}.c" && vvp -n "../${m}.a/x.vvp" +cycles="${SIM}" >run.txt 2>&1)
     for ((i = 0; i < wo; i++)); do
         cmp -s <(tr -d '\r' <"${m}.c/output_${i}.txt") <(tr -d '\r' <"${m}.a/vhdl_${i}.txt") || {
             echo "GHDL's simulation: port ${i} differs"; return 1

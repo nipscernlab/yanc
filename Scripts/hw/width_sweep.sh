@@ -28,7 +28,7 @@ for W in ${WIDTHS}; do
         s=$(date +%s%N)
         vvp -n "${D}/tb_${W}.vvp" | grep -v '\$finish'
         e=$(date +%s%N)
-        echo "  icarus run: $(ms ${s} ${e}) ms"
+        echo "  icarus run: $(ms "${s}" "${e}") ms"
     else
         echo "  iverilog FAILED to elaborate:"
         head -5 "${D}/iv_${W}.log"
@@ -42,7 +42,7 @@ for W in ${WIDTHS}; do
     if verilator --cc --exe --build -j 4 ${VW} --x-assign fast -GW=${W} --top-module ops -Mdir "${O}" \
         "${S}/ops.v" "${S}/sim_width.cpp" >"${D}/vl_${W}.log" 2>&1; then
         e=$(date +%s%N)
-        echo "  verilator build: $(ms ${s} ${e}) ms"
+        echo "  verilator build: $(ms "${s}" "${e}") ms"
         "${O}/Vops" "${D}/vec_${W}.txt" "${W}"
     else
         echo "  verilator FAILED to build:"

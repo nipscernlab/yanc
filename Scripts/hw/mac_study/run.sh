@@ -16,11 +16,11 @@ for F in "32 23 8" "16 10 5"; do
     set -- ${F}
     D="${OUT}/$1"
     mkdir -p "${D}"
-    python3 "${ROOT}/Scripts/hw/mac_study/mac.py" gen $1 $2 $3 "${D}" || exit 1
+    python3 "${ROOT}/Scripts/hw/mac_study/mac.py" gen "$1" "$2" "$3" "${D}" || exit 1
     for L in 0 1 2; do
-        iverilog -g2012 -Ptb.NB=$1 -Ptb.NM=$2 -Ptb.NE=$3 -Ptb.FR=${L} -o "${D}/t${L}.vvp" \
+        iverilog -g2012 -Ptb.NB="$1" -Ptb.NM="$2" -Ptb.NE="$3" -Ptb.FR="${L}" -o "${D}/t${L}.vvp" \
             "${ROOT}/Scripts/hw/mac_study/tb.v" "${HDL}/ula.sv" || exit 1
         (cd "${D}" && vvp -n "t${L}.vvp" >/dev/null) || exit 1
     done
-    python3 "${ROOT}/Scripts/hw/mac_study/mac.py" report $1 $2 $3 "${D}" | tee "${D}/report.txt"
+    python3 "${ROOT}/Scripts/hw/mac_study/mac.py" report "$1" "$2" "$3" "${D}" | tee "${D}/report.txt"
 done

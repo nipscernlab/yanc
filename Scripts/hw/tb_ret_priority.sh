@@ -15,7 +15,7 @@ if ! (cd "${TMP}" && "${ROOT}/bin/yanc" ret_priority.asm >yanc.log 2>&1); then
 fi
 H=SAPHO
 if ! iverilog -g2012 -s tb -o "${TMP}/tb.vvp" Scripts/hw/tb_ret_priority.v "${TMP}/ret_priority.sv" \
-    ${H}/processor.sv ${H}/core.sv ${H}/ula.sv ${H}/addr_dec.sv ${H}/instr_dec.sv 2>"${TMP}/e.log"; then
+    "${H}"/processor.sv "${H}"/core.sv "${H}"/ula.sv "${H}"/addr_dec.sv "${H}"/instr_dec.sv 2>"${TMP}/e.log"; then
     echo "tb_ret_priority: ELABORATION FAILED"
     head -10 "${TMP}/e.log"; exit 1
 fi

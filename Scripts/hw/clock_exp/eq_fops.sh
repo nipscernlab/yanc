@@ -51,4 +51,4 @@ for cfg in "32 23 8 0" "32 23 8 1" "32 23 8 2" "16 10 5 0" "16 10 5 2"; do
         fi
     done
 done
-exit ${fail}
+exit "${fail}"
