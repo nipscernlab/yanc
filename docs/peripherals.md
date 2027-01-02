@@ -151,7 +151,7 @@ right only on one clock (GitHub issue #64).
 has other work to do wires `tem_tecla` to an input port and reads it first:
 
 ```verilog
-assign in = tem;                     // port 0: 1 while a character waits
+assign in_sig = tem;                 // port 0: 1 while a character waits
 ```
 
 ```c
@@ -232,8 +232,9 @@ up to H lines; -125 one line forward, up to the end of the text. Any other
 word, a character above all, brings the picture back to the end of the
 text, as a terminal does, and is carried out there. The cursor shows where
 its line is in the picture, and is out of sight when the picture is far
-enough back. The keyboard will send -126 and -125 for Page Up and Page
-Down; it does not yet.
+enough back. The keyboard sends -2 and -3 for Page Up and Page Down, and a
+program that wants them to move the picture writes -126 and -125 for them, as
+`std::cin` and `getchar` do.
 
 ```c
 toma_sync(1, -126);       // one line back

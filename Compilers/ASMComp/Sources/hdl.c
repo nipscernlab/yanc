@@ -14,6 +14,7 @@
 #include "../Headers/opcodes.h"
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
+#include "../Headers/output.h"
 #include "../../common/xstr.h"
 #include "../../common/ck_step.h"
 
@@ -695,7 +696,7 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     char tmp[2048];
     snprintf(tmp, sizeof(tmp), "%s/%s.sv", proc_dir, prname);
 
-    FILE *f_veri = fopen(tmp, "w");
+    FILE *f_veri = out_open(tmp);
 
     if (ck_step > 1) {
         snprintf(tmp, sizeof(tmp), "p_%s", prname);
@@ -749,7 +750,8 @@ void hdl_vv_file(int n_ins, int n_dat, int nbopr, int itr_addr, int toaqui_addr)
     fprintf(f_veri, "`endif\n\n"); // YANC_SIM_VIS
     fprintf(f_veri, "endmodule\n");
 
-    fclose(f_veri);
+    snprintf(tmp, sizeof(tmp), "%s/%s.sv", proc_dir, prname);
+    out_close(f_veri, tmp);
 }
 
 // ----------------------------------------------------------------------------
@@ -1292,7 +1294,7 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
     char tmp[2048];
     snprintf(tmp, sizeof(tmp), "%s/%s_tb.sv", temp_dir, prname);
 
-    FILE *f_veri = fopen(tmp, "w");
+    FILE *f_veri = out_open(tmp);
 
     fprintf(f_veri, "`timescale 1ns/1ps\n\n");
 
@@ -1312,5 +1314,5 @@ void hdl_tb_file(int itr_addr, int toaqui_addr) {
 
     fprintf(f_veri, "endmodule\n");
 
-    fclose(f_veri);
+    out_close(f_veri, tmp);
 }

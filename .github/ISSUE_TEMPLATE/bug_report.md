@@ -18,7 +18,7 @@ assignees: ''
 
 <!--
 The smallest possible input that triggers the issue. A CMM snippet
-inline in the issue is ideal. If a file is needed, paste its content
+(or C++ snippet) inline in the issue is ideal. If a file is needed, paste its content
 in a code block rather than attaching it.
 -->
 
@@ -29,15 +29,16 @@ in a code block rather than attaching it.
 ## Command and output
 
 ```
-$ cmmcomp.exe my_program.cmm proc_name path/to/proc path/to/Macros path/to/tmp 0
+$ yanc -v my_program.cmm
 <paste full compiler output here>
 ```
 
 ## Environment
 
-- YANC version / tag: <!-- e.g. v2, or the commit SHA from `git rev-parse HEAD` -->
+- YANC version / tag: <!-- output of `yanc -V`, or the commit SHA from `git rev-parse HEAD` -->
 - OS: <!-- Windows 10/11, Linux distro, ... -->
-- MSYS2 / MinGW / GCC version: <!-- output of `gcc --version` -->
+- Simulator and version, if it is about one: <!-- `iverilog -V`, `verilator --version` -->
+- GCC version, if you built YANC yourself: <!-- output of `gcc --version` -->
 
 ## Anything else
 

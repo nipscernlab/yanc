@@ -41,7 +41,7 @@ void fatal(const char *fmt, ...) {
     va_list ap;
     // a file that does not open is not about the program's text
     int in_source = strcmp(fmt, MSG_ERR_CANT_OPEN_FILE) && strcmp(fmt, MSG_ERR_FILE_WHERE) &&
-                    strcmp(fmt, MSG_ERR_CANT_CREATE_LOG);
+                    strcmp(fmt, MSG_ERR_CANT_CREATE_LOG) && strcmp(fmt, MSG_ERR_CANT_WRITE_FILE);
     va_start(ap, fmt);
     sarif_sentence("error", in_source ? source : NULL, fmt, ap);
     va_end(ap);

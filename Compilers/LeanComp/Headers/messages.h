@@ -77,6 +77,9 @@ extern int lang_en;
 
 #define MSG_LEAN_ERR_OPEN M("Erro: não consegui abrir %s.\n", "Error: could not open %s.\n")
 
+#define MSG_LEAN_ERR_EMPTY                                                                         \
+    M("Erro: %s não tem nenhuma instrução.\n", "Error: %s has no instruction.\n")
+
 #define MSG_LEAN_ERR_WRITE M("Erro: não consegui escrever %s.\n", "Error: could not write %s.\n")
 
 #define MSG_LEAN_ERR_SAPHO                                                                         \

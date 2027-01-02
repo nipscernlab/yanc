@@ -1,7 +1,7 @@
 # HDL architecture audit
 
 Date: 2026-09-15 · Scope: `SAPHO/processor.sv`, `core.sv`, `instr_dec.sv`, `ula.sv`,
-`myFIFO.sv`, `addr_dec.sv`, the generated `<proc>.v`/`<proc>_tb.v` (`hdl.c`),
+`myFIFO.sv`, `addr_dec.sv`, the generated `<proc>.sv`/`<proc>_tb.sv` (`hdl.c`),
 and the two programs that use the interrupt (`ZeroCross`, `ProcDTW`).
 Companion to [`precision-and-width-review.md`](precision-and-width-review.md)
 (which covers the float datapath). Its work items were TODO item 10; on

@@ -1,5 +1,5 @@
 # DE10-Nano (Cyclone V SE 5CSEBA6U23I7): the HDMI text screen of the SAPHO.
-# Build the processor first, in this folder:  yanc hdmi_demo.cpp
+# Build the processor first, in this folder:  yanc -o hdmi_demo hdmi_demo.cpp
 # (it writes hdmi_demo/, whose .mif Quartus finds through SEARCH_PATH).
 # Pins from the DE10-Nano user manual (Terasic), tables 3-5, 3-7 and 3-13.
 set_global_assignment -name FAMILY "Cyclone V"

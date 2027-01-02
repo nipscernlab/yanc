@@ -40,6 +40,7 @@ there (`uninstall.bat` takes it off).
 | `Macros/` | assembly macros and tables used by C± programs |
 | `Header/` | the C++ headers the programs include |
 | `example/` | one small program, in C++ (`my_program.cpp`) and in C± (`my_program.cmm`) |
+| `LICENSE`, `THIRD-PARTY.md` | the license of YANC (MIT), and those of the code `gen_gtkw` carries |
 
 The binaries need nothing else to produce the Verilog. To simulate it you
 need a Verilog simulator (Icarus Verilog, or Verilator); to look at the

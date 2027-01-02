@@ -5,9 +5,10 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 // binary (in ascii) to internal float
-float b2mf(char *ifl, int nbm, int nbe) {
+float b2mf(const char *ifl, int nbm, int nbe) {
     // sign -------------------------------------------------------------------
 
     int s = ifl[0] == '1';
@@ -41,7 +42,7 @@ float b2mf(char *ifl, int nbm, int nbe) {
     }
     mab[nbm] = 0;
 
-    int m = strtol(mab, &endp, 2);
+    long long m = strtoll(mab, &endp, 2);
 
     // build the float --------------------------------------------------------
 
@@ -53,46 +54,40 @@ float b2mf(char *ifl, int nbm, int nbe) {
     return f;
 }
 
-int main(int argc, char **argv) {
-    char ma[10], ex[10];
-    int i, nbm, nbe, nbits;
+// the two counts at the start of a word, and the longest float a build allows
+enum { HEADER = 16, MAX_BITS = 64 };
 
-    char bufi[1025], bufo[1025];
-    char re[64], im[64];
-
-    while (!feof(stdin)) {
-        if (fscanf(stdin, "%s", bufi) != 1) {
-            bufi[0] = 0;
+// the 8 bits at s as a count; 0 when the word ends before, or is not bits
+static int count8(const char *s) {
+    int n = 0;
+    for (int i = 0; i < 8; i++) {
+        if (s[i] != '0' && s[i] != '1') {
+            return 0;
         }
-        if (bufi[0]) {
-            // the first 16 bits encode nbm and nbe
-            for (i = 0; i < 8; i++) {
-                ma[i] = bufi[i];
-                ex[i] = bufi[i + 8];
-            }
-            ma[8] = 0;
-            ex[8] = 0;
+        n = 2 * n + (s[i] - '0');
+    }
+    return n;
+}
 
-            nbm = strtol(ma, NULL, 2);
-            nbe = strtol(ex, NULL, 2);
-            nbits = nbm + nbe + 1;
+int main(void) {
+    char word[1025];
 
-            // now read the real and imaginary parts
-            for (i = 0; i < nbits; i++) {
-                re[i] = bufi[16 + i];
-                im[i] = bufi[16 + i + nbits];
-            }
-            re[nbits] = 0;
-            im[nbits] = 0;
+    while (scanf("%1024s", word) == 1) {
+        size_t length = strlen(word);
+        int nbm = count8(word);
+        int nbe = nbm > 0 ? count8(word + 8) : 0;
+        int nbits = nbm + nbe + 1;
 
-            // generate the equivalent float
-            float fre = b2mf(re, nbm, nbe);
-            float fim = b2mf(im, nbm, nbe);
-
-            sprintf(bufo, "%.3f %.3fi", fre, fim);
-            printf("%s\n", bufo);
-            fflush(stdout);
+        // GTKWave waits for one line a word: what is not a number goes back as
+        // it came
+        if (nbm < 1 || nbe < 1 || nbits > MAX_BITS || length < (size_t)(HEADER + 2 * nbits)) {
+            printf("%s\n", word);
+        } else {
+            float fre = b2mf(word + HEADER, nbm, nbe);
+            float fim = b2mf(word + HEADER + nbits, nbm, nbe);
+            printf("%.3f %.3fi\n", fre, fim);
         }
+        fflush(stdout);
     }
 
     return 0;

@@ -62,7 +62,7 @@ tags consumed by Aurora.
   `Scripts/hw/link_partner.v` on each. `Scripts/hw/fmax.sh` numbers of
   `sapho_all` from before are of a smaller processor.
 - **The dedicated circuit of a program, `yanc --lean` (#266).** After the
-  processor, `yanc --lean` writes `<name>_lean.v`: a state machine with the
+  processor, `yanc --lean` writes `<name>_lean.sv`: a state machine with the
   registers, the memories and the operators the program needs, and no
   processor. It has the processor's ports and puts the same values on them
   in the same order, in fewer clocks. The file needs no other: the initial
@@ -74,7 +74,8 @@ tags consumed by Aurora.
   constant offset, the words whose address is taken). Covered: integers,
   float, divisions, arrays, calls, recursion, pointers, the links and the
   bursts, so the circuit takes its processor's place beside a link's
-  partner. Refused with a message: the interrupt and `#PIPELN`. An array a
+  partner. Refused with a message: the interrupt (`#PIPELN` is left out, see
+  above). An array a
   loop shifts whole by one word becomes a circular buffer: a base moves
   instead of the words (`fir8`: 161 clocks a sample on the processor, 12 in
   the circuit). A variable
@@ -86,7 +87,8 @@ tags consumed by Aurora.
   and 9 are not checked that way (the interrupt and `#PIPELN`; 2026-12-30).
   The LINKB project gives the processors' outputs with any of its three
   replaced by its circuit (`Scripts/lean/lean_linkb.sh`). The
-  regression runs seventeen programs, that project, and the FIR against a
+  regression runs the programs of `Scripts/lean/regress_list.txt`, that
+  project, and the FIR against a
   reference in Python (`Scripts/lean/lean_fir.sh`). Fitted
   (Quartus 25.1, Cyclone V): a small program around a loop comes out
   smaller and faster than its processor (`fir8`: 96 ALMs against 197, 20
@@ -210,6 +212,16 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`asmcomp` said "good to go" when it could not write a file**, or crashed.
+  Each file it writes is now checked when it is created and when it is closed,
+  so a full disk or a file held open by another program is an error (#247).
+- **`leancomp` crashed on an empty `<name>_inst.mif`.** It now says so.
+- **`comp2gtkw`, the filter GTKWave shows complex numbers with**, wrote past its
+  arrays on a word that is not one of ours. It now gives the word back.
+- **The release packages carry the license of YANC and those of the code
+  `gen_gtkw` is built with** (`LICENSE`, `THIRD-PARTY.md`).
+- **`install.sh` asks for libatomic in MSYS2**, which Verilator's simulators
+  need since gcc 16.2.0-9 ships it apart.
 - **`asmcomp`'s report named the int to float converter twice** when the program
   used it first from `fin()` with a value already in the accumulator (`PF_INN`),
   and counted one ALU block too many. The processor was right.

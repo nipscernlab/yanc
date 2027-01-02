@@ -1,9 +1,9 @@
 # Security Policy
 
-YANC is a command-line compiler toolchain (`cmmcomp`, `cppcomp`, `asmcomp`)
-that turns C±/C++ source into assembly and Verilog for the
-SAPHO soft-processor. It runs locally on source you control; it is **not** a
-network service. The security-relevant surface is therefore the parsers and code
+YANC is a command-line compiler toolchain (`cmmcomp`, `cppcomp`, `asmcomp`,
+`leancomp`, `vhdlcomp`) that turns C±/C++ source into assembly, SystemVerilog
+and VHDL for the SAPHO soft-processor. It runs locally on source you control; it
+is **not** a network service. The security-relevant surface is therefore the parsers and code
 generators that read source / assembly / array-initialization files: a malformed
 or hostile input file could in principle crash a compiler or corrupt memory
 instead of producing a clean diagnostic.
@@ -15,8 +15,8 @@ release line is supported.
 
 | Version       | Supported |
 |---------------|-----------|
-| v6.0 / `main` | ✅        |
-| < v6.0        | ❌        |
+| latest [release](https://github.com/nipscernlab/yanc/releases) and `main` | ✅ |
+| older         | ❌        |
 
 ## Reporting a vulnerability
 

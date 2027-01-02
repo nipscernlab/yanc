@@ -58,6 +58,9 @@ void warn(const char *fmt, ...);
     M("Erro: não rolou de abrir o arquivo '%s'!!\n",                                               \
       "Error: couldn't open the file '%s' for the life of me!!\n")
 
+#define MSG_ERR_CANT_WRITE_FILE                                                                    \
+    M("Erro: não consegui escrever o arquivo '%s'.\n", "Error: could not write the file '%s'.\n")
+
 // the first pass (pass1.c, which was appcomp) ---------------------------------
 
 #define MSG_ERR_CANT_CREATE_LOG                                                                    \

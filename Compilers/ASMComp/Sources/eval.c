@@ -23,6 +23,7 @@
 #include "../Headers/variaveis.h"
 #include "../Headers/simulacao.h"
 #include "../Headers/messages.h"
+#include "../Headers/output.h"
 #include "../../common/exe_dir.h"
 #include "../../common/ck_step.h"
 #include "../../common/asm_share.h"
@@ -567,10 +568,10 @@ void eval_init(int clk, int clk_n) {
 
     char *aux;
     aux = xasprintf("%s/%s_data.mif", proc_dir, prname);
-    f_data = fopen(aux, "w");
+    f_data = out_open(aux);
     free(aux);
     aux = xasprintf("%s/%s_inst.mif", proc_dir, prname);
-    f_instr = fopen(aux, "w");
+    f_instr = out_open(aux);
     free(aux);
 
     // initialize routines for iverilog simulation ----------------------------
@@ -922,8 +923,14 @@ void eval_finish() {
         fprintf(f_data, "%s\n", itob(0, nubits)); // padding (see eval_init)
     }
 
-    fclose(f_instr);
-    fclose(f_data);
+    {
+        char *path = xasprintf("%s/%s_inst.mif", proc_dir, prname);
+        out_close(f_instr, path);
+        free(path);
+        path = xasprintf("%s/%s_data.mif", proc_dir, prname);
+        out_close(f_data, path);
+        free(path);
+    }
 
     // what the two memories do not say, for leancomp (#266): where each array
     // is, which instructions reach the memory through a pointer, which array
@@ -931,10 +938,7 @@ void eval_finish() {
     // address the program takes
     {
         char *path = xasprintf("%s/data_map.txt", temp_dir);
-        FILE *f_map = fopen(path, "w");
-        if (f_map == NULL) {
-            fatal(MSG_ERR_CANT_OPEN_FILE, path);
-        }
+        FILE *f_map = out_open(path);
         var_map(f_map);
         for (int i = 0; i < n_ptr; i++) {
             fprintf(f_map, "pointer %d\n", ptr_ins[i]);
@@ -945,9 +949,7 @@ void eval_finish() {
         for (int i = 0; i < n_lea; i++) {
             fprintf(f_map, "taken %d\n", lea_addr[i]);
         }
-        if (fclose(f_map) != 0) {
-            fatal(MSG_ERR_CANT_OPEN_FILE, path);
-        }
+        out_close(f_map, path);
         free(path);
     }
 

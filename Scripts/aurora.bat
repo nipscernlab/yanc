@@ -115,9 +115,9 @@ popd
 :: where these folders don't exist yet doesn't print "file not found".
 
 for %%D in (bin SAPHO Macros Header) do (
-    rmdir /s /q %BLD_DIR%\%%D 2>nul
-    del   /q    %BLD_DIR%\%%D 2>nul
-    mkdir       %BLD_DIR%\%%D
+    rmdir /s /q "%BLD_DIR%\%%D" 2>nul
+    del   /q    "%BLD_DIR%\%%D" 2>nul
+    mkdir       "%BLD_DIR%\%%D"
 )
 
 :: Scripts/ -- yanc no longer ships anything here, but previously-deployed
@@ -125,14 +125,14 @@ for %%D in (bin SAPHO Macros Header) do (
 :: older releases. Wipe them by name, not by nuking the folder: Aurora's
 :: own files (copy-components.js, download-*.js, empty.gtkw, ...) sit in
 :: the same folder and must be preserved.
-if exist %BLD_DIR%\Scripts (
-    del /q %BLD_DIR%\Scripts\*.tcl       2>nul
-    del /q %BLD_DIR%\Scripts\*.ys        2>nul
-    del /q %BLD_DIR%\Scripts\fix.vcd     2>nul
-    del /q %BLD_DIR%\Scripts\aurora.bat  2>nul
-    del /q %BLD_DIR%\Scripts\regress.sh  2>nul
-    del /q %BLD_DIR%\Scripts\build.bat   2>nul
-    del /q %BLD_DIR%\Scripts\comp2gtkw.c 2>nul
+if exist "%BLD_DIR%\Scripts" (
+    del /q "%BLD_DIR%\Scripts\*.tcl"       2>nul
+    del /q "%BLD_DIR%\Scripts\*.ys"        2>nul
+    del /q "%BLD_DIR%\Scripts\fix.vcd"     2>nul
+    del /q "%BLD_DIR%\Scripts\aurora.bat"  2>nul
+    del /q "%BLD_DIR%\Scripts\regress.sh"  2>nul
+    del /q "%BLD_DIR%\Scripts\build.bat"   2>nul
+    del /q "%BLD_DIR%\Scripts\comp2gtkw.c" 2>nul
 )
 
 :: ----------------------------------------------------------------------------

@@ -4,8 +4,8 @@ How much longer each group of ALU operators makes the worst register-to-register
 path of the whole processor, relative to a base with only the light operators,
 on current FPGA families. Used to estimate the clock a paused pipeline would buy.
 
-1. Build the processor (`bin/yanc Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm`
-   writes `./sapho_all/sapho_all.sv`), copy it and `SAPHO/*.sv` into a work
+1. Build the processor (`bin/yanc -o .smoke/est Compilers/CMMComp/Tests/sapho_all/sapho_all.cmm`
+   writes `.smoke/est/sapho_all.sv`), copy it and `SAPHO/*.sv` into a work
    folder with these scripts, and run `mem_model.py` there: it replaces the two
    memories of `processor.sv` by a block-RAM timing model (registered address and
    data, nothing in between), so the program contents neither inflate nor
