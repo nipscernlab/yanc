@@ -3,7 +3,7 @@
 // multiplier, one adder and one normaliser, those of SAPHO/ula.sv (#FROUND 0),
 // so that the results are the processor's bit for bit. r1..r7 are a circular
 // buffer (r0 is x, then xl): the seven copies are gone. Needs SAPHO/ula.sv,
-// ene_rom.v, ram_ar.v and the first 512 lines of proc_sim_data.mif as ene.mif.
+// ene_rom.sv, ram_ar.sv and the first 512 lines of proc_sim_data.mif as ene.mif.
 module proc_sim_fsm (
     input clk,
     rst,

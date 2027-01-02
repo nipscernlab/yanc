@@ -1117,7 +1117,7 @@ module core #(
     // Unless the program used a _sync form on link k (LSYNC[k]), the partner's
     // bit enters through two flip-flops on my clock, and the writer holds its
     // value still while T is seen: toma_dado is a register loaded when T flips,
-    // the accumulator itself without #ITRAD (#171, toma_reg below).
+    // the accumulator itself without #ITRAD (#171, g_toma_reg below).
     // Built only where needed: link k only with its TOMS/CADS bit; the operand is
     // compared and the links multiplexed only with TOM (or CAD) on two or more.
 
@@ -1509,7 +1509,7 @@ module core #(
     logic [NUBITS-1:0] ula_data_in2;
     logic [NUBITS-1:0] uic_acc;
 
-    // Accumulator register, declared up here (ahead of the uic_in2 generate that
+    // Accumulator register, declared up here (ahead of the g_uic_in2 generate that
     // references it in its else arm) so the reference is backward. iverilog v13
     // rejects use-before-declaration; v12 tolerated it.
     logic signed [NUBITS-1:0] racc = '0;
@@ -1681,7 +1681,7 @@ module core #(
     assign sp_in = ula_out;
 
     // Accumulator ----------------------------------------------------------------
-    // (the racc reg itself is declared earlier, above the uic_in2 generate)
+    // (the racc reg itself is declared earlier, above the g_uic_in2 generate)
 
     always_ff @(posedge clk)
         if (ce)
@@ -1892,7 +1892,7 @@ module core #(
             assign b_ctk   = c_tk;
             // _sync: the writer's last-word bit with no word, a #PRACA pulse on it
             wire c_fnd = b_run & b_cd & ~b_stop & b_hs & b_lsr & b_fim & ~b_vld;
-            logic r_vld, r_fim;  // TMB's valid and last-word bits (tm_out)
+            logic r_vld, r_fim;  // TMB's valid and last-word bits (g_tm_out)
             wire b_str = b_out & b_run & b_tm & b_hs;  // a stream word on mem_data_rd
             wire g_port = b_run & b_last & ~(b_in & b_snd);
             wire g_tm = b_run & (b_stop | (b_wt & b_ack & (b_cnt == 1)) | (b_hs & r_vld & r_fim));
@@ -1971,7 +1971,7 @@ module core #(
                     end
                 end
             // the words TMB offers: a register, loaded when T flips and with each
-            // word of the stream, and with TOM's word in the cycle T flips (toma_reg)
+            // word of the stream, and with TOM's word in the cycle T flips (g_toma_reg)
             if (BTm) begin : g_tm_out
                 logic [NUBITS-1:0] rD = '0;
                 logic              rVld = 1'b0;

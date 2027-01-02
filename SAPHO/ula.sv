@@ -1870,7 +1870,7 @@ endmodule
 // as `<<`, `>>` and `>>>` do. The muxes exist only for the opcodes the
 // program has (a program with one shift builds the plain shifter it built
 // before), except that F2I, when it shares this shifter (#156), asks for both
-// directions, so the ALU then builds it with SHL and SHR (op_shift, below).
+// directions, so the ALU then builds it with SHL and SHR (g_op_shift, below).
 
 module ula_shift #(
     parameter int NUBITS = 32,

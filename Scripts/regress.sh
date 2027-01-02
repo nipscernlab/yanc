@@ -868,7 +868,7 @@ pass_dtw() {
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
             "${HDL}/core.sv" "${HDL}/ula.sv" "${HDL}/myFIFO.sv" \
             "${proc_vs[@]}" \
-            "${proj_top}"/*.v >/dev/null 2>&1; then
+            "${proj_top}"/*.{v,sv} >/dev/null 2>&1; then
             echo "FAIL (${proj}): iverilog exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")

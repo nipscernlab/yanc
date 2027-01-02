@@ -1,4 +1,4 @@
-// the table of proc_sim (512 words of 23 bits), for proc_sim_fsm.v: ene.mif is
+// the table of proc_sim (512 words of 23 bits), for proc_sim_fsm.sv: ene.mif is
 // the first 512 lines of the proc_sim_data.mif that yanc writes
 module ene_rom (
     input clk,

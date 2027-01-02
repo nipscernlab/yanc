@@ -29,7 +29,7 @@
 // on the block's clock. A simulation with no delays shows the function, not
 // the race the synchronizer is for.
 //
-// Run:  iverilog -g2012 -s tb -Ptb.LAYOUT=\"ABNT2\" -o k.vvp Scripts/hw/tb_keyps2.v SAPHO/myKeyPS2.sv && vvp -n k.vvp
+// Run:  iverilog -g2012 -s tb_keyps2 -Ptb_keyps2.LAYOUT=\"ABNT2\" -o k.vvp Scripts/hw/tb_keyps2.v SAPHO/myKeyPS2.sv && vvp -n k.vvp
 //       (Scripts/hw/tb_keyps2.sh runs both layouts at two clocks)
 module tb_keyps2;
 

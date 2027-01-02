@@ -3365,7 +3365,7 @@ int asm_inc(const char *asm_path, const char *pc_path) {
         }
 
         // the instruction right after the SET is the first to run after the
-        // INC: it must not write a data word nor name k (core.sv, inc_wr), and
+        // INC: it must not write a data word nor name k (core.sv, g_inc_wr), and
         // it does not become an INC itself. Neither compiler reloads k there
         // (2026-11-12: the only LOD k after an increment in the tests has a
         // label, so a jump also reaches it), so nothing is done to make room.

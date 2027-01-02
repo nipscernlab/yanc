@@ -5,7 +5,7 @@ memory, implemented on 2026-12-17 (section 8, issue #242); the burst in,
 `BIN`, on the same controller, on 2026-12-25 (section 10, issue #260); the
 link bursts, `TMB` and `CDB`, on it too, on 2026-12-25 (section 11, issue
 #262). The design is Luciano's
-(the `burst` block, a size register, a counter, an instruction that waits in
+(the `g_burst` block, a size register, a counter, an instruction that waits in
 place); this note adds the refinements discussed on 2026-10-14 and the
 timing measured before writing it. Since 2026-10-24 the burst is part of
 a larger design, a memory for arrays with its own controller and MAC
@@ -37,7 +37,7 @@ by itself while the FIFO is full, without losing a word.
 
 ## 2. The design
 
-A `burst` block in the core, generated only when the program uses its
+A `g_burst` block in the core, generated only when the program uses its
 instructions (pay only for what you use):
 
 - a **size** register, written by an instruction of its own;
@@ -228,7 +228,7 @@ As planned on 2026-10-14. Step 1 was done differently on 2026-12-17: `BOT`
 alone, with N on the stack and the address in the acc, no `BSZ`, `BPT` or
 `out_ok` yet (section 8).
 
-1. HDL: the `burst` block and `BOT`, `BSZ`, `BPT` behind their generate;
+1. HDL: the `g_burst` block and `BOT`, `BSZ`, `BPT` behind their generate;
    asmcomp knows the opcodes (`isa.tsv`, `check_isa.py`). A hand-written
    `.asm` test with an 8-word array into `myFIFO`: the timing of section 3
    checked on the waveform, then a FIFO smaller than the array, with a slow
@@ -304,7 +304,7 @@ Luciano's two requirements (2026-12-25): a program with `BIN` and `BOT`
 has one burst circuit, not two, and only the circuit a program uses is
 built. Both wait in place, so they never run at the same time.
 
-**One controller** (`core.sv`, the `burst` block). Pointer, counter,
+**One controller** (`core.sv`, the `g_burst` block). Pointer, counter,
 "a word this cycle" (`b_snd`), its copy a cycle later (`b_out`) and "this
 cycle has the last word" (`b_last`) are shared. What the second direction
 adds:

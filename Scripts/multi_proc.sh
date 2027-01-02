@@ -122,7 +122,7 @@ done
 # --- Build + run the simulation ---------------------------------------------
 cd "${TMP_DIR}" || exit
 HDL_V=("${HDL_DIR}"/*.sv)
-TOP_V=("${TOPL_DIR}"/*.v)
+TOP_V=("${TOPL_DIR}"/*.{v,sv})
 PRO_V=()
 for i in "${PROC_LIST[@]}"; do PRO_V+=("${TMP_DIR}/${i}/${i}.sv"); done
 

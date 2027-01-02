@@ -595,7 +595,7 @@ static int div_len = 0;            // words of the whole sequence
 static char div_op[16], div_rd[8]; // the division, and the read it ends with
 
 // INC k writes k + 1 the cycle after its decode, on the data memory's one
-// write port, at the address it kept (core.sv, inc_wr): the instruction right
+// write port, at the address it kept (core.sv, g_inc_wr): the instruction right
 // after it must not write a data word, and must not name k, whose read would
 // leave on the edge that writes it (#203)
 static int inc_left = 0; // 2: the INC's operand comes next; 1: the next instruction

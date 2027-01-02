@@ -23,7 +23,7 @@
 module mem_instr #(
     parameter int NADDRE = 8,
     parameter int NBDATA = 12,
-    // verilog_lint: waive explicit-parameter-storage-type (a file name, as $readmemb takes it)
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter FNAME = "instr.mif"
 ) (
     input  logic                      clk,
@@ -67,7 +67,7 @@ endmodule
 module mem_data #(
     parameter int NADDRE = 8,
     parameter int NBDATA = 32,
-    // verilog_lint: waive explicit-parameter-storage-type (a file name, as $readmemb takes it)
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter FNAME = "data.mif"
 ) (
     input  logic                             clk,
@@ -361,9 +361,9 @@ module processor #(
     parameter int TOAQUIADDR = 0,
 
     // memories
-    // verilog_lint: waive explicit-parameter-storage-type (a file name, as $readmemb takes it)
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter     IFILE  = "inst.mif",      // File containing the program to be run
-    // verilog_lint: waive explicit-parameter-storage-type (a file name, as $readmemb takes it)
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter     DFILE  = "data.mif",      // File with the data-memory contents
     parameter int MDATAS = 64,              // Data-memory size
     parameter int MINSTS = 64,              // Instruction-memory size
