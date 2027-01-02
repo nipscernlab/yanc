@@ -24,6 +24,7 @@ moves a cost fails the regression until the page says so.
 Uses bin/yanc, or $YANC_EXE (not $YANC_BIN, which Scripts/env.sh sets to the bin folder).
 """
 
+import itertools
 import os
 import re
 import subprocess
@@ -62,13 +63,14 @@ def yanc():
     return y
 
 
-def measure(src, tmp, n=None):
-    if n is None:
-        n = [0]
-    n[0] += 1
-    d = os.path.join(tmp, f"p{n[0]:d}")
+NUMBER = itertools.count(1)  # of the next program, one folder each
+
+
+def measure(src, tmp):
+    n = next(NUMBER)
+    d = os.path.join(tmp, f"p{n:d}")
     os.makedirs(d)
-    f = os.path.join(d, f"p{n[0]:d}.cmm")
+    f = os.path.join(d, f"p{n:d}.cmm")
     with open(f, "w", encoding="utf8") as fh:
         fh.write(src)
     r = subprocess.run(
