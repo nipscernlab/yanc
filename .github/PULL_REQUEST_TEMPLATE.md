@@ -42,7 +42,7 @@ it's a refactor or feature, explain what motivated it.
 - Rounds, and the commit of the last one:
 - Findings, and what happened to each:
 - Not checked:
-- Result: clean / not clean
+- Result: clean / not clean / none needed
 
 ## Anything reviewers should look at carefully
 
