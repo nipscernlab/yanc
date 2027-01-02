@@ -70,16 +70,16 @@ def main():
     got = [int(v) for v in open(os.path.join(t, "golden_sim", "output_0.txt")).read().split()]
     ref = rls(xs, ds)
     if len(got) != len(ref):
-        sys.exit("rls_ref: proc_rls wrote %d values, the filter %d" % (len(got), len(ref)))
-    worst = max(abs(p - q) for p, q in zip(got, ref))
+        sys.exit(f"rls_ref: proc_rls wrote {len(got):d} values, the filter {len(ref):d}")
+    worst = max(abs(p - q) for p, q in zip(got, ref, strict=False))
     if worst > TOL:
-        k = next(i for i, (p, q) in enumerate(zip(got, ref)) if abs(p - q) > TOL)
+        k = next(i for i, (p, q) in enumerate(zip(got, ref, strict=False)) if abs(p - q) > TOL)
         sys.exit(
-            "rls_ref: proc_rls is not the RLS filter: value %d (turn %d) is %d, the filter gives %d"
-            % (k, k // N + 1, got[k], ref[k])
+            f"rls_ref: proc_rls is not the RLS filter: value {k:d} (turn {k // N + 1:d}) is "
+            f"{got[k]:d}, the filter gives {ref[k]:d}"
         )
     print(
-        "rls_ref: proc_rls is the RLS filter (%d values, largest difference %d)" % (len(ref), worst)
+        f"rls_ref: proc_rls is the RLS filter ({len(ref):d} values, largest difference {worst:d})"
     )
 
 

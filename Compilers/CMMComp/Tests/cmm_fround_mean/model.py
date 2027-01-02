@@ -15,8 +15,8 @@ level = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 r = 1
 acc = (1 << 20) * 256  # acc in units of 2^-8, always a multiple of 64
 exact = acc
-for k in range(32):
-    for n in range(32):
+for _k in range(32):
+    for _n in range(32):
         r ^= (r << 7) & 0xFFFF
         r ^= r >> 9
         r ^= (r << 8) & 0xFFFF

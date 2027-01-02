@@ -1,6 +1,8 @@
 # prof_report.py <output dir> <name>: cycles per function, per source line and
 # per address, from prof.txt (PC -> cycles) written by Scripts/perf/cycles.sh prof.
-import sys, re, collections
+import collections
+import re
+import sys
 
 d, v = sys.argv[1], sys.argv[2]
 asm = open(f"{d}/{v}.asm").read().splitlines()
@@ -53,8 +55,8 @@ byl = collections.Counter()
 for a, c in prof.items():
     byl[line[a] if a < len(line) else -99] += c
 print("\n== by source line")
-for l, c in byl.most_common(25):
-    print(pct(c), "  ", src.get(l, "").strip()[:90])  # the text, as the waveform shows it
+for number, c in byl.most_common(25):
+    print(pct(c), "  ", src.get(number, "").strip()[:90])  # the text, as the waveform shows it
 
 print("\n== hottest addresses")
 for a, c in sorted(prof.items(), key=lambda kv: -kv[1])[:40]:

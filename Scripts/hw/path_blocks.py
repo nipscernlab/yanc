@@ -66,12 +66,12 @@ def main(path):
     total = rows[-1][0] - rows[0][0]
     for b, a, z, i, c, n in stages:
         print(
-            "  %8.3f -> %8.3f  %7.3f ns  %3.0f %%  ic %6.3f  cell %6.3f (%2d)  %s"
-            % (a, z, z - a, 100 * (z - a) / total, i, c, n, b)
+            f"  {a:8.3f} -> {z:8.3f}  {z - a:7.3f} ns  {100 * (z - a) / total:3.0f} %  ic "
+            f"{i:6.3f}  cell {c:6.3f} ({n:2d})  {b}"
         )
     ti = sum(x[3] for x in stages)
     tc = sum(x[4] for x in stages)
-    print("  total %.3f ns: ic %.3f, cell %.3f" % (total, ti, tc))
+    print(f"  total {total:.3f} ns: ic {ti:.3f}, cell {tc:.3f}")
     return 0
 
 

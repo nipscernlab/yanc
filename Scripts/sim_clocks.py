@@ -109,7 +109,10 @@ def main():
     listed = {}
     if os.path.exists(LIST):
         with open(LIST, encoding="utf-8") as f:
-            listed = {n: int(c) for n, c in (l.split() for l in f if l.strip() and l[0] != "#")}
+            listed = {
+                n: int(c)
+                for n, c in (line.split() for line in f if line.strip() and line[0] != "#")
+            }
     tests = (
         sorted(listed)
         if check
@@ -123,7 +126,13 @@ def main():
         )
     )
     with concurrent.futures.ProcessPoolExecutor(4) as pool:
-        need = dict(zip(tests, pool.map(measure, [iss] * len(tests), [work] * len(tests), tests)))
+        need = dict(
+            zip(
+                tests,
+                pool.map(measure, [iss] * len(tests), [work] * len(tests), tests),
+                strict=False,
+            )
+        )
     if check:
         bad = [t for t in tests if need[t] is None or need[t] > listed[t]]
         for t in bad:

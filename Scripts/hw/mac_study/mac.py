@@ -148,7 +148,9 @@ def make_sets(NB, f):
             h = n // 2 - 1
             x = [rnd_word(f, rng, -2, 2, True) for _ in range(h)]
             y = [rnd_word(f, rng, -2, 2, True) for _ in range(h)]
-            pairs = list(zip(x, y)) + [(neg_word(f, p), q) for p, q in zip(x, y)]
+            pairs = list(zip(x, y, strict=False)) + [
+                (neg_word(f, p), q) for p, q in zip(x, y, strict=False)
+            ]
             pairs += [
                 (rnd_word(f, rng, small, small + 2, True), rnd_word(f, rng, -1, 1, False))
                 for _ in range(2)
@@ -168,7 +170,7 @@ def make_sets(NB, f):
 def products(f, a, b):
     """exact products as (P, lp): P * 2^lp; a zero mantissa gives P = 0"""
     out = []
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=False):
         V1, e1 = word_val(f, x)
         V2, e2 = word_val(f, y)
         out.append((V1 * V2, e1 + e2))
@@ -263,7 +265,7 @@ def stats(es):
         return "-"
     m = sum(abs(x) for x in es) / len(es)
     mx = max(abs(x) for x in es)
-    return "%.3g/%.3g" % (m, mx)
+    return f"{m:.3g}/{mx:.3g}"
 
 
 def main():
@@ -278,11 +280,11 @@ def main():
     sets = make_sets(NB, f)
     if cmd == "gen":
         with open(d + "/vec.txt", "w") as o:
-            o.write("%d\n" % len(sets))
-            for name, n, a, b in sets:
-                o.write("%d\n" % n)
-                for x, y in zip(a, b):
-                    o.write("%0*x %0*x\n" % (NB // 4, x, NB // 4, y))
+            o.write(f"{len(sets):d}\n")
+            for _, n, a, b in sets:
+                o.write(f"{n:d}\n")
+                for x, y in zip(a, b, strict=False):
+                    o.write(f"{x:0{NB // 4}x} {y:0{NB // 4}x}\n")
         return
     if cmd == "expect":
         # expect NB M E DIR VARIANT FR: what mac.v must give, one line per
@@ -292,10 +294,10 @@ def main():
         nearest = lv == 2
         pss = [products(f, a, b) for _, _, a, b in sets]
         top = {}
-        for (name, n, _, _), ps in zip(sets, pss):
+        for (name, _, _, _), ps in zip(sets, pss, strict=False):
             top[name] = max(top.get(name, -(10**9)), top_of(ps) + 1)
-        with open("%s/exp_%s_L%d.txt" % (d, var, lv), "w") as o:
-            for (name, n, _, _), ps in zip(sets, pss):
+        with open(f"{d}/exp_{var}_L{lv:d}.txt", "w") as o:
+            for (name, _, _, _), ps in zip(sets, pss, strict=False):
                 L = 0
                 if var[0] == "A":
                     (V, Le), bad = var_lazy(f, ps, int(var[1:]), nearest)
@@ -307,37 +309,36 @@ def main():
                     S, L0 = exact_sum(ps)
                     V, Le, bad = round_to(f, S, L0, nearest)
                 w = zero(f) if V == 0 else enc(f, int(V < 0), Le, abs(V))
-                o.write("%d %0*x %d\n" % (L, NB // 4, w, 0 if bad else 1))
+                o.write(f"{L:d} {w:0{NB // 4}x} {0 if bad else 1:d}\n")
         return
     base = {}
     for lv in (0, 1, 2):
-        base[lv] = [int(l, 16) for l in open("%s/base_L%d.txt" % (d, lv)) if l.strip()]
-        assert len(base[lv]) == len(sets), "tb.v wrote %d results for %d vectors" % (
-            len(base[lv]),
-            len(sets),
+        base[lv] = [int(x, 16) for x in open(f"{d}/base_L{lv:d}.txt") if x.strip()]
+        assert len(base[lv]) == len(sets), (
+            f"tb.v wrote {len(base[lv]):d} results for {len(sets):d} vectors"
         )
     WA = [2 * M + 2, 2 * M + 8, 2 * M + 16]
     WB = [NB * 3 // 2, NB * 2, NB * 3, NB * 4]
     nmax = max(n for _, n, _, _ in sets)
     full = (1 << (E + 1)) + 2 * M + (nmax - 1).bit_length() - 1
     print(
-        "format %d/%d/%d; full-range accumulator (C): about %d bits for up to %d terms"
-        % (NB, M, E, full, nmax)
+        f"format {NB:d}/{M:d}/{E:d}; full-range accumulator (C): about {full:d} bits for up to "
+        f"{nmax:d} terms"
     )
     # the window: one per data set, placed from the largest top over all its vectors
     pss = [products(f, a, b) for _, _, a, b in sets]
     top = {}
-    for (name, n, _, _), ps in zip(sets, pss):
+    for (name, _, _, _), ps in zip(sets, pss, strict=False):
         top[name] = max(top.get(name, -(10**9)), top_of(ps) + 1)
     for lv in (0, 1, 2):
         nearest = lv == 2
-        print("\n== FROUND %d  (error in ULP of the exact result: mean |e| / max |e|)" % lv)
-        cols = ["today", "F"] + ["A%d" % w for w in WA] + ["B%d" % w for w in WB] + ["C"]
-        print("%-7s %5s  " % ("set", "n") + "  ".join("%-15s" % c for c in cols))
+        print(f"\n== FROUND {lv:d}  (error in ULP of the exact result: mean |e| / max |e|)")
+        cols = ["today", "F"] + [f"A{w:d}" for w in WA] + [f"B{w:d}" for w in WB] + ["C"]
+        print("{!s:<7} {!s:>5}  ".format("set", "n") + "  ".join(f"{c!s:<15}" for c in cols))
         groups = {}
         flags = {}
         zeros = {}
-        for i, ((name, n, a, b), ps) in enumerate(zip(sets, pss)):
+        for i, ((name, n, _, _), ps) in enumerate(zip(sets, pss, strict=False)):
             ex = exact_sum(ps)
             key = (name, n)
             g = groups.setdefault(key, {c: [] for c in cols})
@@ -350,10 +351,10 @@ def main():
             res["F"] = (r, bad, False)
             for w in WA:
                 r, bad = var_lazy(f, ps, w, nearest)
-                res["A%d" % w] = (r, bad, False)
+                res[f"A{w:d}"] = (r, bad, False)
             for w in WB:
                 r, bad, low = var_window(f, ps, w, top[name], nearest)
-                res["B%d" % w] = (r, bad, low)
+                res[f"B{w:d}"] = (r, bad, low)
             r = round_to(f, ex[0], ex[1], nearest)
             res["C"] = ((r[0], r[1]), r[2], False)
             for c in cols:
@@ -366,21 +367,23 @@ def main():
             groups, key=lambda k: (["pos", "mixed", "wide", "cancel", "sparse"].index(k[0]), k[1])
         ):
             g = groups[key]
-            print("%-7s %5d  " % key + "  ".join("%-15s" % stats(g[c]) for c in cols))
+            print("{!s:<7} {:5d}  ".format(*key) + "  ".join(f"{stats(g[c])!s:<15}" for c in cols))
         print(
-            "\nflags, all sizes together (vectors out of range or overflowing / with a product cut below the window):"
+            "\nflags, all sizes together (vectors out of range or overflowing / with a product "
+            "cut below the window):"
         )
         for name in ["pos", "mixed", "wide", "cancel", "sparse"]:
             tot = {c: [0, 0] for c in cols}
-            for (nm, n), fl in flags.items():
+            for (nm, _), fl in flags.items():
                 if nm == name:
                     for c in cols:
                         tot[c][0] += fl[c][0]
                         tot[c][1] += fl[c][1]
-            shown = ["%s %d/%d" % (c, tot[c][0], tot[c][1]) for c in cols if tot[c] != [0, 0]]
+            shown = [f"{c} {tot[c][0]:d}/{tot[c][1]:d}" for c in cols if tot[c] != [0, 0]]
             print(
-                "  %-7s window top 2^%d; %s"
-                % (name, top[name], ", ".join(shown) if shown else "none")
+                "  {!s:<7} window top 2^{:d}; {}".format(
+                    name, top[name], ", ".join(shown) if shown else "none"
+                )
             )
         if zeros:
             print("  vectors with an exact sum of 0, left out:", dict(sorted(zeros.items())))

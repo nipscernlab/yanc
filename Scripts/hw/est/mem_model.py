@@ -4,7 +4,7 @@ register, and nothing in between. The read data mixes a free-running LFSR
 with the address (and, for the data memory, the write port), so no input is
 optimised away and no output is a constant."""
 
-import os, re
+import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 p = os.path.join(HERE, "processor.sv")

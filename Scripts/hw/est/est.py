@@ -4,7 +4,12 @@ worst register-to-register arrival read with `sta` (cell delays only, no
 routing). Each delay is then divided by the base variant's on the same family.
 """
 
-import concurrent.futures as cf, os, re, shutil, subprocess, sys
+import concurrent.futures as cf
+import os
+import re
+import shutil
+import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YOSYS = os.environ.get("YOSYS") or shutil.which("yosys") or "yosys"
@@ -48,12 +53,12 @@ def variant_top(keep):
     s = open(os.path.join(HERE, "sapho_all.sv")).read()
     for p in HEAVY:
         if p not in keep:
-            s = re.sub(r"\.%s\(1\)" % p, ".%s(0)" % p, s)
+            s = re.sub(rf"\.{p}\(1\)", f".{p}(0)", s)
     return s
 
 
 def run(fam, var):
-    d = os.path.join(HERE, "runs", "%s_%s" % (fam, var))
+    d = os.path.join(HERE, "runs", f"{fam}_{var}")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
     keep = set(HEAVY) if var == "full" else set(GROUPS.get(var, []))
@@ -62,8 +67,9 @@ def run(fam, var):
         shutil.copy(os.path.join(HERE, f), d)
     syn, cells = FAMILIES[fam]
     open(os.path.join(d, "r.ys"), "w").write(
-        "read_verilog -sv -defer sapho_all.sv %s\nhierarchy -top sapho_all\n%s\n%s\nsta\n"
-        % (" ".join(SRC), syn, cells)
+        "read_verilog -sv -defer sapho_all.sv {}\nhierarchy -top sapho_all\n{}\n{}\nsta\n".format(
+            " ".join(SRC), syn, cells
+        )
     )
     subprocess.run(
         [YOSYS, "-q", "-l", "r.log", "r.ys"],
@@ -94,4 +100,4 @@ if __name__ == "__main__":
             print(fam, var, t, flush=True)
     with open(os.path.join(HERE, "est_results.txt"), "w") as o:
         for (fam, var), t in sorted(res.items()):
-            o.write("%s %s %s\n" % (fam, var, t))
+            o.write(f"{fam} {var} {t}\n")

@@ -43,7 +43,7 @@ def mm(X, Y):
 
 
 def dot(x, y):
-    return sum(p * q for p, q in zip(x, y))
+    return sum(p * q for p, q in zip(x, y, strict=False))
 
 
 def outer(x, y):
@@ -60,18 +60,18 @@ def output():
     o += flat([[B[r][c] - a[r] * b[c] for c in range(2)] for r in range(3)])
     o += flat([[B[r][c] + 2 * a[r] * b[c] for c in range(2)] for r in range(3)])
     o += mv(P, a)
-    o += [p + q for p, q in zip(a, e)]
-    o += [p - q for p, q in zip(a, e)]
+    o += [p + q for p, q in zip(a, e, strict=False)]
+    o += [p - q for p, q in zip(a, e, strict=False)]
     o += [-p for p in a]
-    o += [p - 2 * q for p, q in zip(a, e)]
-    o += [p + 2 * q for p, q in zip(a, e)]
+    o += [p - 2 * q for p, q in zip(a, e, strict=False)]
+    o += [p + 2 * q for p, q in zip(a, e, strict=False)]
     o += [dot(a, mv(M, e))]
     o += [1 + 2 * dot(a, e)]
     o += [dot(a, mv(M, mv(M, e)))]
     o += vm(a, B)
     o += vm(a, M)
     o += mv(B, b)
-    o += [p + q for p, q in zip(mv(M, a), e)]
+    o += [p + q for p, q in zip(mv(M, a), e, strict=False)]
     o += mv(M, mv(M, a))
     o += mv(M, mv(P, a))
     o += flat(mm(M, P))
@@ -98,8 +98,8 @@ def output():
     o += mv(M, mv(M, a))
     x = 3 * 3 + dot(a, mv(M, mv(M, mv(M, e))))
     o += [x]
-    o += [p + 3 * q for p, q in zip(mv(M, mv(M, a)), e)]  # tw(2.0) = 3
-    o += [2 * p + (x - 1) * q for p, q in zip(a, e)]  # tw(1.0) = 2
+    o += [p + 3 * q for p, q in zip(mv(M, mv(M, a)), e, strict=False)]  # tw(2.0) = 3
+    o += [2 * p + (x - 1) * q for p, q in zip(a, e, strict=False)]  # tw(1.0) = 2
     o += mv(M, mv(M, [2 * q for q in e]))  # w after tw(1.0)
     return o
 
@@ -110,7 +110,7 @@ def main():
     gold = os.path.join(
         root, "Compilers", "CMMComp", "Tests", "dirac_shapes", "golden_sim", "output_0.txt"
     )
-    text = "".join("%d\n" % v for v in output())
+    text = "".join(f"{v:d}\n" for v in output())
     if "--write" in sys.argv:
         os.makedirs(os.path.dirname(gold), exist_ok=True)
         open(gold, "w", newline="\n").write(text)
@@ -121,7 +121,7 @@ def main():
                 "dirac_ref: golden_sim/output_0.txt of dirac_shapes is not what the "
                 "statements compute"
             )
-        print("dirac_ref: golden_sim of dirac_shapes is the reference (%d values)" % len(output()))
+        print(f"dirac_ref: golden_sim of dirac_shapes is the reference ({len(output()):d} values)")
     else:
         sys.stdout.write(text)
 

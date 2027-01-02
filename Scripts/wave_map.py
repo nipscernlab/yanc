@@ -229,7 +229,8 @@ class Program:
         words = [ln for ln in lines(os.path.join(d, f"{name}_inst.mif")) if ln.strip()]
         if len(words) != len(self.trad):
             fail(
-                f"{name}_inst.mif has {len(words)} words, trad_opcode.txt {len(self.trad)} addresses"
+                f"{name}_inst.mif has {len(words)} words, trad_opcode.txt {len(self.trad)} "
+                f"addresses"
             )
 
         self.num_ins, self.variables, self.var_of, self.lang = None, [], {}, "C+-"
@@ -277,7 +278,8 @@ class Program:
         asm, self.labels = asm_program(os.path.join(d, f"{name}.asm"))
         if len(asm) != len(self.trad):
             fail(
-                f"{name}.asm has {len(asm)} instructions, trad_opcode.txt {len(self.trad)} addresses"
+                f"{name}.asm has {len(asm)} instructions, trad_opcode.txt {len(self.trad)} "
+                f"addresses"
             )
         for k, ins in enumerate(asm):
             if ins != self.trad[k]:
@@ -286,7 +288,7 @@ class Program:
         pos = sorted(k for k in self.text if k > 0)
         stripped = strip_comments([self.text[k] for k in pos])
         self.code = dict(self.text)
-        self.code.update(zip(pos, stripped))
+        self.code.update(zip(pos, stripped, strict=False))
         self.funcs = functions(self.code)
 
     def start(self, s):
@@ -322,7 +324,8 @@ class Program:
                         (
                             "function",
                             a,
-                            f"the address is in {cur_f or 'no function'}, line {s} in {in_f or 'no function'}",
+                            f"the address is in {cur_f or 'no function'}, line {s} in "
+                            f"{in_f or 'no function'}",
                         )
                     )
                 if arg in self.var_of and not re.search(
@@ -560,7 +563,7 @@ def check_vcd(prog, path):
                 if missing:
                     fail(f"{path} lacks {', '.join(missing)}")
                 break
-        id_of = {v: k for k, v in ids.items()}
+        {v: k for k, v in ids.items()}
 
         # out(p, x) / fout(p, x) of a plain variable, by address. The source
         # is read as written, before its macros, so the value that goes out
@@ -718,7 +721,8 @@ def main():
     args = sys.argv[1:]
     if len(args) < 2:
         fail(
-            "usage: wave_map.py <output folder> <name> [<messages file> | --vcd <file> | --selftest]"
+            "usage: wave_map.py <output folder> <name> [<messages file> | --vcd <file> | "
+            "--selftest]"
         )
     prog = Program(args[0], args[1])
     # part 2's rules read C±: a C++ program's functions, names and lines

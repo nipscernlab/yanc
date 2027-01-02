@@ -14,7 +14,10 @@ else. The log's members are the ones proposed for the laboratory's API standard
 exits with 1, or prints nothing.
 """
 
-import json, os, re, sys
+import json
+import os
+import re
+import sys
 from urllib.parse import unquote
 
 LEVEL = {"error": "error", "erro": "error", "warning": "warning", "atenção": "warning"}
@@ -27,7 +30,8 @@ CMM_SAID = re.compile(
     r"^(Error|Erro|Heads up|Warning|Atenção)(?: (?:on line|na linha) (\d+))?: (.*)$"
 )
 CMM_LINE = re.compile(
-    r"^(Syntax error|Erro de sintaxe|Internal error[^:]*|Erro interno[^:]*?),? (?:on line|na linha) (\d+)(\..*)$"
+    r"^(Syntax error|Erro de sintaxe|Internal error[^:]*|Erro interno[^:]*?),? (?:on line|na "
+    r"linha) (\d+)(\..*)$"
 )
 CMM_FUNC = re.compile(
     r"^(?:Error in function|Erro na função|Error in the #arrayo|Erro no #arrayo) "
@@ -152,7 +156,7 @@ def main():
 
     if len(found) != len(said):
         fail(f"{len(said)} on the terminal and {len(found)} in the log")
-    for a, b in zip(said, found):
+    for a, b in zip(said, found, strict=False):
         same_file = (
             a[1] is b[1]
             if a[1] is None or b[1] is None

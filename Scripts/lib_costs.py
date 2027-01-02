@@ -62,11 +62,13 @@ def yanc():
     return y
 
 
-def measure(src, tmp, n=[0]):
+def measure(src, tmp, n=None):
+    if n is None:
+        n = [0]
     n[0] += 1
-    d = os.path.join(tmp, "p%d" % n[0])
+    d = os.path.join(tmp, f"p{n[0]:d}")
     os.makedirs(d)
-    f = os.path.join(d, "p%d.cmm" % n[0])
+    f = os.path.join(d, f"p{n[0]:d}.cmm")
     with open(f, "w", encoding="utf8") as fh:
         fh.write(src)
     r = subprocess.run(
@@ -79,7 +81,7 @@ def measure(src, tmp, n=[0]):
     )
     m = re.search(r"memories\s+(\d+) instructions, (\d+) data words", r.stdout + r.stderr)
     if not m:
-        sys.exit("lib_costs.py: yanc did not build\n%s%s" % (src, r.stdout + r.stderr))
+        sys.exit(f"lib_costs.py: yanc did not build\n{src}{r.stdout + r.stderr}")
     return int(m.group(1)), int(m.group(2))
 
 
@@ -96,8 +98,8 @@ def table():
             cell = "no"
             if comp:
                 zi, zd = measure(COMP % call.replace("X", CPLX), tmp)
-                cell = "yes (%d, %d)" % (zi - ci, zd - cd)
-            rows.append("| %s | %d, %d | %s |" % (name, i - bi, d - bd, cell))
+                cell = f"yes ({zi - ci:d}, {zd - cd:d})"
+            rows.append(f"| {name} | {i - bi:d}, {d - bd:d} | {cell} |")
         return "\n".join(rows), (bi, bd), (ci, cd)
 
 
@@ -118,14 +120,14 @@ def main():
             print(got)
             return 1
         print(
-            "lib_costs: %d functions, the page agrees (base %d, %d; comp base %d, %d)"
-            % (len(FUNCS), base[0], base[1], cbase[0], cbase[1])
+            f"lib_costs: {len(FUNCS):d} functions, the page agrees (base {base[0]:d}, "
+            f"{base[1]:d}; comp base {cbase[0]:d}, {cbase[1]:d})"
         )
         return 0
     print(got)
     print(
-        "\nbase program: %d instructions, %d data words; comp base: %d, %d"
-        % (base[0], base[1], cbase[0], cbase[1])
+        f"\nbase program: {base[0]:d} instructions, {base[1]:d} data words; comp base: "
+        f"{cbase[0]:d}, {cbase[1]:d}"
     )
     return 0
 

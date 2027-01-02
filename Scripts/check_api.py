@@ -3,14 +3,15 @@
 
 The conformance cases of the laboratory's standard (tests/conformance) are the
 same for every program. Here is what section 19 of the standard leaves to each
-one: the APIs that compile, the limits at the limit and one past it, the versioned manifest against the
-one the code makes, the examples and their schemas, the catalogue of errors
-(docs/ERRORS.md) against the reasons in the code, the command line and the call
-record.
+one: the APIs that compile, the limits at the limit and one past it, the
+versioned manifest against the one the code makes, the examples and their
+schemas, the catalogue of errors (docs/ERRORS.md) against the
+reasons in the code, the command line and the call record.
 
 After `--` comes the command that builds yanc, with no -o: with it the deadline
 and the size of an output are tested too, on builds with other limits. The other
-tools have to be beside <yanc>, which runs them. Says what does not match and exits 1; 0 when all does.
+tools have to be beside <yanc>, which runs them. Says what does not match
+and exits 1; 0 when all does.
 """
 
 import json
@@ -222,7 +223,7 @@ def without(value, pointers):
 def examples(yanc, manifest):
     for api in manifest["apis"]:
         found, _ = session(yanc, [request(api["name"], one["params"]) for one in api["examples"]])
-        for one, message in zip(api["examples"], found):
+        for one, message in zip(api["examples"], found, strict=False):
             if not one.get("runs_in_ci", True):  # it names a file of someone: its form alone
                 fits(one["params"], api["params"], manifest["$defs"], one["description"])
                 fits(one["result"], api["result"], manifest["$defs"], one["description"])
@@ -413,7 +414,7 @@ def compiling(yanc, manifest):
         shutil.copytree(os.path.join(source, "inc"), elsewhere)
 
         def call(at, api, file, succeeded=True, **more):
-            """The output of one call, `results` in the place of the log; what holds for all is checked."""
+            """The output of one call, `results` replacing the log; checks what holds for all."""
             out = os.path.join(top, f"out{at}")
             os.makedirs(out, exist_ok=True)
             params = {"source_dir": source, "file": file, "output_dir": out, **more}
@@ -643,7 +644,8 @@ def compiling(yanc, manifest):
             details = message.get("error", {}).get("data", {}).get("details", [{}])
             check(
                 (reason_of(message), details[0].get("field")) == (reason, field),
-                f"{list(change)}: {reason_of(message)} {details[0].get('field')}, not {reason} {field}",
+                f"{list(change)}: {reason_of(message)} {details[0].get('field')}, not {reason} "
+                f"{field}",
             )
         if os.name != "nt" and os.getuid() != 0:
             os.chmod(out, 0o500)
@@ -674,7 +676,7 @@ def other_limits(build, yanc):
         }
         with ThreadPoolExecutor(3) as pool:
             paths = list(pool.map(lambda name: made(name, wanted[name][0]), wanted))
-        for (define, reason), path in zip(wanted.values(), paths):
+        for (define, reason), path in zip(wanted.values(), paths, strict=False):
             if not os.path.exists(path):
                 check(False, f"{define}: yanc was not built: {path[-300:]}")
                 continue

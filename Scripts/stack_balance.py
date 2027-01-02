@@ -25,7 +25,6 @@ usage: python3 Scripts/stack_balance.py [repo-root]       every test's golden.as
 
 import glob
 import os
-import re
 import sys
 
 args = [a for a in sys.argv[1:] if not a.endswith(".asm")]
@@ -52,7 +51,7 @@ def parse(path):
             continue
         p = ln.split(None, 1)
         if p[0] not in isa:
-            raise SystemExit("stack_balance: %s:%d: '%s' is not in isa.tsv" % (path, n, p[0]))
+            raise SystemExit(f"stack_balance: {path}:{n:d}: '{p[0]}' is not in isa.tsv")
         ins.append((p[0], p[1].strip() if len(p) > 1 else "", n))
     return ins, lab
 
@@ -66,7 +65,7 @@ def check(path):
         if entry in routines:
             return routines[entry]
         if entry in stack_of_calls:
-            raise SystemExit("stack_balance: %s: a routine calls itself back" % path)
+            raise SystemExit(f"stack_balance: {path}: a routine calls itself back")
         dep, work, net = {entry: 0}, [entry], None
         while work:
             i = work.pop()
@@ -86,7 +85,7 @@ def check(path):
                 if net is None:
                     net = d
                 elif net != d:
-                    errors.append("line %d: two RETs leave different stack depths" % ins[i][2])
+                    errors.append(f"line {ins[i][2]:d}: two RETs leave different stack depths")
             else:
                 nxt = [(i + 1, d)]
             for k, v in nxt:
@@ -97,8 +96,8 @@ def check(path):
                     work.append(k)
                 elif dep[k] != v:
                     errors.append(
-                        "line %d: two paths reach it with stack depths %d and %d"
-                        % (ins[k][2], dep[k], v)
+                        f"line {ins[k][2]:d}: two paths reach it with stack depths {dep[k]:d} "
+                        f"and {v:d}"
                     )
         routines[entry] = (dep, net or 0)
         return routines[entry]
@@ -111,9 +110,9 @@ def check(path):
         m, opnd, n = ins[i]
         d = after(m, d)
         if isa[m]["io"] == "out" and d != 0:
-            errors.append("line %d: %s %s with %d word(s) left on the stack" % (n, m, opnd, d))
+            errors.append(f"line {n:d}: {m} {opnd} with {d:d} word(s) left on the stack")
     if "fim" in lab and lab["fim"] in main_dep and main_dep[lab["fim"]] != 0:
-        errors.append("@fim with %d word(s) left on the stack" % main_dep[lab["fim"]])
+        errors.append("@fim with {:d} word(s) left on the stack".format(main_dep[lab["fim"]]))
     for entry, (dep, _) in routines.items():
         if entry == 0:
             continue
@@ -126,8 +125,7 @@ def check(path):
             d = after(m, d)
             if isa[m]["io"] == "out" and base is not None and d != base:
                 errors.append(
-                    "line %d: %s %s, in a function, %d word(s) off its stack"
-                    % (n, m, opnd, d - base)
+                    f"line {n:d}: {m} {opnd}, in a function, {d - base:d} word(s) off its stack"
                 )
     return errors
 
@@ -142,6 +140,6 @@ for path in tests:
         bad += 1
         name = os.path.basename(os.path.dirname(path))
         for e in sorted(set(errs))[:5]:
-            print("stack_balance: %s: %s" % (name, e))
-print("stack_balance: %d tests, %d leave a word on the stack" % (len(tests), bad))
+            print(f"stack_balance: {name}: {e}")
+print(f"stack_balance: {len(tests):d} tests, {bad:d} leave a word on the stack")
 sys.exit(1 if bad else 0)

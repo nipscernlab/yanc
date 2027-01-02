@@ -4,7 +4,8 @@
 #   python -m pip install -r docs/requirements.txt
 #   python -m sphinx -W -b html docs docs/_build/html
 
-import os, re
+import os
+import re
 
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, "..", "Compilers", "yanc_version.h"), encoding="utf-8") as f:

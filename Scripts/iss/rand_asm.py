@@ -89,31 +89,34 @@ class Gen:
         self.pfile = None
         if partner:
             m = (1 << self.nu) - 1
-            w = lambda: "%x" % (lr.getrandbits(32) & m)
-            p = ["tom %d %d" % (k, lr.choice([0, 0, 1, 2, 5])) for k in self.toms]
-            p += ["cad %d" % k for k in self.cads]
-            p.append("trig %d" % self.toms[0])
+
+            def w():
+                return f"{lr.getrandbits(32) & m:x}"
+
+            p = [f"tom {k:d} {lr.choice([0, 0, 1, 2, 5]):d}" for k in self.toms]
+            p += [f"cad {k:d}" for k in self.cads]
+            p.append(f"trig {self.toms[0]:d}")
             if self.ask is not None:
-                p.append("ask %d" % self.ask)
+                p.append(f"ask {self.ask:d}")
                 for i in range(4):
                     for j in self.cads:
                         if lr.random() < 0.7:
-                            p.append("ans %d %x %d %s" % (self.ask, i, j, w()))
+                            p.append(f"ans {self.ask:d} {i:x} {j:d} {w()}")
             for _ in range(40):
-                p.append("rec " + " ".join("set %d %s" % (j, w()) for j in self.cads))
+                p.append("rec " + " ".join(f"set {j:d} {w()}" for j in self.cads))
             self.pfile = "\n".join(p) + "\n"
 
     # ----------------------------------------------------------- output ---
 
     def emit(self, ins):
-        lab = "".join("@%s " % l for l in self.pend)
+        lab = "".join(f"@{name} " for name in self.pend)
         self.pend = []
         self.lines.append(lab + ins)
         self.used.add(ins.split()[0])
 
     def label(self):
         self.nlab += 1
-        return "L%d" % self.nlab
+        return f"L{self.nlab:d}"
 
     def place(self, lab):
         self.pend.append(lab)
@@ -143,13 +146,13 @@ class Gen:
         v = r.randrange(1, 1000) / r.choice([1, 2, 4, 8, 10, 100])
         if r.random() < 0.5:
             v = -v
-        return "%.4f" % v
+        return f"{v:.4f}"
 
     def ivar(self):
-        return "iv%d" % self.r.randrange(NVARS)
+        return f"iv{self.r.randrange(NVARS):d}"
 
     def fvar(self):
-        return "fv%d" % self.r.randrange(NVARS)
+        return f"fv{self.r.randrange(NVARS):d}"
 
     def var(self, t):
         return self.ivar() if t == "i" else self.fvar()
@@ -175,23 +178,23 @@ class Gen:
         arr = "ia" if t == "i" else "fa"
         k = r.randrange(9)
         if k < 3:
-            self.emit("LOD %s" % self.var(t))
+            self.emit(f"LOD {self.var(t)}")
         elif k < 5:
-            self.emit("LOD %s" % self.const(t))
+            self.emit(f"LOD {self.const(t)}")
         elif k == 5:
-            self.emit("LOD_V %s %d" % (arr, r.randrange(ASIZE)))
+            self.emit(f"LOD_V {arr} {r.randrange(ASIZE):d}")
         elif k == 6:
             off = r.randrange(ASIZE)
-            self.emit("LOD %d" % r.randrange(ASIZE - off))
-            self.emit("LDI_V %s %d" % (arr, off) if off else "LDI %s" % arr)
+            self.emit(f"LOD {r.randrange(ASIZE - off):d}")
+            self.emit(f"LDI_V {arr} {off:d}" if off else f"LDI {arr}")
         elif k == 7:
-            self.emit("LOD %d" % r.randrange(ASIZE))
-            self.emit("ILI %s" % arr)
+            self.emit(f"LOD {r.randrange(ASIZE):d}")
+            self.emit(f"ILI {arr}")
         else:
             if t == "i":
-                self.emit("INN %d" % r.randrange(2))
+                self.emit(f"INN {r.randrange(2):d}")
             else:
-                self.emit("F_INN %d" % r.randrange(2))
+                self.emit(f"F_INN {r.randrange(2):d}")
         self.acc = t
 
     def ensure(self, t):
@@ -258,29 +261,29 @@ class Gen:
             o, m = r.choice(self.INT2), self.opnd("i")
             if m is None:
                 self.emit(
-                    "%s_V ia %d" % (o, r.randrange(ASIZE))
+                    f"{o}_V ia {r.randrange(ASIZE):d}"
                     if o in ("ADD", "MLT")
-                    else "%s %s" % (o, self.ivar())
+                    else f"{o} {self.ivar()}"
                 )
             else:
-                self.emit("%s %s" % (o, m))
+                self.emit(f"{o} {m}")
             self.acc = "i"
         elif c == "flt2":
             o, m = r.choice(self.FLT2), self.opnd("f")
             if m is None:
                 self.emit(
-                    "%s_V fa %d" % (o, r.randrange(ASIZE))
+                    f"{o}_V fa {r.randrange(ASIZE):d}"
                     if o in ("F_ADD", "F_MLT")
-                    else "%s %s" % (o, self.fvar())
+                    else f"{o} {self.fvar()}"
                 )
             else:
-                self.emit("%s %s" % (o, m))
+                self.emit(f"{o} {m}")
             self.acc = "f"
         elif c == "fcmp":
-            self.emit("%s %s" % (r.choice(self.FCMP), self.opnd("f") or self.fvar()))
+            self.emit("{} {}".format(r.choice(self.FCMP), self.opnd("f") or self.fvar()))
             self.acc = "i"
         elif c == "fscl":
-            self.emit("F_SCL %s" % (self.ivar() if r.random() < 0.3 else str(r.randrange(-12, 13))))
+            self.emit(f"F_SCL {self.ivar() if r.random() < 0.3 else str(r.randrange(-12, 13))}")
             self.acc = "f"
         elif c == "int1":
             self.emit(r.choice(self.INT1))
@@ -301,32 +304,34 @@ class Gen:
             t = r.choice("if")
             if t == "i":
                 o = r.choice(["NEG_M", "ABS_M", "PST_M", "NRM_M", "INV_M", "LIN_M", "I2F_M"])
-                self.emit("%s%s %s" % ("P_" if p else "", o, self.opnd("i") or self.ivar()))
+                self.emit("{}{} {}".format("P_" if p else "", o, self.opnd("i") or self.ivar()))
                 self.acc = "f" if o == "I2F_M" else "i"
             else:
                 # XPO_M has no P_ form
                 o = r.choice(["F_NEG_M", "F_ABS_M", "F_PST_M", "F2I_M"] + ([] if p else ["XPO_M"]))
                 if p:
                     o = ("PF_" + o[2:]) if o.startswith("F_") else "P_" + o
-                self.emit("%s %s" % (o, self.opnd("f") or self.fvar()))
+                self.emit("{} {}".format(o, self.opnd("f") or self.fvar()))
                 self.acc = "i" if o.endswith(("XPO_M", "F2I_M")) else "f"
         elif c == "set":
             if r.random() < 0.7:
-                self.emit("SET %s" % self.var(self.acc))
+                self.emit(f"SET {self.var(self.acc)}")
             else:
-                self.emit("SET_V %s %d" % ("ia" if self.acc == "i" else "fa", r.randrange(ASIZE)))
+                self.emit(
+                    "SET_V {} {:d}".format("ia" if self.acc == "i" else "fa", r.randrange(ASIZE))
+                )
         elif c == "out":
             if r.random() < 0.3 and not getattr(self, "in_slot", False):
                 # the burst out (#242): N words of an array, from its start, to a
                 # port; the acc keeps the address
                 t = r.choice("if")
                 n = r.randrange(ASIZE + 1)
-                self.emit("LOD %d" % n)
-                self.emit("P_LEA %s" % ("ia" if t == "i" else "fa"))
-                self.emit("BOT %d" % r.randrange(2))
+                self.emit(f"LOD {n:d}")
+                self.emit("P_LEA {}".format("ia" if t == "i" else "fa"))
+                self.emit(f"BOT {r.randrange(2):d}")
                 self.acc = "i"
             else:
-                self.emit("OUT %d" % r.randrange(2))
+                self.emit(f"OUT {r.randrange(2):d}")
         elif c == "psh":
             self.emit("PSH")
             self.stk.append(self.acc)
@@ -335,11 +340,11 @@ class Gen:
             t = r.choice("if")
             k = r.randrange(3)
             if k == 0:
-                self.emit("P_LOD %s" % self.var(t))
+                self.emit(f"P_LOD {self.var(t)}")
             elif k == 1:
-                self.emit("P_LOD %s" % self.const(t))
+                self.emit(f"P_LOD {self.const(t)}")
             else:
-                self.emit("P_LOD_V %s %d" % ("ia" if t == "i" else "fa", r.randrange(ASIZE)))
+                self.emit("P_LOD_V {} {:d}".format("ia" if t == "i" else "fa", r.randrange(ASIZE)))
             self.acc = t
         elif c == "s2":
             self.stk.pop()
@@ -362,11 +367,11 @@ class Gen:
             self.emit("POP")
             self.acc = self.stk.pop()
         elif c == "setp":
-            self.emit("SET_P %s" % self.var(self.acc))
+            self.emit(f"SET_P {self.var(self.acc)}")
             self.acc = self.stk.pop()
         elif c == "lod":
             t = r.choice("if")
-            self.emit("LOD %s" % (self.var(t) if r.random() < 0.6 else self.const(t)))
+            self.emit(f"LOD {self.var(t) if r.random() < 0.6 else self.const(t)}")
             self.acc = t
         elif c == "inn":
             if r.random() < 0.3 and not getattr(self, "in_slot", False):
@@ -374,18 +379,18 @@ class Gen:
                 # from its start; the acc ends with the last word (the
                 # address when N is 0), an int either way
                 n = r.randrange(ASIZE + 1)
-                self.emit("LOD %d" % n)
+                self.emit(f"LOD {n:d}")
                 self.emit("P_LEA ia")
-                self.emit("BIN %d" % r.randrange(2))
+                self.emit(f"BIN {r.randrange(2):d}")
                 self.acc = "i"
             else:
                 t = r.choice("if")
-                self.emit("%s %d" % ("INN" if t == "i" else "F_INN", r.randrange(2)))
+                self.emit("{} {:d}".format("INN" if t == "i" else "F_INN", r.randrange(2)))
                 self.acc = t
         elif c == "pinn":
             self.stk.append(self.acc)
             t = r.choice("if")
-            self.emit("%s %d" % ("P_INN" if t == "i" else "PF_INN", r.randrange(2)))
+            self.emit("{} {:d}".format("P_INN" if t == "i" else "PF_INN", r.randrange(2)))
             self.acc = t
         return True
 
@@ -402,7 +407,7 @@ class Gen:
             elif k == 2:
                 self.load()
             elif k == 3:
-                self.emit("LEA %s" % self.var(r.choice("if")))
+                self.emit("LEA {}".format(self.var(r.choice("if"))))
                 self.acc = "i"
             else:
                 self.one()
@@ -415,24 +420,24 @@ class Gen:
         arr = "ia" if t == "i" else "fa"
         kind = r.randrange(3)
         off = r.randrange(ASIZE) if kind == 1 else 0
-        self.emit("LOD %d" % r.randrange(ASIZE - off))
+        self.emit(f"LOD {r.randrange(ASIZE - off):d}")
         self.emit("PSH")
         self.stk.append("i")
         self.load(t)
         self.stk.pop()
         if kind == 0:
-            self.emit("STI %s" % arr)
+            self.emit(f"STI {arr}")
         elif kind == 1:
-            self.emit("STI_V %s %d" % (arr, off) if off else "STI %s" % arr)
+            self.emit(f"STI_V {arr} {off:d}" if off else f"STI {arr}")
         else:
-            self.emit("ISI %s" % arr)
+            self.emit(f"ISI {arr}")
 
     def inc(self):
         if self.r.random() < 0.5 or len(self.stk) >= MAXSTK or self.acc is None:
-            self.emit("INC %s" % self.ivar())
+            self.emit(f"INC {self.ivar()}")
         else:
             self.stk.append(self.acc)
-            self.emit("P_INC %s" % self.ivar())
+            self.emit(f"P_INC {self.ivar()}")
         self.acc = "i"
         self.emit("NOP")
 
@@ -445,7 +450,7 @@ class Gen:
                 self.emit("POP")
                 self.acc = self.stk.pop()
             elif k == 1:
-                self.emit("SET_P %s" % self.var(self.acc))
+                self.emit(f"SET_P {self.var(self.acc)}")
                 self.acc = self.stk.pop()
             else:
                 self.ensure(t)
@@ -473,7 +478,7 @@ class Gen:
                 self.emit("S_" + name)
                 self.stk.pop()
             else:
-                self.emit("%s %s" % (name, self.ivar() if r.random() < 0.7 else self.iconst()))
+                self.emit(f"{name} {self.ivar() if r.random() < 0.7 else self.iconst()}")
             nslot, read, res = 3, ("QUO" if name == "DIV" else "REM"), "i"
         else:  # float: F_DIV or SF_DIV
             stack = kind == 5 and len(self.stk) < MAXSTK
@@ -482,7 +487,7 @@ class Gen:
                 self.emit("PSH")
                 self.stk.append("f")
             if self.fround == 0:
-                self.emit("LOD %s" % self.fconst(nonzero=True))
+                self.emit(f"LOD {self.fconst(nonzero=True)}")
                 self.acc = "f"
             else:
                 self.ensure("f")
@@ -490,7 +495,7 @@ class Gen:
                 self.emit("SF_DIV")
                 self.stk.pop()
             else:
-                self.emit("F_DIV %s" % (self.fvar() if r.random() < 0.7 else self.fconst()))
+                self.emit(f"F_DIV {self.fvar() if r.random() < 0.7 else self.fconst()}")
             nslot, read, res = (3 if self.idiv else 2), "F_QUO", "f"
         depth = len(self.stk)
         self.in_slot = True  # one word a slot: no burst (#242, #260) there
@@ -523,7 +528,7 @@ class Gen:
             self.balance()
             self.ensure_any()
             end = self.label()
-            self.emit("%s %s" % (r.choice(["JIZ", "JNZ"]), end))
+            self.emit("{} {}".format(r.choice(["JIZ", "JNZ"]), end))
             self.body(depth - 1, in_sub)
             self.place(end)
         elif k == 7:  # if / else
@@ -532,9 +537,9 @@ class Gen:
             self.balance()
             self.ensure_any()
             els, end = self.label(), self.label()
-            self.emit("%s %s" % (r.choice(["JIZ", "JNZ"]), els))
+            self.emit("{} {}".format(r.choice(["JIZ", "JNZ"]), els))
             self.body(depth - 1, in_sub)
-            self.emit("JMP %s" % end)
+            self.emit(f"JMP {end}")
             self.place(els)
             self.load()
             self.body(depth - 1, in_sub)
@@ -542,25 +547,25 @@ class Gen:
         elif k == 8 and self.loopdepth < 2:  # a counted loop
             self.base = base
             self.balance()
-            lc = "lc%d_%d" % (in_sub + 1, self.loopdepth)  # a subroutine has its own
+            lc = f"lc{in_sub + 1:d}_{self.loopdepth:d}"  # a subroutine has its own
             top = self.label()
-            self.emit("LOD %d" % r.randrange(1, 4))
-            self.emit("SET %s" % lc)
+            self.emit(f"LOD {r.randrange(1, 4):d}")
+            self.emit(f"SET {lc}")
             self.place(top)
             self.load()
             self.loopdepth += 1
             self.body(depth - 1, in_sub)
             self.loopdepth -= 1
-            self.emit("LOD %s" % lc)
+            self.emit(f"LOD {lc}")
             self.emit("ADD -1")
-            self.emit("SET %s" % lc)
-            self.emit("JNZ %s" % top)
+            self.emit(f"SET {lc}")
+            self.emit(f"JNZ {top}")
             self.acc = "i"
         elif k >= 10 and (self.toms or self.cads):
             for _ in range(r.randrange(1, 4)):
                 self.linkop()
         elif k == 9 and len(self.stk) == 0 and in_sub < NSUBS - 1:
-            self.emit("CAL sub%d" % r.randrange(in_sub + 1, NSUBS))
+            self.emit(f"CAL sub{r.randrange(in_sub + 1, NSUBS):d}")
             self.acc = None
         else:
             self.straight()
@@ -569,7 +574,7 @@ class Gen:
         # what the block computed is stored, or the load that starts the next
         # one would hide a wrong result
         if self.acc is not None and r.random() < 0.85:
-            self.emit("SET %s" % self.var(self.acc))
+            self.emit(f"SET {self.var(self.acc)}")
 
     # one TOM k (it offers the accumulator, of either type) or CAD k (the
     # word it takes is an int)
@@ -580,11 +585,11 @@ class Gen:
         if k is None:
             k = r.choice(self.toms if op == "TOM" else self.cads)
         if op == "TOM" and k == self.ask:
-            self.emit("LOD %d" % r.randrange(5))
+            self.emit(f"LOD {r.randrange(5):d}")
             self.acc = "i"
         elif op == "TOM":
             self.ensure_any()
-        self.emit("%s %d" % (op, k))
+        self.emit(f"{op} {k:d}")
         if op == "CAD":
             self.acc = "i"
 
@@ -598,35 +603,35 @@ class Gen:
         r = self.r
         hdr = [
             "NOP",
-            "#NUBITS %d" % self.nu,
-            "#NBMANT %d" % self.man,
-            "#NBEXPO %d" % self.exp,
-            "#NDSTAC %d" % self.ndstac,
-            "#SDEPTH %d" % (NSUBS + 2),
+            f"#NUBITS {self.nu:d}",
+            f"#NBMANT {self.man:d}",
+            f"#NBEXPO {self.exp:d}",
+            f"#NDSTAC {self.ndstac:d}",
+            f"#SDEPTH {NSUBS + 2:d}",
             "#NUIOIN 2",
             "#NUIOOU 2",
-            "#NUGAIN %d" % self.gain,
+            f"#NUGAIN {self.gain:d}",
             "#FFTSIZ 3",
-            "#FROUND %d" % self.fround,
-            "#array ia 1 %d" % ASIZE,
-            "#array fa 2 %d" % ASIZE,
+            f"#FROUND {self.fround:d}",
+            f"#array ia 1 {ASIZE:d}",
+            f"#array fa 2 {ASIZE:d}",
         ]
-        hdr += ["#LKSYNC %d" % k for k in self.lsync]
+        hdr += [f"#LKSYNC {k:d}" for k in self.lsync]
         if self.itr:
             self.lines.append("@main #ITRAD")
         else:
             self.pend = ["main"]
         # every variable starts with a value of its type
         for v in range(NVARS):
-            self.emit("LOD %s" % self.iconst())
-            self.emit("SET iv%d" % v)
-            self.emit("LOD %s" % self.fconst())
-            self.emit("SET fv%d" % v)
+            self.emit(f"LOD {self.iconst()}")
+            self.emit(f"SET iv{v:d}")
+            self.emit(f"LOD {self.fconst()}")
+            self.emit(f"SET fv{v:d}")
         for k in range(ASIZE):
-            self.emit("LOD %s" % self.iconst())
-            self.emit("SET_V ia %d" % k)
-            self.emit("LOD %s" % self.fconst())
-            self.emit("SET_V fa %d" % k)
+            self.emit(f"LOD {self.iconst()}")
+            self.emit(f"SET_V ia {k:d}")
+            self.emit(f"LOD {self.fconst()}")
+            self.emit(f"SET_V fa {k:d}")
         self.acc = "f"
         # every link the seed picked is used once, so that the top has it
         ops = [("TOM", k) for k in self.toms] + [("CAD", k) for k in self.cads]
@@ -634,7 +639,7 @@ class Gen:
         for op, k in ops:
             self.linkop(op, k)
             if op == "CAD":
-                self.emit("SET %s" % self.ivar())
+                self.emit(f"SET {self.ivar()}")
         if self.idiv:
             self.base = 0
             self.division()
@@ -648,7 +653,7 @@ class Gen:
         self.emit("JMP halt")
         # the subroutines: sub k calls only subroutines after it
         for s in range(NSUBS):
-            self.place("sub%d" % s)
+            self.place(f"sub{s:d}")
             self.load()
             self.stk = []
             self.body(2, s)
@@ -679,15 +684,14 @@ def main():
     print(first)
     lk = ""
     if a.link:
-        lk = ", TOM on %s, CAD on %s%s%s" % (
+        lk = ", TOM on {}, CAD on {}{}{}".format(
             ",".join(map(str, g.toms)),
             ",".join(map(str, g.cads)),
             ", #LKSYNC " + ",".join(map(str, g.lsync)) if g.lsync else "",
             ", partner file" if a.partner else "",
         )
     print(
-        "// rand_asm.py %d --size %d%s%s: %d/%d/%d, #FROUND %d%s%s"
-        % (
+        "// rand_asm.py {:d} --size {:d}{}{}: {:d}/{:d}/{:d}, #FROUND {:d}{}{}".format(
             a.seed,
             a.size,
             " --itr" if a.itr else "",
@@ -706,9 +710,9 @@ def main():
         os.path.dirname(os.path.abspath(__file__)), "..", "..", "Compilers", "common", "isa.tsv"
     )
     known = {
-        l.split("	")[0]
-        for l in open(isa, encoding="utf8")
-        if l.strip() and not l.startswith("#")
+        line.split("	")[0]
+        for line in open(isa, encoding="utf8")
+        if line.strip() and not line.startswith("#")
     }
     bad = sorted(g.used - known)
     if bad:

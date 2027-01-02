@@ -10,7 +10,9 @@ minimum below the smallest normal (flushed to zero at #FROUND >= 1). Every
 case must give the same word and the same flags.
 """
 
-import random, subprocess, sys
+import random
+import subprocess
+import sys
 from fractions import Fraction as Fr
 
 FORMATS = [
@@ -57,7 +59,7 @@ def model(text, nbmant, nbexpo, fround):
         flags += "d"
     if inexact:
         flags += "i"
-    bits = str(s) + format(e & ((1 << nbexpo) - 1), "0%db" % nbexpo) + format(q, "0%db" % nbmant)
+    bits = str(s) + format(e & ((1 << nbexpo) - 1), f"0{nbexpo:d}b") + format(q, f"0{nbmant:d}b")
     return bits, flags or "-"
 
 
@@ -106,17 +108,17 @@ def cases(nrand):
                 out.append((nm, ne, fr, t))
             emin, emax = -(1 << (ne - 1)), (1 << (ne - 1)) - 1
             # exact ties: odd mantissa of nbmant+1 bits -> halfway between two words
-            for k in range(20):
+            for _k in range(20):
                 m = random.randrange(1 << nm, 1 << (nm + 1)) | 1
                 e = random.randint(emin, emax)
                 t = Fr(m) * Fr(2) ** (e - 1)
                 out.append((nm, ne, fr, dec(t)))
             # values around the smallest normal / denormals / overflow edge
-            for k in range(20):
+            for _k in range(20):
                 e = random.choice([emin - 3, emin - 1, emin, emin + 1, emax, emax + 1])
                 m = random.randrange(1, 1 << (nm + 2))
                 out.append((nm, ne, fr, dec(Fr(m) * Fr(2) ** (e - 1))))
-    for k in range(nrand):
+    for _k in range(nrand):
         nm, ne = random.choice(FORMATS)
         mant = str(random.randrange(1, 10 ** random.randint(1, 25)))
         dot = random.randint(0, len(mant))
@@ -124,7 +126,7 @@ def cases(nrand):
             mant[:dot]
             + "."
             + mant[dot:]
-            + (("e%d" % random.randint(-40, 40)) if random.random() < 0.5 else "")
+            + ((f"e{random.randint(-40, 40):d}") if random.random() < 0.5 else "")
         )
         if random.random() < 0.3:
             t = "-" + t
@@ -151,19 +153,19 @@ def main():
     nrand = int(sys.argv[2]) if len(sys.argv) > 2 else 3000
     random.seed(20260925)
     cs = [c for c in cases(nrand) if len(c[3]) < 390]
-    inp = "".join("%d %d %d %s\n" % c for c in cs)
+    inp = "".join("{:d} {:d} {:d} {}\n".format(*c) for c in cs)
     out = subprocess.run([exe], input=inp, capture_output=True, text=True).stdout.split("\n")
     bad = 0
-    for c, got in zip(cs, out):
+    for c, got in zip(cs, out, strict=False):
         want = " ".join(model(c[3], c[0], c[1], c[2]))
         if got.strip() != want:
             bad += 1
             if bad <= 10:
                 print(
-                    "MISMATCH %d/%d fround %d %s: got %s want %s"
-                    % (c[0] + c[1] + 1, c[0], c[2], c[3], got.strip(), want)
+                    f"MISMATCH {c[0] + c[1] + 1:d}/{c[0]:d} fround {c[2]:d} {c[3]}: got "
+                    f"{got.strip()} want {want}"
                 )
-    print("check_yanc_num: %d cases, %d mismatches" % (len(cs), bad))
+    print(f"check_yanc_num: {len(cs):d} cases, {bad:d} mismatches")
     sys.exit(1 if bad else 0)
 
 

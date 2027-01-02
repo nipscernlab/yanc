@@ -15,7 +15,6 @@ import math
 import sys
 from pathlib import Path
 
-
 # Output array sizes -- must match the order test50.cpp emits.
 # y_input + h_hat + x_hat + y_hat + g + x_tilde
 # WINDOW_LEN=100 (test-local reduction; user's source is 1000).
@@ -82,7 +81,7 @@ def compare(ref: list[float], cand: list[float]) -> tuple[float, float, float]:
     max_abs = 0.0
     max_rel = 0.0
     sum_sq = 0.0
-    for a, b in zip(ref, cand):
+    for a, b in zip(ref, cand, strict=False):
         diff = abs(a - b)
         scale = max(abs(a), abs(b), 1.0)
         max_abs = max(max_abs, diff)

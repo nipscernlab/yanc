@@ -12,7 +12,8 @@ udiv/umod/ult are the same operands read as unsigned.
 usage: gen_vectors.py W N seed out.txt   (run by Scripts/hw/width_sweep.sh)
 """
 
-import random, sys
+import random
+import sys
 
 W, N, seed, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 MASK = (1 << W) - 1
@@ -34,7 +35,7 @@ def tdiv(a, b):
 
 
 def hx(u):
-    return format(u & MASK, "0%dx" % DIG)
+    return format(u & MASK, f"0{DIG:d}x")
 
 
 rng = random.Random(seed)
@@ -104,4 +105,4 @@ while len(lines) < N:
 
 with open(out, "w") as f:
     f.write("\n".join(lines) + "\n")
-print("W=%d: %d vectors -> %s" % (W, len(lines), out))
+print(f"W={W:d}: {len(lines):d} vectors -> {out}")

@@ -401,14 +401,14 @@ def main():
 
     # 1 + 2: same mnemonics, same opcode, same operand class
     for mn in sorted(set(table) | set(lexer)):
-        t, l = table.get(mn), lexer.get(mn)
+        t, lx = table.get(mn), lexer.get(mn)
         if t is None:
-            bad.append(f"{mn}: in ASMComp.l (opcode {l[0]}, {l[1]}) but not in the table")
-        elif l is None:
+            bad.append(f"{mn}: in ASMComp.l (opcode {lx[0]}, {lx[1]}) but not in the table")
+        elif lx is None:
             bad.append(f"{mn}: in the table (opcode {t[0]}, {t[1]}) but not in ASMComp.l")
-        elif t != l:
+        elif t != lx:
             bad.append(
-                f"{mn}: table says opcode {t[0]} / {t[1]}, ASMComp.l says opcode {l[0]} / {l[1]}"
+                f"{mn}: table says opcode {t[0]} / {t[1]}, ASMComp.l says opcode {lx[0]} / {lx[1]}"
             )
 
     # 3: a gap-free range from 0
@@ -635,7 +635,7 @@ def main():
             continue  # 8 already says so
         got = tuple(b == "1" for b in m.groups()[3:11])
         want = ctl_from_table(mn)
-        for name, g, w in zip(CTL_NAMES, got, want):
+        for name, g, w in zip(CTL_NAMES, got, want, strict=False):
             if g != w:
                 bad.append(
                     f"instr_dec.sv: {mn} has {name} = {int(g)}, its columns in isa.tsv say {int(w)}"

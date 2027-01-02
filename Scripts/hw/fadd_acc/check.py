@@ -5,6 +5,7 @@ Also counts the pairs where a - b should be exact (b between a/2 and 2a, the
 documented Sterbenz case) and is not.
 """
 
+import statistics as st
 import sys
 from fractions import Fraction as F
 
@@ -58,8 +59,8 @@ for line in open(d + "/pairs.txt"):
         k = round(abs(got - trunc(x)) / ulp(x)) if x != 0 else 99
         hist[k] = hist.get(k, 0) + 1
 print(
-    "pairs: %d, not the exact truncation: %d (%.1f %%); of them subtractions: %d of %d"
-    % (n, bad, 100.0 * bad / n, badsub, nsub)
+    f"pairs: {n:d}, not the exact truncation: {bad:d} ({100.0 * bad / n:.1f} %); of them "
+    f"subtractions: {badsub:d} of {nsub:d}"
 )
 print("  distance from the truncation, in units of the last place:", dict(sorted(hist.items())))
 ns = nbad = 0
@@ -70,7 +71,7 @@ for line in open(d + "/pairs.txt"):
         continue
     ns += 1
     nbad += val(o) != x + y
-print("  a - b with b between a/2 and 2a: %d pairs, %d not exact" % (ns, nbad))
+print(f"  a - b with b between a/2 and 2a: {ns:d} pairs, {nbad:d} not exact")
 # sums
 errs = []
 cur = []
@@ -82,9 +83,8 @@ for line in open(d + "/sums.txt"):
         cur = []
     else:
         cur.append(val(line.strip()))
-import statistics as st
-
 print(
-    "sums of 1000 (300 trials): error of the final result in units of its last place: mean %+.1f, mean |e| %.1f, max |e| %.1f"
-    % (st.mean(errs), st.mean(abs(e) for e in errs), max(abs(e) for e in errs))
+    f"sums of 1000 (300 trials): error of the final result in units of its last place: mean "
+    f"{st.mean(errs):+.1f}, mean |e| {st.mean(abs(e) for e in errs):.1f}, max |e| "
+    f"{max(abs(e) for e in errs):.1f}"
 )

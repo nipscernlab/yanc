@@ -1,7 +1,11 @@
 # asm_waste.py <tests dir>: scan every <test>/golden.asm (e.g. Compilers/CMMComp/Tests)
-# for instruction sequences a lean compiler would not emit. Patterns never cross a label (a jump target may
-# arrive with a different acc), except the jump-threading ones.
-import sys, re, glob, collections, os
+# for instruction sequences a lean compiler would not emit. Patterns never cross a label
+# (a jump target may arrive with a different acc), except the jump-threading ones.
+import collections
+import glob
+import os
+import re
+import sys
 
 root = sys.argv[1]
 COMM = {
@@ -49,7 +53,7 @@ writes = collections.Counter()
 for path in sorted(glob.glob(f"{root}/*/golden.asm")):
     name = os.path.basename(os.path.dirname(path))
     ins = load(path)
-    labels = {l: k for k, (l, *_) in enumerate(ins) if l}
+    labels = {name: k for k, (name, *_) in enumerate(ins) if name}
     for k in range(len(ins)):
         lab, op, arg, n = ins[k]
         if op in ("SET", "SET_P"):
@@ -88,7 +92,7 @@ for path in sorted(glob.glob(f"{root}/*/golden.asm")):
             if t[1] == "JMP" and t[2] != arg:
                 hits[f"{op} to a JMP (thread)"].append(where)  # not @fim JMP fim
 # words written and never read (per program), ignoring outputs/ports
-for (name, v), c in writes.items():
+for (name, v), _c in writes.items():
     if reads[(name, v)] == 0:
         hits["variable written, never read"].append(f"{name}:{v}")
 

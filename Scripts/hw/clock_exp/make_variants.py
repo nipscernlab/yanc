@@ -86,9 +86,8 @@ def jz(src):
         "\toutput signed [NUBITS-1:0] out," + nl + "\tinput                      clk",
         "\toutput signed [NUBITS-1:0] out,"
         + nl
-        + '\toutput                     jz_nz,                 // experiment: "out is not zero" for JIZ, the normaliser left out'
-        + nl
-        + "\tinput                      clk",
+        + '\toutput                     jz_nz,                 // experiment: "out is not zero" '
+        "for JIZ, the normaliser left out" + nl + "\tinput                      clk",
     )
     s = open(ula, encoding="utf-8", newline="").read()
     m = re.search(r"ula_mux #\(NUBITS\) ula_mux \(.*?\.out\(out\)\);", s, re.S)
@@ -200,7 +199,8 @@ CHAIN = """	wire [EXP-1:0] w [W-1:0];
 
 	genvar i;
 	for (i = 1; i < W-1; i = i+1) begin : norm
-		ula_nmux #(i+1, EXP) mm (man_l[W-1:W-1-i], {i+1{1'b0}}, i[EXP-1:0] + {{EXP-1{1'b0}}, {1'b1}}, w[i-1], w[i]);
+		ula_nmux #(i+1, EXP) mm (man_l[W-1:W-1-i], {i+1{1'b0}},
+			i[EXP-1:0] + {{EXP-1{1'b0}}, {1'b1}}, w[i-1], w[i]);
 	end
 """
 
@@ -233,7 +233,8 @@ def addr(src):
         "\toutput                     jz_nz,",
         "\toutput                     jz_nz,"
         + nl
-        + "\toutput signed [NUBITS-1:0] out_fast,              // experiment: out without the normaliser (JIZ, indirect address)",
+        + "\toutput signed [NUBITS-1:0] out_fast,              // experiment: out without the "
+        "normaliser (JIZ, indirect address)",
     )
     edit(
         ula, "assign jz_nz = |out_jz;", "assign jz_nz = |out_jz;" + nl + "assign out_fast = out_jz;"
@@ -253,7 +254,8 @@ def addr(src):
         "wire                     ula_jz_nz;   // experiment",
         "wire                     ula_jz_nz;   // experiment"
         + nl
-        + "wire signed [NUBITS-1:0] ula_fast;    // experiment: the ALU output without the normaliser",
+        + "wire signed [NUBITS-1:0] ula_fast;    // experiment: the ALU output without the "
+        "normaliser",
     )
     # the write data stays the full ALU output; only the indirect READ index changes
     edit(
@@ -261,7 +263,8 @@ def addr(src):
         "\tinput  [NUBITS-1:0] ula,",
         "\tinput  [NUBITS-1:0] ula,"
         + nl
-        + "\tinput  [NUBITS-1:0] ula_idx,           // experiment: the read index, without the normaliser",
+        + "\tinput  [NUBITS-1:0] ula_idx,           // experiment: the read index, without the "
+        "normaliser",
     )
     edit(
         core,
@@ -300,7 +303,8 @@ def split(src):
     # the copy becomes the only big mux; the normalised operations are don't-care there
     s = s.replace(
         ".smx({NUBITS{1'b0}}),",
-        ".smx({NUBITS{1'bx}}),   // experiment: never read (the normalised operations take smx below)",
+        ".smx({NUBITS{1'bx}}),   // experiment: never read (the normalised operations take smx "
+        "below)",
     )
     old = "assign jz_nz = |out_jz;" + nl + "assign out_fast = out_jz;"
     if s.count(old) != 1:
@@ -310,7 +314,8 @@ def split(src):
         + nl
         + "// experiment: the operations that go through the normaliser (the norm_mux list)"
         + nl
-        + "wire is_norm = (op == 6'd3) | (op == 6'd5) | (op == 6'd7) | (op == 6'd25) | (op == 6'd26) |"
+        + "wire is_norm = (op == 6'd3) | (op == 6'd5) | (op == 6'd7) | (op == 6'd25) | (op == "
+        "6'd26) |"
         + nl
         + "               (op == 6'd46) | (op == 6'd47) | (op == 6'd48);"
         + nl
@@ -400,7 +405,8 @@ def param(src):
             terms.append(f"wire [NUBITS-1:0] {t} = {sel};")
         else:
             terms.append(
-                f"wire [NUBITS-1:0] {t}; generate if (({par}) != 0) begin : g{code} assign {t} = {sel}; end "
+                f"wire [NUBITS-1:0] {t}; generate if (({par}) != 0) begin : g{code} assign {t} = "
+                f"{sel}; end "
                 f"else begin : g{code} assign {t} = {{NUBITS{{1'b0}}}}; end endgenerate"
             )
     fast = (
@@ -420,7 +426,8 @@ def param(src):
     s = s.replace("wire [NUBITS-1:0] out_jz;" + nl, "", 1)
     norm_codes = [(c, p) for c, i, p in ARMS if i == "smx"]
     old = (
-        "wire is_norm = (op == 6'd3) | (op == 6'd5) | (op == 6'd7) | (op == 6'd25) | (op == 6'd26) |"
+        "wire is_norm = (op == 6'd3) | (op == 6'd5) | (op == 6'd7) | (op == 6'd25) | (op == "
+        "6'd26) |"
         + nl
         + "               (op == 6'd46) | (op == 6'd47) | (op == 6'd48);"
         + nl
@@ -462,7 +469,7 @@ def pcase(src):
     b = s.index(";", b) + 1
     rows = [(c, i, p) for c, i, p in ARMS if i != "smx"]
     ins = []
-    for c, i, p in rows:
+    for _, i, _ in rows:
         if i not in ins:
             ins.append(i)
     args = ", ".join(f"a_{i}" for i in ins)
@@ -561,10 +568,15 @@ def pnorm(src):
     )
     edit(
         ula,
-        "(FROUND != 0) && ((F_MLT | F_DIV) != 0))                                                            // DIR: someone takes the direct path",
-        "(FROUND != 0) && ((F_MLT | F_DIV) != 0),                                                             // DIR: someone takes the direct path"
+        "(FROUND != 0) && ((F_MLT | F_DIV) != "
+        "0))                                                            // DIR: someone takes "
+        "the direct path",
+        "(FROUND != 0) && ((F_MLT | F_DIV) != "
+        "0),                                                             // DIR: someone takes "
+        "the direct path"
         + nl
-        + "\t(F_ADD != 0), (F_SU1 != 0), (F_SU2 != 0), (F_MLT != 0), (F_DIV != 0), (I2F != 0), (I2F_M != 0), (F_ROT != 0))   // experiment",
+        + "\t(F_ADD != 0), (F_SU1 != 0), (F_SU2 != 0), (F_MLT != 0), (F_DIV != 0), (I2F != 0), "
+        "(I2F_M != 0), (F_ROT != 0))   // experiment",
     )
     return d
 
@@ -638,7 +650,8 @@ def rpar(src, name="rpar"):
     edit(
         ula,
         "\twire        [MAN  :0] rnd   = {1'b0, mnt} + {{MAN{1'b0}}, inc};",
-        "\twire        [MAN  :0] mp1   = {1'b0, mnt} + {{MAN{1'b0}}, 1'b1};   // experiment: computed without waiting for inc"
+        "\twire        [MAN  :0] mp1   = {1'b0, mnt} + {{MAN{1'b0}}, 1'b1};   // experiment: "
+        "computed without waiting for inc"
         + nl
         + "\twire        [MAN  :0] rnd   = (inc) ? mp1 : {1'b0, mnt};",
     )
@@ -712,7 +725,8 @@ for (k = 1; k <= L; k = k+1) begin : lv
 			wire [2*k-3:0] c1 = lv[k-1].cnt[(4*j+1)*(2*k-2) +: (2*k-2)];
 			wire [2*k-3:0] c0 = lv[k-1].cnt[(4*j  )*(2*k-2) +: (2*k-2)];
 			assign z = lv[k-1].zer[4*j +: 4];
-			assign c = (!z[3]) ? {2'd0, c3} : (!z[2]) ? {2'd1, c2} : (!z[1]) ? {2'd2, c1} : {2'd3, c0};
+			assign c = (!z[3]) ? {2'd0, c3} : (!z[2]) ? {2'd1, c2} :
+			(!z[1]) ? {2'd2, c1} : {2'd3, c0};
 		end
 		assign zer[j]              = &z;
 		assign cnt[j*(2*k) +: 2*k] = c;
@@ -720,7 +734,7 @@ for (k = 1; k <= L; k = k+1) begin : lv
 end
 endgenerate
 
-assign out = lv[L].cnt[2*L-1:0];           // zero-extended (or cut: the count never exceeds W) to CW
+assign out = lv[L].cnt[2*L-1:0];           // zero-extended (or cut: never exceeds W) to CW
 
 endmodule
 
@@ -770,12 +784,11 @@ def rshort(src):
         "wire                  zman;" + nl + nl + "generate if (LZC != 0) begin : lzc",
         "wire                  zman;"
         + nl
-        + "wire        [W-1  :0] src_r;                                          // experiment: the mantissa before the shift"
+        + "wire        [W-1  :0] src_r;                                          // experiment: "
+        "the mantissa before the shift"
         + nl
-        + "wire        [EXP-1:0] k_r;                                            // experiment: the shift"
-        + nl
-        + nl
-        + "generate if (LZC != 0) begin : lzc",
+        + "wire        [EXP-1:0] k_r;                                            // experiment: "
+        "the shift" + nl + nl + "generate if (LZC != 0) begin : lzc",
     )
     edit(
         ula,
@@ -845,7 +858,7 @@ wire        [W-1  :0] m_r = raw[W        -1:0];
 
 wire       same = (s_big == s_small);
 wire [W:0] dbs  = {1'b0, m_big} - {1'b0, m_small};
-wire       bneg = dbs[W];                                     // m_big < m_small (the adder has the same)
+wire       bneg = dbs[W];                                     // m_big < m_small (as the adder)
 
 wire [W-1:0] f_bs = (m_big ^ m_small) & ~{(~m_big[W-2:0] &  m_small[W-2:0]), 1'b0};
 wire [W-1:0] f_sb = (m_big ^ m_small) & ~{( m_big[W-2:0] & ~m_small[W-2:0]), 1'b0};
@@ -930,7 +943,7 @@ end else begin : noext
 	assign mb_x = mb;
 	assign ms_x = ms;
 end endgenerate
-wire        [W-1  :0] ms_a  = (shift[0]) ? (ms_x >> 1) : ms_x;   // G = 0: the bit is lost, as in ula_denorm
+wire        [W-1  :0] ms_a  = (shift[0]) ? (ms_x >> 1) : ms_x;   // G = 0: the bit is lost
 wire signed [EXP-1:0] e_nr  = (swap) ? e2_in : e1_in;
 
 wire [MAN+EXP+G+2:0] nr;
@@ -955,7 +968,8 @@ def fadd_direct(ula, nl):
     edit(
         ula,
         "wire               use_d = (FROUND != 0) & ((op == 6'd5) | (op == 6'd7));",
-        "wire               use_d = ((FROUND != 0) & ((op == 6'd5) | (op == 6'd7))) | (op == 6'd3) | (op == 6'd47) | (op == 6'd48);   // experiment: F_ADD arrives normalised",
+        "wire               use_d = ((FROUND != 0) & ((op == 6'd5) | (op == 6'd7))) | (op == "
+        "6'd3) | (op == 6'd47) | (op == 6'd48);   // experiment: F_ADD arrives normalised",
     )
     for code, p in (("6'd3  ", "P_FADD"), ("6'd47 ", "P_FSU1"), ("6'd48 ", "P_FSU2")):
         edit(
@@ -965,21 +979,25 @@ def fadd_direct(ula, nl):
         )
     s = open(ula, encoding="utf-8", newline="").read()
     # the three rows now write imux_d: move them into the imux_d case
-    rows = [l for l in s.split(nl) if "imux_d =  fadd ;   // experiment" in l]
-    for l in rows:
-        s = s.replace(l + nl, "", 1)
+    rows = [row for row in s.split(nl) if "imux_d =  fadd ;   // experiment" in row]
+    for row in rows:
+        s = s.replace(row + nl, "", 1)
     anchor = "\t6'd5   : if (P_FMLT) imux_d =  fmlt ;"
     s = s.replace(anchor, nl.join(rows) + nl + anchor, 1)
     open(ula, "w", encoding="utf-8", newline="").write(s)
     edit(
         ula,
-        "((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC",
-        "((I2F | I2F_M | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC (experiment: F_ADD not)",
+        "((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) "
+        "!= 0),  // LZC",
+        "((I2F | I2F_M | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC "
+        "(experiment: F_ADD not)",
     )
     edit(
         ula,
-        "(FROUND != 0) && ((F_MLT | F_DIV) != 0),                                                             // DIR",
-        "((FROUND != 0) && ((F_MLT | F_DIV) != 0)) || ((F_ADD | F_SU1 | F_SU2) != 0),                         // DIR (experiment: + F_ADD)",
+        "(FROUND != 0) && ((F_MLT | F_DIV) != "
+        "0),                                                             // DIR",
+        "((FROUND != 0) && ((F_MLT | F_DIV) != 0)) || ((F_ADD | F_SU1 | F_SU2) != "
+        "0),                         // DIR (experiment: + F_ADD)",
     )
 
 
@@ -1027,16 +1045,23 @@ def sepadd(src, name="sepadd", two_path=False):
         )
         edit(ula, ANCHOR_NORM, FADD_2P_MODULE.replace("\n", nl) + ANCHOR_NORM)
         # aligned already: the private normaliser only rounds and checks the range
-        norm = "ula_norm #(NBMANT,NBEXPO,FROUND,G,0,1) fadd_norm ({NUBITS+G+2{1'b0}}, fadd, 1'b1, fadd_n);"
+        norm = (
+            "ula_norm #(NBMANT,NBEXPO,FROUND,G,0,1) fadd_norm ({NUBITS+G+2{1'b0}}, fadd, "
+            "1'b1, fadd_n);"
+        )
     else:
-        norm = "ula_norm #(NBMANT,NBEXPO,FROUND,G,1,0) fadd_norm (fadd, {NUBITS+G+2{1'b0}}, 1'b0, fadd_n);"
+        norm = (
+            "ula_norm #(NBMANT,NBEXPO,FROUND,G,1,0) fadd_norm (fadd, {NUBITS+G+2{1'b0}}, "
+            "1'b0, fadd_n);"
+        )
     s = open(ula, encoding="utf-8", newline="").read()
     i = s.index("begin : op_fadd ")
     j = s.index(nl, i) + len(nl)
     s = (
         s[:j]
         + nl
-        + "// experiment: the add normalised and rounded by its own circuit, out of the shared normaliser"
+        + "// experiment: the add normalised and rounded by its own circuit, out of the shared "
+        "normaliser"
         + nl
         + "wire [NUBITS-1:0] fadd_n;"
         + nl
@@ -1049,25 +1074,33 @@ def sepadd(src, name="sepadd", two_path=False):
     open(ula, "w", encoding="utf-8", newline="").write(s)
     edit(
         ula,
-        "generate if ((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | F_ROT) != 0) begin : op_smx",
+        "generate if ((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_MLT | F_DIV | F_ROT) != 0) begin "
+        ": op_smx",
         "generate if ((I2F | I2F_M | F_MLT | F_DIV | F_ROT) != 0) begin : op_smx",
     )
     edit(
         ula,
-        "((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC",
-        "((I2F | I2F_M | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC (experiment: the add has its own)",
+        "((I2F | I2F_M | F_ADD | F_SU1 | F_SU2 | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) "
+        "!= 0),  // LZC",
+        "((I2F | I2F_M | F_ROT) != 0) || (FROUND == 0 && (F_MLT | F_DIV) != 0),  // LZC "
+        "(experiment: the add has its own)",
     )
     edit(ula, "(F_ADD != 0), (F_SU1 != 0), (F_SU2 != 0), (F_MLT != 0)", "0, 0, 0, (F_MLT != 0)")
     edit(
         ula,
-        "\twire is_norm = (((F_ADD) != 0) & (op == 6'd3)) | (((F_MLT) != 0) & (op == 6'd5)) | (((F_DIV) != 0) & (op == 6'd7)) | (((I2F) != 0) & (op == 6'd25)) | (((I2F_M) != 0) & (op == 6'd26)) | (((F_ROT) != 0) & (op == 6'd46)) | (((F_SU1) != 0) & (op == 6'd47)) | (((F_SU2) != 0) & (op == 6'd48));"
+        "\twire is_norm = (((F_ADD) != 0) & (op == 6'd3)) | (((F_MLT) != 0) & (op == 6'd5)) | "
+        "(((F_DIV) != 0) & (op == 6'd7)) | (((I2F) != 0) & (op == 6'd25)) | (((I2F_M) != 0) & "
+        "(op == 6'd26)) | (((F_ROT) != 0) & (op == 6'd46)) | (((F_SU1) != 0) & (op == 6'd47)) | "
+        "(((F_SU2) != 0) & (op == 6'd48));" + nl + "\tassign out = (is_norm) ? smx : out_jz;",
+        "\twire is_add  = (((F_ADD) != 0) & (op == 6'd3)) | (((F_SU1) != 0) & (op == 6'd47)) | "
+        "(((F_SU2) != 0) & (op == 6'd48));"
         + nl
-        + "\tassign out = (is_norm) ? smx : out_jz;",
-        "\twire is_add  = (((F_ADD) != 0) & (op == 6'd3)) | (((F_SU1) != 0) & (op == 6'd47)) | (((F_SU2) != 0) & (op == 6'd48));"
+        + "\twire is_norm = (((F_MLT) != 0) & (op == 6'd5)) | (((F_DIV) != 0) & (op == 6'd7)) | "
+        "(((I2F) != 0) & (op == 6'd25)) | (((I2F_M) != 0) & (op == 6'd26)) | (((F_ROT) != 0) & "
+        "(op == 6'd46));"
         + nl
-        + "\twire is_norm = (((F_MLT) != 0) & (op == 6'd5)) | (((F_DIV) != 0) & (op == 6'd7)) | (((I2F) != 0) & (op == 6'd25)) | (((I2F_M) != 0) & (op == 6'd26)) | (((F_ROT) != 0) & (op == 6'd46));"
-        + nl
-        + "\tassign out = (is_add) ? fadd_n : (is_norm) ? smx : out_jz;   // experiment: the add's own circuit, a third input",
+        + "\tassign out = (is_add) ? fadd_n : (is_norm) ? smx : out_jz;   // experiment: the "
+        "add's own circuit, a third input",
     )
     return d
 

@@ -14,11 +14,14 @@ are left out. check_yanc_num.py tests the encoder alone; this tests the whole
 path: lexer, the text cmmcomp writes, both passes of asmcomp and the .mif.
 """
 
-import os, random, subprocess, sys
+import os
+import random
+import subprocess
+import sys
 from fractions import Fraction as Fr
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_yanc_num import model, dec
+from check_yanc_num import dec, model
 
 FORMATS = [
     (23, 8, 0),
@@ -65,22 +68,22 @@ def as_cmm(t):  # a model text as a C± float literal (always with a point or an
 def constants(nm, ne, fr):
     emin, emax = -(1 << (ne - 1)), (1 << (ne - 1)) - 1
     out = list(FIXED)
-    for k in range(40):  # exact ties between two words
+    for _k in range(40):  # exact ties between two words
         m = random.randrange(1 << nm, 1 << (nm + 1)) | 1
         e = random.randint(max(emin, -60), min(emax, 60))
         out.append(dec(Fr(m) * Fr(2) ** (e - 1)))
-    for k in range(40):  # around the smallest normal and the largest number
+    for _k in range(40):  # around the smallest normal and the largest number
         e = random.choice([emin - 1, emin, emin + 1, emax - 1, emax])
         if e < -60:
             continue  # keeps the exact decimal text short
         m = random.randrange(1, 1 << (nm + 1))
         out.append(dec(Fr(m) * Fr(2) ** (e - 1)))
-    for k in range(80):  # random decimal text
+    for _k in range(80):  # random decimal text
         mant = str(random.randrange(1, 10 ** random.randint(1, 20)))
         dot = random.randint(0, len(mant))
         t = mant[:dot] + "." + mant[dot:]
         if random.random() < 0.5:
-            t += "e%d" % random.randint(-12, 12)
+            t += f"e{random.randint(-12, 12):d}"
         if random.random() < 0.3:
             t = "-" + t
         out.append(t)
@@ -103,25 +106,25 @@ def main():
     bad = total = 0
     for nm, ne, fr in FORMATS:
         nb = nm + ne + 1
-        name = "flt_%d_%d_%d" % (nb, nm, fr)
+        name = f"flt_{nb:d}_{nm:d}_{fr:d}"
         cs = constants(nm, ne, fr)
         src = os.path.join(work, name + ".cmm")
         with open(src, "w") as f:
             f.write(
-                "#NUBITS %d\n#NBMANT %d\n#NBEXPO %d\n#FROUND %d\n#NUIOIN 1\n#NUIOOU 1\n"
-                % (nb, nm, ne, fr)
+                f"#NUBITS {nb:d}\n#NBMANT {nm:d}\n#NBEXPO {ne:d}\n#FROUND {fr:d}\n#NUIOIN "
+                f"1\n#NUIOOU 1\n"
             )
-            f.write("float v[%d] = {%s};\n" % (len(cs), ", ".join(c[0] for c in cs)))
+            f.write("float v[{:d}] = {{{}}};\n".format(len(cs), ", ".join(c[0] for c in cs)))
             f.write("void main()\n{\n    fout(0, v[0]);\n}\n")
         out = os.path.join(work, name)
         r = subprocess.run([cmm, "-o", out, src], capture_output=True, text=True)
         if r.returncode != 0:
-            print("%s: cmmcomp failed: %s" % (name, (r.stderr or r.stdout).strip()[:300]))
+            print(f"{name}: cmmcomp failed: {(r.stderr or r.stdout).strip()[:300]}")
             bad += 1
             continue
         r = subprocess.run([asm, os.path.join(out, name + ".asm")], capture_output=True, text=True)
         if r.returncode != 0:
-            print("%s: asmcomp failed: %s" % (name, (r.stderr or r.stdout).strip()[:300]))
+            print(f"{name}: asmcomp failed: {(r.stderr or r.stdout).strip()[:300]}")
             bad += 1
             continue
         words = open(os.path.join(out, name + "_data.mif")).read().split()
@@ -132,10 +135,10 @@ def main():
                 bad += 1
                 if bad <= 10:
                     print(
-                        "MISMATCH %d/%d/%d fround %d, v[%d] = %s: got %s want %s"
-                        % (nb, nm, ne, fr, k, lit, got, want)
+                        f"MISMATCH {nb:d}/{nm:d}/{ne:d} fround {fr:d}, v[{k:d}] = {lit}: got "
+                        f"{got} want {want}"
                     )
-    print("check_const_e2e: %d constants in %d formats, %d mismatches" % (total, len(FORMATS), bad))
+    print(f"check_const_e2e: {total:d} constants in {len(FORMATS):d} formats, {bad:d} mismatches")
     sys.exit(1 if bad else 0)
 
 

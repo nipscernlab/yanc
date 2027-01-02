@@ -10,7 +10,8 @@ instantiated is also an error, so the list cannot go stale. Used by
 regress.sh for the sapho_all fixture.
 """
 
-import re, sys
+import re
+import sys
 
 proc_v, hdl_v = sys.argv[1], sys.argv[2]
 exc = {}
