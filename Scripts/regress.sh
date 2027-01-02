@@ -1164,8 +1164,8 @@ pass_linkall() {
     la_vs=("${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv"
         "${proc_vs[@]}" "${ROOT}/Scripts/hw/link_partner.v" "${proj_top}/linkall_tb.v")
     if [[ "${project_ok}" -eq 1 ]] && [[ -n "${VERILATOR:-}" ]]; then
-        # five processors with every instruction: six times as fast under
-        # Verilator, its build included, as under Icarus
+        # five processors with every instruction: one run was six times as fast
+        # under Verilator, its build included, as under Icarus
         if ! { "${VERILATOR}" --cc --exe --main --timing --top-module linkall_tb --Mdir "${proj_tmp}/obj" -o sim \
             -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
             ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} "${la_vs[@]}" \
@@ -1253,7 +1253,7 @@ pass_linkall() {
             }
         done
         if [[ ${sim_fail} -eq 0 ]]; then
-            echo "PASS (${proj})  [sapho_all A -> B: one clock and two clocks, A = ${la_a}, B = ${la_b}; alone fed back, ${n} turns = model.py; initial values drawn ${#runs[@]} times]"
+            echo "PASS (${proj})  [sapho_all A -> B: one clock and two clocks, A = ${la_a}, B = ${la_b}; alone fed back, ${n} turns = model.py; ${#runs[@]} run(s)]"
             pass=$((pass + 1))
         else
             fail=$((fail + 1))
