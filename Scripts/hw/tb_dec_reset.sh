@@ -9,7 +9,8 @@ cd "$ROOT" || exit 1
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 if ! iverilog -g2012 -s tb -o "$TMP/tb.vvp" Scripts/hw/tb_dec_reset.v SAPHO/instr_dec.sv 2>"$TMP/e.log"; then
-    echo "tb_dec_reset: ELABORATION FAILED"; head -10 "$TMP/e.log"; exit 1
+    echo "tb_dec_reset: ELABORATION FAILED"
+    head -10 "$TMP/e.log"; exit 1
 fi
 out=$(vvp -n "$TMP/tb.vvp" | grep -v '\$finish')
 echo "$out"

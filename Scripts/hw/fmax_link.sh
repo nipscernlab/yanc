@@ -17,7 +17,8 @@
 # One fit takes 20 min to 2 h: RUN ONE AT A TIME. Results go to
 # .smoke/hw/fmax.txt (one Fmax per clock).
 set -e
-DEV=${1:-5CSEMA5F31C6}; FAM=${2:-Cyclone V}
+DEV=${1:-5CSEMA5F31C6}
+FAM=${2:-Cyclone V}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 QUARTUS=${QUARTUS:-/c/intelFPGA_lite/24.1std/quartus/bin64}
 OUT="$ROOT/.smoke/hw"
@@ -25,16 +26,22 @@ DIR="$OUT/linkall_${DEV}${TAG:+_$TAG}"
 TOP=linkall_top
 
 for p in sapho_all_a sapho_all_b; do
-    [ -f "$ROOT/.smoke/work/$p/$p/$p.sv" ] || { echo "no .smoke/work/$p/$p/$p.sv -- run Scripts/regress.sh first"; exit 1; }
+    [ -f "$ROOT/.smoke/work/$p/$p/$p.sv" ] || {
+        echo "no .smoke/work/$p/$p/$p.sv -- run Scripts/regress.sh first"; exit 1
+    }
 done
-[ -x "$QUARTUS/quartus_map" ] || { echo "Quartus not at $QUARTUS (set QUARTUS=...)"; exit 1; }
+[ -x "$QUARTUS/quartus_map" ] || {
+    echo "Quartus not at $QUARTUS (set QUARTUS=...)"; exit 1
+}
 
-rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
+rm -rf "$DIR"
+mkdir -p "$DIR"
+cd "$DIR"
 cp "$ROOT/.smoke/work/sapho_all_a/sapho_all_a/sapho_all_a.sv" "$ROOT/.smoke/work/sapho_all_b/sapho_all_b/sapho_all_b.sv" .
 cp "$ROOT/Scripts/hw/linkall_top.v" "$ROOT/Scripts/hw/link_partner.v" .
 HDLW=$(cygpath -m "$ROOT/SAPHO" 2>/dev/null || echo "$ROOT/SAPHO")
 
-cat > clk.sdc <<'EOF'
+cat >clk.sdc <<'EOF'
 create_clock -period 10.000 -name clk_a [get_ports clk_a]
 create_clock -period 10.000 -name clk_b [get_ports clk_b]
 derive_clock_uncertainty
@@ -43,7 +50,7 @@ derive_clock_uncertainty
 set_clock_groups -asynchronous -group [get_clocks clk_a] -group [get_clocks clk_b]
 EOF
 
-cat > proj.tcl <<EOF
+cat >proj.tcl <<EOF
 project_new $TOP -overwrite
 set_global_assignment -name FAMILY "$FAM"
 set_global_assignment -name DEVICE $DEV
@@ -65,19 +72,28 @@ export_assignments
 project_close
 EOF
 
-"$QUARTUS/quartus_sh"  -t proj.tcl > tcl.log 2>&1
-"$QUARTUS/quartus_map" $TOP > map.log 2>&1 || { echo "MAP FAILED"; grep -m5 'Error' map.log; exit 1; }
-"$QUARTUS/quartus_fit" $TOP > fit.log 2>&1 || { echo "FIT FAILED"; grep -m5 'Error' fit.log; exit 1; }
-"$QUARTUS/quartus_sta" $TOP > sta.log 2>&1 || { echo "STA FAILED"; grep -m5 'Error' sta.log; exit 1; }
+"$QUARTUS/quartus_sh" -t proj.tcl >tcl.log 2>&1
+"$QUARTUS/quartus_map" $TOP >map.log 2>&1 || {
+    echo "MAP FAILED"
+    grep -m5 'Error' map.log; exit 1
+}
+"$QUARTUS/quartus_fit" $TOP >fit.log 2>&1 || {
+    echo "FIT FAILED"
+    grep -m5 'Error' fit.log; exit 1
+}
+"$QUARTUS/quartus_sta" $TOP >sta.log 2>&1 || {
+    echo "STA FAILED"
+    grep -m5 'Error' sta.log; exit 1
+}
 
 ALM=$(grep -m1 -E 'Logic utilization \(in ALMs\)|Total logic elements' $TOP.fit.summary | sed 's/^[^:]*: *//')
 FMAX=$(grep -A8 -E 'Slow 1[12]00mV (85|100)C Model Fmax Summary' $TOP.sta.rpt \
-       | grep 'MHz' | awk -F';' '{gsub(/ /,"",$2); gsub(/ /,"",$4); printf "%s=%s ", $4, $2}')
+    | grep 'MHz' | awk -F';' '{gsub(/ /,"",$2); gsub(/ /,"",$4); printf "%s=%s ", $4, $2}')
 echo "linkall (sapho_all_a -> sapho_all_b, two clocks) $DEV${TAG:+ ($TAG)}${SEED:+ seed $SEED}: $FMAX logic=$ALM" | tee -a "$OUT/fmax.txt"
 
 # the worst path of each clock, and every path that crosses between them
 # (all cut by set_clock_groups: listed to show what the constraint covers)
-cat > paths.tcl <<EOF
+cat >paths.tcl <<EOF
 project_open $TOP
 create_timing_netlist
 read_sdc clk.sdc
@@ -88,5 +104,8 @@ report_clock_transfers -file transfers.txt
 delete_timing_netlist
 project_close
 EOF
-"$QUARTUS/quartus_sta" -t paths.tcl > paths.log 2>&1 || { echo "PATH REPORT FAILED"; grep -m5 'Error' paths.log; exit 1; }
+"$QUARTUS/quartus_sta" -t paths.tcl >paths.log 2>&1 || {
+    echo "PATH REPORT FAILED"
+    grep -m5 'Error' paths.log; exit 1
+}
 echo "worst paths: $DIR/worst_a.txt, worst_b.txt; clock transfers: $DIR/transfers.txt"

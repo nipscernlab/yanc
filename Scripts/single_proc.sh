@@ -29,33 +29,49 @@ cd "$ROOT_DIR"
 SIM=iverilog
 while [ $# -gt 0 ]; do
     case "$1" in
-        --sim)     SIM="${2:-}"; shift 2 ;;
-        --sim=*)   SIM="${1#--sim=}"; shift ;;
-        -h|--help) echo "usage: ${0##*/} [--sim iverilog|verilator]"; exit 0 ;;
-        *) echo "[single_proc] unknown argument: $1 (try --sim iverilog|verilator)"; exit 1 ;;
+        --sim)
+            SIM="${2:-}"; shift 2
+            ;;
+        --sim=*)
+            SIM="${1#--sim=}"; shift
+            ;;
+        -h | --help)
+            echo "usage: ${0##*/} [--sim iverilog|verilator]"; exit 0
+            ;;
+        *)
+            echo "[single_proc] unknown argument: $1 (try --sim iverilog|verilator)"; exit 1
+            ;;
     esac
 done
 case "$SIM" in
-    iverilog|icarus) SIM=iverilog ;;
-    verilator|vl)    SIM=verilator ;;
-    *) echo "[single_proc] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1 ;;
+    iverilog | icarus) SIM=iverilog ;;
+    verilator | vl) SIM=verilator ;;
+    *)
+        echo "[single_proc] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1
+        ;;
 esac
 
 # --- Tools: the binaries and the chosen simulator; GTKWave only to view -----
-[ -x "$YANC_BIN/cmmcomp" ] || { echo "[single_proc] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1; }
+[ -x "$YANC_BIN/cmmcomp" ] || {
+    echo "[single_proc] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1
+}
 # without GTKWave the run still simulates and writes the .fst and .gtkw (#117)
-[ -n "$GTKWAVE" ]          || echo "[single_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
+[ -n "$GTKWAVE" ] || echo "[single_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
 if [ "$SIM" = iverilog ]; then
-    [ -n "$IVERILOG" ] || { echo "[single_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1; }
+    [ -n "$IVERILOG" ] || {
+        echo "[single_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
+    }
 else
-    [ -n "$VERILATOR" ] || { echo "[single_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1; }
+    [ -n "$VERILATOR" ] || {
+        echo "[single_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
+    }
 fi
 
 # --- What to simulate (a project under Compilers/CMMComp/Tests) -------------
-PROC=proc_fft             # processor type / project folder to simulate
-FNAM=proc_fft.cmm         # cmm filename where the processor is defined
-FRE_CLK=100               # processor operating frequency in MHz
-NUM_CLK=1000000           # number of clocks to simulate
+PROC=proc_fft     # processor type / project folder to simulate
+FNAM=proc_fft.cmm # cmm filename where the processor is defined
+FRE_CLK=100       # processor operating frequency in MHz
+NUM_CLK=1000000   # number of clocks to simulate
 
 # --- Repo sources, read in place (never written to) -------------------------
 HDL_DIR="$ROOT_DIR/SAPHO"
@@ -68,9 +84,9 @@ SRC_PROC="$ROOT_DIR/Compilers/CMMComp/Tests/$PROC"
 # user's folder.
 WORK="$ROOT_DIR/Teste"
 rm -rf "$WORK"
-SRC_DIR="$WORK/$PROC"             # the project: the .cmm, array inits, input_N.txt
-TMP_PRO="$SRC_DIR/$PROC"          # the output folder: asm, Verilog, tables, sim cwd
-VL_DIR="$TMP_PRO/vl"              # Verilator obj_dir
+SRC_DIR="$WORK/$PROC"    # the project: the .cmm, array inits, input_N.txt
+TMP_PRO="$SRC_DIR/$PROC" # the output folder: asm, Verilog, tables, sim cwd
+VL_DIR="$TMP_PRO/vl"     # Verilator obj_dir
 
 mkdir -p "$WORK"
 cp -r "$SRC_PROC" "$SRC_DIR"
@@ -92,13 +108,14 @@ if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"
     # The testbench asmcomp generated (<proc>_tb.sv, in the output folder).
     TB_MOD="${PROC}_tb"
-    ( cd "$HDL_DIR" && "$IVERILOG" -g2012 -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
-        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv )
+    (cd "$HDL_DIR" && "$IVERILOG" -g2012 -s "$TB_MOD" -o "$TMP_PRO/$PROC.vvp" \
+        "$TMP_PRO/${PROC}_tb.sv" "$UPROC.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv)
 
     echo "#### Running VVP"
     cd "$TMP_PRO"
     "$VVP" "$PROC.vvp" -fst
-    WAVE="$TMP_PRO/$TB_MOD.fst"; GTKW_OUT="$TMP_PRO/$TB_MOD.gtkw"
+    WAVE="$TMP_PRO/$TB_MOD.fst"
+    GTKW_OUT="$TMP_PRO/$TB_MOD.gtkw"
 else
     # Reuse the generated <proc>_tb.sv as the Verilator top. --timing handles the
     # testbench's #-delays / clock; +define+YANC_TRACE pulls in the visibility
@@ -120,7 +137,8 @@ else
     echo "#### Running the Verilator simulation"
     cd "$TMP_PRO"
     "$VL_DIR/V${PROC}_tb"
-    WAVE="$TMP_PRO/${PROC}_tb.fst"; GTKW_OUT="$TMP_PRO/${PROC}_tb.gtkw"
+    WAVE="$TMP_PRO/${PROC}_tb.fst"
+    GTKW_OUT="$TMP_PRO/${PROC}_tb.gtkw"
 fi
 
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------

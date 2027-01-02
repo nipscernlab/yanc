@@ -18,23 +18,25 @@
 # Results appended to .smoke/hw/mac_study/fit.txt.
 set -e
 VAR=$1 NB=$2 M=$3 E=$4 W=$5 LGN=${6:-10} FR=${7:-2}
-XB=$((E+4))
+XB=$((E + 4))
 TOOL=${TOOL:-q}
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 S="$ROOT/Scripts/hw/mac_study"
-NAME=$(echo "A B C" | cut -d' ' -f$((VAR+1)))
-[ "$VAR" = 2 ] && TAGW=$((2*M + (1 << (E+1)) - 1 + LGN)) || TAGW=$W
+NAME=$(echo "A B C" | cut -d' ' -f$((VAR + 1)))
+[ "$VAR" = 2 ] && TAGW=$((2 * M + (1 << (E + 1)) - 1 + LGN)) || TAGW=$W
 DIR="$ROOT/.smoke/hw/mac_study/fit_${TOOL}_${NAME}${TAGW}_${NB}_FR${FR}"
-rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
+rm -rf "$DIR"
+mkdir -p "$DIR"
+cd "$DIR"
 cp "$S/mac.v" .
 W_() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 
 if [ "$TOOL" = q ]; then
     QUARTUS=${QUARTUS:-/c/intelFPGA_lite/24.1std/quartus/bin64}
     DEV=${DEV:-5CSEBA6U23I7}
-    echo "create_clock -period ${PERIOD:-10}.000 -name clk [get_ports clk]" > clk.sdc
-    echo "derive_clock_uncertainty" >> clk.sdc
-    cat > proj.tcl <<EOF
+    echo "create_clock -period ${PERIOD:-10}.000 -name clk [get_ports clk]" >clk.sdc
+    echo "derive_clock_uncertainty" >>clk.sdc
+    cat >proj.tcl <<EOF
 project_new mac_fit -overwrite
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE $DEV
@@ -55,8 +57,11 @@ foreach p {clr en a[*] b[*] lsb[*] res[*]} { set_instance_assignment -name VIRTU
 export_assignments
 project_close
 EOF
-    "$QUARTUS/quartus_sh" -t proj.tcl > tcl.log 2>&1
-    "$QUARTUS/quartus_map" mac_fit > map.log 2>&1 || { echo "MAP FAILED"; grep -m5 Error map.log; exit 1; }
+    "$QUARTUS/quartus_sh" -t proj.tcl >tcl.log 2>&1
+    "$QUARTUS/quartus_map" mac_fit >map.log 2>&1 || {
+        echo "MAP FAILED"
+        grep -m5 Error map.log; exit 1
+    }
     # MAPONLY=1: synthesis only (a minute or so, not the half hour of a fit):
     # its area estimate, no clock
     if [ -n "$MAPONLY" ]; then
@@ -66,9 +71,15 @@ EOF
         echo "quartus $DEV ${NAME}${TAGW} $NB/$M/$E FR$FR: synthesis estimate ALMs=$EST DSP=$DSP regs=$REG (MAPONLY)" | tee -a "$ROOT/.smoke/hw/mac_study/fit.txt"
         exit 0
     fi
-    "$QUARTUS/quartus_fit" mac_fit > fit.log 2>&1 || { echo "FIT FAILED"; grep -m5 Error fit.log; exit 1; }
-    "$QUARTUS/quartus_sta" mac_fit > sta.log 2>&1 || { echo "STA FAILED"; grep -m5 Error sta.log; exit 1; }
-    cat > paths.tcl <<'EOF'
+    "$QUARTUS/quartus_fit" mac_fit >fit.log 2>&1 || {
+        echo "FIT FAILED"
+        grep -m5 Error fit.log; exit 1
+    }
+    "$QUARTUS/quartus_sta" mac_fit >sta.log 2>&1 || {
+        echo "STA FAILED"
+        grep -m5 Error sta.log; exit 1
+    }
+    cat >paths.tcl <<'EOF'
 project_open mac_fit
 create_timing_netlist
 read_sdc clk.sdc
@@ -84,7 +95,7 @@ foreach {g pat} {product *mac_prod:p|* prepared *|p2* feedback *|acc* result res
 delete_timing_netlist
 project_close
 EOF
-    "$QUARTUS/quartus_sta" -t paths.tcl > paths.log 2>&1 || true
+    "$QUARTUS/quartus_sta" -t paths.tcl >paths.log 2>&1 || true
     ALM=$(grep -m1 'Logic utilization (in ALMs)' mac_fit.fit.summary | sed 's/^[^:]*: *//')
     DSP=$(grep -m1 'Total DSP Blocks' mac_fit.fit.summary | sed 's/^[^:]*: *//')
     REG=$(grep -m1 'Total registers' mac_fit.fit.summary | sed 's/^[^:]*: *//')
@@ -94,7 +105,7 @@ EOF
 else
     VIVADO=${VIVADO:-/c/AMDDesignTools/2025.2/Vivado/bin/vivado.bat}
     PART=${PART:-xc7z010clg400-1}
-    cat > run.tcl <<EOF
+    cat >run.tcl <<EOF
 read_verilog mac.v
 synth_design -top mac_fit -part $PART -mode out_of_context -generic VAR=$VAR -generic NB=$NB -generic M=$M -generic E=$E -generic W=$W -generic LGN=$LGN -generic XB=$XB -generic FR=$FR
 create_clock -period ${PERIOD:-10}.000 -name clk [get_ports clk]
@@ -113,7 +124,10 @@ foreach {g pat} {product *p/m_reg* prepared *p2_reg* feedback *acc_reg* result r
 }
 close \$fh
 EOF
-    cmd //c "$(W_ "$VIVADO")" -mode batch -nojournal -log vivado.log -source run.tcl > run.log 2>&1 || { echo "VIVADO FAILED"; grep -m5 ERROR vivado.log; exit 1; }
+    cmd //c "$(W_ "$VIVADO")" -mode batch -nojournal -log vivado.log -source run.tcl >run.log 2>&1 || {
+        echo "VIVADO FAILED"
+        grep -m5 ERROR vivado.log; exit 1
+    }
     FMAX=$(head -1 result.txt)
     LUT=$(grep -m1 -E '^\| Slice LUTs' util.txt | awk -F'|' '{print $3}' | tr -d ' ')
     FF=$(grep -m1 -E '^\| Slice Registers' util.txt | awk -F'|' '{print $3}' | tr -d ' ')

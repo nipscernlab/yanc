@@ -14,7 +14,7 @@ OUT="$ROOT/.smoke/hw/fadd_acc"
 for L in 0 1 2; do
     mkdir -p "$OUT/L$L"
     iverilog -g2012 -Ptb.FR=$L -o "$OUT/L$L/t.vvp" "$ROOT/Scripts/hw/fadd_acc/tb.v" "$HDL/ula.sv" || exit 1
-    (cd "$OUT/L$L" && vvp -n t.vvp > /dev/null)
+    (cd "$OUT/L$L" && vvp -n t.vvp >/dev/null)
     echo "== FROUND $L"
     python3 "$ROOT/Scripts/hw/fadd_acc/check.py" "$OUT/L$L"
 done

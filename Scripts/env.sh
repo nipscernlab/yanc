@@ -31,10 +31,10 @@ YANC_BIN="$ROOT_DIR/bin"
 [ -f "$SCRIPTS_DIR/tools.local.sh" ] && . "$SCRIPTS_DIR/tools.local.sh"
 
 # PATH fallbacks for anything the cache did not provide
-: "${IVERILOG:=$(command -v iverilog  2>/dev/null || true)}"
-: "${VVP:=$(command -v vvp            2>/dev/null || true)}"
+: "${IVERILOG:=$(command -v iverilog 2>/dev/null || true)}"
+: "${VVP:=$(command -v vvp 2>/dev/null || true)}"
 : "${VERILATOR:=$(command -v verilator 2>/dev/null || true)}"
-: "${GTKWAVE:=$(command -v gtkwave    2>/dev/null || true)}"
+: "${GTKWAVE:=$(command -v gtkwave 2>/dev/null || true)}"
 
 # gtkwave_opts: the options of the runners' gtkwave call that this GTKWave
 # lists in its --help. The nipscernlab build has --zoom-fit and --left-justify;
@@ -56,8 +56,8 @@ gtkwave_opts() {
 # call passes it as -CFLAGS; empty on Linux. A value already set is kept.
 if [ -z "${YANC_VL_CFLAGS+set}" ]; then
     case "$(uname -s)" in
-        MINGW*|MSYS*|UCRT*|CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;;
-        *)                         YANC_VL_CFLAGS="" ;;
+        MINGW* | MSYS* | UCRT* | CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;;
+        *) YANC_VL_CFLAGS="" ;;
     esac
 fi
 

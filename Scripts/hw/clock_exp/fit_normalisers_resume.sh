@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/../../.." || exit 1
 ROOT=$PWD
 LOG="$ROOT/.smoke/hw/fmax.txt"
-run() {   # run <variant> <seed>
+run() { # run <variant> <seed>
     tag="de10_${1}_s$2"
     if grep -qF "($tag) seed $2: Fmax=" "$LOG" 2>/dev/null; then
         echo "$tag: done before, skipped"; return

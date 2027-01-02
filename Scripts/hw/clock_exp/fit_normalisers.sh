@@ -5,7 +5,7 @@
 # Results in .smoke/hw/fmax.txt, tagged <variant>_s<seed>.
 cd "$(dirname "$0")/../../.." || exit 1
 ROOT=$PWD
-run() {   # run <variant> <seed>
+run() { # run <variant> <seed>
     HDL="$ROOT/.smoke/hw/clock_exp/$1" TAG="de10_${1}_s$2" SEED=$2 \
         bash Scripts/hw/fmax.sh sapho_all 5CSEBA6U23I7 2>&1 | head -1
 }

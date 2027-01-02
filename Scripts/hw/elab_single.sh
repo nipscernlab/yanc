@@ -15,7 +15,9 @@ for L in 0 1 2; do
         if iverilog -g2012 -s ula -Pula.FROUND=$L -Pula.$OP=1 -o /dev/null SAPHO/ula.sv 2>"$TMP/e.log"; then
             printf "L%s %-7s ok  " "$L" "$OP"
         else
-            printf "\nL%s %-7s FAIL\n" "$L" "$OP"; head -3 "$TMP/e.log"; rc=1
+            printf "\nL%s %-7s FAIL\n" "$L" "$OP"
+            head -3 "$TMP/e.log"
+            rc=1
         fi
     done
     echo

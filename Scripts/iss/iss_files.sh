@@ -30,34 +30,46 @@
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 
-WC="$ROOT/.smoke/work"; WP="$ROOT/.smoke/work_cpp"; QUIET=0
+WC="$ROOT/.smoke/work"
+WP="$ROOT/.smoke/work_cpp"
+QUIET=0
 while getopts "c:p:q" o; do
     case $o in
         c) WC=$OPTARG ;; p) WP=$OPTARG ;; q) QUIET=1 ;;
-        *) sed -n '2,31p' "$0"; exit 2 ;;
+        *)
+            sed -n '2,31p' "$0"; exit 2
+            ;;
     esac
 done
 
 TMP="$ROOT/.smoke/iss_files"
-rm -rf "$TMP"; mkdir -p "$TMP"
+rm -rf "$TMP"
+mkdir -p "$TMP"
 ISS="$TMP/sapho_iss"
 if ! gcc -O2 -Wall -Werror -o "$ISS" Scripts/iss/sapho_iss.c -lm 2>"$TMP/gcc.log"; then
-    echo "iss_files: sapho_iss.c does not build"; cat "$TMP/gcc.log"; exit 1
+    echo "iss_files: sapho_iss.c does not build"
+    cat "$TMP/gcc.log"; exit 1
 fi
 
-pass=0; fail=0; failed=()
+pass=0
+fail=0
+failed=()
 # same <golden> <got> [lines]: the same lines, the CRs aside (a golden of a
 # Windows clone may keep them); with lines, only that many of <got>
 same() {
-    if [ -n "$3" ]; then cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2" 2>/dev/null | head -n "$3")
+    if [ -n "$3" ]; then
+        cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2" 2>/dev/null | head -n "$3")
     else cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2" 2>/dev/null); fi
 }
-verdict() {   # verdict <test> <why, empty when it passed> <the ISS's stderr>
+verdict() { # verdict <test> <why, empty when it passed> <the ISS's stderr>
     if [ -z "$2" ]; then
-        pass=$((pass + 1)); [ $QUIET -eq 1 ] || echo "PASS ($1)"
+        pass=$((pass + 1))
+        [ $QUIET -eq 1 ] || echo "PASS ($1)"
     else
-        fail=$((fail + 1)); failed+=("$1")
-        echo "FAIL ($1):$2"; grep -v '^cycles ' "$3" | head -3 | sed 's/^/    /'
+        fail=$((fail + 1))
+        failed+=("$1")
+        echo "FAIL ($1):$2"
+        grep -v '^cycles ' "$3" | head -3 | sed 's/^/    /'
     fi
 }
 
@@ -65,17 +77,23 @@ if [ "$WC" != "-" ]; then
     for d in Compilers/CMMComp/Tests/*/; do
         t=$(basename "$d")
         [ -d "$d/golden_sim" ] || continue
-        [ -f "$d/$t.cmm" ] || continue          # DTW, LINK: several processors, a top of their own
+        [ -f "$d/$t.cmm" ] || continue # DTW, LINK: several processors, a top of their own
         [ "$t" = ResetCheck ] && continue
         w="$WC/$t/$t"
-        if [ ! -s "$w/$t.sv" ]; then verdict "$t" " not built in $WC" /dev/null; continue; fi
-        o="$TMP/cmm/$t"; mkdir -p "$o"
-        n=(); grep -q "^$t " Compilers/CMMComp/Tests/sim_clocks.txt && n=(-n 99998)     # the golden's 100,000 clocks
+        if [ ! -s "$w/$t.sv" ]; then
+            verdict "$t" " not built in $WC" /dev/null; continue
+        fi
+        o="$TMP/cmm/$t"
+        mkdir -p "$o"
+        n=()
+        grep -q "^$t " Compilers/CMMComp/Tests/sim_clocks.txt && n=(-n 99998) # the golden's 100,000 clocks
         "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$d" -o "$o" -q "${n[@]}" 2>"$o/err"
-        st=$?; why=""
+        st=$?
+        why=""
         [ $st -ne 0 ] && why=" the ISS stopped (status $st)"
         for g in "$d"/golden_sim/output_*.txt; do
-            b=$(basename "$g"); same "$g" "$o/$b" || why="$why $b differs"
+            b=$(basename "$g")
+            same "$g" "$o/$b" || why="$why $b differs"
         done
         for f in "$o"/output_*.txt; do
             [ -e "$f" ] && [ ! -e "$d/golden_sim/$(basename "$f")" ] && why="$why $(basename "$f") is not in golden_sim"
@@ -89,20 +107,32 @@ if [ "$WP" != "-" ]; then
         t=$(basename "$d")
         [ -f "$d/golden.txt" ] || continue
         w="$WP/$t/$t"
-        if [ ! -s "$w/$t.sv" ]; then verdict "$t" " not built in $WP" /dev/null; continue; fi
-        o="$TMP/cpp/$t"; mkdir -p "$o"; din="$d"; n=(); lines=""
+        if [ ! -s "$w/$t.sv" ]; then
+            verdict "$t" " not built in $WP" /dev/null; continue
+        fi
+        o="$TMP/cpp/$t"
+        mkdir -p "$o"
+        din="$d"
+        n=()
+        lines=""
         if [ -f "$d/$t.in" ]; then
-            din="$o/in"; mkdir -p "$din"; cp "$d/$t.in" "$din/input_0.txt"
-            c=200000000; [ -f "$d/$t.clocks" ] && c=$(tr -d '[:space:]' <"$d/$t.clocks")
-            n=(-n "$c"); lines=$(grep -c '' "$d/golden.txt")
+            din="$o/in"
+            mkdir -p "$din"
+            cp "$d/$t.in" "$din/input_0.txt"
+            c=200000000
+            [ -f "$d/$t.clocks" ] && c=$(tr -d '[:space:]' <"$d/$t.clocks")
+            n=(-n "$c")
+            lines=$(grep -c '' "$d/golden.txt")
         fi
         "$ISS" "$w/$t.sv" "$w/${t}_inst.mif" "$w/${t}_data.mif" -d "$din" -o "$o" -q "${n[@]}" 2>"$o/err"
-        st=$?; why=""
+        st=$?
+        why=""
         [ $st -ne 0 ] && why=" the ISS stopped (status $st)"
         same "$d/golden.txt" "$o/output_0.txt" $lines || why="$why output_0.txt differs from golden.txt"
         for g in "$d"/golden_toma_*.txt; do
             [ -e "$g" ] || continue
-            b=$(basename "$g"); b=${b#golden_}
+            b=$(basename "$g")
+            b=${b#golden_}
             same "$g" "$o/$b" || why="$why $b differs"
         done
         verdict "$t" "$why" "$o/err"

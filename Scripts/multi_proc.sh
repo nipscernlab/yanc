@@ -37,38 +37,54 @@ cd "$ROOT_DIR"
 SIM=iverilog
 while [ $# -gt 0 ]; do
     case "$1" in
-        --sim)     SIM="${2:-}"; shift 2 ;;
-        --sim=*)   SIM="${1#--sim=}"; shift ;;
-        -h|--help) echo "usage: ${0##*/} [--sim iverilog|verilator]"; exit 0 ;;
-        *) echo "[multi_proc] unknown argument: $1 (try --sim iverilog|verilator)"; exit 1 ;;
+        --sim)
+            SIM="${2:-}"; shift 2
+            ;;
+        --sim=*)
+            SIM="${1#--sim=}"; shift
+            ;;
+        -h | --help)
+            echo "usage: ${0##*/} [--sim iverilog|verilator]"; exit 0
+            ;;
+        *)
+            echo "[multi_proc] unknown argument: $1 (try --sim iverilog|verilator)"; exit 1
+            ;;
     esac
 done
 case "$SIM" in
-    iverilog|icarus) SIM=iverilog ;;
-    verilator|vl)    SIM=verilator ;;
-    *) echo "[multi_proc] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1 ;;
+    iverilog | icarus) SIM=iverilog ;;
+    verilator | vl) SIM=verilator ;;
+    *)
+        echo "[multi_proc] --sim must be 'iverilog' or 'verilator' (got '$SIM')"; exit 1
+        ;;
 esac
 
 # --- Tools: the binaries and the chosen simulator; GTKWave only to view -----
-[ -x "$YANC_BIN/cmmcomp" ] || { echo "[multi_proc] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1; }
+[ -x "$YANC_BIN/cmmcomp" ] || {
+    echo "[multi_proc] binaries missing in $YANC_BIN - run Scripts/setup.sh first."; exit 1
+}
 # without GTKWave the run still simulates and writes the .fst and .gtkw (#117)
-[ -n "$GTKWAVE" ]          || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
+[ -n "$GTKWAVE" ] || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
 if [ "$SIM" = iverilog ]; then
-    [ -n "$IVERILOG" ] || { echo "[multi_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1; }
+    [ -n "$IVERILOG" ] || {
+        echo "[multi_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
+    }
 else
-    [ -n "$VERILATOR" ] || { echo "[multi_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1; }
+    [ -n "$VERILATOR" ] || {
+        echo "[multi_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
+    }
 fi
 
 # --- What to simulate (a project under Compilers/CMMComp/Tests) -------------
-PROJET=DTW                        # project folder (holds TopLevel/ with the tb)
-PROC_LIST=(ProcDTW ZeroCross)     # processor types in the project
-TB=top_level_tb                   # top testbench (without .v), in TopLevel/
+PROJET=DTW                    # project folder (holds TopLevel/ with the tb)
+PROC_LIST=(ProcDTW ZeroCross) # processor types in the project
+TB=top_level_tb               # top testbench (without .v), in TopLevel/
 
 # Verilator warning suppressions (the design is not lint-clean and mixes
 # timescale'd top modules with non-timescale'd HDL; none affect the sim).
 VL_WARN=(-Wno-lint -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE
-         -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP -Wno-UNOPTFLAT
-         -Wno-PINMISSING -Wno-SELRANGE -Wno-TIMESCALEMOD -Wno-INITIALDLY)
+    -Wno-IMPLICIT -Wno-COMBDLY -Wno-STMTDLY -Wno-INFINITELOOP -Wno-UNOPTFLAT
+    -Wno-PINMISSING -Wno-SELRANGE -Wno-TIMESCALEMOD -Wno-INITIALDLY)
 
 # --- Repo sources, read in place (never written to) -------------------------
 HDL_DIR="$ROOT_DIR/SAPHO"
@@ -78,9 +94,10 @@ TESTS_DIR="$ROOT_DIR/Compilers/CMMComp/Tests"
 # --- Work area: the only files this script creates (Teste/ is gitignored) ---
 WORK="$ROOT_DIR/Teste"
 rm -rf "$WORK"
-USER_DIR="$WORK/Projetos"         # writable copies of the projects we compile
+USER_DIR="$WORK/Projetos" # writable copies of the projects we compile
 TMP_DIR="$WORK/Temp"
-PROJ_DIR="$USER_DIR/$PROJET"; TOPL_DIR="$PROJ_DIR/TopLevel"
+PROJ_DIR="$USER_DIR/$PROJET"
+TOPL_DIR="$PROJ_DIR/TopLevel"
 VL_DIR="$TMP_DIR/vl"
 
 # Only the inputs are copied: the project's TopLevel/ (user testbench, top-level
@@ -105,7 +122,8 @@ done
 cd "$TMP_DIR"
 HDL_V=("$HDL_DIR"/*.sv)
 TOP_V=("$TOPL_DIR"/*.v)
-PRO_V=(); for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.sv"); done
+PRO_V=()
+for i in "${PROC_LIST[@]}"; do PRO_V+=("$TMP_DIR/$i/$i.sv"); done
 
 if [ "$SIM" = iverilog ]; then
     echo "#### Running Icarus"

@@ -16,14 +16,15 @@ for F in "32 23 8 10" "16 10 5 8"; do
     D="$OUT/$NB"
     mkdir -p "$D"
     python3 "$S/mac.py" gen $NB $M $E "$D" || exit 1
-    for V in "A $((2*M+8)) 0" "B $((NB*2)) 1" "B $((NB*3)) 1" "C 0 2"; do
+    for V in "A $((2 * M + 8)) 0" "B $((NB * 2)) 1" "B $((NB * 3)) 1" "C 0 2"; do
         set -- $V
-        NAME=$1$2; [ "$1" = C ] && NAME=C
+        NAME=$1$2
+        [ "$1" = C ] && NAME=C
         for L in 0 2; do
             python3 "$S/mac.py" expect $NB $M $E "$D" $NAME $L || exit 1
             cp "$D/exp_${NAME}_L$L.txt" "$D/exp.txt"
             iverilog -g2012 -s tb_mac -Ptb_mac.VAR=$3 -Ptb_mac.NB=$NB -Ptb_mac.M=$M -Ptb_mac.E=$E \
-                -Ptb_mac.W=$2 -Ptb_mac.LGN=$LGN -Ptb_mac.XB=$((E+4)) -Ptb_mac.FR=$L \
+                -Ptb_mac.W=$2 -Ptb_mac.LGN=$LGN -Ptb_mac.XB=$((E + 4)) -Ptb_mac.FR=$L \
                 -o "$D/m.vvp" "$S/tb_mac.v" "$S/mac.v" || exit 1
             out=$(cd "$D" && vvp -n m.vvp | grep -v '^VCD\|finish')
             echo "$NB/$M/$E $NAME FROUND $L: $out"
