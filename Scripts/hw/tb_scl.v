@@ -7,32 +7,38 @@
 // exponent saturates and the mantissa stays. At every level a zero stays a
 // zero, whatever k (at level 0 a zero with a large exponent made F_ADD shift
 // the other operand out: ldexp(0, 200) + 1.0 gave 0).
-module tb;
+module tb_scl;
 
-    parameter FROUND = 0;
-    localparam MAN = 23, EXP = 8, W = MAN + EXP + 1;
+    parameter int FROUND = 0;
+    localparam int MAN = 23, EXP = 8, W = MAN + EXP + 1;
 
     reg signed [W-1:0] k;
     reg        [W-1:0] x;
     wire       [W-1:0] y;
-    ula_scl #(MAN, EXP, FROUND) dut (
-        k,
-        x,
-        y
+    ula_scl #(
+        .MAN(MAN),
+        .EXP(EXP),
+        .FROUND(FROUND)
+    ) dut (
+        .in1(k),
+        .in2(x),
+        .out(y)
     );
 
-    localparam [EXP-1:0] EMIN = 8'h80, EMAX = 8'h7f;
-    localparam [MAN-1:0] M1   = 23'h400000;                 // 1.0 is M1 * 2^-22
-    localparam [  W-1:0] ONE  = {1'b0, 8'hea, M1};          // e = -22
-    localparam [  W-1:0] MONE = {1'b1, 8'hea, M1};
-    localparam [  W-1:0] ZERO = {1'b0, EMIN, {MAN{1'b0}}};  // the canonical zero
-    localparam [  W-1:0] NZER = {1'b1, EMIN, {MAN{1'b0}}};  // a zero with the sign set (level 0)
-    localparam [  W-1:0] BIG  = {1'b0, EMAX, {MAN{1'b1}}};  // the largest float
-    localparam [  W-1:0] NBIG = {1'b1, EMAX, {MAN{1'b1}}};
+    localparam logic [EXP-1:0] EMIN = 8'h80, EMAX = 8'h7f;
+    localparam logic [MAN-1:0] M1 = 23'h400000;  // 1.0 is M1 * 2^-22
+    localparam logic [W-1:0] ONE = {1'b0, 8'hea, M1};  // e = -22
+    localparam logic [W-1:0] MONE = {1'b1, 8'hea, M1};
+    localparam logic [W-1:0] ZERO = {1'b0, EMIN, {MAN{1'b0}}};  // the canonical zero
+    localparam logic [W-1:0] NZER = {
+        1'b1, EMIN, {MAN{1'b0}}
+    };  // a zero with the sign set (level 0)
+    localparam logic [W-1:0] BIG = {1'b0, EMAX, {MAN{1'b1}}};  // the largest float
+    localparam logic [W-1:0] NBIG = {1'b1, EMAX, {MAN{1'b1}}};
 
     integer errs = 0;
-    task check(input signed [W-1:0] kk, input [W-1:0] xx, input [W-1:0] want,
-               input [8*40-1:0] what);
+    task automatic check(input logic signed [W-1:0] kk, input logic [W-1:0] xx,
+                         input logic [W-1:0] want, input logic [8*40-1:0] what);
         begin
             k = kk;
             x = xx;

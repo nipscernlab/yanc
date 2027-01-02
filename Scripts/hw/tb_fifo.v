@@ -32,9 +32,9 @@ module tb_fifo;
         .usedw(usedw)
     );
 
-    reg [15:0] got[0:7];
+    reg [15:0] got[8];
     integer n;
-    task drain;
+    task automatic drain;
         begin  // reads everything into got[0..n-1]
             n = 0;
             while (!empty && n < 8) begin
@@ -47,7 +47,7 @@ module tb_fifo;
             end
         end
     endtask
-    task reset;
+    task automatic reset;
         begin
             @(negedge clk);
             sclr = 1;
@@ -58,7 +58,7 @@ module tb_fifo;
     endtask
     // one write, data held for the wrreq cycle only (then it moves on, as a
     // SAPHO's out bus does), or for two cycles (hold = 1)
-    task put(input [15:0] v, input hold);
+    task automatic put(input logic [15:0] v, input logic hold);
         begin
             @(negedge clk);
             data  = v;

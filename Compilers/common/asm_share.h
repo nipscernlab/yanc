@@ -259,8 +259,8 @@ int asm_divk(const char *asm_path, const char *pc_path);
 // grows by that much), -1 on an I/O error.
 int asm_divseq(const char *asm_path, const char *pc_path);
 
-// The words of a division: the STG of its divider in SAPHO/ula.sv (IDIV_STG,
-// FDIV_ALONE); Scripts/check_isa.py fails when the two disagree (#185). A
+// The words of a division: the STG of its divider in SAPHO/ula.sv (IdivStg,
+// FdivAlone); Scripts/check_isa.py fails when the two disagree (#185). A
 // program with an integer division (DIV, S_DIV, MOD, S_MOD) and a float one
 // (F_DIV, SF_DIV) has one array for both, and its F_DIV takes the integer's
 // words (#151): asm_div_program says which program the words are for.

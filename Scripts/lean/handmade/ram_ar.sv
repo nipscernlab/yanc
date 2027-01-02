@@ -1,7 +1,7 @@
 // a small memory read with no register, for the hand-made circuits
 module ram_ar #(
-    parameter W = 16,
-    A = 3
+    parameter int W = 16,
+    parameter int A = 3
 ) (
     input clk,
     we,
@@ -10,7 +10,7 @@ module ram_ar #(
     input [W-1:0] d,
     output [W-1:0] q
 );
-    reg [W-1:0] m[0:(1<<A)-1];
+    reg [W-1:0] m[1<<A];
     always @(posedge clk) if (we) m[wa] <= d;
     assign q = m[ra];
 endmodule

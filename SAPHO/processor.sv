@@ -23,6 +23,7 @@
 module mem_instr #(
     parameter int NADDRE = 8,
     parameter int NBDATA = 12,
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter FNAME = "instr.mif"
 ) (
     input  logic                      clk,
@@ -66,6 +67,7 @@ endmodule
 module mem_data #(
     parameter int NADDRE = 8,
     parameter int NBDATA = 32,
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter FNAME = "data.mif"
 ) (
     input  logic                             clk,
@@ -158,8 +160,8 @@ module step_fast #(
 
     genvar k;  // not in the loop's head: Quartus 23.1 refuses it there
     generate
-        for (k = 0; k < NLINK; k++) begin : lk
-            if (NCADS[k]) begin : catch
+        for (k = 0; k < NLINK; k++) begin : g_lk
+            if (NCADS[k]) begin : g_catch
                 logic t = 1'b0, v = 1'b0, f = 1'b0;
                 logic [NUBITS-1:0] w = '0;
                 always_ff @(posedge clk) begin
@@ -172,7 +174,11 @@ module step_fast #(
 `ifdef YANC_SIM_VIS  // --------------------------------------------------------
                     if (!rst && v && vld[k] && !ce)
                         $display(
-                            "Warning: at %0t a word of the stream of link %0d came less than a step after the one before and is lost: at #CKSTEP %0d the partner sends one every %0d clocks at most (#270)",
+                            {
+                                "Warning: at %0t a word of the stream of link %0d came ",
+                                "less than a step after the one before and is lost: ",
+                                "at #CKSTEP %0d the partner sends one every %0d clocks at most (#270)"
+                            },
                             $time,
                             k,
                             N,
@@ -184,7 +190,7 @@ module step_fast #(
                 assign vld_h[k] = v;
                 assign fim_h[k] = f;
                 assign dado_h[k*NUBITS+:NUBITS] = w;
-            end else begin : catch
+            end else begin : g_catch
                 assign taqui_h[k] = taqui[k];
                 assign vld_h[k] = 1'b0;
                 // a block's last word, on any link: the partner keeps it still
@@ -228,11 +234,11 @@ module step_hold #(
         else if (ce) rst_s <= 1'b0;
 
     generate
-        if (HITR) begin : pin_itr
+        if (HITR) begin : g_pin_itr
             logic r = 1'b0;
             always_ff @(posedge clk) if (ce) r <= itr;
             assign itr_s = r;
-        end else begin : pin_itr
+        end else begin : g_pin_itr
             assign itr_s = 1'b0;
         end
     endgenerate
@@ -242,15 +248,15 @@ module step_hold #(
     // their partner keeps the word still.
     genvar k;
     generate
-        for (k = 0; k < NLINK; k++) begin : lk
-            if (LSYNC[k] && TOMS[k]) begin : t
+        for (k = 0; k < NLINK; k++) begin : g_lk
+            if (LSYNC[k] && TOMS[k]) begin : g_t
                 logic r = 1'b0;
                 always_ff @(posedge clk) if (ce) r <= valeu[k];
                 assign valeu_s[k] = r;
-            end else begin : t
+            end else begin : g_t
                 assign valeu_s[k] = valeu[k];
             end
-            if (LSYNC[k] && CADS[k]) begin : c
+            if (LSYNC[k] && CADS[k]) begin : g_c
                 logic r = 1'b0, v = 1'b0, f = 1'b0;
                 logic [NUBITS-1:0] w = '0;
                 always_ff @(posedge clk)
@@ -264,7 +270,7 @@ module step_hold #(
                 assign vld_s[k] = v;
                 assign fim_s[k] = f;
                 assign dado_s[k*NUBITS+:NUBITS] = w;
-            end else begin : c
+            end else begin : g_c
                 assign taqui_s[k] = taqui[k];
                 assign vld_s[k] = vld[k];
                 assign fim_s[k] = fim[k];
@@ -355,7 +361,9 @@ module processor #(
     parameter int TOAQUIADDR = 0,
 
     // memories
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter     IFILE  = "inst.mif",      // File containing the program to be run
+    // verilog_lint: waive explicit-parameter-storage-type (Yosys 0.66 refuses a string parameter)
     parameter     DFILE  = "data.mif",      // File with the data-memory contents
     parameter int MDATAS = 64,              // Data-memory size
     parameter int MINSTS = 64,              // Instruction-memory size
@@ -633,7 +641,7 @@ module processor #(
     logic [NLINK*NUBITS-1:0] c_cade_dado;
 
     generate
-        if (CKSTEP > 1) begin : stp
+        if (CKSTEP > 1) begin : g_stp
             logic first, rq_ce, itr_p;
             logic [NLINK       -1:0] taqui_h, vld_h, fim_h;
             logic [NLINK*NUBITS-1:0] dado_h;
@@ -721,7 +729,7 @@ module processor #(
 
             // the word and its bit are registers of the core: one pulse a word
             assign toma_vld = c_vld & first;
-        end else begin : stp
+        end else begin : g_stp
             assign ce          = 1'b1;
             assign c_rst       = rst;
             assign c_itr       = itr;

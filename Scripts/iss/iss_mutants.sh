@@ -17,10 +17,10 @@ trap 'rm -rf "$TMP"' EXIT
 
 # name | file | sed expression (it must change the file)
 MUTANTS=(
-    "JIZ tests the wrong bit|core.sv|s/assign wJIZ = (opcode == OP_JIZ) \& ~acc_nz;/assign wJIZ = (opcode == OP_JIZ) \& acc_nz;/"
+    "JIZ tests the wrong bit|core.sv|s/assign wJIZ = (opcode == OpJiz) \& ~acc_nz;/assign wJIZ = (opcode == OpJiz) \& acc_nz;/"
     "RET goes one word too far|core.sv|s/assign addr = (ret_go) ? stack_out : pf_addr;/assign addr = (ret_go) ? stack_out + 1'b1 : pf_addr;/"
     "the interrupt keeps the data stack|core.sv|s/assign sp_clr = rst | itr;/assign sp_clr = rst;/"
-    "the interrupt keeps the INC write|core.sv|s/inc_w <= id_inc \& ~(INC_ITR \& itr);/inc_w <= id_inc;/"
+    "the interrupt keeps the INC write|core.sv|s/inc_w <= id_inc \& ~(IncItr \& itr);/inc_w <= id_inc;/"
     "ILI reads without the bit reversal|core.sv|s/\.USEFFT(ILI)/.USEFFT(0)/"
     "the stack top is read before the push (a stack of 32 words)|core.sv|s/assign out = (byp) ? bword : rtop;/assign out = rtop;/"
     "a pop leaves the stack pointer|core.sv|s/else if (pop) pointer <= pmenoum;/else if (pop) pointer <= pointer;/"

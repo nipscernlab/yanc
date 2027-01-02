@@ -120,7 +120,7 @@ module dcfifo_tb;
             n_sf = n_sf + 1;
         end
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(f_fs);
             $fclose(f_sf);

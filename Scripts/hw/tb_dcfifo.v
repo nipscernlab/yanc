@@ -12,7 +12,7 @@
 module tb_dcfifo;
     parameter  real WH = 10;     // wrclk half period (ns)
     parameter  real RH = 13.65;  // rdclk half period (ns)
-    localparam      L  = 4;
+    localparam int L  = 4;
 
     reg wrclk = 0;
     always #(WH) wrclk = ~wrclk;
@@ -42,10 +42,10 @@ module tb_dcfifo;
         .rdusedw(rdusedw)
     );
 
-    reg [15:0] got[0:15];
+    reg [15:0] got[16];
     integer n, i, fails = 0;
 
-    task clear;
+    task automatic clear;
         begin
             aclr = 1;
             #(8 * WH + 8 * RH);
@@ -53,7 +53,7 @@ module tb_dcfifo;
             #(8 * WH + 8 * RH);
         end
     endtask
-    task put(input [15:0] v);
+    task automatic put(input logic [15:0] v);
         begin  // data valid in the wrreq cycle only
             @(negedge wrclk);
             data  = v;
@@ -63,13 +63,13 @@ module tb_dcfifo;
             data  = 16'hDEAD;
         end
     endtask
-    task settle;
+    task automatic settle;
         begin
             repeat (6) @(negedge rdclk);
             repeat (6) @(negedge wrclk);
         end
     endtask
-    task drain;
+    task automatic drain;
         begin  // reads everything into got[0..n-1]
             n = 0;
             settle;
@@ -87,7 +87,7 @@ module tb_dcfifo;
     // C4: writer and reader at once
     integer wn, rn, bad;
     reg [15:0] want;
-    task stream;
+    task automatic stream;
         begin
             wn  = 0;
             rn  = 0;
@@ -96,7 +96,7 @@ module tb_dcfifo;
                 begin : writer
                     while (wn < 300) begin
                         @(negedge wrclk);
-                        if (!wrfull && ($random & 3) != 0) begin
+                        if (!wrfull && ($urandom & 3) != 0) begin
                             data = wn;
                             wrreq = 1;
                             wn = wn + 1;
@@ -108,7 +108,7 @@ module tb_dcfifo;
                 begin : reader
                     while (rn < 300) begin
                         @(negedge rdclk);
-                        if (!rdempty && ($random & 3) != 0) begin
+                        if (!rdempty && ($urandom & 3) != 0) begin
                             if (q !== rn[15:0]) bad = bad + 1;
                             rdreq = 1;
                             rn = rn + 1;

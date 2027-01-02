@@ -15,7 +15,7 @@ literal, which is the part that stays true when the HDL is edited:
   2. with the same opcode and the same operand class,
   3. the opcodes form a gap-free range starting at 0,
   4. mnemonics that share an opcode differ only in operand class,
-  5. core.sv's OP_JMP/OP_JIZ/OP_JNZ/OP_CAL/OP_RET/OP_TOM/OP_CAD are the table's,
+  5. core.sv's OpJmp/OpJiz/OpJnz/OpCal/OpRet/OpTom/OpCad are the table's,
   6. every row's effect columns follow the naming convention (prefix P_/PF_
      pushes, S_/SF_ pops, suffix _M reads the operand from memory, _V is its
      base with a constant offset) and agree with the operand class,
@@ -29,7 +29,7 @@ literal, which is the part that stays true when the HDL is edited:
  10. every mnemonic is a three-character name, with at most a prefix
      (P_, F_, PF_, S_, SF_) and a suffix (_M, _V, _P), each after or before an
      underscore: JIZ, F_ADD, P_NEG_M, SF_MLT, LDI_V,
- 12. the cycles of the two dividers agree: ula.sv's IDIV_STG and FDIV_ALONE,
+ 12. the cycles of the two dividers agree: ula.sv's IdivStg and FdivAlone,
      the STG defaults of ula_idiv, ula_div_sh and ula_fdiv, and the words the compilers
      give a division (ASM_DIV_WORDS_INT, ASM_DIV_WORDS_FLT in asm_share.h).
      A divider one stage longer than the compilers think makes QUO, REM and
@@ -40,7 +40,7 @@ literal, which is the part that stays true when the HDL is edited:
      operation of DIV_START), the names being those of
      ula.sv's output muxes, and every other 6'dN in ula.sv names operation N on
      its line, in the code or in the comment (#174). core.sv's flow opcodes
-     are checked in every module that writes them (OP_TOM and OP_CAD are in
+     are checked in every module that writes them (OpTom and OpCad are in
      two),
  14. the control lines of each row of instr_dec.sv, {ula_op, push, pop,
      mem_wr, req_in, out_en, ldi, sti, fft}, are what the row's effect
@@ -260,12 +260,12 @@ def read_lexer(path):
 def read_core_flow(path):
     """core.sv: its flow-control opcode localparams, name -> every value given.
 
-    OP_TOM and OP_CAD are written in two modules (prefetch and core): each
+    OpTom and OpCad are written in two modules (prefetch and core): each
     copy is returned, so a wrong one cannot hide behind the other (#174)."""
     text = open(path, encoding="utf-8", errors="replace").read()
     out = {}
-    for m in re.finditer(r"\bOP_(JMP|JIZ|JNZ|CAL|RET|TOM|CAD)\s*=\s*(\d+)", text):
-        out.setdefault(m.group(1), []).append(int(m.group(2)))
+    for m in re.finditer(r"\bOp(Jmp|Jiz|Jnz|Cal|Ret|Tom|Cad)\s*=\s*(\d+)", text):
+        out.setdefault(m.group(1).upper(), []).append(int(m.group(2)))
     return out
 
 
@@ -438,11 +438,13 @@ def main():
         if m not in table:
             bad.append(f"the table is missing {m}")
         elif not got.get(m):
-            bad.append(f"core.sv has no OP_{m}, the table puts {m} at {table[m][0]}")
+            bad.append(f"core.sv has no Op{m.capitalize()}, the table puts {m} at {table[m][0]}")
         else:
             for v in got[m]:
                 if v != table[m][0]:
-                    bad.append(f"core.sv has OP_{m} = {v}, the table puts {m} at {table[m][0]}")
+                    bad.append(
+                        f"core.sv has Op{m.capitalize()} = {v}, the table puts {m} at {table[m][0]}"
+                    )
     # an opcode must fit the 7 bits of the instruction word (NBITS_OPC in
     # asmcomp's eval.c, NBOPCO in SAPHO/): core.sv compares the flow opcodes
     # NBOPCO bits wide, so any number that fits is safe there
@@ -653,8 +655,8 @@ def main():
     # (the float group is F_DIV on its own array; in a program with an integer
     # division too it shares the integer's, ula_div_sh, and takes its cycles)
     for kind, lp, mods, define in (
-        ("integer", "IDIV_STG", ("ula_idiv", "ula_div_sh"), "ASM_DIV_WORDS_INT"),
-        ("float", "FDIV_ALONE", ("ula_fdiv",), "ASM_DIV_WORDS_FLT"),
+        ("integer", "IdivStg", ("ula_idiv", "ula_div_sh"), "ASM_DIV_WORDS_INT"),
+        ("float", "FdivAlone", ("ula_fdiv",), "ASM_DIV_WORDS_FLT"),
     ):
         got = {}
         m = re.search(r"localparam\s+int\s+" + lp + r"\s*=\s*(\d+)\s*;", ula)

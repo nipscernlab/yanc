@@ -1200,14 +1200,15 @@ static void tb_dump_monitors(FILE *f_veri) {
     // if there's a CAL, register the subroutine-stack flags ------------------
 
     if (opc_cal()) {
-        fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.isp_blk.isp.pointeri);\n",
+        fprintf(f_veri,
+                "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.g_isp_blk.isp.pointeri);\n",
                 prname, prname);
-        fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.isp_blk.isp.fl_max);\n",
+        fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.g_isp_blk.isp.fl_max);\n",
                 prname, prname);
         fprintf(f_veri,
-                "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.isp_blk.isp.fl_overflow);\n",
+                "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.g_isp_blk.isp.fl_overflow);\n",
                 prname, prname);
-        fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.isp_blk.isp.fl_top);\n",
+        fprintf(f_veri, "    $dumpvars(0,%s_tb.proc.p_%s.core.instr_fetch.g_isp_blk.isp.fl_top);\n",
                 prname, prname);
     }
 

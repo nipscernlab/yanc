@@ -2,7 +2,7 @@
 // and writes the histogram at $finish. `TB is the testbench top, `CORE the
 // core instance under it; both set with -D on the iverilog command line.
 module probe;
-    integer cnt[0:63];
+    integer cnt[64];
     integer i, fd, other, done;
     initial begin
         for (i = 0; i < 64; i = i + 1) cnt[i] = 0;

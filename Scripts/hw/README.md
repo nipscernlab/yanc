@@ -41,7 +41,7 @@ NUBITS=64 NBMANT=52 NBEXPO=11 NOSHARE=1 bash Scripts/hw/area.sh 0 fadd
 bash Scripts/hw/fmax.sh cmm_cexp                            # after Scripts/regress.sh built it
 HDL=$PWD/.smoke/hw/clock_exp/addr TAG=exp bash Scripts/hw/fmax.sh sapho_all 5CSEBA6U23I7   # a modified copy of SAPHO/
 FR=2 TAG=lvl2 bash Scripts/hw/fmax.sh cmm_cexp              # same program forced to #FROUND 2
-iverilog -g2012 -s tb -o tb.vvp Scripts/hw/tb_fdiv.v SAPHO/ula.sv && vvp -n tb.vvp
+iverilog -g2012 -s tb_fdiv -o tb.vvp Scripts/hw/tb_fdiv.v SAPHO/ula.sv && vvp -n tb.vvp
 iverilog -g2012 -s tb_fifo -o f.vvp Scripts/hw/tb_fifo.v SAPHO/myFIFO.sv && vvp -n f.vvp
 iverilog -g2012 -s tb_dcfifo -o d.vvp Scripts/hw/tb_dcfifo.v SAPHO/myDCFIFO.sv && vvp -n d.vvp
 iverilog -g2012 -s tb_dcfifo -Ptb_dcfifo.WH=13.65 -Ptb_dcfifo.RH=10 -o d.vvp Scripts/hw/tb_dcfifo.v SAPHO/myDCFIFO.sv && vvp -n d.vvp

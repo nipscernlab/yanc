@@ -10,7 +10,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 rc=0
 for L in 0 1 2; do
-    if iverilog -g2012 -s tb -Ptb.FROUND="${L}" -o "${TMP}/tb.vvp" Scripts/hw/tb_scl.v SAPHO/ula.sv 2>"${TMP}/e.log"; then
+    if iverilog -g2012 -s tb_scl -Ptb_scl.FROUND="${L}" -o "${TMP}/tb.vvp" Scripts/hw/tb_scl.v SAPHO/ula.sv 2>"${TMP}/e.log"; then
         out=$(vvp -n "${TMP}/tb.vvp" | grep -vF "\$finish")
         echo "${out}"
         case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac

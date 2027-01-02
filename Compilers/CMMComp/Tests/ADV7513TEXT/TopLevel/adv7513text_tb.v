@@ -50,7 +50,7 @@ module adv7513text_tb;
     integer nstop = 0;  // STOPs on the bus
     always @(posedge sda) if (scl === 1'b1) nstop = nstop + 1;
 
-    function [6:0] at;
+    function automatic [6:0] at;
         input integer r, c;
         integer m;
         begin
@@ -61,7 +61,7 @@ module adv7513text_tb;
     endfunction
 
     integer e = 0;
-    task want;
+    task automatic want;
         input integer r, c;
         input [8*80-1:0] s;
         input integer n;

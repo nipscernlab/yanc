@@ -152,9 +152,9 @@ module vgatext_tb;
     );
 
     // the keyboard
-    localparam HALF = 10000;  // ns: a 50 kHz PS/2 clock, four times the norm, so the
-                              // regress runs faster; myKeyPS2 samples at 25 MHz either way
-    task frame;
+    localparam int HALF = 10000;  // ns: a 50 kHz PS/2 clock, four times the norm, so the
+    // regress runs faster; myKeyPS2 samples at 25 MHz either way
+    task automatic frame;
         input [7:0] b;
         reg [10:0] w;
         integer j;
@@ -169,7 +169,7 @@ module vgatext_tb;
             #(2 * HALF);
         end
     endtask
-    task tap;
+    task automatic tap;
         input [7:0] sc;
         begin
             frame(sc);
@@ -177,7 +177,7 @@ module vgatext_tb;
             frame(sc);
         end
     endtask
-    task stap;
+    task automatic stap;
         input [7:0] sc;
         begin
             frame(8'h12);
@@ -186,7 +186,7 @@ module vgatext_tb;
             frame(8'h12);
         end
     endtask
-    task frame_c;
+    task automatic frame_c;
         input [7:0] b;
         reg [10:0] w;
         integer j;
@@ -201,7 +201,7 @@ module vgatext_tb;
             #(2 * HALF);
         end
     endtask
-    task tap_c;
+    task automatic tap_c;
         input [7:0] sc;
         begin
             frame_c(sc);
@@ -209,7 +209,7 @@ module vgatext_tb;
             frame_c(sc);
         end
     endtask
-    task stap_c;
+    task automatic stap_c;
         input [7:0] sc;
         begin
             frame_c(8'h12);
@@ -220,7 +220,7 @@ module vgatext_tb;
     endtask
 
     // a screen, through its top-line address (taddr)
-    function [6:0] at_a;
+    function automatic [6:0] at_a;
         input integer r, c;
         integer m;
         begin
@@ -229,7 +229,7 @@ module vgatext_tb;
             at_a = VA.smem[m+c];
         end
     endfunction
-    function [6:0] at_b;
+    function automatic [6:0] at_b;
         input integer r, c;
         integer m;
         begin
@@ -238,7 +238,7 @@ module vgatext_tb;
             at_b = VB.smem[m+c];
         end
     endfunction
-    function [6:0] at_c;
+    function automatic [6:0] at_c;
         input integer r, c;
         integer m;
         begin
@@ -249,7 +249,7 @@ module vgatext_tb;
     endfunction
 
     integer ea = 0, eb = 0, ec = 0;
-    task want;
+    task automatic want;
         input integer sys, r, c;
         input [8*40-1:0] s;
         input integer n;

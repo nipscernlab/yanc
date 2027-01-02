@@ -3,7 +3,7 @@
 // multiplier, one adder and one normaliser, those of SAPHO/ula.sv (#FROUND 0),
 // so that the results are the processor's bit for bit. r1..r7 are a circular
 // buffer (r0 is x, then xl): the seven copies are gone. Needs SAPHO/ula.sv,
-// ene_rom.v, ram_ar.v and the first 512 lines of proc_sim_data.mif as ene.mif.
+// ene_rom.sv, ram_ar.sv and the first 512 lines of proc_sim_data.mif as ene.mif.
 module proc_sim_fsm (
     input clk,
     rst,
@@ -12,8 +12,8 @@ module proc_sim_fsm (
     output [0:0] req_in,
     output [1:0] out_en
 );
-    localparam [22:0] FZERO = {1'b0, 6'b100000, 16'b0};
-    localparam [ 5:0] RD1   = 0, RD2 = 1, XW = 2, CLR = 63;
+    localparam logic [22:0] FZERO = {1'b0, 6'b100000, 16'b0};
+    localparam logic [ 5:0] RD1   = 0, RD2 = 1, XW = 2, CLR = 63;
     reg [5:0] st;
     reg [2:0] base;
     reg vld;
@@ -23,8 +23,8 @@ module proc_sim_fsm (
     reg [22:0] c;
     reg [ 2:0] ri;
     reg mul, wA, wB, wM, wR, sB, sub;
-    always @(*) begin
-        c   = 23'bx;
+    always_comb begin
+        c   = 'x;
         ri  = 0;
         mul = 0;
         wA  = 0;
@@ -205,54 +205,78 @@ module proc_sim_fsm (
     // dados --------------------------------------------------------------------
     wire [22:0] ene;
     ene_rom rom (
-        clk,
-        in[8:0],
-        ene
+        .clk(clk),
+        .addr(in[8:0]),
+        .q(ene)
     );
     wire [22:0] x = vld ? ene : FZERO;
     wire [ 2:0] ra = base + ri;
     wire [22:0] rq, n;
-    ram_ar #(23, 3) rm (
-        clk,
-        st == CLR | wR,
-        ra,
-        ra,
-        (st == CLR) ? FZERO : (st == XW) ? x : n,
-        rq
+    ram_ar #(
+        .W(23),
+        .A(3)
+    ) rm (
+        .clk(clk),
+        .we (st == CLR | wR),
+        .wa (ra),
+        .ra (ra),
+        .d  ((st == CLR) ? FZERO : (st == XW) ? x : n),
+        .q  (rq)
     );
     wire [25-1:0] pm, ps;
     wire signed [5:0] e;
     wire sb, ss;
     wire [15:0] mb, ms;
-    ula_fmlt #(16, 6, 0, 0) mlt (
-        c,
-        rq,
-        pm
+    ula_fmlt #(
+        .MAN(16),
+        .EXP(6),
+        .FROUND(0),
+        .G(0)
+    ) mlt (
+        .in1(c),
+        .in2(rq),
+        .out(pm)
     );
-    ula_denorm #(16, 6, 0) den (
-        1'b0,
-        sub,
-        sB ? B : A,
-        sub ? B : M,
-        e,
-        sb,
-        ss,
-        mb,
-        ms
+    ula_denorm #(
+        .MAN(16),
+        .EXP(6),
+        .G  (0)
+    ) den (
+        .neg1(1'b0),
+        .neg2(sub),
+        .in1(sB ? B : A),
+        .in2(sub ? B : M),
+        .e_out(e),
+        .s_big(sb),
+        .s_small(ss),
+        .m_big(mb),
+        .m_small(ms)
     );
-    ula_fadd #(16, 6, 0, 0) add (
-        e,
-        sb,
-        ss,
-        mb,
-        ms,
-        ps
+    ula_fadd #(
+        .MAN(16),
+        .EXP(6),
+        .FROUND(0),
+        .G(0)
+    ) add (
+        .e_in(e),
+        .s_big(sb),
+        .s_small(ss),
+        .m_big(mb),
+        .m_small(ms),
+        .out(ps)
     );
-    ula_norm #(16, 6, 0, 0, 1, 0) nrm (
-        mul ? pm : ps,
-        25'b0,
-        1'b0,
-        n
+    ula_norm #(
+        .MAN(16),
+        .EXP(6),
+        .FROUND(0),
+        .G(0),
+        .LZC(1),
+        .DIR(0)
+    ) nrm (
+        .in(mul ? pm : ps),
+        .in_d(25'b0),
+        .use_d(1'b0),
+        .out(n)
     );
     always @(posedge clk) begin
         if (st == XW) A <= x;
@@ -260,7 +284,12 @@ module proc_sim_fsm (
         if (wB) B <= n;
         if (wM) M <= n;
     end
-    ula_f2i #(16, 6, 0, 0) f2i (
+    ula_f2i #(
+        .MAN(16),
+        .EXP(6),
+        .FROUND(0),
+        .EXT(0)
+    ) f2i (
         .in(M),
         .out(out),
         .x_mag(23'b0)

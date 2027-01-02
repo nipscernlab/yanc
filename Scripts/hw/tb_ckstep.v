@@ -8,12 +8,12 @@
 // With LEAN defined it is the dedicated circuit of the same program (#266),
 // which has no #PRACA and no #TOAQUI: its rounds follow one another.
 `timescale 1ns / 1ps
-module tb;
-    parameter STEP = 5;
+module tb_ckstep;
+    parameter int STEP = 5;
     reg clk = 0;
     always #5 clk = ~clk;
     reg rst = 0, itr = 0;
-    integer seed = 7, errs = 0, i;
+    integer errs = 0, i;
 
     wire [1:0] req_in, out_en;
     reg signed [31:0] in;
@@ -69,16 +69,16 @@ module tb;
     integer n0 = 0, n1 = 0;
     reg signed [31:0] noise = 0;
     always @(posedge clk) begin
-        noise <= $random(seed);
+        noise <= $urandom;
         if (req_in[0]) n0 <= n0 + 1;
         if (req_in[1]) n1 <= n1 + 1;
     end
-    always @(*) in = req_in[0] ? n0 + 1 : req_in[1] ? 100 * (n1 + 1) : noise;
+    always_comb in = req_in[0] ? n0 + 1 : req_in[1] ? 100 * (n1 + 1) : noise;
 
     // what each round has to send: round r reads a = 8r-7 .. 8r, b = r+1 .. r+8
     integer r_o0 = 0, r_o1 = 0, r_t = 0, chg = 0;
     reg signed [31:0] e;
-    function signed [31:0] cw(input integer m);  // word m of all the c blocks
+    function automatic signed [31:0] cw(input integer m);  // word m of all the c blocks
         cw = (m + 1) * (m / 8 + 1 + m % 8 + 1) + (m / 8 + 1);
     endfunction
     always @(posedge clk) begin
@@ -101,7 +101,7 @@ module tb;
     end
 
     // the reader of link 1: 9 words a round, the block's last with toma_fim
-    task got(input signed [31:0] w, input last);
+    task automatic got(input logic signed [31:0] w, input logic last);
         begin
             e = (r_t % 9 == 8) ? 1000 / (r_t / 9 + 1) : cw(r_t / 9 * 8 + r_t % 9);
             if (w !== e || (r_t % 9 < 8 && last !== (r_t % 9 == 7))) begin
@@ -122,7 +122,7 @@ module tb;
     // the writer of link 0: a block of 8, the first by T and the rest a word every
     // STEP clocks with its valid bit, then one word, by T. Noise between words.
     integer round, k;
-    task by_t(input signed [31:0] w, input last);
+    task automatic by_t(input logic signed [31:0] w, input logic last);
         begin
             dado <= w;
             fim <= last;
@@ -134,7 +134,7 @@ module tb;
     initial begin
         repeat (5) @(posedge clk);
         for (round = 1; round <= 6; round = round + 1) begin
-            repeat ($unsigned($random(seed)) % 7) @(posedge clk);  // any clock of the step
+            repeat ($urandom % 7) @(posedge clk);  // any clock of the step
             by_t(round + 1, 0);
             for (k = 1; k < 8; k = k + 1) begin
                 dado <= round + 1 + k;
@@ -143,7 +143,7 @@ module tb;
                 @(posedge clk);
                 vld <= 0;
                 fim <= 0;
-                if (STEP > 1) dado <= $random(seed);
+                if (STEP > 1) dado <= $urandom;
                 repeat (STEP - 1) @(posedge clk);
             end
             vld <= 0;
@@ -164,7 +164,7 @@ module tb;
 `else
         for (i = 1; i <= 6; i = i + 1) begin
             wait (chg == i);
-            repeat (4 * STEP + $unsigned($random(seed)) % 7) @(posedge clk);
+            repeat (4 * STEP + $urandom % 7) @(posedge clk);
             if (i < 6) begin
                 itr <= 1;
                 @(posedge clk);

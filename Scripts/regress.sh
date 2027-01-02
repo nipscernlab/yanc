@@ -868,7 +868,7 @@ pass_dtw() {
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
             "${HDL}/core.sv" "${HDL}/ula.sv" "${HDL}/myFIFO.sv" \
             "${proc_vs[@]}" \
-            "${proj_top}"/*.v >/dev/null 2>&1; then
+            "${proj_top}"/*.{v,sv} >/dev/null 2>&1; then
             echo "FAIL (${proj}): iverilog exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -1149,6 +1149,7 @@ pass_linkall() {
     rm -rf "${proj_tmp}"
     mkdir -p "${proj_tmp}"
     project_ok=1
+    runs=(.) # the folders with the outputs of each run
     proc_vs=()
     for p in sapho_all sapho_all_a sapho_all_b; do
         if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
@@ -1163,8 +1164,8 @@ pass_linkall() {
     la_vs=("${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv"
         "${proc_vs[@]}" "${ROOT}/Scripts/hw/link_partner.v" "${proj_top}/linkall_tb.v")
     if [[ "${project_ok}" -eq 1 ]] && [[ -n "${VERILATOR:-}" ]]; then
-        # five processors with every instruction: six times as fast under
-        # Verilator, its build included, as under Icarus
+        # five processors with every instruction: one run was six times as fast
+        # under Verilator, its build included, as under Icarus
         if ! { "${VERILATOR}" --cc --exe --main --timing --top-module linkall_tb --Mdir "${proj_tmp}/obj" -o sim \
             -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
             ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} "${la_vs[@]}" \
@@ -1174,11 +1175,26 @@ pass_linkall() {
             fail=$((fail + 1))
             failed_names+=("${proj}")
             project_ok=0
-        elif ! (cd "${proj_tmp}" && ./obj/sim +verilator+rand+reset+2 +verilator+seed+1) >/dev/null 2>&1; then
-            echo "FAIL (${proj}): the simulation exited non-zero"
-            fail=$((fail + 1))
-            failed_names+=("${proj}")
-            project_ok=0
+        else
+            # eight draws of the registers' initial values: none may reach a result
+            runs=()
+            for seed in 1 2 3 4 5 6 7 8; do
+                while [[ "$(jobs -rp | wc -l)" -ge "${JOBS_IN}" ]]; do wait -n; done
+                runs+=("seed${seed}")
+                mkdir -p "${proj_tmp}/seed${seed}"
+                cp "${proj_tmp}"/*.mif "${proj_tmp}/seed${seed}/"
+                {
+                    cd "${proj_tmp}/seed${seed}" || exit
+                    ../obj/sim +verilator+rand+reset+2 "+verilator+seed+${seed}" || touch died
+                } >/dev/null 2>&1 &
+            done
+            wait
+            if compgen -G "${proj_tmp}/seed*/died" >/dev/null; then
+                project_ok=0
+                echo "FAIL (${proj}): the simulation exited non-zero"
+                fail=$((fail + 1))
+                failed_names+=("${proj}")
+            fi
         fi
     elif [[ "${project_ok}" -eq 1 ]]; then
         if ! "${IVERILOG}" -g2012 -s linkall_tb -o "${proj_tmp}/${proj}.vvp" "${la_vs[@]}" >/dev/null 2>&1; then
@@ -1208,34 +1224,36 @@ pass_linkall() {
         sim_fail=0
         la_a=$(python3 "${sa_dir}/model.py" 7)
         la_b=$(python3 "${sa_dir}/model.py" "${la_a}")
-        for f in a1 b1 a2 b2; do
-            want=${la_a}
-            [[ "${f:0:1}" == b ]] && want=${la_b}
-            lines=$(grep -c '' "${proj_tmp}/output_${f}.txt" 2>/dev/null)
-            other=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | grep -cvx -- "${want}")
-            if [[ "${lines:-0}" -lt 12 ]] || [[ "${other}" -ne 0 ]]; then
-                echo "FAIL (${proj}): output_${f}.txt has ${lines:-0} lines, ${other} not ${want}"
+        for run in "${runs[@]}"; do
+            for f in a1 b1 a2 b2; do
+                want=${la_a}
+                [[ "${f:0:1}" == b ]] && want=${la_b}
+                lines=$(grep -c '' "${proj_tmp}/${run}/output_${f}.txt" 2>/dev/null)
+                other=$(tr -d '\r' <"${proj_tmp}/${run}/output_${f}.txt" 2>/dev/null | grep -cvx -- "${want}")
+                if [[ "${lines:-0}" -lt 12 ]] || [[ "${other}" -ne 0 ]]; then
+                    echo "FAIL (${proj}, ${run}): output_${f}.txt has ${lines:-0} lines, ${other} not ${want}"
+                    sim_fail=1
+                fi
+            done
+            prev=0
+            n=0
+            while IFS= read -r v; do
+                v="${v%$'\r'}"
+                want=$(python3 "${sa_dir}/model.py" $((prev ^ 7)))
+                if [[ "${v}" != "${want}" ]]; then
+                    echo "FAIL (${proj}, ${run}): fed back, line $((n + 1)) is ${v}, want model($((prev ^ 7))) = ${want}"
+                    sim_fail=1; break
+                fi
+                prev=${v}
+                n=$((n + 1))
+            done <"${proj_tmp}/${run}/output_fb.txt"
+            [[ "${n}" -ge 12 ]] || {
+                [[ "${sim_fail}" -eq 1 ]] || echo "FAIL (${proj}, ${run}): fed back, only ${n} lines"
                 sim_fail=1
-            fi
+            }
         done
-        prev=0
-        n=0
-        while IFS= read -r v; do
-            v="${v%$'\r'}"
-            want=$(python3 "${sa_dir}/model.py" $((prev ^ 7)))
-            if [[ "${v}" != "${want}" ]]; then
-                echo "FAIL (${proj}): fed back, line $((n + 1)) is ${v}, want model($((prev ^ 7))) = ${want}"
-                sim_fail=1; break
-            fi
-            prev=${v}
-            n=$((n + 1))
-        done <"${proj_tmp}/output_fb.txt"
-        [[ "${n}" -ge 12 ]] || {
-            [[ "${sim_fail}" -eq 1 ]] || echo "FAIL (${proj}): fed back, only ${n} lines"
-            sim_fail=1
-        }
         if [[ ${sim_fail} -eq 0 ]]; then
-            echo "PASS (${proj})  [sapho_all A -> B: one clock and two clocks, A = ${la_a}, B = ${la_b}; alone fed back, ${n} turns = model.py]"
+            echo "PASS (${proj})  [sapho_all A -> B: one clock and two clocks, A = ${la_a}, B = ${la_b}; alone fed back, ${n} turns = model.py; ${#runs[@]} run(s)]"
             pass=$((pass + 1))
         else
             fail=$((fail + 1))

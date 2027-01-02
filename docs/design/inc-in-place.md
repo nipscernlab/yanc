@@ -35,7 +35,7 @@ constant 1 the ADD no longer reads.
   one flip-flop). The mux is on `ula_add` only: the float add, the
   denormaliser and every other operation read `in2` as before, and the float
   add is the critical path of sapho_all. Both are generated only with INC
-  (ula's parameter `INC`, `inc_ex` in core.sv), and sapho_min still maps to
+  (ula's parameter `INC`, `g_inc_ex` in core.sv), and sapho_min still maps to
   cells.txt's 12 flip-flops and 19 LUT4. `P_INC` pushes the old value in
   decode, from `ula_out`, as every push does.
 - **The first form loaded 1 into `racc`** the cycle INC was decoded
@@ -116,7 +116,7 @@ Without INC, seed 1: 40.23 MHz, 2 613 ALMs, synthesis estimate 2 466. The
 Fmax difference between the means (1 %) is smaller than either form's spread
 across seeds (3.3 and 2.3 MHz), and seed by seed each form wins some; the
 worst path of all seven fits is the float add (the data memory, the
-denormaliser, `op_fadd`), and the integer adder is in none of them nor in
+denormaliser, `g_op_fadd`), and the integer adder is in none of them nor in
 the worst paths to `racc[0]` and `racc[5]` of the two seed-1 fits. What separates the two is the
 logic: INC costs 6 ALMs in synthesis at the adder's input against 16 on
 `racc`, and the LUT in front of `racc` is gone.

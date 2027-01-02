@@ -56,7 +56,7 @@ set_global_assignment -name FAMILY "${FAM}"
 set_global_assignment -name DEVICE ${DEV}
 set_global_assignment -name TOP_LEVEL_ENTITY ${TOP}
 set_global_assignment -name VERILOG_FILE ${TOP}.v
-set_global_assignment -name VERILOG_FILE link_partner.v
+set_global_assignment -name SYSTEMVERILOG_FILE link_partner.v
 set_global_assignment -name SYSTEMVERILOG_FILE sapho_all_a.sv
 set_global_assignment -name SYSTEMVERILOG_FILE sapho_all_b.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ${HDLW}/processor.sv

@@ -19,7 +19,7 @@ one() { # one number of clocks a step
         echo "FAIL: ckstep.cmm does not build at #CKSTEP ${n}"
         tail -5 "${TMP}/${n}/y.log"; return
     fi
-    if ! iverilog -g2012 -s tb -P tb.STEP="${n}" -o "${TMP}/${n}/tb.vvp" Scripts/hw/tb_ckstep.v "${TMP}/${n}/ckstep.sv" \
+    if ! iverilog -g2012 -s tb_ckstep -P tb_ckstep.STEP="${n}" -o "${TMP}/${n}/tb.vvp" Scripts/hw/tb_ckstep.v "${TMP}/${n}/ckstep.sv" \
         "${H}"/processor.sv "${H}"/core.sv "${H}"/ula.sv "${H}"/addr_dec.sv "${H}"/instr_dec.sv 2>"${TMP}/${n}/e.log"; then
         echo "FAIL: the bench does not elaborate at #CKSTEP ${n}"
         head -10 "${TMP}/${n}/e.log"; return
@@ -44,7 +44,7 @@ lean() { # the same, with the dedicated circuit
         echo "FAIL: clocked with no enable in the dedicated circuit:"
         echo "${out}" | head -5; return
     fi
-    if ! iverilog -g2012 -DLEAN -s tb -P tb.STEP="${n}" -o "${d}/tb.vvp" Scripts/hw/tb_ckstep.v "${d}/ckstep_lean.sv" 2>"${d}/e.log"; then
+    if ! iverilog -g2012 -DLEAN -s tb_ckstep -P tb_ckstep.STEP="${n}" -o "${d}/tb.vvp" Scripts/hw/tb_ckstep.v "${d}/ckstep_lean.sv" 2>"${d}/e.log"; then
         echo "FAIL: the bench does not elaborate on the dedicated circuit at #CKSTEP ${n}"
         head -10 "${d}/e.log"; return
     fi

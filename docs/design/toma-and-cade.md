@@ -358,8 +358,8 @@ of step, the same open problem as the interrupt (section 6).
   `LINKALL` pair (8.6) is the design to take there. The
   Quartus constraints to write and check there: a false path (or a
   `set_max_delay`) into the first synchronizer stage of `taqui` and `valeu`
-  (`*tom_link.sync.s1`, `*cad_link.sync.s1`), and a `set_max_delay` of one
-  reader period on `toma_dado -> cade_dado`. The exact `.sdc` lines are not
+  (in `core.sv`, `g_lnk[k].g_t.g_sync.s1` and `g_lnk[k].g_c.g_sync.s1` of each
+  link k), and a `set_max_delay` of one reader period on `toma_dado -> cade_dado`. The exact `.sdc` lines are not
   written yet.
 - **Latency:** each value pays about 2 synchronizer cycles on each side on
   top of today's ~16 cycles a value (estimated, not measured).
@@ -404,6 +404,11 @@ Fmax and the board check of a linked design measure two full SAPHOs.
   model's values had already moved since 2026-10-11: A's lines are
   model(7) = 2, B's model(2) = 0, and the fed-back cycle is 2, 15, 5, 0.
   1038 and 1042 instructions against 1035.
+- Since 2027-01-02 Verilator runs it eight times, each with other values in the
+  registers that have no initial value. A single draw had hidden that `INC`'s
+  write enable (`inc_w` in `core.sv`) was one of them: with it at 1, the first
+  clock edge wrote a word of the data memory before the reset. Measured that
+  day: 16 of 40 draws gave a wrong result, and none of 60 with its initial value.
 
 ### 8.7 For the documentation (issue #40)
 

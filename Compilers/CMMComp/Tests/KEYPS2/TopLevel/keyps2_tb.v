@@ -8,9 +8,9 @@
 // give nothing. Prints one line per processor, "ok" or what came out.
 module keyps2_tb;
 
-    localparam CLK_KHZ = 2000;  // a slow clock: the same circuit, fewer cycles
+    localparam int ClkKhz = 2000;  // a slow clock: the same circuit, fewer cycles
     reg clk = 0, rst = 1;
-    always #(500000.0 / CLK_KHZ) clk = ~clk;
+    always #(500000.0 / ClkKhz) clk = ~clk;
 
     reg ps2_clk = 1, ps2_dat = 1;
 
@@ -33,7 +33,7 @@ module keyps2_tb;
     myKeyPS2 #(
         .LAYOUT("US"),
         .NUBITS(8),
-        .CLK_KHZ(CLK_KHZ),
+        .CLK_KHZ(ClkKhz),
         .LINK_SYNC(1)
     ) KA (
         .clk(clk),
@@ -57,7 +57,7 @@ module keyps2_tb;
     myKeyPS2 #(
         .LAYOUT ("ABNT2"),
         .NUBITS (8),
-        .CLK_KHZ(CLK_KHZ)
+        .CLK_KHZ(ClkKhz)
     ) KB (
         .clk(clk),
         .rst(rst),
@@ -69,7 +69,7 @@ module keyps2_tb;
     );
 
     // what each processor wrote on port 0
-    reg [7:0] ga[0:63], gb[0:63];
+    reg [7:0] ga[64], gb[64];
     integer na = 0, nb = 0;
     always @(posedge clk) begin
         if (en_a[0]) begin
@@ -83,8 +83,8 @@ module keyps2_tb;
     end
 
     // the keyboard
-    localparam HALF = 40000;  // ns: half a bit at 12.5 kHz
-    task frame;
+    localparam int HALF = 40000;  // ns: half a bit at 12.5 kHz
+    task automatic frame;
         input [7:0] b;
         reg [10:0] w;
         integer j;
@@ -99,7 +99,7 @@ module keyps2_tb;
             #(2 * HALF);
         end
     endtask
-    task tap;
+    task automatic tap;
         input [7:0] sc;
         begin
             frame(sc);
@@ -107,7 +107,7 @@ module keyps2_tb;
             frame(sc);
         end
     endtask
-    task stap;
+    task automatic stap;
         input [7:0] sc;
         begin
             frame(8'h12);
@@ -116,7 +116,7 @@ module keyps2_tb;
             frame(8'h12);
         end
     endtask
-    task etap;
+    task automatic etap;
         input [7:0] sc;
         begin
             frame(8'hE0);
@@ -129,10 +129,10 @@ module keyps2_tb;
 
     // expected, as text: US on A; "ok:" then ABNT2 on B
     //   keys: Shift+H, I, space, 1, Shift+1, 4C, 4A, 52, 51, Shift+5B, up, keypad Enter, Enter
-    localparam [8*10-1:0] WANT_A = {"Hi 1!;/'}", 8'd10};
-    localparam [8*13-1:0] WANT_B = {"ok:", "Hi 1!;~/{", 8'd10};
+    localparam logic [8*10-1:0] WantA = {"Hi 1!;/'}", 8'd10};
+    localparam logic [8*13-1:0] WantB = {"ok:", "Hi 1!;~/{", 8'd10};
 
-    function check;
+    function automatic check;
         input integer which;
         integer k, n;
         reg [7:0] w, g;
@@ -140,14 +140,14 @@ module keyps2_tb;
             n = (which == 0) ? 10 : 13;
             check = ((which == 0) ? na : nb) == n;
             for (k = 0; k < n && check; k = k + 1) begin
-                w = (which == 0) ? WANT_A[8*(n-1-k)+:8] : WANT_B[8*(n-1-k)+:8];
+                w = (which == 0) ? WantA[8*(n-1-k)+:8] : WantB[8*(n-1-k)+:8];
                 g = (which == 0) ? ga[k] : gb[k];
                 if (g !== w) check = 0;
             end
         end
     endfunction
 
-    task show;
+    task automatic show;
         input integer which;
         integer k;
         begin
@@ -159,7 +159,7 @@ module keyps2_tb;
     endtask
 
     initial begin
-        #(5000000.0 / CLK_KHZ) rst = 0;
+        #(5000000.0 / ClkKhz) rst = 0;
         stap(8'h33);
         tap(8'h43);
         tap(8'h29);  // H i space

@@ -283,7 +283,7 @@ on a link where every `TOM` was `_sync`, `toma_dado` was `ula_out`, and the
 into whatever the partner or block did with the word (#6 found it with
 myVGAText).
 
-**Now** (`SAPHO/core.sv`, `toma_reg` and the bursts' block):
+**Now** (`SAPHO/core.sv`, `g_toma_reg` and the bursts' block):
 - `toma_dado` is a register on every link. Without `#ITRAD` it is the
   accumulator, as on a synchronized link since #171: `racc` loads the same
   `ula_out` on the edge T flips, and `TOM` keeps it while it waits. With

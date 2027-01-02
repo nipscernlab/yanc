@@ -168,6 +168,11 @@ tags consumed by Aurora.
   [Simulation](docs/simulation.md#running-on-the-instruction-set-simulator).
 
 ### Changed
+- **The blocks inside SAPHO's modules have other names.** Each `generate` block
+  starts with `g_` (`op_fadd` is `g_op_fadd`, `isp_blk` is `g_isp_blk`), and
+  some constants have another case (`OP_JMP` is `OpJmp`), the names the
+  laboratory's linter asks for. The circuit is the same. A timing constraint, a
+  testbench or a waveform layout that reaches a signal by its path has to follow.
 - **The files of `SAPHO/` are `.sv`, no longer `.v` (#290).** SAPHO moves to
   SystemVerilog. A project names the new files, and the tool has to read them as
   SystemVerilog: `iverilog -g2012 -y "$SAPHO" -Y .sv`, `SYSTEMVERILOG_FILE` in
@@ -212,6 +217,10 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`INC` no longer writes the data memory at power-up.** The register that
+  delays its write had no initial value: a circuit that started with it at 1
+  wrote one word of the data memory at the first clock edge, before the reset.
+  Since 10.0, in a program that has `INC`.
 - **`asmcomp` said "good to go" when it could not write a file**, or crashed.
   Each file it writes is now checked when it is created and when it is closed,
   so a full disk or a file held open by another program is an error (#247).

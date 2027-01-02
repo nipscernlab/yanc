@@ -212,7 +212,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     ivl=()
     for x in "${ldef[@]}"; do ivl+=("-D${x}"); done
     plus+=("+LS=${seed}" "${pfp[@]}")
-    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU="${nu}" -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef:+"${idef}"} ${cdef:+"${cdef}"} "${ivl[@]}" \
+    if ! iverilog -g2012 -s tb_iss -DPROC=rnd -DPINST=dut.p_rnd -DNU="${nu}" -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef:+"${idef}"} ${cdef:+"${cdef}"} "${ivl[@]}" \
         -o "${d}/tb.vvp" Scripts/iss/tb_iss.v "${d}/rnd.sv" \
         "${H}/processor.sv" "${H}/core.sv" "${H}/ula.sv" "${H}/addr_dec.sv" "${H}/instr_dec.sv" 2>"${d}/iv.log"; then
         echo "FAIL (seed ${seed}): elaboration"
@@ -236,9 +236,9 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         for x in "${ldef[@]}"; do vdef+=("+define+${x}"); done
         if ! (cd "${d}" && "${VERILATOR}" --cc --exe --main --timing -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN \
             -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY \
-            ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} "${vdef[@]}" --top-module tb -o simv \
+            ${YANC_VL_CFLAGS:+-CFLAGS "${YANC_VL_CFLAGS}"} "${vdef[@]}" --top-module tb_iss -o simv \
             "${ROOT}/Scripts/iss/tb_iss.v" rnd.sv "${H}/processor.sv" "${H}/core.sv" "${H}/ula.sv" \
-            "${H}/addr_dec.sv" "${H}/instr_dec.sv" && vl_make obj_dir Vtb simv "${TMP}/runtime") >"${d}/vl.log" 2>&1; then
+            "${H}/addr_dec.sv" "${H}/instr_dec.sv" && vl_make obj_dir Vtb_iss simv "${TMP}/runtime") >"${d}/vl.log" 2>&1; then
             echo "FAIL (seed ${seed}): Verilator does not build it"
             grep -m3 -i error "${d}/vl.log"
             ok=0

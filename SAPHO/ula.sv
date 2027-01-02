@@ -229,9 +229,9 @@ module ula_mux #(
     // the 2-input mux, only when the program has a normalised operation and not
     // #PIPELN option 4, where the normaliser's output joins a cycle later, in ula
     generate
-        if ((F_ADD | F_MLT | F_DIV | I2F | I2F_M | F_SU1 | F_SU2) != 0 && !NORM2) begin : norm_out
+        if ((F_ADD | F_MLT | F_DIV | I2F | I2F_M | F_SU1 | F_SU2) != 0 && !NORM2) begin : g_norm_out
             assign out = (is_norm) ? smx : out_fast;
-        end else begin : norm_out
+        end else begin : g_norm_out
             assign out = out_fast;
         end
     endgenerate
@@ -297,7 +297,7 @@ module ula_denorm #(
     wire [W-1:0] ms_sh = ms_ext >> shift;
 
     generate
-        if (G != 0) begin : sticky
+        if (G != 0) begin : g_sticky
             assign mb_ext = {mb_in, {G{1'b0}}};
             assign ms_ext = {ms_in, {G{1'b0}}};
             // the lowest extra bit also collects every bit shifted past it (sticky)
@@ -306,7 +306,7 @@ module ula_denorm #(
             wire [W-1:0] lost = ~({W{1'b1}} << shift);  // all ones when shift >= W
             wire         st = |(ms_ext & lost);
             assign m_small = {ms_sh[W-1:1], ms_sh[0] | st};
-        end else begin : plain
+        end else begin : g_plain
             assign mb_ext  = mb_in;
             assign ms_ext  = ms_in;
             assign m_small = ms_sh;
@@ -336,9 +336,9 @@ module ula_lzc #(
 
     logic [P-1:0] x;
     generate
-        if (P > W) begin : pad
+        if (P > W) begin : g_pad
             assign x = {in, {(P - W) {1'b1}}};
-        end else begin : pad
+        end else begin : g_pad
             assign x = in;
         end
     endgenerate
@@ -346,21 +346,21 @@ module ula_lzc #(
     // level k holds P>>k nodes, each a count of L+1 bits plus "all zero"
     genvar k, j;
     generate
-        for (k = 0; k <= L; k++) begin : lv
+        for (k = 0; k <= L; k++) begin : g_lv
             logic [(P>>k)*(L+1)-1:0] cnt;
             logic [(P>>k)      -1:0] zer;
-            if (k == 0) begin : leaf
-                for (j = 0; j < P; j++) begin : b
+            if (k == 0) begin : g_leaf
+                for (j = 0; j < P; j++) begin : g_b
                     assign zer[j]              = ~x[j];
                     assign cnt[j*(L+1)+:(L+1)] = {{L{1'b0}}, ~x[j]};
                 end
-            end else begin : node
-                for (j = 0; j < (P >> k); j++) begin : n
+            end else begin : g_node
+                for (j = 0; j < (P >> k); j++) begin : g_n
                     // left = the more significant child (index 2j+1)
-                    wire       zl = lv[k-1].zer[2*j+1];
-                    wire       zr = lv[k-1].zer[2*j];
-                    wire [L:0] cl = lv[k-1].cnt[(2*j+1)*(L+1)+:(L+1)];
-                    wire [L:0] cr = lv[k-1].cnt[(2*j)*(L+1)+:(L+1)];
+                    wire       zl = g_lv[k-1].zer[2*j+1];
+                    wire       zr = g_lv[k-1].zer[2*j];
+                    wire [L:0] cl = g_lv[k-1].cnt[(2*j+1)*(L+1)+:(L+1)];
+                    wire [L:0] cr = g_lv[k-1].cnt[(2*j)*(L+1)+:(L+1)];
                     assign zer[j] = zl & zr;
                     // the 1 at the count's width
                     assign cnt[j*(L+1)+:(L+1)] = (zl) ? (({{L{1'b0}}, 1'b1} << (k - 1)) + cr) : cl;
@@ -369,7 +369,7 @@ module ula_lzc #(
         end
     endgenerate
 
-    wire [L:0] total = lv[L].cnt[L:0];
+    wire [L:0] total = g_lv[L].cnt[L:0];
     assign out = total;  // zero-extended (or cut) to CW
 
 endmodule
@@ -412,7 +412,7 @@ module ula_norm #(
     logic                  zman;
 
     generate
-        if (LZC) begin : lzc
+        if (LZC) begin : g_lzc
 
             // leading-zero path ------------------------------------------------------
 
@@ -439,20 +439,20 @@ module ula_norm #(
             wire        [W-1 : 0] nrm_l = man_l << sh;
             wire signed [EXP+1:0] e_l = exp_l - {{2{1'b0}}, sh};
 
-            if (DIR) begin : both
+            if (DIR) begin : g_both
                 // direct path (no shift) beside it, selected per opcode
                 assign sig   = (use_d) ? in_d[MAN+EXP+G+2] : sig_l;
                 assign nrm   = (use_d) ? in_d[W-1:0] : nrm_l;
                 assign e_nrm = (use_d) ? $signed(in_d[MAN+EXP+G+1:W]) : e_l;
                 assign zman  = (use_d) ? (in_d[W-1:0] == '0) : (man_l == '0);
-            end else begin : only
+            end else begin : g_only
                 assign sig   = sig_l;
                 assign nrm   = nrm_l;
                 assign e_nrm = e_l;
                 assign zman  = (man_l == '0);
             end
 
-        end else begin : direct
+        end else begin : g_direct
 
             // direct path only: every normalized operator of this program arrives aligned
             assign sig   = in_d[MAN+EXP+G+2];
@@ -475,20 +475,20 @@ module ula_norm #(
     logic        [MAN-1:0] out_m;
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             // exponent wraps modulo 2^EXP, zero keeps the operand sign
             assign out_s = sig;
             assign out_e = (zman) ? EZERO[EXP-1:0] : e_nrm[EXP-1:0];
             assign out_m = nrm[W-1:G];
-        end else begin : ranged
+        end else begin : g_ranged
             // round to nearest even on the extra bits (nothing to do when G = 0)
             wire  [MAN-1:0] mnt = nrm[W-1:G];
             logic           inc;
-            if (G != 0) begin : rne
+            if (G != 0) begin : g_rne
                 wire grd = nrm[G-1];  // first bit below the mantissa
                 wire stk = |nrm[G-2:0];  // anything below it
                 assign inc = grd & (stk | mnt[0]);
-            end else begin : trunc
+            end else begin : g_trunc
                 assign inc = 1'b0;
             end
             wire [MAN : 0] rnd = {1'b0, mnt} + {{MAN{1'b0}}, inc};
@@ -534,7 +534,7 @@ module norm_mux #(
     parameter int F_DIV = 0,
     parameter int I2F = 0,
     parameter int I2F_M = 0,
-    parameter bit I2F_D = 1'b0,  // 1: I2F arrives aligned and takes the direct path (#155)
+    parameter bit I2fD = 1'b0,  // 1: I2F arrives aligned and takes the direct path (#155)
     // #PIPELN option 4: the normaliser's inputs registered, its output a cycle later
     parameter bit REG = 1'b0
 ) (
@@ -563,8 +563,8 @@ module norm_mux #(
     wire [W2-1:0] l3 = (F_ADD == 0) ? '0 : (op == 6'd3) ? fadd : '0;  // F_ADD
     wire [W2-1:0] l5 = (F_MLT == 0 || FROUND != 0) ? '0 : (op == 6'd5) ? fmlt : '0;  // F_MLT
     wire [W2-1:0] l7 = (F_DIV == 0 || FROUND != 0) ? '0 : (op == 6'd7) ? fdiv : '0;  // F_DIV
-    wire [W2-1:0] l25 = (I2F == 0 || I2F_D) ? '0 : (op == 6'd25) ? i2f : '0;  // I2F
-    wire [W2-1:0] l26 = (I2F_M == 0 || I2F_D) ? '0 : (op == 6'd26) ? i2fm : '0;  // I2F_M
+    wire [W2-1:0] l25 = (I2F == 0 || I2fD) ? '0 : (op == 6'd25) ? i2f : '0;  // I2F
+    wire [W2-1:0] l26 = (I2F_M == 0 || I2fD) ? '0 : (op == 6'd26) ? i2fm : '0;  // I2F_M
     // F_SU1 and F_SU2 run on the addition circuit
     wire [W2-1:0] l47 = (F_SU1 == 0) ? '0 : (op == 6'd47) ? fadd : '0;  // F_SU1
     wire [W2-1:0] l48 = (F_SU2 == 0) ? '0 : (op == 6'd48) ? fadd : '0;  // F_SU2
@@ -573,15 +573,15 @@ module norm_mux #(
 
     // operands already aligned to their top bit by the operator (FROUND >= 1):
     // they skip the leading-zero count and go straight to rounding/saturation.
-    // I2F too with I2F_D, which the ALU sets when no add needs the count (#155)
+    // I2F too with I2fD, which the ALU sets when no add needs the count (#155)
     wire use_d = (FROUND != 0) & ((op == 6'd5) | (op == 6'd7) |  // F_MLT, F_DIV
-    (I2F_D & ((op == 6'd25) | (op == 6'd26))));  // I2F, I2F_M
+    (I2fD & ((op == 6'd25) | (op == 6'd26))));  // I2F, I2F_M
 
     // one row per operation
     wire [W2-1:0] d5 = (F_MLT == 0) ? '0 : (op == 6'd5) ? fmlt : '0;  // F_MLT
     wire [W2-1:0] d7 = (F_DIV == 0) ? '0 : (op == 6'd7) ? fdiv : '0;  // F_DIV
-    wire [W2-1:0] d25 = (I2F == 0 || !I2F_D) ? '0 : (op == 6'd25) ? i2f : '0;  // I2F
-    wire [W2-1:0] d26 = (I2F_M == 0 || !I2F_D) ? '0 : (op == 6'd26) ? i2fm : '0;  // I2F_M
+    wire [W2-1:0] d25 = (I2F == 0 || !I2fD) ? '0 : (op == 6'd25) ? i2f : '0;  // I2F
+    wire [W2-1:0] d26 = (I2F_M == 0 || !I2fD) ? '0 : (op == 6'd26) ? i2fm : '0;  // I2F_M
 
     wire [W2-1:0] imux_d = d5 | d7 | d25 | d26;
 
@@ -590,7 +590,7 @@ module norm_mux #(
     logic [W2-1:0] n_l, n_d;
     logic n_use;
     generate
-        if (REG) begin : reg_in
+        if (REG) begin : g_reg_in
             logic [W2-1:0] r_l, r_d;
             logic r_use;
             always_ff @(posedge clk)
@@ -602,7 +602,7 @@ module norm_mux #(
             assign n_l   = r_l;
             assign n_d   = r_d;
             assign n_use = r_use;
-        end else begin : reg_in
+        end else begin : g_reg_in
             assign n_l   = imux_l;
             assign n_d   = imux_d;
             assign n_use = use_d;
@@ -679,15 +679,15 @@ module ula_fadd #(
     logic [W-1 : 0] m_out;
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             // always shift right by one: the LSB is lost even when there was no carry
             assign e_out = e_wide + {{EXP + 1{1'b0}}, 1'b1};
             assign m_out = m[W:1];
-        end else if (G == 0) begin : keep_lsb
+        end else if (G == 0) begin : g_keep_lsb
             // shift (and bump the exponent) only when the sum actually carried out
             assign e_out = e_wide + {{EXP + 1{1'b0}}, carry};
             assign m_out = (carry) ? m[W:1] : m[W-1:0];
-        end else begin : keep_lsb_sticky
+        end else begin : g_keep_lsb_sticky
             // same, folding the bit that falls off the shift into the sticky bit
             assign e_out = e_wide + {{EXP + 1{1'b0}}, carry};
             assign m_out = (carry) ? {m[W:2], m[1] | m[0]} : m[W-1:0];
@@ -716,7 +716,7 @@ module ula_mlt #(
 
     logic signed [NUBITS-1:0] a, b;
     generate
-        if (REG) begin : reg_in
+        if (REG) begin : g_reg_in
             logic signed [NUBITS-1:0] a_r, b_r;
             always_ff @(posedge clk)
                 if (ce) begin
@@ -725,7 +725,7 @@ module ula_mlt #(
                 end
             assign a = a_r;
             assign b = b_r;
-        end else begin : reg_in
+        end else begin : g_reg_in
             assign a = in1;
             assign b = in2;
         end
@@ -734,11 +734,11 @@ module ula_mlt #(
     // without MLH only the low word is built, as wide as the operands: a full
     // product takes more of the FPGA's multiplier blocks
     generate
-        if (HI) begin : full
+        if (HI) begin : g_full
             wire signed [2*NUBITS-1:0] p = a * b;
             assign out = p[NUBITS-1:0];
             assign hi  = p[2*NUBITS-1:NUBITS];
-        end else begin : full
+        end else begin : g_full
             assign out = a * b;
             assign hi  = '0;
         end
@@ -793,19 +793,19 @@ module ula_fmlt #(
     logic        [  W-1 : 0] m_out;
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             // top MAN bits of the product; a zero product is encoded here directly
             wire [MAN-1:0] m_top = mult[2*MAN-1:MAN];
             wire           nz = (m_top != '0);
             assign s_out = (nz) ? s_mlt : 1'b0;
             assign e_out = (nz) ? e_top : EZERO;
             assign m_out = m_top;
-        end else if (G == 0) begin : keep_lsb
+        end else if (G == 0) begin : g_keep_lsb
             // when the top bit is 0 take the slice one bit lower (and the exponent one less)
             assign s_out = s_mlt;
             assign e_out = e_top - {{EXP + 1{1'b0}}, ~top};
             assign m_out = (top) ? mult[2*MAN-1:MAN] : mult[2*MAN-2:MAN-1];
-        end else if (G == 3) begin : keep_lsb_sticky
+        end else if (G == 3) begin : g_keep_lsb_sticky
             // same, with two more product bits and the OR of the rest as sticky; the
             // slices are written for G = 3, so any other G stops the elaboration (#185)
             assign s_out = s_mlt;
@@ -890,9 +890,9 @@ module div_array #(
         for (int i = 1; i < STG; i++) if (row >= first_row(i)) group_of = i;
     endfunction
 
-    logic [N : 0] rp[0:R];  // partial remainders (< d after each row)
-    logic [N : 0] rin[0:R-1];  // the remainder each row starts from
-    logic [N-1:0] dv[0:R-1];  // the divisor each row subtracts
+    logic [N : 0] rp[R+1];  // partial remainders (< d after each row)
+    logic [N : 0] rin[R];  // the remainder each row starts from
+    logic [N-1:0] dv[R];  // the divisor each row subtracts
     logic [R-1:0] nbv;  // the dividend bits the rows take
     logic [R-1:0] qc;  // quotient bits as each row computes them
 
@@ -900,7 +900,7 @@ module div_array #(
 
     genvar r, s;
     generate
-        for (r = 0; r < R; r++) begin : row
+        for (r = 0; r < R; r++) begin : g_row
             wire [N+1:0] shr = {rin[r], nbv[R-1-r]};  // remainder << 1 | bit
             wire [N+1:0] dif = shr - {2'b00, dv[r]};
 
@@ -908,7 +908,7 @@ module div_array #(
             assign rp[r+1]   = (qc[R-1-r]) ? dif[N:0] : shr[N:0];
         end
 
-        for (s = 1; s < STG; s++) begin : cut  // the register in front of group s
+        for (s = 1; s < STG; s++) begin : g_cut  // the register in front of group s
             localparam int B  = first_row(s);      // its first row
             localparam int BP = first_row(s - 1);  // the previous group's first row
             logic [N : 0] rreg = '0;  // the remainder entering row B
@@ -920,16 +920,16 @@ module div_array #(
             logic [N-1:0] dprev;
             logic [R-1:0] nbprev;
             logic [S-1:0] sprev;
-            if (s == 1) begin : first
+            if (s == 1) begin : g_first
                 assign qprev  = '0;
                 assign dprev  = d;
                 assign nbprev = nb;
                 assign sprev  = side;
-            end else begin : later
-                assign qprev  = cut[s-1].qreg;
-                assign dprev  = cut[s-1].dreg;
-                assign nbprev = cut[s-1].nbreg;
-                assign sprev  = cut[s-1].sreg;
+            end else begin : g_later
+                assign qprev  = g_cut[s-1].qreg;
+                assign dprev  = g_cut[s-1].dreg;
+                assign nbprev = g_cut[s-1].nbreg;
+                assign sprev  = g_cut[s-1].sreg;
             end
             always_ff @(posedge clk)
                 if (ce) begin
@@ -942,32 +942,32 @@ module div_array #(
                 end
         end
 
-        for (r = 0; r < R; r++) begin : link
+        for (r = 0; r < R; r++) begin : g_link
             localparam int GR = group_of(r);
-            if (GR > 0 && r == first_row(GR)) begin : starts
-                assign rin[r] = cut[GR].rreg;
-            end else begin : plain
+            if (GR > 0 && r == first_row(GR)) begin : g_starts
+                assign rin[r] = g_cut[GR].rreg;
+            end else begin : g_plain
                 assign rin[r] = rp[r];
             end
-            if (GR > 0) begin : late_op
-                assign dv[r]      = cut[GR].dreg;
-                assign nbv[R-1-r] = cut[GR].nbreg[R-1-r];
-            end else begin : early_op
+            if (GR > 0) begin : g_late_op
+                assign dv[r]      = g_cut[GR].dreg;
+                assign nbv[R-1-r] = g_cut[GR].nbreg[R-1-r];
+            end else begin : g_early_op
                 assign dv[r]      = d;
                 assign nbv[R-1-r] = nb[R-1-r];
             end
         end
 
-        if (STG > 1) begin : out_late
-            for (r = 0; r < R; r++) begin : qsel
-                if (r < first_row(STG - 1)) begin : early
-                    assign q[R-1-r] = cut[STG-1].qreg[R-1-r];
-                end else begin : late
+        if (STG > 1) begin : g_out_late
+            for (r = 0; r < R; r++) begin : g_qsel
+                if (r < first_row(STG - 1)) begin : g_early
+                    assign q[R-1-r] = g_cut[STG-1].qreg[R-1-r];
+                end else begin : g_late
                     assign q[R-1-r] = qc[R-1-r];
                 end
             end
-            assign side_o = cut[STG-1].sreg;
-        end else begin : out_now
+            assign side_o = g_cut[STG-1].sreg;
+        end else begin : g_out_now
             assign q      = qc;
             assign side_o = side;
         end
@@ -1070,13 +1070,13 @@ module idiv_out #(
 );
 
     generate
-        if (BOTH) begin : one_neg
+        if (BOTH) begin : g_one_neg
             wire [NUBITS-1:0] mag = (pick_rem) ? r : q;
             wire              ng = (pick_rem) ? sg[0] : sg[1];
             wire [NUBITS-1:0] res = (ng) ? -mag : mag;
             assign quo = res;
             assign rem = res;
-        end else begin : two_neg
+        end else begin : g_two_neg
             assign quo = sg[1] ? -q : q;
             assign rem = sg[0] ? -r : r;
         end
@@ -1202,17 +1202,17 @@ module fdiv_slice #(
     logic        [W-1 : 0] m_out;
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             // MAN quotient bits; when m1 < m2 the top one is 0 and the LSB is lost
             assign e_out = e_dif + {{EXP + 1{1'b0}}, 1'b1};
             assign m_out = q[MAN-1:0];
-        end else begin : ranged
+        end else begin : g_ranged
             wire                  top = q[R-1];  // quotient occupies its top bit
             wire signed [EXP+1:0] e_q = e_dif + {{EXP + 1{1'b0}}, top};
             logic       [W-1 : 0] m_q;
-            if (G == 0) begin : keep_lsb
+            if (G == 0) begin : g_keep_lsb
                 assign m_q = (top) ? q[MAN:1] : q[MAN-1:0];
-            end else begin : keep_lsb_sticky
+            end else begin : g_keep_lsb_sticky
                 // guard and round are quotient bits; the sticky is the remainder (plus
                 // the quotient bit that falls off the slice when the top bit is set)
                 assign m_q = (top) ? {q[MAN+G-1:1], q[0] | stk} : {q[MAN+G-2:0], stk};
@@ -1475,9 +1475,9 @@ module ula_nrm #(
     localparam int K = $clog2(NUGAIN);
 
     generate
-        if (K == 0) begin : by_one
+        if (K == 0) begin : g_by_one
             assign out = in;
-        end else begin : by_shift
+        end else begin : g_by_shift
             // the shift in a signed wire of its own: inside the sum with an unsigned
             // term the whole expression is unsigned, and >>> would shift in zeros
             wire signed [NUBITS-1:0] fl = in >>> K;  // floor(in / 2^K)
@@ -1521,19 +1521,19 @@ module ula_i2f #(
     logic        [W-1 : 0] m_out;
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             wire [MAN-1:0] lo = in[MAN-1:0];
             wire [MAN-1:0] lm = (lo[MAN-1]) ? -lo : lo;
             assign s_out = lo[MAN-1];
             assign e_out = 0;
             assign m_out = lm;  // G is 0 at this level
-        end else begin : full
+        end else begin : g_full
             localparam int LZW = (ALIGN) ? $clog2(NUBITS + 1) : $clog2(T + 1);
             wire  [NUBITS-1:0] neg = -in;
             // unsigned magnitude (2^(NUBITS-1) for the most negative int)
             wire  [NUBITS-1:0] mag = (in[NUBITS-1]) ? neg : in;
             logic [ LZW-1 : 0] lz;
-            if (ALIGN) begin : whole
+            if (ALIGN) begin : g_whole
                 // leading zeros of the whole word (NUBITS for 0, which zman reads as zero)
                 ula_lzc #(
                     .W (NUBITS),
@@ -1542,7 +1542,7 @@ module ula_i2f #(
                     .in (mag),
                     .out(lz)
                 );
-            end else begin : top_only
+            end else begin : g_top_only
                 wire [T-1 : 0] top = mag[NUBITS-1:MAN];
                 // leading zeros of the top field, saturating at T (int fits the mantissa)
                 int lzi;
@@ -1560,9 +1560,9 @@ module ula_i2f #(
             assign e_out = T[EXP+1:0] - {{(EXP + 2 - LZW) {1'b0}}, lz};  // weight of mnt's LSB
             // guard, round and sticky are written for G = 3: any other G stops the
             // elaboration (#185)
-            if (G == 3) begin : rne
+            if (G == 3) begin : g_rne
                 assign m_out = {mnt, xtr[T-1], xtr[T-2], |xtr[T-3:0]};  // guard, round, sticky
-            end else if (G == 0) begin : trunc
+            end else if (G == 0) begin : g_trunc
                 assign m_out = mnt;
             end else begin : g_check
                 ula_i2f_G_must_be_0_or_3 g_rule ();
@@ -1611,12 +1611,12 @@ module ula_f2i #(
     assign x_amt  = shift;
     assign x_left = ~e[EXP-1];
     generate
-        if (EXT) begin : ext_shift
+        if (EXT) begin : g_ext_shift
             assign mag = x_mag;
-        end else begin : own_shift
+        end else begin : g_own_shift
             logic [MAN+EXP:0] m_rev, sh_out, sh_rev;
             genvar i;
-            for (i = 0; i <= MAN + EXP; i++) begin : rev
+            for (i = 0; i <= MAN + EXP; i++) begin : g_rev
                 assign m_rev[i]  = m_ext[MAN+EXP-i];
                 assign sh_rev[i] = sh_out[MAN+EXP-i];
             end
@@ -1630,8 +1630,8 @@ module ula_f2i #(
     // FROUND >= 1: saturate instead of wrapping. A normalized mantissa is at least
     // 2^(MAN-1), so the value reaches 2^(MAN+EXP) as soon as e > EXP.
     wire signed [EXP+1:0] ew = {{2{e[EXP-1]}}, e};
-    localparam logic signed [EXP+1:0] E_MAX = EXP[EXP+1:0];  // at ew's width
-    wire ovf = (FROUND != 0) & (ew > E_MAX);
+    localparam logic signed [EXP+1:0] EMax = EXP[EXP+1:0];  // at ew's width
+    wire ovf = (FROUND != 0) & (ew > EMax);
 
     assign out = (ovf) ? ((s) ? {1'b1, {(MAN + EXP) {1'b0}}} : {1'b0, {(MAN + EXP) {1'b1}}}) : val;
 
@@ -1870,7 +1870,7 @@ endmodule
 // as `<<`, `>>` and `>>>` do. The muxes exist only for the opcodes the
 // program has (a program with one shift builds the plain shifter it built
 // before), except that F2I, when it shares this shifter (#156), asks for both
-// directions, so the ALU then builds it with SHL and SHR (op_shift, below).
+// directions, so the ALU then builds it with SHL and SHR (g_op_shift, below).
 
 module ula_shift #(
     parameter int NUBITS = 32,
@@ -1894,7 +1894,7 @@ module ula_shift #(
     logic [NUBITS-1:0] in1_r, y, y_r;
     genvar i;
     generate
-        for (i = 0; i < NUBITS; i++) begin : rev
+        for (i = 0; i < NUBITS; i++) begin : g_rev
             assign in1_r[i] = in1[NUBITS-1-i];
             assign y_r[i]   = y[NUBITS-1-i];
         end
@@ -1988,13 +1988,13 @@ module ula_scl #(
     wire zero = (m == '0);
 
     generate
-        if (FROUND == 0) begin : legacy
+        if (FROUND == 0) begin : g_legacy
             // the exponent saturates at its ends and the mantissa stays (the
             // normaliser wraps instead; docs/floating-point.md)
             wire signed [EXP-1:0] e_out = (hi) ? EMAX[EXP-1:0] :
                                   (lo) ? EMIN[EXP-1:0] : esum[EXP-1:0];
             assign out = (zero) ? {s, EMIN[EXP-1:0], m} : {s, e_out, m};
-        end else begin : ranged
+        end else begin : g_ranged
             // the normaliser's policy (ula_norm, #184): below the range the result
             // is the canonical zero, above it the largest float of the sign. It kept
             // the mantissa at the clamped exponent, m * 2^EMIN for an underflow
@@ -2028,8 +2028,8 @@ module ula_xpo #(
     // at the word's width): it lies in [-2^(EXP-1) + MAN-1, 2^(EXP-1)-1 + MAN-1],
     // which EXP+1 bits hold since MAN < 2^(EXP-1). The bias is a part-select of an
     // integer localparam, so no tool sees a 32-bit value cut down.
-    localparam int                  B_INT = MAN - 1;
-    localparam logic signed [EXP:0] BIAS  = B_INT   [EXP:0];  // 22 for MAN 23
+    localparam int                  BInt = MAN - 1;
+    localparam logic signed [EXP:0] BIAS = BInt    [EXP:0];  // 22 for MAN 23
     wire signed [EXP:0] xs = {e[EXP-1], e} + BIAS;
 
     assign out = nz ? {{MAN{xs[EXP]}}, xs} : '0;
@@ -2153,8 +2153,8 @@ module ula #(
     // which float operations the program has: the adder's (F_ADD, F_SU1, F_SU2,
     // the denormaliser and the adder) and every one whose result goes through
     // the normaliser (those, F_MLT, F_DIV, I2F, I2F_M)
-    localparam bit HAS_FADD = (F_ADD | F_SU1 | F_SU2) != 0;
-    localparam bit HAS_NORM = HAS_FADD || ((F_MLT | F_DIV | I2F | I2F_M) != 0);
+    localparam bit HasFadd = (F_ADD | F_SU1 | F_SU2) != 0;
+    localparam bit HasNorm = HasFadd || ((F_MLT | F_DIV | I2F | I2F_M) != 0);
 
     // floating-point denormalization circuit -------------------------------------
 
@@ -2167,7 +2167,7 @@ module ula #(
     wire su2 = (F_SU2 != 0) & (op == 6'd48);  // invert sign of in2 for F_SU2
 
     generate
-        if (HAS_FADD) begin : op_denorm
+        if (HasFadd) begin : g_op_denorm
             ula_denorm #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2195,15 +2195,15 @@ module ula #(
     // only in a program with INC
     logic signed [NUBITS-1:0] add_in2;
     generate
-        if (INC != 0) begin : add_inc
+        if (INC != 0) begin : g_add_inc
             assign add_in2 = (inc) ? {{NUBITS - 1{1'b0}}, 1'b1} : in2;
-        end else begin : add_inc
+        end else begin : g_add_inc
             assign add_in2 = in2;
         end
     endgenerate
 
     generate
-        if (ADD != 0) begin : op_add
+        if (ADD != 0) begin : g_op_add
             ula_add #(
                 .NUBITS(NUBITS)
             ) my_add (
@@ -2211,7 +2211,7 @@ module ula #(
                 .in2(add_in2),
                 .out(add)
             );
-        end else begin : op_add
+        end else begin : g_op_add
             assign add = '0;
         end
     endgenerate
@@ -2221,7 +2221,7 @@ module ula #(
     logic signed [NUBITS+G+1:0] fadd;
 
     generate
-        if (HAS_FADD) begin : op_fadd
+        if (HasFadd) begin : g_op_fadd
             ula_fadd #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2235,7 +2235,7 @@ module ula #(
                 .m_small(dn_m_small),
                 .out(fadd)
             );
-        end else begin : op_fadd
+        end else begin : g_op_fadd
             assign fadd = {NUBITS + G + 2{1'b0}};
         end
     endgenerate
@@ -2248,10 +2248,10 @@ module ula #(
     logic                     mux_norm;  // op goes through the normaliser
     logic signed [NUBITS-1:0] mlh;  // MLH (#241): the product's high word
     localparam bit MLT2  = ((PIPELN & 2) != 0) && ((MLT | MLH) != 0);
-    localparam bit NORM2 = ((PIPELN & 4) != 0) && HAS_NORM;
+    localparam bit NORM2 = ((PIPELN & 4) != 0) && HasNorm;
 
     generate
-        if ((MLT | MLH) != 0) begin : op_mlt
+        if ((MLT | MLH) != 0) begin : g_op_mlt
             ula_mlt #(
                 .NUBITS(NUBITS),
                 .REG(MLT2),
@@ -2264,7 +2264,7 @@ module ula #(
                 .ce (ce),
                 .hi (mlh)
             );
-        end else begin : op_mlt
+        end else begin : g_op_mlt
             assign mlt = '0;
             assign mlh = '0;
         end
@@ -2275,7 +2275,7 @@ module ula #(
     logic signed [NUBITS+G+1:0] fmlt;
 
     generate
-        if (F_MLT != 0) begin : op_fmlt
+        if (F_MLT != 0) begin : g_op_fmlt
             ula_fmlt #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2286,7 +2286,7 @@ module ula #(
                 .in2(in2),
                 .out(fmlt)
             );
-        end else begin : op_fmlt
+        end else begin : g_op_fmlt
             assign fmlt = {NUBITS + G + 2{1'b0}};
         end
     endgenerate
@@ -2299,25 +2299,25 @@ module ula #(
     // Scripts/check_isa.py fails when they disagree with these or with the STG
     // defaults of ula_idiv and ula_fdiv (#185).
 
-    localparam int IDIV_STG   = 5;
-    localparam int FDIV_ALONE = 4;                                   // F_DIV's own array
+    localparam int IdivStg   = 5;
+    localparam int FdivAlone = 4;                                   // F_DIV's own array
     // with an integer division in the program too, F_DIV shares its array (#151)
-    localparam bit DIV_SH     = ((DIV | MOD) != 0) && (F_DIV != 0);
-    localparam int FDIV_STG   = (DIV_SH) ? IDIV_STG : FDIV_ALONE;
+    localparam bit DivSh     = ((DIV | MOD) != 0) && (F_DIV != 0);
+    localparam int FdivStg   = (DivSh) ? IdivStg : FdivAlone;
 
     logic signed [NUBITS-1:0] div, mod;
 
     logic signed [NUBITS+G+1:0] fdiv;
 
     generate
-        if (DIV_SH) begin : op_div_sh
+        if (DivSh) begin : g_op_div_sh
             ula_div_sh #(
                 .NUBITS(NUBITS),
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
                 .FROUND(FROUND),
                 .G(G),
-                .STG(IDIV_STG),
+                .STG(IdivStg),
                 .BOTH((DIV != 0) && (MOD != 0))
             ) my_div (
                 .in1(in1),
@@ -2330,16 +2330,16 @@ module ula #(
                 .ce(ce),
                 .pick_rem(op == 6'd8)  // REM reads the remainder (MOD)
             );
-        end else begin : op_div_sh
+        end else begin : g_op_div_sh
         end
     endgenerate
 
     generate
-        if (DIV_SH) begin : op_idiv  // the shared divider above gives div and mod
-        end else if ((DIV | MOD) != 0) begin : op_idiv
+        if (DivSh) begin : g_op_idiv  // the shared divider above gives div and mod
+        end else if ((DIV | MOD) != 0) begin : g_op_idiv
             ula_idiv #(
                 .NUBITS(NUBITS),
-                .STG(IDIV_STG),
+                .STG(IdivStg),
                 .BOTH((DIV != 0) && (MOD != 0))
             ) my_idiv (
                 .in1(in1),
@@ -2350,7 +2350,7 @@ module ula #(
                 .ce(ce),
                 .pick_rem(op == 6'd8)  // REM reads the remainder (MOD)
             );
-        end else begin : op_idiv
+        end else begin : g_op_idiv
             assign div = '0;
             assign mod = '0;
         end
@@ -2361,14 +2361,14 @@ module ula #(
     // (ALU operation 7)
 
     generate
-        if (DIV_SH) begin : op_fdiv  // the shared divider above gives fdiv
-        end else if (F_DIV != 0) begin : op_fdiv
+        if (DivSh) begin : g_op_fdiv  // the shared divider above gives fdiv
+        end else if (F_DIV != 0) begin : g_op_fdiv
             ula_fdiv #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
                 .FROUND(FROUND),
                 .G(G),
-                .STG(FDIV_STG)
+                .STG(FdivStg)
             ) my_fdiv (
                 .in1(in1),
                 .in2(in2),
@@ -2376,7 +2376,7 @@ module ula #(
                 .clk(clk),
                 .ce (ce)
             );
-        end else begin : op_fdiv
+        end else begin : g_op_fdiv
             assign fdiv = {NUBITS + G + 2{1'b0}};
         end
     endgenerate
@@ -2397,23 +2397,23 @@ module ula #(
     // its own |in2|: sharing it would save 41 in a program with DIV, ABS and ABS_M
     // and put this mux before the divider's first row (see ula_idiv, PRE10).
 
-    localparam bit HAS_NEG2 = (NEG | ABS)   != 0;   // a form on in2
-    localparam bit HAS_NEG1 = (NEG_M | ABS_M) != 0; // a form on in1
-    localparam bit U_MUX    = (HAS_NEG1 && HAS_NEG2) || (I2F != 0 && I2F_M != 0);
+    localparam bit HasNeg2 = (NEG | ABS)   != 0;   // a form on in2
+    localparam bit HasNeg1 = (NEG_M | ABS_M) != 0; // a form on in1
+    localparam bit UMux    = (HasNeg1 && HasNeg2) || (I2F != 0 && I2F_M != 0);
 
     // the _M forms read in1
     wire u_m = (NEG_M != 0 && op == 6'd12) ||  // NEG_M
     (ABS_M != 0 && op == 6'd16) ||  // ABS_M
     (I2F_M != 0 && op == 6'd26);  // I2F_M
-    wire signed [NUBITS-1:0] u_in = (u_m) ? in1 : in2;  // read only when U_MUX
+    wire signed [NUBITS-1:0] u_in = (u_m) ? in1 : in2;  // read only when UMux
 
     // SGN ------------------------------------------------------------------------
 
     logic signed [NUBITS-1:0] sgn;
-    wire signed [NUBITS-1:0] sgn_in = (U_MUX) ? u_in : in2;  // in2 in SGN's cycle either way
+    wire signed [NUBITS-1:0] sgn_in = (UMux) ? u_in : in2;  // in2 in SGN's cycle either way
 
     generate
-        if (SGN != 0) begin : op_sgn
+        if (SGN != 0) begin : g_op_sgn
             ula_sgn #(
                 .NUBITS(NUBITS)
             ) my_sgn (
@@ -2421,7 +2421,7 @@ module ula #(
                 .in2(sgn_in),
                 .out(sgn)
             );
-        end else begin : op_sgn
+        end else begin : g_op_sgn
             assign sgn = '0;
         end
     endgenerate
@@ -2431,7 +2431,7 @@ module ula #(
     logic signed [NUBITS-1:0] fsgn;
 
     generate
-        if (F_SGN != 0) begin : op_fsgn
+        if (F_SGN != 0) begin : g_op_fsgn
             ula_fsgn #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2441,7 +2441,7 @@ module ula #(
                 .in2(in2),
                 .out(fsgn)
             );
-        end else begin : op_fsgn
+        end else begin : g_op_fsgn
             assign fsgn = '0;
         end
     endgenerate
@@ -2457,19 +2457,19 @@ module ula #(
     logic signed [NUBITS-1:0] na_in, na_neg;
 
     generate
-        if (U_MUX) begin : na_src
+        if (UMux) begin : g_na_src
             assign na_in = u_in;
-        end else if (HAS_NEG1) begin : na_src
+        end else if (HasNeg1) begin : g_na_src
             assign na_in = in1;
-        end else begin : na_src
+        end else begin : g_na_src
             assign na_in = in2;
         end
     endgenerate
 
     generate
-        if (HAS_NEG1 || HAS_NEG2) begin : op_negabs
+        if (HasNeg1 || HasNeg2) begin : g_op_negabs
             assign na_neg = -na_in;
-        end else begin : op_negabs
+        end else begin : g_op_negabs
             assign na_neg = '0;
         end
     endgenerate
@@ -2486,7 +2486,7 @@ module ula #(
     logic signed [NUBITS-1:0] fneg;
 
     generate
-        if (F_NEG != 0) begin : op_fneg
+        if (F_NEG != 0) begin : g_op_fneg
             ula_fneg #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2495,7 +2495,7 @@ module ula #(
                 .in (in2),
                 .out(fneg)
             );
-        end else begin : op_fneg
+        end else begin : g_op_fneg
             assign fneg = '0;
         end
     endgenerate
@@ -2505,7 +2505,7 @@ module ula #(
     logic signed [NUBITS-1:0] fnegm;
 
     generate
-        if (F_NEG_M != 0) begin : op_fnegm
+        if (F_NEG_M != 0) begin : g_op_fnegm
             ula_fneg #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -2514,7 +2514,7 @@ module ula #(
                 .in (in1),
                 .out(fnegm)
             );
-        end else begin : op_fnegm
+        end else begin : g_op_fnegm
             assign fnegm = '0;
         end
     endgenerate
@@ -2524,7 +2524,7 @@ module ula #(
     logic signed [NUBITS-1:0] fabs;
 
     generate
-        if (F_ABS != 0) begin : op_fabs
+        if (F_ABS != 0) begin : g_op_fabs
             ula_fabs #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -2532,7 +2532,7 @@ module ula #(
                 .in (in2),
                 .out(fabs)
             );
-        end else begin : op_fabs
+        end else begin : g_op_fabs
             assign fabs = '0;
         end
     endgenerate
@@ -2542,7 +2542,7 @@ module ula #(
     logic signed [NUBITS-1:0] fabsm;
 
     generate
-        if (F_ABS_M != 0) begin : op_fabsm
+        if (F_ABS_M != 0) begin : g_op_fabsm
             ula_fabs #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -2550,7 +2550,7 @@ module ula #(
                 .in (in1),
                 .out(fabsm)
             );
-        end else begin : op_fabsm
+        end else begin : g_op_fabsm
             assign fabsm = '0;
         end
     endgenerate
@@ -2560,14 +2560,14 @@ module ula #(
     logic signed [NUBITS-1:0] pst;
 
     generate
-        if (PST != 0) begin : op_pst
+        if (PST != 0) begin : g_op_pst
             ula_pst #(
                 .NUBITS(NUBITS)
             ) my_pst (
                 .in (in2),
                 .out(pst)
             );
-        end else begin : op_pst
+        end else begin : g_op_pst
             assign pst = '0;
         end
     endgenerate
@@ -2577,14 +2577,14 @@ module ula #(
     logic signed [NUBITS-1:0] pstm;
 
     generate
-        if (PST_M != 0) begin : op_pstm
+        if (PST_M != 0) begin : g_op_pstm
             ula_pst #(
                 .NUBITS(NUBITS)
             ) my_pstm (
                 .in (in1),
                 .out(pstm)
             );
-        end else begin : op_pstm
+        end else begin : g_op_pstm
             assign pstm = '0;
         end
     endgenerate
@@ -2594,7 +2594,7 @@ module ula #(
     logic signed [NUBITS-1:0] fpst;
 
     generate
-        if (F_PST != 0) begin : op_fpst
+        if (F_PST != 0) begin : g_op_fpst
             ula_fpst #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -2602,7 +2602,7 @@ module ula #(
                 .in (in2),
                 .out(fpst)
             );
-        end else begin : op_fpst
+        end else begin : g_op_fpst
             assign fpst = '0;
         end
     endgenerate
@@ -2612,7 +2612,7 @@ module ula #(
     logic signed [NUBITS-1:0] fpstm;
 
     generate
-        if (F_PST_M != 0) begin : op_fpstm
+        if (F_PST_M != 0) begin : g_op_fpstm
             ula_fpst #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -2620,7 +2620,7 @@ module ula #(
                 .in (in1),
                 .out(fpstm)
             );
-        end else begin : op_fpstm
+        end else begin : g_op_fpstm
             assign fpstm = '0;
         end
     endgenerate
@@ -2630,7 +2630,7 @@ module ula #(
     logic signed [NUBITS-1:0] nrm;
 
     generate
-        if (NRM != 0) begin : op_nrm
+        if (NRM != 0) begin : g_op_nrm
             ula_nrm #(
                 .NUBITS(NUBITS),
                 .NUGAIN(NUGAIN)
@@ -2638,7 +2638,7 @@ module ula #(
                 .in (in2),
                 .out(nrm)
             );
-        end else begin : op_nrm
+        end else begin : g_op_nrm
             assign nrm = '0;
         end
     endgenerate
@@ -2648,7 +2648,7 @@ module ula #(
     logic signed [NUBITS-1:0] nrmm;
 
     generate
-        if (NRM_M != 0) begin : op_nrmm
+        if (NRM_M != 0) begin : g_op_nrmm
             ula_nrm #(
                 .NUBITS(NUBITS),
                 .NUGAIN(NUGAIN)
@@ -2656,7 +2656,7 @@ module ula #(
                 .in (in1),
                 .out(nrmm)
             );
-        end else begin : op_nrmm
+        end else begin : g_op_nrmm
             assign nrmm = '0;
         end
     endgenerate
@@ -2674,11 +2674,11 @@ module ula #(
     logic signed [NUBITS+G+1 : 0] i2f_out;
 
     generate
-        if (U_MUX) begin : i2f_src
+        if (UMux) begin : g_i2f_src
             assign i2f_in = u_in;
-        end else if (I2F_M != 0) begin : i2f_src
+        end else if (I2F_M != 0) begin : g_i2f_src
             assign i2f_in = in1;
-        end else begin : i2f_src
+        end else begin : g_i2f_src
             assign i2f_in = in2;
         end
     endgenerate
@@ -2687,22 +2687,22 @@ module ula #(
     // the leading-zero count anyway (#155): then the normaliser builds no count
     // for I2F, and I2F's own count covers the whole word. With an add the count
     // is there already, and I2F keeps its short count of the top field.
-    localparam bit I2F_D = (FROUND != 0) && !HAS_FADD;
+    localparam bit I2fD = (FROUND != 0) && !HasFadd;
 
     generate
-        if ((I2F | I2F_M) != 0) begin : op_i2f
+        if ((I2F | I2F_M) != 0) begin : g_op_i2f
             ula_i2f #(
                 .NUBITS(NUBITS),
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
                 .FROUND(FROUND),
                 .G(G),
-                .ALIGN(I2F_D)
+                .ALIGN(I2fD)
             ) my_i2f (
                 .in (i2f_in),
                 .out(i2f_out)
             );
-        end else begin : op_i2f
+        end else begin : g_op_i2f
             assign i2f_out = {NUBITS + G + 2{1'b0}};
         end
     endgenerate
@@ -2722,32 +2722,32 @@ module ula #(
     logic signed [NUBITS-1:0] f2i_in, f2i_out;
 
     generate
-        if (F2I != 0 && F2I_M != 0) begin : f2i_src
+        if (F2I != 0 && F2I_M != 0) begin : g_f2i_src
             assign f2i_in = (op == 6'd28) ? in1 : in2;  // F2I_M
-        end else if (F2I_M != 0) begin : f2i_src
+        end else if (F2I_M != 0) begin : g_f2i_src
             assign f2i_in = in1;
-        end else begin : f2i_src
+        end else begin : g_f2i_src
             assign f2i_in = in2;
         end
     endgenerate
 
     // F2I's shift, done by ula_shift when the program also shifts (#156): the
     // same circuit, and the two never run in the same cycle
-    localparam bit HAS_SH  = (SHL | SHR | SRS) != 0;
-    localparam bit HAS_F2I = (F2I | F2I_M) != 0;
-    localparam bit F2I_SH  = HAS_SH && HAS_F2I;
+    localparam bit HasSh  = (SHL | SHR | SRS) != 0;
+    localparam bit HasF2i = (F2I | F2I_M) != 0;
+    localparam bit F2iSh  = HasSh && HasF2i;
 
     logic [NUBITS-1:0] f2i_xword, f2i_xmag;
     logic [NBEXPO-1:0] f2i_xamt;
     logic              f2i_xleft;
 
     generate
-        if (HAS_F2I) begin : op_f2i
+        if (HasF2i) begin : g_op_f2i
             ula_f2i #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
                 .FROUND(FROUND),
-                .EXT(F2I_SH)
+                .EXT(F2iSh)
             ) my_f2i (
                 .in(f2i_in),
                 .out(f2i_out),
@@ -2756,7 +2756,7 @@ module ula #(
                 .x_left(f2i_xleft),
                 .x_mag(f2i_xmag)
             );
-        end else begin : op_f2i
+        end else begin : g_op_f2i
             assign f2i_out   = '0;
             assign f2i_xword = '0;
             assign f2i_xamt  = '0;
@@ -2774,7 +2774,7 @@ module ula #(
     logic signed [NUBITS-1:0] ann;
 
     generate
-        if (AND != 0) begin : op_ann
+        if (AND != 0) begin : g_op_ann
             ula_and #(
                 .NUBITS(NUBITS)
             ) my_and (
@@ -2782,7 +2782,7 @@ module ula #(
                 .in2(in2),
                 .out(ann)
             );
-        end else begin : op_ann
+        end else begin : g_op_ann
             assign ann = '0;
         end
     endgenerate
@@ -2792,7 +2792,7 @@ module ula #(
     logic signed [NUBITS-1:0] orr;
 
     generate
-        if (ORR != 0) begin : op_orr
+        if (ORR != 0) begin : g_op_orr
             ula_or #(
                 .NUBITS(NUBITS)
             ) my_orr (
@@ -2800,7 +2800,7 @@ module ula #(
                 .in2(in2),
                 .out(orr)
             );
-        end else begin : op_orr
+        end else begin : g_op_orr
             assign orr = '0;
         end
     endgenerate
@@ -2810,7 +2810,7 @@ module ula #(
     logic signed [NUBITS-1:0] cor;
 
     generate
-        if (XOR != 0) begin : op_cor
+        if (XOR != 0) begin : g_op_cor
             ula_xor #(
                 .NUBITS(NUBITS)
             ) my_xor (
@@ -2818,7 +2818,7 @@ module ula #(
                 .in2(in2),
                 .out(cor)
             );
-        end else begin : op_cor
+        end else begin : g_op_cor
             assign cor = '0;
         end
     endgenerate
@@ -2828,14 +2828,14 @@ module ula #(
     logic signed [NUBITS-1:0] inv;
 
     generate
-        if (INV != 0) begin : op_inv
+        if (INV != 0) begin : g_op_inv
             ula_inv #(
                 .NUBITS(NUBITS)
             ) my_inv (
                 .in (in2),
                 .out(inv)
             );
-        end else begin : op_inv
+        end else begin : g_op_inv
             assign inv = '0;
         end
     endgenerate
@@ -2845,14 +2845,14 @@ module ula #(
     logic signed [NUBITS-1:0] invm;
 
     generate
-        if (INV_M != 0) begin : op_invm
+        if (INV_M != 0) begin : g_op_invm
             ula_inv #(
                 .NUBITS(NUBITS)
             ) my_invm (
                 .in (in1),
                 .out(invm)
             );
-        end else begin : op_invm
+        end else begin : g_op_invm
             assign invm = '0;
         end
     endgenerate
@@ -2862,7 +2862,7 @@ module ula #(
     logic signed [NUBITS-1:0] lan;
 
     generate
-        if (LAN != 0) begin : op_lan
+        if (LAN != 0) begin : g_op_lan
             ula_lan #(
                 .NUBITS(NUBITS)
             ) my_lan (
@@ -2870,7 +2870,7 @@ module ula #(
                 .in2(in2),
                 .out(lan)
             );
-        end else begin : op_lan
+        end else begin : g_op_lan
             assign lan = '0;
         end
     endgenerate
@@ -2880,7 +2880,7 @@ module ula #(
     logic signed [NUBITS-1:0] lor;
 
     generate
-        if (LOR != 0) begin : op_lor
+        if (LOR != 0) begin : g_op_lor
             ula_lor #(
                 .NUBITS(NUBITS)
             ) my_lor (
@@ -2888,7 +2888,7 @@ module ula #(
                 .in2(in2),
                 .out(lor)
             );
-        end else begin : op_lor
+        end else begin : g_op_lor
             assign lor = '0;
         end
     endgenerate
@@ -2898,14 +2898,14 @@ module ula #(
     logic signed [NUBITS-1:0] lin;
 
     generate
-        if (LIN != 0) begin : op_lin
+        if (LIN != 0) begin : g_op_lin
             ula_lin #(
                 .NUBITS(NUBITS)
             ) my_lin (
                 .in (in2),
                 .out(lin)
             );
-        end else begin : op_lin
+        end else begin : g_op_lin
             assign lin = '0;
         end
     endgenerate
@@ -2915,14 +2915,14 @@ module ula #(
     logic signed [NUBITS-1:0] linm;
 
     generate
-        if (LIN_M != 0) begin : op_linm
+        if (LIN_M != 0) begin : g_op_linm
             ula_lin #(
                 .NUBITS(NUBITS)
             ) my_linm (
                 .in (in1),
                 .out(linm)
             );
-        end else begin : op_linm
+        end else begin : g_op_linm
             assign linm = '0;
         end
     endgenerate
@@ -2932,7 +2932,7 @@ module ula #(
     logic signed [NUBITS-1:0] les;
 
     generate
-        if (LES != 0) begin : op_les
+        if (LES != 0) begin : g_op_les
             ula_les #(
                 .NUBITS(NUBITS)
             ) my_les (
@@ -2940,7 +2940,7 @@ module ula #(
                 .in2(in2),
                 .out(les)
             );
-        end else begin : op_les
+        end else begin : g_op_les
             assign les = '0;
         end
     endgenerate
@@ -2952,7 +2952,7 @@ module ula #(
     // one comparator serves F_LES and F_GRE (in1 < in2 and in1 > in2 on the raw words)
     logic signed [NUBITS-1:0] fcmp_les, fcmp_gre;
     generate
-        if ((F_LES | F_GRE) != 0) begin : op_fcmp
+        if ((F_LES | F_GRE) != 0) begin : g_op_fcmp
             ula_fcmp #(
                 .NUBITS(NUBITS),
                 .MAN(NBMANT),
@@ -2963,15 +2963,15 @@ module ula #(
                 .les(fcmp_les),
                 .gre(fcmp_gre)
             );
-        end else begin : op_fcmp
+        end else begin : g_op_fcmp
             assign fcmp_les = '0;
             assign fcmp_gre = '0;
         end
     endgenerate
     generate
-        if (F_LES != 0) begin : op_fles
+        if (F_LES != 0) begin : g_op_fles
             assign fles = fcmp_les;
-        end else begin : op_fles
+        end else begin : g_op_fles
             assign fles = '0;
         end
     endgenerate
@@ -2981,7 +2981,7 @@ module ula #(
     logic signed [NUBITS-1:0] gre;
 
     generate
-        if (GRE != 0) begin : op_gre
+        if (GRE != 0) begin : g_op_gre
             ula_gre #(
                 .NUBITS(NUBITS)
             ) my_gre (
@@ -2989,7 +2989,7 @@ module ula #(
                 .in2(in2),
                 .out(gre)
             );
-        end else begin : op_gre
+        end else begin : g_op_gre
             assign gre = '0;
         end
     endgenerate
@@ -2999,9 +2999,9 @@ module ula #(
     logic signed [NUBITS-1:0] fgre;
 
     generate
-        if (F_GRE != 0) begin : op_fgre
+        if (F_GRE != 0) begin : g_op_fgre
             assign fgre = fcmp_gre;
-        end else begin : op_fgre
+        end else begin : g_op_fgre
             assign fgre = '0;
         end
     endgenerate
@@ -3011,7 +3011,7 @@ module ula #(
     logic signed [NUBITS-1:0] equ;
 
     generate
-        if (EQU != 0) begin : op_equ
+        if (EQU != 0) begin : g_op_equ
             ula_equ #(
                 .NUBITS(NUBITS)
             ) my_equ (
@@ -3019,7 +3019,7 @@ module ula #(
                 .in2(in2),
                 .out(equ)
             );
-        end else begin : op_equ
+        end else begin : g_op_equ
             assign equ = '0;
         end
     endgenerate
@@ -3034,7 +3034,7 @@ module ula #(
     // cycles (ops 27, 28) as an SHL or an SHR, so it is built with both
     // directions; otherwise it is the program's shifts alone
     generate
-        if (F2I_SH) begin : op_shift
+        if (F2iSh) begin : g_op_shift
             wire f2i_now = (op == 6'd27) | (op == 6'd28);  // F2I, F2I_M
             wire [5:0] sh_op = (f2i_now) ? ((f2i_xleft) ? 6'd43 : 6'd44) : op;  // as SHL, SHR
             wire [NUBITS-1:0] sh_a = (f2i_now) ? f2i_xword : in1;
@@ -3051,7 +3051,7 @@ module ula #(
                 .out(sh_out)
             );
             assign f2i_xmag = sh_out;
-        end else if (HAS_SH) begin : op_shift
+        end else if (HasSh) begin : g_op_shift
             ula_shift #(
                 .NUBITS(NUBITS),
                 .SHL(SHL),
@@ -3064,29 +3064,29 @@ module ula #(
                 .out(sh_out)
             );
             assign f2i_xmag = '0;
-        end else begin : op_shift
+        end else begin : g_op_shift
             assign sh_out   = '0;
             assign f2i_xmag = '0;
         end
     endgenerate
     generate
-        if (SHL != 0) begin : op_shl
+        if (SHL != 0) begin : g_op_shl
             assign shl = sh_out;
-        end else begin : op_shl
+        end else begin : g_op_shl
             assign shl = '0;
         end
     endgenerate
     generate
-        if (SHR != 0) begin : op_shr
+        if (SHR != 0) begin : g_op_shr
             assign shr = sh_out;
-        end else begin : op_shr
+        end else begin : g_op_shr
             assign shr = '0;
         end
     endgenerate
     generate
-        if (SRS != 0) begin : op_srs
+        if (SRS != 0) begin : g_op_srs
             assign srs = sh_out;
-        end else begin : op_srs
+        end else begin : g_op_srs
             assign srs = '0;
         end
     endgenerate
@@ -3096,7 +3096,7 @@ module ula #(
     logic signed [NUBITS-1:0] frot;
 
     generate
-        if (F_ROT != 0) begin : op_frot
+        if (F_ROT != 0) begin : g_op_frot
             ula_frot #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -3104,7 +3104,7 @@ module ula #(
                 .in (in2),
                 .out(frot)
             );
-        end else begin : op_frot
+        end else begin : g_op_frot
             assign frot = '0;
         end
     endgenerate
@@ -3115,7 +3115,7 @@ module ula #(
     logic signed [NUBITS-1:0] fscl;
 
     generate
-        if (F_SCL != 0) begin : op_fscl
+        if (F_SCL != 0) begin : g_op_fscl
             ula_scl #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO),
@@ -3125,7 +3125,7 @@ module ula #(
                 .in2(in2),
                 .out(fscl)
             );
-        end else begin : op_fscl
+        end else begin : g_op_fscl
             assign fscl = '0;
         end
     endgenerate
@@ -3133,7 +3133,7 @@ module ula #(
     logic signed [NUBITS-1:0] xpo;
 
     generate
-        if (XPO != 0) begin : op_xpo
+        if (XPO != 0) begin : g_op_xpo
             ula_xpo #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -3141,7 +3141,7 @@ module ula #(
                 .in (in2),
                 .out(xpo)
             );
-        end else begin : op_xpo
+        end else begin : g_op_xpo
             assign xpo = '0;
         end
     endgenerate
@@ -3149,7 +3149,7 @@ module ula #(
     logic signed [NUBITS-1:0] xpom;
 
     generate
-        if (XPO_M != 0) begin : op_xpom
+        if (XPO_M != 0) begin : g_op_xpom
             ula_xpo #(
                 .MAN(NBMANT),
                 .EXP(NBEXPO)
@@ -3157,7 +3157,7 @@ module ula #(
                 .in (in1),
                 .out(xpom)
             );
-        end else begin : op_xpom
+        end else begin : g_op_xpom
             assign xpom = '0;
         end
     endgenerate
@@ -3167,7 +3167,7 @@ module ula #(
     logic signed [NUBITS-1:0] smx;
 
     generate
-        if (HAS_NORM) begin : op_smx
+        if (HasNorm) begin : g_op_smx
             norm_mux #(
                 .NUBITS(NUBITS),
                 .NBMANT(NBMANT),
@@ -3175,10 +3175,10 @@ module ula #(
                 .FROUND(FROUND),
                 .G(G),
                 // someone needs the leading-zero count
-                .LZC(HAS_FADD || (!I2F_D && (I2F | I2F_M) != 0) ||
+                .LZC(HasFadd || (!I2fD && (I2F | I2F_M) != 0) ||
                      (FROUND == 0 && (F_MLT | F_DIV) != 0)),
                 // someone takes the direct path
-                .DIR((FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2F_D && (I2F | I2F_M) != 0))),
+                .DIR((FROUND != 0) && ((F_MLT | F_DIV) != 0 || (I2fD && (I2F | I2F_M) != 0))),
                 .F_ADD(F_ADD),
                 .F_SU1(F_SU1),
                 .F_SU2(F_SU2),
@@ -3186,7 +3186,7 @@ module ula #(
                 .F_DIV(F_DIV),
                 .I2F(I2F),
                 .I2F_M(I2F_M),
-                .I2F_D(I2F_D),
+                .I2fD(I2fD),
                 .REG(NORM2)
             ) norm_mux (
                 .clk (clk),
@@ -3199,7 +3199,7 @@ module ula #(
                 .i2fm(i2fm),
                 .out (smx)
             );
-        end else begin : op_smx
+        end else begin : g_op_smx
             assign smx = '0;
         end
     endgenerate
@@ -3324,29 +3324,29 @@ module ula #(
     // never need them, and neither the multiplier nor the normaliser reaches the PC
     logic mlt_d, mlh_d, norm_d;
     generate
-        if (MLT2 && MLT != 0) begin : mlt_slot
+        if (MLT2 && MLT != 0) begin : g_mlt_slot
             logic d;
             always_ff @(posedge clk) if (ce) d <= (op == 6'd4);  // MLT
             assign mlt_d = d;
-        end else begin : mlt_slot
+        end else begin : g_mlt_slot
             assign mlt_d = 1'b0;
         end
     endgenerate
     generate
-        if (MLT2 && MLH != 0) begin : mlh_slot
+        if (MLT2 && MLH != 0) begin : g_mlh_slot
             logic d;
             always_ff @(posedge clk) if (ce) d <= (op == 6'd53);  // MLH
             assign mlh_d = d;
-        end else begin : mlh_slot
+        end else begin : g_mlh_slot
             assign mlh_d = 1'b0;
         end
     endgenerate
     generate
-        if (NORM2) begin : norm_slot
+        if (NORM2) begin : g_norm_slot
             logic d;
             always_ff @(posedge clk) if (ce) d <= mux_norm;
             assign norm_d = d;
-        end else begin : norm_slot
+        end else begin : g_norm_slot
             assign norm_d = 1'b0;
         end
     endgenerate
@@ -3358,7 +3358,7 @@ module ula #(
     // compare its bit, an add (op 2: ADD, S_ADD, INC, P_INC) the adder; any other
     // producer, the registered acc (core.sv), after a NOP asmcomp puts there
     generate
-        if ((PIPELN & 1) != 0) begin : short_test
+        if ((PIPELN & 1) != 0) begin : g_short_test
             assign fj_ok = (op == 6'd1)  // LOD
                 | ((LES != 0) & (op == 6'd38))
                 | ((F_LES != 0) & (op == 6'd39))
@@ -3373,7 +3373,7 @@ module ula #(
                 : equ[0];  // EQU
             assign fi_ok = (op == 6'd1) | ((ADD != 0) & (op == 6'd2));  // LOD
             assign fi_idx = (op == 6'd1) ? in1 : add;  // LOD, else ADD
-        end else begin : short_test
+        end else begin : g_short_test
             assign fj_ok  = 1'b0;
             assign fj_nz  = 1'b0;
             assign fi_ok  = 1'b0;
@@ -3394,7 +3394,7 @@ module ula #(
     // with the inputs of STG-1 cycles before (#183): asmcomp puts every read
     // that far from its start, and the start runs no division operation (#113).
     // one more for F_QUO's slot (#PIPELN option 4)
-    localparam int HIST = ((IDIV_STG > FDIV_STG) ? IDIV_STG : FDIV_STG);
+    localparam int HIST = ((IdivStg > FdivStg) ? IdivStg : FdivStg);
     logic [NUBITS-1:0] h_in1[1:HIST];
     logic [NUBITS-1:0] h_in2[1:HIST];
     initial
@@ -3412,7 +3412,7 @@ module ula #(
             end
         end
     // DIV / MOD that started it
-    wire [NUBITS-1:0] idv1 = h_in1[IDIV_STG-1], idv2 = h_in2[IDIV_STG-1];
+    wire [NUBITS-1:0] idv1 = h_in1[IdivStg-1], idv2 = h_in2[IdivStg-1];
     logic [NUBITS-1:0] fdv1, fdv2;  // F_DIV that started it (below)
 
     // the slots (#PIPELN options 2 and 4): an MLT or a normalised operation gives
@@ -3430,8 +3430,8 @@ module ula #(
     wire [NUBITS-1:0] m_in1 = (in_slot) ? h_in1[1] : in1;
     wire [NUBITS-1:0] m_in2 = (in_slot) ? h_in2[1] : in2;
     // F_QUO in its slot: a cycle further back
-    assign fdv1 = (in_slot) ? h_in1[FDIV_STG] : h_in1[FDIV_STG-1];
-    assign fdv2 = (in_slot) ? h_in2[FDIV_STG] : h_in2[FDIV_STG-1];
+    assign fdv1 = (in_slot) ? h_in1[FdivStg] : h_in1[FdivStg-1];
+    assign fdv2 = (in_slot) ? h_in2[FdivStg] : h_in2[FdivStg-1];
 
     // get the signed mantissa and the exponent of inputs and output --------------
 
@@ -3455,7 +3455,7 @@ module ula #(
     // word (the defaults 23/8 under #NUBITS 16): the fields would be selected out
     // of range. Then the float view stays at zero.
     generate
-        if (NBMANT + NBEXPO + 1 == NUBITS) begin : fview
+        if (NBMANT + NBEXPO + 1 == NUBITS) begin : g_fview
             assign sm_in1 = (m_in1[NBMANT+NBEXPO]) ? -$signed(
                 {1'b0, m_in1[NBMANT-1:0]}
             ) : $signed(
@@ -3486,7 +3486,7 @@ module ula #(
             assign e_ouu = $signed(out[NBMANT+NBEXPO-1:NBMANT]);
             assign e_fd1 = $signed(fdv1[NBMANT+NBEXPO-1:NBMANT]);
             assign e_fd2 = $signed(fdv2[NBMANT+NBEXPO-1:NBMANT]);
-        end else begin : fview
+        end else begin : g_fview
             assign sm_in1 = '0;
             assign sm_in2 = '0;
             assign sm_out = '0;
@@ -3501,6 +3501,7 @@ module ula #(
     endgenerate
 
     // always @(*) from here on: Icarus warns of a real in an always_comb, on every run
+    // verilog_lint: waive-start always-comb
 
     // get the real values of inputs and output -----------------------------------
 
@@ -3542,7 +3543,7 @@ module ula #(
     real val_mlt;
     always @(*) val_mlt = in1r * in2r;
     // a division: the inputs of the DIV / MOD that started it (QUO / REM read
-    // it IDIV_STG-1 cycles later, and one start serves both)
+    // it IdivStg-1 cycles later, and one start serves both)
     wire signed [NUBITS-1:0] idv1s = idv1, idv2s = idv2;
     real idv1r;
     always @(*) idv1r = idv1s;
@@ -3571,6 +3572,7 @@ module ula #(
             default: delta_int = 0;
         endcase
     end
+    // verilog_lint: waive-stop always-comb
 
 `endif  // ---------------------------------------------------------------------
 

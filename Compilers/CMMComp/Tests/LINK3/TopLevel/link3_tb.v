@@ -220,7 +220,7 @@ module link3_tb;
             nk = nk + 1;
         end
 
-    task close_all;
+    task automatic close_all;
         begin
             $fclose(fc);
             $fclose(fc2);

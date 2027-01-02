@@ -21,7 +21,7 @@
 // Added for GitHub issue #232: RESOLUCAO is the block's parameter; at 600 the
 // syncs are positive and the I2C still takes one step a line.
 // Run: bash Scripts/hw/tb_adv7513text.sh
-module tb;
+module tb_adv7513text;
 
     parameter integer NUBITS = 8;
     parameter integer LINK_SYNC = 1;
@@ -30,10 +30,20 @@ module tb;
 
     // the mode, written here apart from the blocks: the line in pixels, the pixel
     // clock in MHz, the text
-    localparam H_TOTAL = RESOLUCAO == 600 ? 1056 : RESOLUCAO == 768 ? 1344 : RESOLUCAO == 960 ? 1800 : RESOLUCAO == 1024 ? 1688 : 800;
-    localparam real F_PIX = RESOLUCAO == 600 ? 40.0 : RESOLUCAO == 768 ? 65.0 : RESOLUCAO >= 960 ? 108.0 : 25.175;
-    localparam COLS  = (RESOLUCAO == 600 ? 800 : RESOLUCAO == 768 ? 1024 : RESOLUCAO >= 960 ? 1280 : 640) / 8;
-    localparam CELLS = COLS * ((RESOLUCAO == 480 ? 480 : RESOLUCAO) / 16);
+    localparam int HTotal = RESOLUCAO == 600 ? 1056
+        : RESOLUCAO == 768 ? 1344
+        : RESOLUCAO == 960 ? 1800
+        : RESOLUCAO == 1024 ? 1688
+        : 800;
+    localparam real FPix = RESOLUCAO == 600 ? 40.0
+        : RESOLUCAO == 768 ? 65.0
+        : RESOLUCAO >= 960 ? 108.0
+        : 25.175;
+    localparam int COLS = (RESOLUCAO == 600 ? 800
+        : RESOLUCAO == 768 ? 1024
+        : RESOLUCAO >= 960 ? 1280
+        : 640) / 8;
+    localparam int CELLS = COLS * ((RESOLUCAO == 480 ? 480 : RESOLUCAO) / 16);
 
     reg clk = 0, rst = 1;
     always #20 clk = ~clk;  // 25 MHz
@@ -83,7 +93,7 @@ module tb;
     );
 
     integer errs = 0;
-    task err;
+    task automatic err;
         input [8*80-1:0] m;
         begin
             errs = errs + 1;
@@ -97,12 +107,17 @@ module tb;
     // and the two screens hold whatever the simulator gave them
     reg seen_edge = 0;
     always @(posedge clk) seen_edge <= 1;
+    wire [27:0] screen = {valeu, hs, vs, ativo, tx_d};
+    wire [27:0] screen_r = {valeu_r, hs_r, vs_r, ativo_r, {24{pixel_r}}};
     always @(posedge clk)
-        if (seen_edge && {valeu, hs, vs, ativo, tx_d} !== {valeu_r, hs_r, vs_r, ativo_r, {24{pixel_r}}}) begin
+        if (seen_edge && screen !== screen_r) begin
             errs = errs + 1;
             if (errs < 20)
                 $display(
-                    "  at %0t: valeu tx_hs tx_vs tx_de tx_d %b%b%b%b %h, myVGAText valeu hs vs ativo pixel %b%b%b%b%b",
+                    {
+                        "  at %0t: valeu tx_hs tx_vs tx_de tx_d %b%b%b%b %h, ",
+                        "myVGAText valeu hs vs ativo pixel %b%b%b%b%b"
+                    },
                     $time,
                     valeu,
                     hs,
@@ -124,7 +139,7 @@ module tb;
                 if (errs < 20) $display("  at %0t: tx_clk %b with clk %b", $time, tx_clk, clk);
             end
 
-    task toma;
+    task automatic toma;
         input integer v;
         begin
             @(posedge clk);
@@ -134,7 +149,7 @@ module tb;
             @(posedge clk);  // the write lands the cycle after C flips
         end
     endtask
-    task say;
+    task automatic say;
         input [8*16-1:0] s;
         integer k;
         reg [7:0] ch;
@@ -145,7 +160,7 @@ module tb;
             end
         end
     endtask
-    function [6:0] at;
+    function automatic [6:0] at;
         input integer r, c;
         integer m;
         begin
@@ -154,7 +169,7 @@ module tb;
             at = dut.tela.smem[m+c];
         end
     endfunction
-    task want_text;
+    task automatic want_text;
         input integer r, c;
         input [8*16-1:0] s;
         input integer n;
@@ -174,7 +189,7 @@ module tb;
 
     // -------------------------------------------------------- the I2C: the chip --
 
-    reg [15:0] want[0:10];
+    reg [15:0] want[11];
     initial begin
         want[0]  = 16'hD6C0;
         want[1]  = 16'h4110;
@@ -194,7 +209,7 @@ module tb;
     reg in_tx = 0;
     integer nbit = 0, nbyte = 0, ntx = 0;
     reg [7:0] sh;
-    reg [7:0] got[0:2];
+    reg [7:0] got[3];
 
     always @(negedge sda)
         if (scl === 1'b1) begin  // START
@@ -255,7 +270,7 @@ module tb;
     integer  k;
     realtime wait_ns;
     initial begin
-        wait_ns = (2.0 ** dut.WB) * H_TOTAL * 40;  // the testbench's clock is 25 MHz in every mode
+        wait_ns = (2.0 ** dut.WB) * HTotal * 40;  // the testbench's clock is 25 MHz in every mode
         #200 rst = 0;
         t_rel = $realtime;
         #(CELLS * 40 + 4000);  // the screen clears (CELLS cycles)
@@ -268,7 +283,7 @@ module tb;
         toma(70);
         say("ok");
         wait (dut.fim);
-        repeat (100 * H_TOTAL) @(posedge clk);  // a hundred lines more: the bus stays quiet
+        repeat (100 * HTotal) @(posedge clk);  // a hundred lines more: the bus stays quiet
         want_text(0, 0, "SAPHO", 5);
         want_text(1, 0, "HDMI 640x480", 12);
         want_text(5, 70, "ok", 2);
@@ -290,13 +305,13 @@ module tb;
                      (t_first - t_rel) / 1e6, wait_ns / 1e6);
         end
         // us, at the mode's own clock
-        if (WAIT_BITS == 0 && (2.0 ** dut.WB) * H_TOTAL / F_PIX < 200e3) begin
+        if (WAIT_BITS == 0 && (2.0 ** dut.WB) * HTotal / FPix < 200e3) begin
             errs = errs + 1;
             $display("  the block's wait is %0.1f ms at %0.3f MHz, the ADV7513 needs 200",
-                     (2.0 ** dut.WB) * H_TOTAL / F_PIX / 1e3, F_PIX);
+                     (2.0 ** dut.WB) * HTotal / FPix / 1e3, FPix);
         end
         $display("  writes done %0.1f ms after reset (first START at %0.1f ms)",
-                 ($realtime - t_rel) / 1e6 - 100 * H_TOTAL * 40 / 1e6, (t_first - t_rel) / 1e6);
+                 ($realtime - t_rel) / 1e6 - 100 * HTotal * 40 / 1e6, (t_first - t_rel) / 1e6);
         // a second reset: the eleven writes again, after the wait
         rst <= 1;
         repeat (10) @(posedge clk);
@@ -304,7 +319,7 @@ module tb;
         t_rel   = $realtime;
         t_first = -1;
         wait (dut.fim);
-        repeat (100 * H_TOTAL) @(posedge clk);
+        repeat (100 * HTotal) @(posedge clk);
         if (ntx != 22) begin
             errs = errs + 1;
             $display("  %0d writes after the second reset, want 22", ntx);
@@ -323,7 +338,10 @@ module tb;
             );
         else
             $display(
-                "myADV7513Text RESOLUCAO=%0d NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: FAIL, %0d errors",
+                {
+                    "myADV7513Text RESOLUCAO=%0d NUBITS=%0d LINK_SYNC=%0d WAIT_BITS=%0d: ",
+                    "FAIL, %0d errors"
+                },
                 RESOLUCAO,
                 NUBITS,
                 LINK_SYNC,

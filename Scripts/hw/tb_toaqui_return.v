@@ -5,7 +5,7 @@
 // loop puts 2 on port 0 (in f) and then returns to the point, so cheguei must
 // rise once per value put out. Before #189 cheguei compared the address
 // prefetch chose, which on a RET is not the return address, and never rose.
-module tb;
+module tb_toaqui_return;
 
     reg clk = 0, rst = 1;
     always #5 clk = ~clk;
@@ -15,11 +15,11 @@ module tb;
     wire              cheguei;
 
     toaqui_return dut (
-        clk,
-        rst,
-        out,
-        out_en,
-        cheguei
+        .clk(clk),
+        .rst(rst),
+        .out_sig(out),
+        .out_en(out_en),
+        .cheguei(cheguei)
     );
 
     // the address fetched, and the #TOAQUI address asmcomp gave
