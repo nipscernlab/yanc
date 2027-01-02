@@ -30,8 +30,8 @@ clean checkout, `make` builds the eight tools into `bin/`.
    cmmcomp → asmcomp on every test in `Compilers/CMMComp/Tests/`, runs the
    README quick start and builds the manual with every warning an error.
    It also fails on a C, C++, Verilog, shell or Python file that its
-   formatter would change, and on a warning of ruff in the Python or of
-   ShellCheck in the shell scripts.
+   formatter would change, and on a warning of ruff in the Python, of
+   ShellCheck in the shell scripts or of verible-verilog-lint in the Verilog.
    If your change breaks any of these, the PR will be blocked. CI does not
    compare goldens or simulate: run `Scripts/regress.sh --no-sim` before
    you push, and the whole `Scripts/regress.sh` once for a batch of pull
@@ -65,6 +65,7 @@ the laboratory's settings:
 
 ```sh
 git ls-files '*.v' '*.sv' | xargs verible-verilog-format --flagfile=verible-format.flags --inplace
+git ls-files '*.v' '*.sv' | xargs verible-verilog-lint --rules_config=.rules.verible_lint
 ```
 
 The tables of one row per operation in `SAPHO/` stand between
@@ -81,8 +82,6 @@ ruff check
 git ls-files '*.sh' | xargs shfmt -w
 git ls-files '*.sh' | xargs shellcheck
 ```
-
-The Verilog linter still has warnings to correct, and CI does not run it yet.
 
 ### Comments
 

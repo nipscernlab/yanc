@@ -307,10 +307,10 @@ jobs:
           python -m pip install -r docs/requirements.txt
           python -m sphinx -W --keep-going -b html docs docs/_build/html
 
-  # The layout of the Verilog. The laboratory's job checks it together with a
-  # clean lint, which the Verilog has not yet, and takes one file only
-  # (nipscernlab/.github#40). This job leaves when `verilog` is turned on in
-  # code-style below. The version and the checksum are those of that job.
+  # The layout and the lint of the Verilog, as the laboratory's job runs them.
+  # That job takes one file only (nipscernlab/.github#40): this one leaves when
+  # it is corrected and `verilog` is turned on in code-style below. The version
+  # and the checksum are those of that job.
   layout:
     runs-on: ubuntu-latest
     permissions:
@@ -328,12 +328,17 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -sSfL -o verible.tar.gz "https://github.com/chipsalliance/verible/releases/download/${VERIBLE_VERSION}/verible-${VERIBLE_VERSION}-linux-static-x86_64.tar.gz"
           echo "${VERIBLE_SHA256}  verible.tar.gz" | sha256sum --check
-          tar -xzf verible.tar.gz -C bin --strip-components=2 --wildcards '*/bin/verible-verilog-format'
+          tar -xzf verible.tar.gz -C bin --strip-components=2 --wildcards \
+            '*/bin/verible-verilog-format' '*/bin/verible-verilog-lint'
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Verilog and SystemVerilog, verible-verilog-format
         run: |
           git ls-files -z '*.v' '*.vh' '*.sv' '*.svh' \
             | xargs -0 verible-verilog-format --flagfile=verible-format.flags --inplace --verify
+      - name: Verilog and SystemVerilog, verible-verilog-lint
+        run: |
+          git ls-files -z '*.v' '*.vh' '*.sv' '*.svh' \
+            | xargs -0 verible-verilog-lint --rules_config=.rules.verible_lint
 
   # The laboratory's formatters and linters in check mode (GUIDELINES.md section
   # 6). The other languages join as their files are formatted.
