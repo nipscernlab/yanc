@@ -398,6 +398,11 @@ Fmax and the board check of a linked design measure two full SAPHOs.
   `LINKAS` when the clocks differ); 936 and 941 instructions against 933.
 - Since 2026-12-30 `sapho_all` has the four bursts and two links of its own
   (link 0 `_sync`, link 1 synchronized), which it runs once before its loop.
+- Since 2027-01-02 Verilator runs it eight times, each with other values in the
+  registers that have no initial value. A single draw had hidden that `INC`'s
+  write enable (`inc_w` in `core.sv`) was one of them: with it at 1, the first
+  clock edge wrote a word of the data memory before the reset. Measured that
+  day: 16 of 40 draws gave a wrong result, and none of 60 with its initial value.
   The link of the pair is link 2, and each processor has a partner on its
   links 0 and 1, `Scripts/hw/link_partner.v`, in the testbench, in
   `linkall_top.v` and on a board: without it `sapho_all` waits for ever. The

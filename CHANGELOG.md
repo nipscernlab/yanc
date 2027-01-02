@@ -217,6 +217,10 @@ tags consumed by Aurora.
   outputs against `myVGAText`'s every cycle and the clock at both edges.
 
 ### Fixed
+- **`INC` no longer writes the data memory at power-up.** The register that
+  delays its write had no initial value: a circuit that started with it at 1
+  wrote one word of the data memory at the first clock edge, before the reset.
+  Since 10.0, in a program that has `INC`.
 - **`asmcomp` said "good to go" when it could not write a file**, or crashed.
   Each file it writes is now checked when it is created and when it is closed,
   so a full disk or a file held open by another program is an error (#247).

@@ -2053,7 +2053,9 @@ module core #(
     localparam bit IncItr = (ITRADD > 0);
     generate
         if ((INC | P_INC) != 0) begin : g_inc_wr
-            logic inc_w;
+            // 0 from power-up: at 1, the first clock edge would write the data
+            // memory before the synchronous reset clears it
+            logic inc_w = 1'b0;
             always_ff @(posedge clk)
                 if (ce)
                     if (rst) inc_w <= 1'b0;
