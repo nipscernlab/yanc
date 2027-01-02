@@ -71,6 +71,10 @@ done
 if [ "$MSYS2" = 1 ] && [ ! -f "${MINGW_PREFIX:-/ucrt64}/include/lz4.h" ]; then
     vl_missing="$vl_missing lz4"
 fi
+# MSYS2's gcc ships libatomic apart since 16.2.0-9, and Verilator's simulator links it
+if [ "$MSYS2" = 1 ] && [ ! -f "${MINGW_PREFIX:-/ucrt64}/lib/libatomic.dll.a" ]; then
+    vl_missing="$vl_missing libatomic"
+fi
 [ -z "$vl_missing" ] && echo "[found]   verilator: $(command -v verilator)"
 # Yosys (optional): with it, yanc --lean synthesizes the processor and the
 # dedicated circuit and says how much logic each takes
@@ -94,7 +98,7 @@ if [ "$MSYS2" = 1 ]; then
         case "$ans" in y|Y) pacman -S --needed --noconfirm $pk ;; esac
     fi
     if [ -n "$vl_missing" ]; then
-        vk="$P-verilator $P-lz4 make $P-gcc $P-python"
+        vk="$P-verilator $P-lz4 $P-libatomic make $P-gcc $P-python"
         echo "Verilator, the faster simulator (optional), lacks:$vl_missing"
         printf "install it now with  pacman -S %s ? [y/N] " "$vk"
         ans=""; read -r ans || ans=""

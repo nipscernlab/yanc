@@ -218,6 +218,10 @@ tags consumed by Aurora.
 - **`leancomp` crashed on an empty `<name>_inst.mif`.** It now says so.
 - **`comp2gtkw`, the filter GTKWave shows complex numbers with**, wrote past its
   arrays on a word that is not one of ours. It now gives the word back.
+- **The release packages carry the license of YANC and those of the code
+  `gen_gtkw` is built with** (`LICENSE`, `THIRD-PARTY.md`).
+- **`install.sh` asks for libatomic in MSYS2**, which Verilator's simulators
+  need since gcc 16.2.0-9 ships it apart.
 - **`asmcomp`'s report named the int to float converter twice** when the program
   used it first from `fin()` with a value already in the accumulator (`PF_INN`),
   and counted one ALU block too many. The processor was right.

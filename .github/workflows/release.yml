@@ -84,11 +84,11 @@ jobs:
         run: |
           set -euo pipefail
           cd out
-          # Zip bin/, SAPHO/, Macros/, Header/, README.md and example/ —
+          # Zip bin/, SAPHO/, Macros/, Header/, README.md, the licenses and example/ —
           # extracting into components/ produces components/{bin,SAPHO,Macros,Header}/,
           # the layout Aurora expects.
           zip -r "../${{ steps.artifact.outputs.name }}.zip" \
-              bin SAPHO Macros Header README.md example install.sh install.bat uninstall.bat
+              bin SAPHO Macros Header README.md LICENSE THIRD-PARTY.md example install.sh install.bat uninstall.bat
           ls -la "../${{ steps.artifact.outputs.name }}.zip"
 
       - name: Upload artifact (always)
@@ -159,7 +159,7 @@ jobs:
           # Mirror the Windows layout: bin/, SAPHO/, Macros/, Header/ at the
           # archive root.
           tar -czf "../${{ steps.artifact.outputs.name }}.tar.gz" \
-              bin SAPHO Macros Header README.md example install.sh
+              bin SAPHO Macros Header README.md LICENSE THIRD-PARTY.md example install.sh
           ls -la "../${{ steps.artifact.outputs.name }}.tar.gz"
 
       - name: Upload artifact (always)

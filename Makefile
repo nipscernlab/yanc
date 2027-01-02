@@ -120,6 +120,7 @@ stage:
 	cp -r Compilers/CMMComp/Includes $(STAGE)/Macros
 	cp -r Compilers/CPPComp/Includes $(STAGE)/Header
 	cp    release/README.md             $(STAGE)/README.md
+	cp    LICENSE release/THIRD-PARTY.md $(STAGE)/
 	cp -r release/example              $(STAGE)/example
 	cp    release/install.bat release/uninstall.bat release/install.sh $(STAGE)/
 	chmod +x $(STAGE)/install.sh
