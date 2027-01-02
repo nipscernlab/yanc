@@ -26,11 +26,11 @@ DIR="${OUT}/linkall_${DEV}${TAG:+_${TAG}}"
 TOP=linkall_top
 
 for p in sapho_all_a sapho_all_b; do
-    [ -f "${ROOT}/.smoke/work/${p}/${p}/${p}.sv" ] || {
+    [[ -f "${ROOT}/.smoke/work/${p}/${p}/${p}.sv" ]] || {
         echo "no .smoke/work/${p}/${p}/${p}.sv -- run Scripts/regress.sh first"; exit 1
     }
 done
-[ -x "${QUARTUS}/quartus_map" ] || {
+[[ -x "${QUARTUS}/quartus_map" ]] || {
     echo "Quartus not at ${QUARTUS} (set QUARTUS=...)"; exit 1
 }
 

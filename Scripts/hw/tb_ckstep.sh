@@ -39,8 +39,8 @@ lean() { # the same, with the dedicated circuit
     fi
     # a register that runs every clock is only right in the modules at the pins:
     # the timing constraint takes every other as one that waits for the step
-    if [ "${n}" -gt 1 ] && out=$(awk '/^module /{pins = ($2 ~ /_step_/)} /always *@ *\(posedge/ && !pins {l = $0; sub(/\/\/.*/, "", l)
-            if (l !~ /if \(ce\)/) {if ((getline nx) <= 0 || nx !~ /^[ \t]*if \(ce\)/) print FILENAME ":" FNR ": " l}}' "${d}/ckstep_lean.sv") && [ -n "${out}" ]; then
+    if [[ "${n}" -gt 1 ]] && out=$(awk '/^module /{pins = ($2 ~ /_step_/)} /always *@ *\(posedge/ && !pins {l = $0; sub(/\/\/.*/, "", l)
+            if (l !~ /if \(ce\)/) {if ((getline nx) <= 0 || nx !~ /^[ \t]*if \(ce\)/) print FILENAME ":" FNR ": " l}}' "${d}/ckstep_lean.sv") && [[ -n "${out}" ]]; then
         echo "FAIL: clocked with no enable in the dedicated circuit:"
         echo "${out}" | head -5; return
     fi

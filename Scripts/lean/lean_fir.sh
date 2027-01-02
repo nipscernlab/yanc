@@ -12,7 +12,7 @@
 # Exit status 1 on any failure.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "${ROOT}" || exit 1
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-${ROOT}/bin}
 PY=$(command -v python3 || command -v python)
 W="${ROOT}/.smoke/lean_fir"
@@ -34,7 +34,7 @@ cp "${W}/input_0.txt" "${W}/run/"
         echo "FAIL (lean_fir): the circuit does not run: $(head -2 "${W}/run/iv.log" | tr '\n' ' ')"; exit 1
     }
 n=$(grep -c '' "${W}/run/output_0.txt")
-[ "${n}" -ge 300 ] || {
+[[ "${n}" -ge 300 ]] || {
     echo "FAIL (lean_fir): ${n} outputs in 4000 clocks; with the circular buffer a sample takes 12"; exit 1
 }
 "${PY}" Scripts/lean/fir8/ref.py "${W}/h.txt" "${W}/input_0.txt" "${n}" >"${W}/ref.txt"

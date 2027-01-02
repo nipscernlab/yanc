@@ -9,14 +9,14 @@
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "${ROOT}" || exit 2
 VL=$(command -v verilator_bin || command -v verilator_bin.exe || command -v verilator)
-[ -n "${VL}" ] || {
+[[ -n "${VL}" ]] || {
     echo "lint: verilator not found"; exit 2
 }
 # verilator_bin finds its own include files through VERILATOR_ROOT, which a
 # Windows build does not always know (MSYS2 UCRT64: <prefix>/share/verilator)
-if [ -z "${VERILATOR_ROOT}" ]; then
+if [[ -z "${VERILATOR_ROOT}" ]]; then
     vr="$(dirname "${VL}")/../share/verilator"
-    [ -d "${vr}" ] && export VERILATOR_ROOT=$(cd "${vr}" && { pwd -W 2>/dev/null || pwd; })
+    [[ -d "${vr}" ]] && export VERILATOR_ROOT=$(cd "${vr}" && { pwd -W 2>/dev/null || pwd; })
 fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -41,9 +41,9 @@ less_copy() { # less_copy <folder> <lines to take out>
 }
 L0='(toma|cade)_sync\(0, ia\);'
 L1='^ *((toma|cade)\(1, |if \(cade\(1\))'
-less_copy p3 "${L0}|${L1}|^ *in\(0, ia\);"                       # BOT alone
-less_copy p4 "${L0}|${L1}|^ *out\(1, ia\);"                      # BIN alone
-less_copy p5 "${L0}|${L1}"                                       # the two port bursts
+less_copy p3 "${L0}|${L1}|^ *in\(0, ia\);"                     # BOT alone
+less_copy p4 "${L0}|${L1}|^ *out\(1, ia\);"                    # BIN alone
+less_copy p5 "${L0}|${L1}"                                     # the two port bursts
 less_copy p6 "${L1}"                                           # the four, one link, on my clock
 less_copy p7 "${L0}"                                           # the four, one link, synchronized
 sed -i -E 's/\b(toma|cade)\(1/\1(0/' "${TMP}/p7/sapho_all.cmm" # as link 0: no unused link 0 beside it
@@ -88,5 +88,5 @@ if ! awk '
     echo "lint: the clocked blocks above do not take the step's enable, ce (#CKSTEP)"
     rc=1
 fi
-[ ${rc} -eq 0 ] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, at #CKSTEP 5, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
+[[ ${rc} -eq 0 ]] && echo "lint: SAPHO is clean (sapho_all at #PIPELN 0 and 7, at #CKSTEP 5, with each port burst, both, and the four with one link of each kind; Verilator -Wall, Scripts/hw/lint.vlt)"
 exit ${rc}

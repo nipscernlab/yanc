@@ -13,7 +13,7 @@
 set -e
 PROC=$1
 PART=${2:-xc7z010clg400-1}
-[ -n "${PROC}" ] || {
+[[ -n "${PROC}" ]] || {
     echo "usage: vfmax.sh <proc> [part]"; exit 1
 }
 
@@ -23,10 +23,10 @@ TOP="${ROOT}/.smoke/work/${PROC}/${PROC}/${PROC}.sv"
 OUT="${ROOT}/.smoke/hw"
 DIR="${OUT}/${PROC}_${PART}${TAG:+_${TAG}}"
 
-[ -f "${TOP}" ] || {
+[[ -f "${TOP}" ]] || {
     echo "no ${TOP} -- run Scripts/regress.sh first"; exit 1
 }
-[ -f "${VIVADO}" ] || {
+[[ -f "${VIVADO}" ]] || {
     echo "Vivado not at ${VIVADO} (set VIVADO=...)"; exit 1
 }
 
@@ -42,7 +42,7 @@ W() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 # of LUTs, which lengthens every path that ends at the instruction fetch.
 cp "${HDL:-${ROOT}/SAPHO}"/*.sv hdl/ # HDL=<dir>: a modified copy of SAPHO/ (an experiment)
 sed -i 's/^ *reg \[NBDATA-1:0\] mem *\[0:NADDRE-1\];/(* ram_style = "block", rom_style = "block" *) reg [NBDATA-1:0] mem [0:NADDRE-1];/' hdl/processor.sv
-[ "$(grep -c 'rom_style = "block"' hdl/processor.sv)" = 2 ] || {
+[[ "$(grep -c 'rom_style = "block"' hdl/processor.sv)" == 2 ]] || {
     echo "vfmax: could not mark the memories"; exit 1
 }
 # Vivado 2025.2 sometimes stops in opt_design with an empty "[Synth 20-411]"
@@ -52,7 +52,7 @@ for try in 1 2 3; do
     cmd //c "$(W "${VIVADO}")" -mode batch -nojournal -log vivado.log \
         -source "$(W "${ROOT}/Scripts/hw/vfmax.tcl")" \
         -tclargs "${PROC}" "$(W "${TOP}")" "$(W "${DIR}/hdl")" "${PART}" "$(W "${DIR}")" >run.log 2>&1 && break
-    grep -q 'Synth 20-411' vivado.log && [ ${try} -lt 3 ] && {
+    grep -q 'Synth 20-411' vivado.log && [[ ${try} -lt 3 ]] && {
         echo "${PROC}: Synth 20-411, again (${try})"; continue
     }
     echo "${PROC}: VIVADO FAILED"

@@ -55,4 +55,4 @@ for m in "${MUTANTS[@]}"; do
     fi
 done
 echo "iss_mutants: ${#MUTANTS[@]} mutants, ${survived} survived, ${stale} stale"
-[ ${survived} -eq 0 ] && [ ${stale} -eq 0 ]
+[[ ${survived} -eq 0 ]] && [[ ${stale} -eq 0 ]]

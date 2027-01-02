@@ -17,7 +17,7 @@ for N in ${@:-8 32}; do
     for CFG in "480 0 0 1" "480 0 1 0" "600 3 1 0"; do
         set -- ${CFG}
         ICARUS=""
-        [ "${N} ${CFG}" = "8 480 0 1 0" ] && ICARUS=-i
+        [[ "${N} ${CFG}" == "8 480 0 1 0" ]] && ICARUS=-i
         tb_run ${ICARUS} tb_vgatext "NUBITS=${N} RESOLUCAO=$1 HIST_LINES=$2 LINK_SYNC=$3 SKEW=$4" SAPHO/myVGAText.sv || rc=1
     done
 done

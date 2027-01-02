@@ -23,7 +23,7 @@ TOOL=${TOOL:-q}
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 S="${ROOT}/Scripts/hw/mac_study"
 NAME=$(echo "A B C" | cut -d' ' -f$((VAR + 1)))
-[ "${VAR}" = 2 ] && TAGW=$((2 * M + (1 << (E + 1)) - 1 + LGN)) || TAGW=${W}
+[[ "${VAR}" == 2 ]] && TAGW=$((2 * M + (1 << (E + 1)) - 1 + LGN)) || TAGW=${W}
 DIR="${ROOT}/.smoke/hw/mac_study/fit_${TOOL}_${NAME}${TAGW}_${NB}_FR${FR}"
 rm -rf "${DIR}"
 mkdir -p "${DIR}"
@@ -31,7 +31,7 @@ cd "${DIR}"
 cp "${S}/mac.v" .
 W_() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 
-if [ "${TOOL}" = q ]; then
+if [[ "${TOOL}" == q ]]; then
     QUARTUS=${QUARTUS:-/c/intelFPGA_lite/24.1std/quartus/bin64}
     DEV=${DEV:-5CSEBA6U23I7}
     echo "create_clock -period ${PERIOD:-10}.000 -name clk [get_ports clk]" >clk.sdc
@@ -64,7 +64,7 @@ EOF
     }
     # MAPONLY=1: synthesis only (a minute or so, not the half hour of a fit):
     # its area estimate, no clock
-    if [ -n "${MAPONLY}" ]; then
+    if [[ -n "${MAPONLY}" ]]; then
         EST=$(grep -m1 'Estimate of Logic utilization (ALMs needed)' mac_fit.map.rpt | awk -F';' '{print $3}' | tr -d ' ')
         DSP=$(grep -m1 'Total DSP Blocks' mac_fit.map.rpt | awk -F';' '{print $3}' | tr -d ' ')
         REG=$(grep -m1 'Total registers' mac_fit.map.rpt | awk -F';' '{print $3}' | tr -d ' ')

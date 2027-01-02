@@ -34,32 +34,32 @@ tb_build_verilator() { # tb_build_verilator <folder> <bench> <params> <source ..
 
 tb_run() {
     local sim=verilator bench params d out rc=0 p g=()
-    [ "$1" = -i ] && {
+    [[ "$1" == -i ]] && {
         sim=icarus; shift
     }
     bench="$1"
     params="$2"; shift 2
-    [ -n "${VERILATOR}" ] && [ "${TB_SIM:-}" != icarus ] || sim=icarus
+    [[ -n "${VERILATOR}" ]] && [[ "${TB_SIM:-}" != icarus ]] || sim=icarus
     d=$(mktemp -d "${TMP}/run.XXXXXX")
-    if [ ${sim} = verilator ]; then
+    if [[ ${sim} == verilator ]]; then
         tb_build_verilator "${d}" "${bench}" "${params}" "$@" >"${d}/build.log" 2>&1 || rc=1
     else
         for p in ${params}; do g+=("-Ptb.${p}"); done
         "${IVERILOG}" -g2012 -s tb "${g[@]}" -o "${d}/tb.vvp" "Scripts/hw/${bench}.v" "$@" >"${d}/build.log" 2>&1 || rc=1
     fi
-    if [ ${rc} -ne 0 ]; then
+    if [[ ${rc} -ne 0 ]]; then
         echo "${params}: FAIL, it does not build (${sim})"
         grep -iE 'error|undefined' "${d}/build.log" | head -10
         return 1
     fi
-    if [ ${sim} = verilator ]; then
+    if [[ ${sim} == verilator ]]; then
         out=$("${d}/sim" +verilator+rand+reset+2 +verilator+seed+1 2>&1) || rc=1
     else
         out=$("${VVP}" -n "${d}/tb.vvp" 2>&1) || rc=1
     fi
     printf '%s\n' "${out}" | tr -d '\r' | grep -vE '\$finish|^- S i m|^- Verilator:'
     case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
-    [ ${rc} -eq 0 ] || echo "${params}: FAIL (${sim})"
+    [[ ${rc} -eq 0 ]] || echo "${params}: FAIL (${sim})"
     rm -rf "${d}"
     return ${rc}
 }

@@ -72,19 +72,19 @@ while :; do
         *) break ;;
     esac
 done
-[ "${CYC}" -lt ${SIM} ] && SIM=${CYC}
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+[[ "${CYC}" -lt ${SIM} ]] && SIM=${CYC}
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=$(cd "${BIN:-${ROOT}/bin}" && pwd)
 JOBS=${JOBS:-4}
 LIMIT=${LIMIT:-300}
 for x in ghdl iverilog; do command -v ${x} >/dev/null || {
     echo "vhdl_all: no ${x}"; exit 2
 }; done
-[ -x "${BIN}/vhdlcomp${EXE}" ] || {
+[[ -x "${BIN}/vhdlcomp${EXE}" ]] || {
     echo "vhdl_all: no ${BIN}/vhdlcomp${EXE} (run make, or set BIN)"; exit 1
 }
 OUT="${ROOT}/.smoke/vhdl_all${SIZE}"
-[ "${PARTS}" -eq 1 ] || OUT="${OUT}-${PART}"
+[[ "${PARTS}" -eq 1 ]] || OUT="${OUT}-${PART}"
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
 
@@ -116,7 +116,7 @@ edge() {
 # a module that vhdlcomp must refuse: <what the message says> <the module's lines>
 refuses() {
     printf 'module m (input logic clk, a, input logic [1:0] s, output logic [1:0] q);\n%s\nendmodule\n' "$2" >m.sv
-    ! "${BIN}/vhdlcomp${EXE}" m.sv >log 2>&1 && grep -qF "line 2: vhdlcomp does not translate this: $1" log && [ ! -e m.vhd ] \
+    ! "${BIN}/vhdlcomp${EXE}" m.sv >log 2>&1 && grep -qF "line 2: vhdlcomp does not translate this: $1" log && [[ ! -e m.vhd ]] \
         || {
             echo "vhdlcomp does not refuse, or not for its reason: $2"; return 1
         }
@@ -139,7 +139,7 @@ sv() {
             || {
                 echo "GHDL, VHDL-${s}: $(grep -m1 error log)"; return 1
             }
-        [ "$(wc -l <sv1.txt)" -eq 3000 ] && cmp -s sv1.txt <(tr -d '\r' <sv1_vhdl.txt) || {
+        [[ "$(wc -l <sv1.txt)" -eq 3000 ]] && cmp -s sv1.txt <(tr -d '\r' <sv1_vhdl.txt) || {
             echo "VHDL-${s} gives other values"; return 1
         }
     done
@@ -177,10 +177,10 @@ check() {
     ghdl -a --std=93 --workdir="${m}.syn" "${m}.syn.vhd" >"${m}.log" 2>&1
     timeout "${LIMIT}" ghdl --synth --std=93 --workdir="${m}.syn" --out=verilog "${m}" >"${m}.all" 2>"${m}.log"
     rc=$?
-    if [ ${rc} -eq 124 ]; then
+    if [[ ${rc} -eq 124 ]]; then
         back=0
         : >"${m}.back"
-    elif [ ${rc} -ne 0 ]; then
+    elif [[ ${rc} -ne 0 ]]; then
         echo "GHDL does not synthesize it: $(grep -m1 error "${m}.log")"; return 1
     else
         # (a memory's first contents are one constant, too long a line for Icarus)
@@ -202,11 +202,11 @@ check() {
         echo "); endmodule"
     } >"${m}.back.v"
     for s in a b; do
-        [ ${s} = b ] && [ ${back} -eq 0 ] && break
+        [[ ${s} == b ]] && [[ ${back} -eq 0 ]] && break
         cp input_*.txt cade_*.txt "${m}.${s}/" 2>/dev/null
         p="${m}.sv"
         cp "${m}_tb.sv" "${m}.${s}/tb.v"
-        [ ${s} = b ] && {
+        [[ ${s} == b ]] && {
             p="${m}.back.v"
             sed -i 's/\bdut\./dut.u./g' "${m}.${s}/tb.v"
         }
@@ -217,21 +217,21 @@ check() {
             grep '^lean:' all.txt >run.txt
         )
         rc=$?
-        if [ ${rc} -eq 124 ] && [ ${s} = b ]; then
+        if [[ ${rc} -eq 124 ]] && [[ ${s} == b ]]; then
             back=0
-        elif [ ${rc} -ne 0 ]; then
+        elif [[ ${rc} -ne 0 ]]; then
             echo "Icarus: $(head -1 "${m}.log")"; return 1
         fi
     done
     for p in "${m}.a"/output_*.txt "${m}.a"/toma_*.txt "${m}.a/run.txt"; do
-        [ ${back} -eq 1 ] && [ -f "${p}" ] || continue
+        [[ ${back} -eq 1 ]] && [[ -f "${p}" ]] || continue
         cmp -s "${p}" "${m}.b/${p##*/}" || {
             echo "${p##*/} differs (line $(cmp "${p}" "${m}.b/${p##*/}" 2>&1 | sed 's/.*line //'))"; return 1
         }
     done
     n=$(cat "${m}.a"/output_*.txt "${m}.a"/toma_*.txt 2>/dev/null | wc -l)
     if grep -qvE '^(input (clk|rst) |output )' "${m}.pins" || ! grep -q '^output out_en ' "${m}.pins"; then
-        [ ${back} -eq 1 ] || {
+        [[ ${back} -eq 1 ]] || {
             echo "GHDL's Verilog of it takes more than ${LIMIT} s, and it has inputs or links"; return 1
         }
         echo "ok ${n}"; return 0
@@ -243,7 +243,7 @@ check() {
         echo "entity ${m}_vtb is end entity; architecture sim of ${m}_vtb is"
         echo "  signal clk : std_logic := '0'; signal rst : std_logic := '1'; signal d : std_logic_vector($((wd - 1)) downto 0); signal e : std_logic_vector($((wo - 1)) downto 0); signal stop : boolean := false;"
         echo "begin clk <= not clk after 5 ns when not stop else '0'; rst <= '0' after 10 ns;"
-        echo "  u : entity work.${m} port map (clk => clk, rst => rst, out_sig => d, out_en => $([ ${wo} = 1 ] && echo 'e(0)' || echo e)$(awk '$1=="output" && $2!="out_sig" && $2!="out_en" { printf ", %s => open", $2 }' "${m}.pins"));"
+        echo "  u : entity work.${m} port map (clk => clk, rst => rst, out_sig => d, out_en => $([[ ${wo} == 1 ]] && echo 'e(0)' || echo e)$(awk '$1=="output" && $2!="out_sig" && $2!="out_en" { printf ", %s => open", $2 }' "${m}.pins"));"
         for ((i = 0; i < wo; i++)); do
             echo "  process (clk) file f : text open write_mode is \"${m}.a/vhdl_${i}.txt\"; variable l : line; begin if rising_edge(clk) and e(${i}) = '1' then write(l, to_integer(signed(d))); writeline(f, l); end if; end process;"
         done
@@ -260,20 +260,20 @@ check() {
             echo "GHDL's simulation: port ${i} differs"; return 1
         }
     done
-    if [ ${back} -eq 1 ]; then echo "ok ${n} ghdl"; else echo "ok ${n} ghdl only"; fi
+    if [[ ${back} -eq 1 ]]; then echo "ok ${n} ghdl"; else echo "ok ${n} ghdl only"; fi
 }
 
 one() {
     local t=$1 d src w r k res=""
     d=$(ls -d "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/" 2>/dev/null | head -1)
     src=$(ls "${d}${t}.cmm" "${d}${t}.cpp" 2>/dev/null | head -1)
-    [ -n "${src}" ] || {
+    [[ -n "${src}" ]] || {
         echo "FAIL (vhdl:${t}): no such test"; return
     }
     w="${OUT}/${t}"
     mkdir -p "${w}"
     cp "${d}"* "${w}/" 2>/dev/null
-    [ -z "${PRE}" ] || {
+    [[ -z "${PRE}" ]] || {
         printf '%s\n' "${PRE}"
         cat "${src}"
     } >"${w}/$(basename "${src}")"
@@ -282,7 +282,7 @@ one() {
     }
     "${BIN}/leancomp${EXE}" ${SIZE} --no-measure "${w}/${t}.sv" >"${w}/lean.log" 2>&1 || rm -f "${w}/${t}_lean.sv"
     for k in single lean; do
-        [ -f "${w}/${t}_${k}.sv" ] || {
+        [[ -f "${w}/${t}_${k}.sv" ]] || {
             res="${res}, no dedicated circuit"; continue
         }
         r=$(check "${w}" "${t}_${k}")
@@ -295,21 +295,21 @@ one() {
     rm -rf "${w}"
 }
 
-if [ $# -eq 0 ]; then
+if [[ $# -eq 0 ]]; then
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
         t=$(basename "${d}")
-        [ -f "${d}${t}.cmm" ] || [ -f "${d}${t}.cpp" ] && echo "${t}"
+        [[ -f "${d}${t}.cmm" ]] || [[ -f "${d}${t}.cpp" ]] && echo "${t}"
     done)
 fi
-if [ "${PARTS}" -gt 1 ]; then
+if [[ "${PARTS}" -gt 1 ]]; then
     all=("$@")
     set --
     for ((i = PART - 1; i < ${#all[@]}; i += PARTS)); do set -- "$@" "${all[i]}"; done
-    [ $# -gt 0 ] || {
+    [[ $# -gt 0 ]] || {
         echo "vhdl_all: part ${PART} of ${PARTS} has no test"; exit 1
     }
 fi
-if [ "${PART}" -eq 1 ]; then
+if [[ "${PART}" -eq 1 ]]; then
     r=$(edge) || {
         echo "FAIL (vhdl:edge5): ${r} (its run is in ${OUT#"${ROOT}/"}/edge5/)"; exit 1
     }
@@ -320,20 +320,20 @@ if [ "${PART}" -eq 1 ]; then
     rm -rf "${OUT}/sv1"
 fi
 for t in "$@"; do
-    while [ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]; do wait -n; done
+    while [[ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]]; do wait -n; done
     one "${t}" >>"${OUT}/result.txt" &
 done
 wait
-if [ ${QUIET} -eq 1 ]; then grep '^FAIL' "${OUT}/result.txt"; else sort "${OUT}/result.txt"; fi
+if [[ ${QUIET} -eq 1 ]]; then grep '^FAIL' "${OUT}/result.txt"; else sort "${OUT}/result.txt"; fi
 pass=$(grep -c '^PASS' "${OUT}/result.txt")
 fail=$(grep -c '^FAIL' "${OUT}/result.txt")
 sim=$(grep -c 'ghdl' "${OUT}/result.txt")
 only=$(grep -c 'ghdl only' "${OUT}/result.txt")
-[ ${only} -eq 0 ] && only= || only=" (${only} by it alone, for the dedicated circuit or the processor)"
+[[ ${only} -eq 0 ]] && only= || only=" (${only} by it alone, for the dedicated circuit or the processor)"
 # (a program that writes nothing in that time, as one waiting on a link, is run and not compared)
 none=$(grep -cE 'single: 0( |,|$)' "${OUT}/result.txt")
-[ ${none} -eq 0 ] && none= || none="; ${none} wrote nothing to compare"
-if [ ${fail} -eq 0 ] && [ ${pass} -eq $# ]; then
+[[ ${none} -eq 0 ]] && none= || none="; ${none} wrote nothing to compare"
+if [[ ${fail} -eq 0 ]] && [[ ${pass} -eq $# ]]; then
     rm -rf "${OUT}"
     echo "vhdl_all: ${pass} programs give the same outputs in VHDL, ${sim} of them also simulated by GHDL${only}${none}"
     exit 0

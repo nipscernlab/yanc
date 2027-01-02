@@ -27,7 +27,7 @@ cd "${ROOT_DIR}"
 
 # --- Pick the simulator (--sim iverilog|verilator, default iverilog) ---------
 SIM=iverilog
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --sim)
             SIM="${2:-}"; shift 2
@@ -52,17 +52,17 @@ case "${SIM}" in
 esac
 
 # --- Tools: the binaries and the chosen simulator; GTKWave only to view -----
-[ -x "${YANC_BIN}/cmmcomp" ] || {
+[[ -x "${YANC_BIN}/cmmcomp" ]] || {
     echo "[single_proc] binaries missing in ${YANC_BIN} - run Scripts/setup.sh first."; exit 1
 }
 # without GTKWave the run still simulates and writes the .fst and .gtkw (#117)
-[ -n "${GTKWAVE}" ] || echo "[single_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
-if [ "${SIM}" = iverilog ]; then
-    [ -n "${IVERILOG}" ] || {
+[[ -n "${GTKWAVE}" ]] || echo "[single_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
+if [[ "${SIM}" == iverilog ]]; then
+    [[ -n "${IVERILOG}" ]] || {
         echo "[single_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
     }
 else
-    [ -n "${VERILATOR}" ] || {
+    [[ -n "${VERILATOR}" ]] || {
         echo "[single_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
     }
 fi
@@ -86,7 +86,7 @@ WORK="${ROOT_DIR}/Teste"
 rm -rf "${WORK}"
 SRC_DIR="${WORK}/${PROC}"    # the project: the .cmm, array inits, input_N.txt
 TMP_PRO="${SRC_DIR}/${PROC}" # the output folder: asm, Verilog, tables, sim cwd
-VL_DIR="${TMP_PRO}/vl"     # Verilator obj_dir
+VL_DIR="${TMP_PRO}/vl"       # Verilator obj_dir
 
 mkdir -p "${WORK}"
 cp -r "${SRC_PROC}" "${SRC_DIR}"
@@ -104,7 +104,7 @@ echo "#### Running the Assembler"
 # WAVE: the waveform (FST, #217), which gen_gtkw reads for the signal list and
 # GTKWave opens; GTKW_OUT: the layout gen_gtkw writes.
 UPROC="${TMP_PRO}/${PROC}"
-if [ "${SIM}" = iverilog ]; then
+if [[ "${SIM}" == iverilog ]]; then
     echo "#### Running Icarus"
     # The testbench asmcomp generated (<proc>_tb.sv, in the output folder).
     TB_MOD="${PROC}_tb"
@@ -144,7 +144,7 @@ fi
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------
 echo "#### Generating the .gtkw layout (gen_gtkw)${GTKWAVE:+ and launching GTKWave}"
 "${BIN_DIR}/gen_gtkw" "${WAVE}" "${GTKW_OUT}" "${SRC_DIR}" "${BIN_DIR}/comp2gtkw"
-if [ -n "${GTKWAVE}" ]; then
+if [[ -n "${GTKWAVE}" ]]; then
     "${GTKWAVE}" $(gtkwave_opts) "${WAVE}" -a "${GTKW_OUT}"
 else
     echo "[single_proc] no gtkwave: the waveform is ${WAVE}, its layout ${GTKW_OUT}"

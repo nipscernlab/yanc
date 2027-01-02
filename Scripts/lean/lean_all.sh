@@ -27,13 +27,13 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "${ROOT}" || exit 1
 QUIET=0
 SINGLE=
-while [ "$1" = "-q" ] || [ "$1" = "-s" ] || [ "$1" = "-z" ]; do
-    [ "$1" = "-q" ] && QUIET=1
-    [ "$1" = "-s" ] && SINGLE=--single
-    [ "$1" = "-z" ] && SINGLE=--size
+while [[ "$1" == "-q" ]] || [[ "$1" == "-s" ]] || [[ "$1" == "-z" ]]; do
+    [[ "$1" == "-q" ]] && QUIET=1
+    [[ "$1" == "-s" ]] && SINGLE=--single
+    [[ "$1" == "-z" ]] && SINGLE=--size
     shift
 done
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-${ROOT}/bin}
 JOBS=${JOBS:-4}
 OUT="${ROOT}/.smoke/lean_all${SINGLE}"
@@ -43,14 +43,14 @@ if ! gcc -O2 -Wall -Werror -o "${OUT}/bin/sapho_iss${EXE}" Scripts/iss/sapho_iss
     echo "lean_all: sapho_iss.c does not build"
     cat "${OUT}/gcc.log"; exit 1
 fi
-[ -x "${BIN}/leancomp${EXE}" ] || {
+[[ -x "${BIN}/leancomp${EXE}" ]] || {
     echo "lean_all: no ${BIN}/leancomp${EXE} (run make, or set BIN)"; exit 1
 }
 
-if [ $# -eq 0 ]; then
+if [[ $# -eq 0 ]]; then
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
         t=$(basename "${d}")
-        [ -f "${d}${t}.cmm" ] || [ -f "${d}${t}.cpp" ] && echo "${t}"
+        [[ -f "${d}${t}.cmm" ]] || [[ -f "${d}${t}.cpp" ]] && echo "${t}"
     done)
 fi
 
@@ -58,7 +58,7 @@ one() { # one <test>: its line, PASS, SKIP or FAIL
     local t="$1" d src w r
     d=$(ls -d "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/" 2>/dev/null | head -1)
     src=$(ls "${d}${t}.cmm" "${d}${t}.cpp" 2>/dev/null | head -1)
-    [ -n "${src}" ] || {
+    [[ -n "${src}" ]] || {
         echo "FAIL (lean:${t}): no such test"; return
     }
     w="${OUT}/${t}"
@@ -77,7 +77,7 @@ one() { # one <test>: its line, PASS, SKIP or FAIL
     esac
 }
 for t in "$@"; do
-    while [ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]; do wait -n; done
+    while [[ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]]; do wait -n; done
     one "${t}" >"${OUT}/${t}.line" &
 done
 wait
@@ -92,11 +92,11 @@ for t in "$@"; do
     case "${r}" in
         PASS*)
             pass=$((pass + 1))
-            [ ${QUIET} -eq 1 ] || echo "${r}"
+            [[ ${QUIET} -eq 1 ]] || echo "${r}"
             ;;
         SKIP*)
             skip=$((skip + 1))
-            [ ${QUIET} -eq 1 ] || echo "${r}"
+            [[ ${QUIET} -eq 1 ]] || echo "${r}"
             ;;
         *)
             fail=$((fail + 1))
@@ -106,9 +106,9 @@ for t in "$@"; do
     esac
 done
 
-if [ ${fail} -eq 0 ]; then
+if [[ ${fail} -eq 0 ]]; then
     rm -rf "${OUT}"
-    if [ "${SINGLE}" = "--single" ]; then
+    if [[ "${SINGLE}" == "--single" ]]; then
         echo "lean_all: ${pass} single files give their processors' outputs; ${skip} programs are not checked this way"
     else echo "lean_all: ${pass} circuits give their processors' outputs; leancomp does not cover ${skip} programs"; fi
     exit 0

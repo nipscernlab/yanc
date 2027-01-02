@@ -51,18 +51,18 @@ command -v python >/dev/null 2>&1 && python -c "" 2>/dev/null && PY=python
 # the yanc to build with: $YANC_EXE (regress.sh passes its own), or bin/yanc
 # (not $YANC_BIN, which Scripts/env.sh sets to the bin folder)
 YANC="${YANC_EXE:-${ROOT}/bin/yanc}"
-[ -f "${YANC}" ] || YANC="${YANC}.exe"
-[ -f "${YANC}" ] || {
+[[ -f "${YANC}" ]] || YANC="${YANC}.exe"
+[[ -f "${YANC}" ]] || {
     echo "iss_diff: ${YANC_EXE:-bin/yanc} not built (make)"; exit 1
 }
 
-if [ ${VL} -eq 1 ]; then
+if [[ ${VL} -eq 1 ]]; then
     VERILATOR="${VERILATOR:-$(command -v verilator 2>/dev/null)}"
-    [ -n "${VERILATOR}" ] || {
+    [[ -n "${VERILATOR}" ]] || {
         echo "iss_diff: -V and no verilator (Scripts/setup.sh)"; exit 1
     }
     . Scripts/vl_make.sh
-    if [ -z "${YANC_VL_CFLAGS+set}" ]; then
+    if [[ -z "${YANC_VL_CFLAGS+set}" ]]; then
         case "$(uname -s)" in MINGW* | MSYS* | UCRT* | CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;; *) YANC_VL_CFLAGS="" ;; esac
     fi
     # Verilator's g++ needs a temporary folder in Windows form (regress.sh)
@@ -86,7 +86,7 @@ compare() { # <simulator> <trace>
     awk -v c="${first}" '$1 >= c && $1 < c + 3' "${d}/a" | sed 's/^/    /'
     echo "  $1:"
     awk -v c="${first}" '$1 >= c && $1 < c + 3' "${d}/b" | sed 's/^/    /'
-    if [ -n "${ISS_KEEP}" ]; then
+    if [[ -n "${ISS_KEEP}" ]]; then
         mkdir -p "${ISS_KEEP}"
         cp -r "${d}" "${ISS_KEEP}/"
         echo "  kept in ${ISS_KEEP}/s${seed}"
@@ -107,12 +107,12 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     d="${TMP}/s${seed}"
     mkdir -p "${d}"
     itr=""
-    [ $((seed % 2)) -eq 0 ] && itr="--itr"
-    [ $((seed % 4)) -eq 3 ] && itr="--link"
+    [[ $((seed % 2)) -eq 0 ]] && itr="--itr"
+    [[ $((seed % 4)) -eq 3 ]] && itr="--link"
     pfa=()
     pfi=()
     pfp=""
-    if [ $((seed % 8)) -eq 7 ]; then
+    if [[ $((seed % 8)) -eq 7 ]]; then
         pfa=(--partner "${d}/partner.txt")
         pfi=(-p "${d}/partner.txt")
         pfp=" +P=partner.txt"
@@ -122,14 +122,14 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         cat "${d}/gen.log"
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] && continue || break
+        [[ ${KEEP} -eq 1 ]] && continue || break
     fi
     if ! (cd "${d}" && "${YANC}" rnd.asm >yanc.log 2>&1); then
         echo "FAIL (seed ${seed}): the program does not build"
         tail -5 "${d}/yanc.log"
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] && continue || break
+        [[ ${KEEP} -eq 1 ]] && continue || break
     fi
 
     # the run's length, and the interrupt cycles inside its first half
@@ -138,25 +138,25 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         cat "${d}/iss0.err"
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] && continue || break
+        [[ ${KEEP} -eq 1 ]] && continue || break
     fi
     ncyc=$(awk '/^cycles/ {print $2}' "${d}/iss0.err")
     icyc=""
     plus=""
     idef=""
-    if [ "${itr}" = "--itr" ]; then
+    if [[ "${itr}" == "--itr" ]]; then
         idef="-DITR"
         a=$(((seed * 7919) % (ncyc / 2 + 1) + 3))
         b=$(((seed * 104729) % (ncyc / 2 + 1) + 3))
         # the first pulse lands where it shows the most, every other seed: on
         # an INC (it drops the write) or else where the data stack holds words
         # (it empties it)
-        if [ $((seed % 4)) -eq 2 ]; then
+        if [[ $((seed % 4)) -eq 2 ]]; then
             "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -h >/dev/null 2>"${d}/hot"
             half=$((ncyc / 2))
             hot=$(awk -v h=${half} '$1 == "inc" && $2 < h {print $2}' "${d}/hot")
-            [ -n "${hot}" ] || hot=$(awk -v h=${half} '$1 == "stk" && $2 < h {print $2}' "${d}/hot")
-            if [ -n "${hot}" ]; then
+            [[ -n "${hot}" ]] || hot=$(awk -v h=${half} '$1 == "stk" && $2 < h {print $2}' "${d}/hot")
+            if [[ -n "${hot}" ]]; then
                 set -- ${hot}
                 k=$(((seed / 4) % $# + 1))
                 a=${!k}
@@ -164,7 +164,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         fi
         icyc="${a}"
         plus="+ITR0=${a}"
-        if [ $((seed % 4)) -eq 0 ] && [ ${b} -ne ${a} ]; then
+        if [[ $((seed % 4)) -eq 0 ]] && [[ ${b} -ne ${a} ]]; then
             icyc="${a},${b}"
             plus="${plus} +ITR1=${b}"
         fi
@@ -178,7 +178,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         cat "${d}/iss.err"
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] && continue || break
+        [[ ${KEEP} -eq 1 ]] && continue || break
     fi
 
     nu=$(grep -o '\.NUBITS([0-9]*)' "${d}/rnd.sv" | grep -o '[0-9]*')
@@ -212,7 +212,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         head -5 "${d}/iv.log"
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] && continue || break
+        [[ ${KEEP} -eq 1 ]] && continue || break
     fi
     (cd "${d}" && vvp -n tb.vvp +N=${ncyc} +T=rtl.trace ${plus} >vvp.log 2>&1)
 
@@ -220,11 +220,11 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     LC_ALL=C sort -k1,1n -k2 "${d}/iss.trace" >"${d}/a"
     ok=1
     compare Icarus "${d}/rtl.trace" || ok=0
-    if [ ${ok} -eq 1 ] && [ ${VL} -eq 1 ]; then
+    if [[ ${ok} -eq 1 ]] && [[ ${VL} -eq 1 ]]; then
         vdef=(+define+YANC_TRACE +define+PROC=rnd +define+PINST=dut.p_rnd +define+NU=${nu}
             +define+NI=$((ni + 1)) +define+NO=$((no + 1)))
-        [ -n "${idef}" ] && vdef+=(+define+ITR)
-        [ -n "${cdef}" ] && vdef+=(+define+CAL)
+        [[ -n "${idef}" ]] && vdef+=(+define+ITR)
+        [[ -n "${cdef}" ]] && vdef+=(+define+CAL)
         for x in "${ldef[@]}"; do vdef+=("+define+${x}"); done
         if ! (cd "${d}" && "${VERILATOR}" --cc --exe --main --timing -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN \
             -Wno-BLKANDNBLK -Wno-WIDTH -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY \
@@ -239,15 +239,15 @@ for ((seed = S0; seed < S0 + N; seed++)); do
             compare Verilator "${d}/vl.trace" || ok=0
         fi
     fi
-    if [ ${ok} -eq 1 ]; then
+    if [[ ${ok} -eq 1 ]]; then
         pass=$((pass + 1))
-        [ ${QUIET} -eq 1 ] || echo "PASS (seed ${seed})  [$(sed -n 2p "${d}/rnd.asm" | sed 's#// rand_asm.py [0-9]* --size [0-9]*##'), ${ncyc} cycles${icyc:+, interrupt at ${icyc}}$([ ${VL} -eq 1 ] && echo ', Icarus and Verilator')]"
+        [[ ${QUIET} -eq 1 ]] || echo "PASS (seed ${seed})  [$(sed -n 2p "${d}/rnd.asm" | sed 's#// rand_asm.py [0-9]* --size [0-9]*##'), ${ncyc} cycles${icyc:+, interrupt at ${icyc}}$([[ ${VL} -eq 1 ]] && echo ', Icarus and Verilator')]"
     else
         fail=$((fail + 1))
         failed+=(${seed})
-        [ ${KEEP} -eq 1 ] || break
+        [[ ${KEEP} -eq 1 ]] || break
     fi
 done
 
 echo "iss_diff: ${pass} passed, ${fail} failed${failed:+ (seeds ${failed[*]})}"
-[ ${fail} -eq 0 ]
+[[ ${fail} -eq 0 ]]

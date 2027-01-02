@@ -21,19 +21,19 @@
 # returns 0 or 1; 2 when leancomp refuses the program (printed as "SKIP").
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 V=$1; shift
-[ -f "${V}" ] || {
+[[ -f "${V}" ]] || {
     echo "usage: lean_check.sh <folder>/<name>.sv [leancomp options]"; exit 1
 }
 DIR=$(cd "$(dirname "${V}")" && pwd)
 NAME=$(basename "${V}" .sv)
 # the tools: leancomp from BIN (default bin/, what make builds), or LEANCOMP;
 # the simulator from ISS, or built here from Scripts/iss/sapho_iss.c
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-${ROOT}/bin}
 LEAN=${LEANCOMP:-${BIN}/leancomp${EXE}}
-if [ -z "${ISS:-}" ]; then
+if [[ -z "${ISS:-}" ]]; then
     ISS="${ROOT}/.smoke/lean_check_iss${EXE}"
-    [ -x "${ISS}" ] && [ "${ISS}" -nt "${ROOT}/Scripts/iss/sapho_iss.c" ] || gcc -O2 -Wall -Werror -o "${ISS}" "${ROOT}/Scripts/iss/sapho_iss.c" -lm \
+    [[ -x "${ISS}" ]] && [[ "${ISS}" -nt "${ROOT}/Scripts/iss/sapho_iss.c" ]] || gcc -O2 -Wall -Werror -o "${ISS}" "${ROOT}/Scripts/iss/sapho_iss.c" -lm \
         || {
             echo "FAIL (lean): sapho_iss.c does not build"; exit 1
         }
@@ -45,7 +45,7 @@ mkdir -p "${W}/iss" "${W}/lean"
 # file; the comparison with Yosys (--no-measure) is not this script's
 S=lean
 O=--no-measure
-for a in "$@"; do [ "${a}" = "--single" ] && {
+for a in "$@"; do [[ "${a}" == "--single" ]] && {
     S=single
     O=
 }; done
@@ -59,7 +59,7 @@ circ=""
 echo "${msg}" | grep -qE '^  circular' && circ=", a circular buffer"
 
 cyc=$("${ISS}" "${DIR}/${NAME}.sv" "${DIR}/${NAME}_inst.mif" "${DIR}/${NAME}_data.mif" -d "${DIR}" -o "${W}/iss" -q 2>&1 | awk '/^cycles/ {print $2}')
-[ -n "${cyc}" ] || {
+[[ -n "${cyc}" ]] || {
     echo "SKIP (${S}:${NAME}): the instruction-set simulator does not run this program"
     rm -rf "${W}"; exit 2
 }
@@ -80,7 +80,7 @@ bad=""
 total_i=0
 total_l=0
 for f in "${W}"/iss/output_*.txt "${W}"/iss/toma_*.txt; do
-    [ -f "${f}" ] || continue
+    [[ -f "${f}" ]] || continue
     p=$(basename "${f}")
     g="${W}/lean/${p}"
     ni=$(grep -c "" "${f}")
@@ -92,16 +92,16 @@ for f in "${W}"/iss/output_*.txt "${W}"/iss/toma_*.txt; do
     if ! cmp -s <(head -n ${n} "${f}" | tr -d '\r') <(head -n ${n} "${g}" | tr -d '\r'); then
         d=$(diff <(head -n ${n} "${f}" | tr -d '\r') <(head -n ${n} "${g}" | tr -d '\r') | head -1)
         bad="${bad} ${p} differs (line ${d})"
-    elif [ ${nl} -lt ${ni} ] && ! echo "${run}" | grep -q halted && [ ${S} = lean ]; then
+    elif [[ ${nl} -lt ${ni} ]] && ! echo "${run}" | grep -q halted && [[ ${S} == lean ]]; then
         bad="${bad} ${p}: the circuit wrote ${nl} lines, the processor ${ni}"
-    elif [ ${S} = single ] && { [ $((nl - ni)) -gt 1 ] || [ $((ni - nl)) -gt 1 ]; }; then
+    elif [[ ${S} == single ]] && { [[ $((nl - ni)) -gt 1 ]] || [[ $((ni - nl)) -gt 1 ]]; }; then
         bad="${bad} ${p}: the single file wrote ${nl} lines, the processor ${ni}"
     fi
 done
-if [ -n "${bad}" ]; then
+if [[ -n "${bad}" ]]; then
     echo "FAIL (${S}:${NAME}):${bad}"; exit 1
 fi
-if [ ${S} = single ]; then
+if [[ ${S} == single ]]; then
     echo "PASS (${S}:${NAME}): ${total_i} output lines in ${cyc} processor cycles, ${total_l} from the single file"
 else echo "PASS (${S}:${NAME}): ${states} states${circ}, ${total_i} output lines in ${cyc} processor cycles, ${total_l} in ${lcyc} of the circuit"; fi
 rm -rf "${W}"

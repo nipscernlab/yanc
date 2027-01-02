@@ -35,7 +35,7 @@ run() {
     local tag="${NUBITS:-32}_${FR}_${label}${NOSHARE:+_ns}"
     local cp="-chparam FROUND ${FR} -chparam NUBITS ${NUBITS:-32} -chparam NBMANT ${NBMANT:-23} -chparam NBEXPO ${NBEXPO:-8}"
     # NUGAIN=<n> overrides the norm() divisor (a non-power-of-two infers a full divider in ula_nrm)
-    [ -n "${NUGAIN:-}" ] && cp="${cp} -chparam NUGAIN ${NUGAIN}"
+    [[ -n "${NUGAIN:-}" ]] && cp="${cp} -chparam NUGAIN ${NUGAIN}"
     local p
     for p in "$@"; do cp="${cp} -chparam ${p} 1"; done
     cat >"${OUT}/${tag}.ys" <<YS
@@ -51,7 +51,7 @@ YS
     local luts depth
     luts=$(grep -E '^\s+\$lut\s+[0-9]+' "${OUT}/${tag}.log" | tail -1 | awk '{print $2}')
     depth=$(grep -oE 'length=[0-9]+' "${OUT}/${tag}.log" | tail -1 | cut -d= -f2)
-    if [ -z "${luts}" ]; then
+    if [[ -z "${luts}" ]]; then
         echo "${NUBITS:-32}/${NBMANT:-23}/${NBEXPO:-8} FROUND=${FR}/${label}: FAILED (see ${OUT}/${tag}.log)"; return 1
     fi
     echo "${NUBITS:-32}/${NBMANT:-23}/${NBEXPO:-8} FROUND=${FR}/${label}${NOSHARE:+ (noshare)}: LUT4=${luts} depth=${depth}" | tee -a "${OUT}/area.txt"

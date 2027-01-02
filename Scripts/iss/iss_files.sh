@@ -57,14 +57,14 @@ failed=()
 # same <golden> <got> [lines]: the same lines, the CRs aside (a golden of a
 # Windows clone may keep them); with lines, only that many of <got>
 same() {
-    if [ -n "$3" ]; then
+    if [[ -n "$3" ]]; then
         cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2" 2>/dev/null | head -n "$3")
     else cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2" 2>/dev/null); fi
 }
 verdict() { # verdict <test> <why, empty when it passed> <the ISS's stderr>
-    if [ -z "$2" ]; then
+    if [[ -z "$2" ]]; then
         pass=$((pass + 1))
-        [ ${QUIET} -eq 1 ] || echo "PASS ($1)"
+        [[ ${QUIET} -eq 1 ]] || echo "PASS ($1)"
     else
         fail=$((fail + 1))
         failed+=("$1")
@@ -73,14 +73,14 @@ verdict() { # verdict <test> <why, empty when it passed> <the ISS's stderr>
     fi
 }
 
-if [ "${WC}" != "-" ]; then
+if [[ "${WC}" != "-" ]]; then
     for d in Compilers/CMMComp/Tests/*/; do
         t=$(basename "${d}")
-        [ -d "${d}/golden_sim" ] || continue
-        [ -f "${d}/${t}.cmm" ] || continue # DTW, LINK: several processors, a top of their own
-        [ "${t}" = ResetCheck ] && continue
+        [[ -d "${d}/golden_sim" ]] || continue
+        [[ -f "${d}/${t}.cmm" ]] || continue # DTW, LINK: several processors, a top of their own
+        [[ "${t}" == ResetCheck ]] && continue
         w="${WC}/${t}/${t}"
-        if [ ! -s "${w}/${t}.sv" ]; then
+        if [[ ! -s "${w}/${t}.sv" ]]; then
             verdict "${t}" " not built in ${WC}" /dev/null; continue
         fi
         o="${TMP}/cmm/${t}"
@@ -90,24 +90,24 @@ if [ "${WC}" != "-" ]; then
         "${ISS}" "${w}/${t}.sv" "${w}/${t}_inst.mif" "${w}/${t}_data.mif" -d "${d}" -o "${o}" -q "${n[@]}" 2>"${o}/err"
         st=$?
         why=""
-        [ ${st} -ne 0 ] && why=" the ISS stopped (status ${st})"
+        [[ ${st} -ne 0 ]] && why=" the ISS stopped (status ${st})"
         for g in "${d}"/golden_sim/output_*.txt; do
             b=$(basename "${g}")
             same "${g}" "${o}/${b}" || why="${why} ${b} differs"
         done
         for f in "${o}"/output_*.txt; do
-            [ -e "${f}" ] && [ ! -e "${d}/golden_sim/$(basename "${f}")" ] && why="${why} $(basename "${f}") is not in golden_sim"
+            [[ -e "${f}" ]] && [[ ! -e "${d}/golden_sim/$(basename "${f}")" ]] && why="${why} $(basename "${f}") is not in golden_sim"
         done
         verdict "${t}" "${why}" "${o}/err"
     done
 fi
 
-if [ "${WP}" != "-" ]; then
+if [[ "${WP}" != "-" ]]; then
     for d in Compilers/CPPComp/Tests/test*/; do
         t=$(basename "${d}")
-        [ -f "${d}/golden.txt" ] || continue
+        [[ -f "${d}/golden.txt" ]] || continue
         w="${WP}/${t}/${t}"
-        if [ ! -s "${w}/${t}.sv" ]; then
+        if [[ ! -s "${w}/${t}.sv" ]]; then
             verdict "${t}" " not built in ${WP}" /dev/null; continue
         fi
         o="${TMP}/cpp/${t}"
@@ -115,22 +115,22 @@ if [ "${WP}" != "-" ]; then
         din="${d}"
         n=()
         lines=""
-        if [ -f "${d}/${t}.in" ]; then
+        if [[ -f "${d}/${t}.in" ]]; then
             din="${o}/in"
             mkdir -p "${din}"
             cp "${d}/${t}.in" "${din}/input_0.txt"
             c=200000000
-            [ -f "${d}/${t}.clocks" ] && c=$(tr -d '[:space:]' <"${d}/${t}.clocks")
+            [[ -f "${d}/${t}.clocks" ]] && c=$(tr -d '[:space:]' <"${d}/${t}.clocks")
             n=(-n "${c}")
             lines=$(grep -c '' "${d}/golden.txt")
         fi
         "${ISS}" "${w}/${t}.sv" "${w}/${t}_inst.mif" "${w}/${t}_data.mif" -d "${din}" -o "${o}" -q "${n[@]}" 2>"${o}/err"
         st=$?
         why=""
-        [ ${st} -ne 0 ] && why=" the ISS stopped (status ${st})"
+        [[ ${st} -ne 0 ]] && why=" the ISS stopped (status ${st})"
         same "${d}/golden.txt" "${o}/output_0.txt" ${lines} || why="${why} output_0.txt differs from golden.txt"
         for g in "${d}"/golden_toma_*.txt; do
-            [ -e "${g}" ] || continue
+            [[ -e "${g}" ]] || continue
             b=$(basename "${g}")
             b=${b#golden_}
             same "${g}" "${o}/${b}" || why="${why} ${b} differs"
@@ -139,7 +139,7 @@ if [ "${WP}" != "-" ]; then
     done
 fi
 
-if [ ${fail} -eq 0 ]; then
+if [[ ${fail} -eq 0 ]]; then
     rm -rf "${TMP}"
     echo "iss_files: ${pass} programs, the same outputs as the simulation"
     exit 0

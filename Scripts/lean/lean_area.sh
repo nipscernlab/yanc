@@ -22,7 +22,7 @@
 # with status 2. Exit status 1 on any failure.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "${ROOT}" || exit 1
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-${ROOT}/bin}
 LIMITS=Scripts/lean/area_limit.txt
 OUT="${ROOT}/.smoke/lean_area"
@@ -34,7 +34,7 @@ command -v yosys >/dev/null || {
 # YoWASP's is yosys as a link to yowasp-yosys, as CI makes it
 want=$(tr -d '\r' <"${LIMITS}" | sed -n 's/^yowasp-yosys //p')
 have=
-[ "$(basename "$(readlink -f "$(command -v yosys)")")" = yowasp-yosys ] && have=$(yosys -V 2>/dev/null | sed -n 's/^Yosys \([0-9.]*\).*/\1/p')
+[[ "$(basename "$(readlink -f "$(command -v yosys)")")" == yowasp-yosys ]] && have=$(yosys -V 2>/dev/null | sed -n 's/^Yosys \([0-9.]*\).*/\1/p')
 
 limit() { tr -d '\r' | sed -n "s/^$1 //p"; }
 
@@ -51,7 +51,7 @@ told=
 for m in size speed; do
     # logic (Yosys)  <processor's> LUTs, <n> flip-flops   <circuit's> LUTs, <n> flip-flops: ...
     set -- $(grep 'logic (Yosys)' "${OUT}/${m}.log" | grep -oE '[0-9]+ (LUTs|flip-flops)' | grep -oE '^[0-9]+')
-    if [ $# -ne 4 ]; then
+    if [[ $# -ne 4 ]]; then
         echo "FAIL (lean_area ${m}): no measure"
         tail -5 "${OUT}/${m}.log"
         fail=1; continue
@@ -59,11 +59,11 @@ for m in size speed; do
     n=$(($3 + $4))
     max=$(limit ${m} <"${LIMITS}")
     told="${told}${told:+, }${m} ${n}"
-    if [ "${have}" != "${want}" ]; then continue; fi
-    if [ "${n}" -gt "${max}" ]; then
+    if [[ "${have}" != "${want}" ]]; then continue; fi
+    if [[ "${n}" -gt "${max}" ]]; then
         echo "FAIL (lean_area ${m}): ${n} logic elements ($3 LUTs, $4 flip-flops), and the limit is ${max}"
         fail=1
-    elif [ "${n}" -lt "${max}" ]; then
+    elif [[ "${n}" -lt "${max}" ]]; then
         echo "FAIL (lean_area ${m}): the circuit shrank to ${n} logic elements: write \"${m} ${n}\" in ${LIMITS}, in place of ${max}"
         fail=1
     else
@@ -72,18 +72,18 @@ for m in size speed; do
 done
 
 # the file against the base's; a base from before the file has no limit
-if [ -n "${BASE}" ]; then
+if [[ -n "${BASE}" ]]; then
     old=$(git show "${BASE}:${LIMITS}" 2>/dev/null)
     for m in size speed; do
         was=$(printf '%s\n' "${old}" | limit ${m})
         now=$(limit ${m} <"${LIMITS}")
-        if [ -n "${was}" ] && [ "${now}" -gt "${was}" ]; then
+        if [[ -n "${was}" ]] && [[ "${now}" -gt "${was}" ]]; then
             echo "FAIL (lean_area ${m}): ${LIMITS} raises the limit from ${was} to ${now}, and it only goes down"
             fail=1
         fi
     done
 fi
-if [ ${fail} -eq 0 ] && [ "${have}" != "${want}" ]; then
+if [[ ${fail} -eq 0 ]] && [[ "${have}" != "${want}" ]]; then
     echo "lean_area: ${told} logic elements by this Yosys; the limits are for YoWASP's ${want}, in CI"; exit 2
 fi
 exit ${fail}

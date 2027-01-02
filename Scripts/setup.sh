@@ -62,7 +62,7 @@ if command -v apt-get >/dev/null 2>&1; then
 elif command -v dnf >/dev/null 2>&1; then
     PKG=dnf
     PKG_INSTALL="sudo dnf install -y"
-elif command -v pacman >/dev/null 2>&1 && [ -n "${MINGW_PACKAGE_PREFIX:-}" ]; then
+elif command -v pacman >/dev/null 2>&1 && [[ -n "${MINGW_PACKAGE_PREFIX:-}" ]]; then
     # MSYS2 (UCRT64, MINGW64, CLANG64...): no sudo, and the native tools carry
     # the environment's prefix, e.g. mingw-w64-ucrt-x86_64-iverilog (#117)
     PKG=msys2
@@ -74,11 +74,11 @@ elif command -v zypper >/dev/null 2>&1; then
     PKG=zypper
     PKG_INSTALL="sudo zypper install -y"
 fi
-if [ -n "${PKG}" ]; then echo "package manager: ${PKG}"; else echo "package manager: none detected (manual installs only)"; fi
+if [[ -n "${PKG}" ]]; then echo "package manager: ${PKG}"; else echo "package manager: none detected (manual installs only)"; fi
 
 # Map a logical tool name to the package providing it, for the detected manager.
 pkg_name() {
-    if [ "${PKG}" = msys2 ]; then
+    if [[ "${PKG}" == msys2 ]]; then
         case "$1" in
             gcc | iverilog | python | lz4 | libatomic) echo "${MINGW_PACKAGE_PREFIX}-$1" ;;
             # MSYS2's Verilator does not depend on lz4, but its FST writer
@@ -113,7 +113,7 @@ want() {
     p="$(pkg_name "${tool}")"
     echo
     echo "[setup] '${cmd}' not found.${note:+ (${note})}"
-    if [ -n "${PKG_INSTALL}" ] && [ -n "${p}" ]; then
+    if [[ -n "${PKG_INSTALL}" ]] && [[ -n "${p}" ]]; then
         local ans=""
         read -r -p "        Install '${p}' via ${PKG} now? [y/N] " ans
         case "${ans}" in
@@ -139,7 +139,7 @@ want flex flex required || build_ok=0
 # gcc brings zlib along; a Linux distribution keeps the header in its own
 # development package.
 has_zlib() { printf '#include <zlib.h>\n' | gcc -E - >/dev/null 2>&1; }
-if [ "${build_ok}" = 1 ] && ! has_zlib; then
+if [[ "${build_ok}" == 1 ]] && ! has_zlib; then
     case "${PKG}" in
         apt) zp=zlib1g-dev ;;
         dnf | zypper) zp=zlib-devel ;;
@@ -149,7 +149,7 @@ if [ "${build_ok}" = 1 ] && ! has_zlib; then
     esac
     echo
     echo "[setup] zlib.h not found (gen_gtkw needs it to read FST waveforms)."
-    if [ -n "${PKG_INSTALL}" ] && [ -n "${zp}" ]; then
+    if [[ -n "${PKG_INSTALL}" ]] && [[ -n "${zp}" ]]; then
         ans=""
         read -r -p "        Install '${zp}' via ${PKG} now? [y/N] " ans
         case "${ans}" in
@@ -162,8 +162,8 @@ if [ "${build_ok}" = 1 ] && ! has_zlib; then
 fi
 
 bins_present=0
-if [ -x "${YANC_BIN}/cmmcomp" ] && [ -x "${YANC_BIN}/asmcomp" ] \
-    && [ -x "${YANC_BIN}/cppcomp" ] && [ -x "${YANC_BIN}/gen_gtkw" ]; then
+if [[ -x "${YANC_BIN}/cmmcomp" ]] && [[ -x "${YANC_BIN}/asmcomp" ]] \
+    && [[ -x "${YANC_BIN}/cppcomp" ]] && [[ -x "${YANC_BIN}/gen_gtkw" ]]; then
     bins_present=1
 fi
 
@@ -231,7 +231,7 @@ _fetch_file() { # $1=url $2=dest
 # the counterpart of setup.bat's :download_bins.
 download_bins() {
     local pattern kind
-    if [ "${PKG}" = msys2 ]; then
+    if [[ "${PKG}" == msys2 ]]; then
         pattern='https://[^"]*/yanc-bin-v[^"]*\.zip'
         kind=Windows
         command -v unzip >/dev/null 2>&1 || want unzip unzip optional "unpacks the Windows release" \
@@ -253,7 +253,7 @@ download_bins() {
     # The browser_download_url carries the asset filename, so grep the URL directly.
     local url
     url="$(_fetch_stdout "${RELEASE_API}" 2>/dev/null | grep -oE "${pattern}" | head -1)"
-    if [ -z "${url}" ]; then
+    if [[ -z "${url}" ]]; then
         echo "[download] no ${kind} asset in the latest release."
         echo "           Download one from https://github.com/nipscernlab/yanc/releases"
         echo "           and extract its bin/ into ${YANC_BIN}."
@@ -266,7 +266,7 @@ download_bins() {
         echo "[download] download failed."
         rm -rf "${tmp}"; return 1
     fi
-    if [ "${PKG}" = msys2 ]; then
+    if [[ "${PKG}" == msys2 ]]; then
         unzip -q "${tmp}/${url##*/}" -d "${tmp}"
     else
         tar -xzf "${tmp}/${url##*/}" -C "${tmp}"
@@ -274,7 +274,7 @@ download_bins() {
         echo "[download] could not unpack the archive."
         rm -rf "${tmp}"; return 1
     }
-    if [ ! -d "${tmp}/bin" ]; then
+    if [[ ! -d "${tmp}/bin" ]]; then
         echo "[download] archive has no bin/ folder."
         rm -rf "${tmp}"; return 1
     fi
@@ -290,20 +290,20 @@ download_bins() {
 
 echo
 echo "--- YANC binaries -------------------------------------------------------"
-if [ "${FORCE}" = build ]; then
-    [ "${build_ok}" = 1 ] || {
+if [[ "${FORCE}" == build ]]; then
+    [[ "${build_ok}" == 1 ]] || {
         echo "ERROR: cannot build - gcc/bison/flex missing."; exit 1
     }
     build_bins "clean all" || {
         echo "ERROR: build failed."; exit 1
     }
-elif [ "${FORCE}" = download ]; then
+elif [[ "${FORCE}" == download ]]; then
     download_bins || {
         echo "ERROR: could not obtain the binaries."; exit 1
     }
-elif [ "${bins_present}" = 1 ]; then
+elif [[ "${bins_present}" == 1 ]]; then
     echo "Binaries already present in ${YANC_BIN} - keeping them (--rebuild recompiles, --download refetches)."
-elif [ "${build_ok}" = 1 ]; then
+elif [[ "${build_ok}" == 1 ]]; then
     build_bins || {
         echo "ERROR: build failed."; exit 1
     }
@@ -323,7 +323,7 @@ want iverilog iverilog optional "needed for the Icarus flow: single_proc.sh / mu
 want verilator verilator optional "needed for the Verilator flow: single_proc.sh --sim verilator" || true
 # A Verilator installed before lz4 was asked for: the FST trace of
 # multi_proc.sh --sim verilator stops at "lz4.h: No such file or directory".
-if [ "${PKG}" = msys2 ] && command -v verilator >/dev/null 2>&1 && [ ! -f "${MINGW_PREFIX:-/ucrt64}/include/lz4.h" ]; then
+if [[ "${PKG}" == msys2 ]] && command -v verilator >/dev/null 2>&1 && [[ ! -f "${MINGW_PREFIX:-/ucrt64}/include/lz4.h" ]]; then
     echo
     echo "[setup] lz4.h not found (Verilator's FST trace needs it: multi_proc.sh --sim verilator)."
     ans=""
@@ -334,7 +334,7 @@ if [ "${PKG}" = msys2 ] && command -v verilator >/dev/null 2>&1 && [ ! -f "${MIN
 fi
 # MSYS2's gcc ships libatomic apart since 16.2.0-9, and an update of gcc
 # takes it away: Verilator's --binary link stops at "cannot find -latomic".
-if [ "${PKG}" = msys2 ] && command -v verilator >/dev/null 2>&1 && [ ! -f "${MINGW_PREFIX:-/ucrt64}/lib/libatomic.dll.a" ]; then
+if [[ "${PKG}" == msys2 ]] && command -v verilator >/dev/null 2>&1 && [[ ! -f "${MINGW_PREFIX:-/ucrt64}/lib/libatomic.dll.a" ]]; then
     echo
     echo "[setup] libatomic not found (Verilator links its simulator with -latomic)."
     ans=""
@@ -362,7 +362,7 @@ command -v gtkwave >/dev/null 2>&1 && echo "[gtkwave]   $(command -v gtkwave)"
         # shellcheck disable=SC2086
         set -- ${pair}
         path="$(command -v "$2" 2>/dev/null || true)"
-        [ -n "${path}" ] && echo "$1=\"${path}\"; export $1"
+        [[ -n "${path}" ]] && echo "$1=\"${path}\"; export $1"
     done
 } >"${CACHE}"
 

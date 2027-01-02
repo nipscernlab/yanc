@@ -195,7 +195,7 @@ TMP_DIR="${SCRATCH}/tmp"       # CMM phase tmps
 # the suffix the Makefile gives the tools: .exe on Windows, none elsewhere.
 # The driver runs the tools next to it by that name, so the yanc checks need
 # the binaries named as an install names them
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 CMMCOMP="${BIN_DIR}/cmmcomp${EXE}"
 CPPC="${BIN_DIR}/cppcomp${EXE}"
 ASMCOMP="${BIN_DIR}/asmcomp${EXE}"
@@ -236,11 +236,11 @@ export IVERILOG_DUMPER=fst
 
 # load the size ratchet (prname -> num_ins). Lines starting with '#' are skipped.
 declare -A SIZE_BASELINE
-if [ -f "${SIZE_BASELINE_FILE}" ]; then
-    while read -r name val || [ -n "${name}" ]; do
+if [[ -f "${SIZE_BASELINE_FILE}" ]]; then
+    while read -r name val || [[ -n "${name}" ]]; do
         case "${name}" in '' | \#*) continue ;; esac
         val="${val%$'\r'}"
-        [ -n "${val}" ] && SIZE_BASELINE[${name}]="${val}"
+        [[ -n "${val}" ]] && SIZE_BASELINE[${name}]="${val}"
     done <"${SIZE_BASELINE_FILE}"
 fi
 declare -A SIZE_CURRENT
@@ -248,8 +248,8 @@ declare -A SIZE_CURRENT
 # the clocks of each test that never ends and repeats its loop (test -> clocks,
 # Scripts/sim_clocks.py); with --update the goldens are written from whole runs
 declare -A SIM_CLOCKS
-if [ "${UPDATE}" -eq 0 ]; then
-    while read -r name val || [ -n "${name}" ]; do
+if [[ "${UPDATE}" -eq 0 ]]; then
+    while read -r name val || [[ -n "${name}" ]]; do
         case "${name}" in '' | \#*) continue ;; esac
         SIM_CLOCKS[${name}]="${val%$'\r'}"
     done <"${CMM_ROOT}/Tests/sim_clocks.txt"
@@ -286,8 +286,8 @@ vvp_capture() { # vvp_capture <name> <dir> <file.vvp>: VVP_OUT, and vvp's exit s
     local rc n=0
     VVP_OUT=$(cd "$2" && "${VVP}" -n "$3" 2>&1)
     rc=$?
-    while [ ${rc} -ne 0 ] && [ ${n} -lt 2 ]; do
-        [ ${n} -eq 0 ] && retried_names+=("$1")
+    while [[ ${rc} -ne 0 ]] && [[ ${n} -lt 2 ]]; do
+        [[ ${n} -eq 0 ]] && retried_names+=("$1")
         VVP_OUT=$(cd "$2" && "${VVP}" -n "$3" 2>&1)
         rc=$?
         n=$((n + 1))
@@ -322,12 +322,12 @@ SIM_SKIP=("procBlind" "procBlindOpt" "ArcTan" "Seno" "Sqrt" "ProcDTW" "ZeroCross
 BUILD_SKIP=("procBlind" "procBlindOpt" "ArcTan" "Seno" "Sqrt" "cmm_define")
 build_skipped() {
     local name="$1"
-    for s in "${BUILD_SKIP[@]}"; do [ "${s}" = "${name}" ] && return 0; done
+    for s in "${BUILD_SKIP[@]}"; do [[ "${s}" == "${name}" ]] && return 0; done
     return 1
 }
 sim_skipped() {
     local name="$1"
-    for s in "${SIM_SKIP[@]}"; do [ "${s}" = "${name}" ] && return 0; done
+    for s in "${SIM_SKIP[@]}"; do [[ "${s}" == "${name}" ]] && return 0; done
     return 1
 }
 
@@ -338,18 +338,18 @@ sim_skipped() {
 # float division nobody calls, "MDATAS <64" for a heap that must not be there.
 # Prints the first mismatch and returns 1, or returns 0.
 hw_check() { # hw_check <hardware.txt> <top.sv>
-    [ -f "$1" ] || return 0
+    [[ -f "$1" ]] || return 0
     local p want got
-    while IFS=' ' read -r p want || [ -n "${p}" ]; do
+    while IFS=' ' read -r p want || [[ -n "${p}" ]]; do
         want="${want%$'\r'}"
-        [ -z "${p}" ] && continue
+        [[ -z "${p}" ]] && continue
         got=$(grep -oE "\.${p} *\( *[0-9]+ *\)" "$2" | head -1 | sed -E 's/.*\( *([0-9]+) *\)/\1/')
-        if [ "${want#<}" != "${want}" ]; then # "<N": below N
-            [ "${got:-0}" -lt "${want#<}" ] || {
+        if [[ "${want#<}" != "${want}" ]]; then # "<N": below N
+            [[ "${got:-0}" -lt "${want#<}" ]] || {
                 echo "hardware: ${p} is ${got:-0}, expected ${want}"; return 1
             }
         else
-            [ "${got:-0}" = "${want}" ] || {
+            [[ "${got:-0}" == "${want}" ]] || {
                 echo "hardware: ${p} is ${got:-0}, expected ${want}"; return 1
             }
         fi
@@ -372,12 +372,12 @@ mk_list() { # mk_list <VAR> [prefix]: a source list of the Makefile, the only pl
 # The waveform as text, for stack_check and wave_map.py: <wave>.fst written as
 # <wave>.vcd by gen_gtkw --vcd (libfst). Nothing when there is no FST.
 fst_text() { # fst_text <wave without extension>
-    [ -f "$1.fst" ] || return 0
+    [[ -f "$1.fst" ]] || return 0
     "${GEN_GTKW}" --vcd "$1.fst" >"$1.vcd"
 }
 
 stack_check() { # stack_check <tb.vcd>
-    [ -f "$1" ] || return 0
+    [[ -f "$1" ]] || return 0
     awk '{ sub(/\r$/, "") }
          !hdr && $1 == "$var" && $5 == "fl_overflow" { id[$4] = 1; next }
          $1 == "$enddefinitions"                 { hdr = 1; next }
@@ -387,7 +387,7 @@ stack_check() { # stack_check <tb.vcd>
 
 # ---- 1. build the 4 binaries ------------------------------------------------
 
-if [ "${SKIP_BUILD}" -eq 0 ]; then
+if [[ "${SKIP_BUILD}" -eq 0 ]]; then
     echo "==> building cmmcomp + cppcomp + asmcomp + yanc"
     mkdir -p "${BIN_DIR}"
 
@@ -491,10 +491,10 @@ failed_names=()
 JOB_DIR="${SCRATCH}/jobs"
 rm -rf "${JOB_DIR}"
 mkdir -p "${JOB_DIR}"
-if [ -z "${JOBS:-}" ]; then # half the processors, 8 at most: a simulation that lacks memory dies
+if [[ -z "${JOBS:-}" ]]; then # half the processors, 8 at most: a simulation that lacks memory dies
     JOBS=$(($(nproc 2>/dev/null || echo 2) / 2))
-    [ "${JOBS}" -gt 8 ] && JOBS=8
-    [ "${JOBS}" -lt 1 ] && JOBS=1
+    [[ "${JOBS}" -gt 8 ]] && JOBS=8
+    [[ "${JOBS}" -lt 1 ]] && JOBS=1
 fi
 JOBS_IN=$(((JOBS + 3) / 4)) # and inside a job that has programs of its own to run
 job_n=0
@@ -532,7 +532,7 @@ job_show() { # the jobs that ended since the last time
     local what a b c f i left=()
     for i in "${job_left[@]}"; do
         f="${JOB_DIR}/${i}"
-        [ -e "${f}.end" ] || {
+        [[ -e "${f}.end" ]] || {
             left+=("${i}"); continue
         }
         cat "${f}.out"
@@ -553,8 +553,8 @@ job_show() { # the jobs that ended since the last time
 }
 
 job() { # job <name> <function> [argument]: run it when one of the JOBS places is free
-    [ -z "${ONLY}" ] || [[ ",${ONLY}," == *",$1,"* ]] || return 0
-    while [ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]; do wait -n; done
+    [[ -z "${ONLY}" ]] || [[ ",${ONLY}," == *",$1,"* ]] || return 0
+    while [[ "$(jobs -rp | wc -l)" -ge "${JOBS}" ]]; do wait -n; done
     job_names+=("$1"); shift
     job_run "${job_n}" "$@" >"${JOB_DIR}/${job_n}.out" 2>&1 </dev/null &
     job_left+=("${job_n}")
@@ -565,7 +565,7 @@ job() { # job <name> <function> [argument]: run it when one of the JOBS places i
 job_need() { # job_need <from> <to>: those jobs, the last not counted, have ended
     local i
     for ((i = $1; i < $2; i++)); do
-        while [ ! -e "${JOB_DIR}/${i}.end" ] && [ -n "$(jobs -rp)" ]; do
+        while [[ ! -e "${JOB_DIR}/${i}.end" ]] && [[ -n "$(jobs -rp)" ]]; do
             wait -n
             job_show
         done
@@ -614,13 +614,13 @@ cmm_test() { # cmm_test <file.cmm>
     # a test with a wave_arrays.txt has every array element in the
     # waveform too, so wave_map.py --vcd checks the arrays' writes (#234)
     wave_flag=()
-    [ -f "${proc_dir_rel}/wave_arrays.txt" ] && wave_flag=(--wave-arrays)
+    [[ -f "${proc_dir_rel}/wave_arrays.txt" ]] && wave_flag=(--wave-arrays)
     if ! "${CMMCOMP}" "${wave_flag[@]}" -o "${out}" "${work_proc}/${filename}" >"${msgs}" 2>&1; then
         echo "FAIL (${prname}): cmmcomp exited non-zero"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
     fi
-    [ -s "${asm_file}" ] || {
+    [[ -s "${asm_file}" ]] || {
         echo "FAIL (${prname}): asm missing/empty"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -631,33 +631,33 @@ cmm_test() { # cmm_test <file.cmm>
     SIZE_CURRENT[${prname}]="${num_ins:-0}"
     baseline="${SIZE_BASELINE[${prname}]:-}"
     size_grew=0
-    if [ -z "${baseline}" ]; then
+    if [[ -z "${baseline}" ]]; then
         size_msg="  [size: ${num_ins:-?}, no baseline]"
         # a new example enters with its count, or the ratchet never holds it
-        if [ "${UPDATE_SIZE}" -eq 0 ]; then
+        if [[ "${UPDATE_SIZE}" -eq 0 ]]; then
             echo "FAIL (${prname}): no size baseline; add \"${prname} ${num_ins:-?}\" to ${SIZE_BASELINE_FILE}"
             fail=$((fail + 1))
             failed_names+=("${prname}"); return
         fi
-    elif [ "${num_ins:-0}" -gt "${baseline}" ]; then
+    elif [[ "${num_ins:-0}" -gt "${baseline}" ]]; then
         size_msg="  [size: ${num_ins}, GREW +$((num_ins - baseline)) vs ${baseline}]"
         size_grew=1
-    elif [ "${num_ins:-0}" -lt "${baseline}" ]; then
+    elif [[ "${num_ins:-0}" -lt "${baseline}" ]]; then
         size_msg="  [size: ${num_ins}, -$((baseline - num_ins)) vs ${baseline}]"
     else
         size_msg="  [size: ${num_ins}]"
     fi
-    if [ "${size_grew}" -eq 1 ] && [ "${UPDATE_SIZE}" -eq 0 ]; then
+    if [[ "${size_grew}" -eq 1 ]] && [[ "${UPDATE_SIZE}" -eq 0 ]]; then
         echo "FAIL (${prname}):${size_msg}"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
     fi
 
     # .asm capture or compare -------------------------------------------
-    if [ "${UPDATE}" -eq 1 ]; then
+    if [[ "${UPDATE}" -eq 1 ]]; then
         cp "${asm_file}" "${golden}"
         asm_status="UPDATED"
-    elif [ ! -f "${golden}" ]; then
+    elif [[ ! -f "${golden}" ]]; then
         echo "FAIL (${prname}): no golden at ${golden} (run --update?)"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -689,14 +689,14 @@ cmm_test() { # cmm_test <file.cmm>
         failed_names+=("${prname}"); return
     fi
     # sapho_all has every construct: the rules must notice its map broken
-    if [ "${prname}" = sapho_all ] && ! python3 "${ROOT}/Scripts/wave_map.py" "${out}" "${prname}" --selftest >/dev/null; then
+    if [[ "${prname}" == sapho_all ]] && ! python3 "${ROOT}/Scripts/wave_map.py" "${out}" "${prname}" --selftest >/dev/null; then
         echo "FAIL (${prname}): the waveform's rules miss a broken map (wave_map.py --selftest, above)"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
     fi
-    if [ "${UPDATE_MAP}" -eq 1 ]; then
+    if [[ "${UPDATE_MAP}" -eq 1 ]]; then
         cp "${work_proc}/map.txt" "${golden_map}"
-    elif [ ! -f "${golden_map}" ]; then
+    elif [[ ! -f "${golden_map}" ]]; then
         echo "FAIL (${prname}): no golden_map.txt (run --update-map?)"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -708,7 +708,7 @@ cmm_test() { # cmm_test <file.cmm>
     fi
 
     # simulation phase --------------------------------------------------
-    if [ "${NO_SIM}" -eq 1 ] || build_skipped "${prname}"; then
+    if [[ "${NO_SIM}" -eq 1 ]] || build_skipped "${prname}"; then
         echo "${asm_status} (${prname})  [sim skipped]${size_msg}"
         pass=$((pass + 1))
         return
@@ -730,7 +730,7 @@ cmm_test() { # cmm_test <file.cmm>
 
     uproc="${out}/${prname}"
     tb="${tmp}/${prname}_tb.sv"
-    if [ ! -s "${uproc}.sv" ] || [ ! -s "${tb}" ]; then
+    if [[ ! -s "${uproc}.sv" ]] || [[ ! -s "${tb}" ]]; then
         echo "FAIL (${prname}): asmcomp artifacts missing"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -748,12 +748,12 @@ cmm_test() { # cmm_test <file.cmm>
     pushd "${out}" >/dev/null
     "${VVP}" "${tmp}/${prname}.vvp" >/dev/null 2>&1
     vvp_status=$?
-    if [ ${vvp_status} -ne 0 ]; then
+    if [[ ${vvp_status} -ne 0 ]]; then
         vvp_once_more "${prname}" "${tmp}/${prname}.vvp"
         vvp_status=$?
     fi
     popd >/dev/null
-    if [ ${vvp_status} -ne 0 ]; then
+    if [[ ${vvp_status} -ne 0 ]]; then
         echo "FAIL (${prname}): vvp exited non-zero"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -764,7 +764,7 @@ cmm_test() { # cmm_test <file.cmm>
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
     fi
-    if [ -f "${tmp}/${prname}_tb.vcd" ] && ! python3 "${ROOT}/Scripts/wave_map.py" "${out}" "${prname}" --vcd "${tmp}/${prname}_tb.vcd" >/dev/null; then
+    if [[ -f "${tmp}/${prname}_tb.vcd" ]] && ! python3 "${ROOT}/Scripts/wave_map.py" "${out}" "${prname}" --vcd "${tmp}/${prname}_tb.vcd" >/dev/null; then
         echo "FAIL (${prname}): the waveform disagrees with the program (wave_map.py --vcd, above)"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -773,13 +773,13 @@ cmm_test() { # cmm_test <file.cmm>
     sim_dir="${out}"
     golden_sim="${proc_dir_rel}/golden_sim"
     out_files=("${sim_dir}"/output_*.txt)
-    if [ "${#out_files[@]}" -eq 0 ] || [ ! -e "${out_files[0]}" ]; then
+    if [[ "${#out_files[@]}" -eq 0 ]] || [[ ! -e "${out_files[0]}" ]]; then
         echo "FAIL (${prname}): testbench produced no output_*.txt"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
     fi
 
-    if [ "${UPDATE}" -eq 1 ]; then
+    if [[ "${UPDATE}" -eq 1 ]]; then
         rm -rf "${golden_sim}"
         mkdir -p "${golden_sim}"
         for f in "${out_files[@]}"; do cp "${f}" "${golden_sim}/"; done
@@ -788,7 +788,7 @@ cmm_test() { # cmm_test <file.cmm>
         return
     fi
 
-    if [ ! -d "${golden_sim}" ]; then
+    if [[ ! -d "${golden_sim}" ]]; then
         echo "FAIL (${prname}): no sim golden at ${golden_sim} (run --update?)"
         fail=$((fail + 1))
         failed_names+=("${prname}"); return
@@ -798,7 +798,7 @@ cmm_test() { # cmm_test <file.cmm>
     # instruction-set simulator writes in the same clocks, so a processor that
     # stops writing is seen too
     golden_dir="${golden_sim}"
-    if [ -n "${SIM_CLOCKS[${prname}]:-}" ]; then
+    if [[ -n "${SIM_CLOCKS[${prname}]:-}" ]]; then
         golden_dir="${work_proc}/golden_short"
         mkdir -p "${golden_dir}"
         if ! "${ISS}" "${uproc}.sv" "${uproc}_inst.mif" "${uproc}_data.mif" -d "${proc_dir_rel}" -o "${golden_dir}" -q 2>/dev/null; then
@@ -819,7 +819,7 @@ cmm_test() { # cmm_test <file.cmm>
             sim_fail=1
         fi
     done
-    if [ ${sim_fail} -eq 0 ]; then
+    if [[ ${sim_fail} -eq 0 ]]; then
         echo "${asm_status} (${prname})  [sim OK]${size_msg}"
         pass=$((pass + 1))
     else
@@ -842,7 +842,7 @@ pass_dtw() {
     project_ok=1
     proc_vs=()
     for p in "${procs[@]}"; do
-        if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+        if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
             echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
             project_ok=0; break
         fi
@@ -852,7 +852,7 @@ pass_dtw() {
         cp "${WORK_DIR}/${p}/${p}/${p}_inst.mif" "${proj_tmp}/"
     done
 
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         cp "${proj_top}"/*.txt "${proj_tmp}/" 2>/dev/null || true
 
         if ! "${IVERILOG}" -g2012 -s top_level_tb -o "${proj_tmp}/${proj}.vvp" \
@@ -867,7 +867,7 @@ pass_dtw() {
         fi
     fi
 
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         pushd "${proj_tmp}" >/dev/null
         # No waveform here: the tb gates $dumpvars behind +WAVE, so we run
         # without it. Dumping every signal of this heavy multi-proc sim
@@ -878,12 +878,12 @@ pass_dtw() {
         # for the interactive GTKWave flow.
         "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
         vvp_status=$?
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
             vvp_status=$?
         fi
         popd >/dev/null
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             echo "FAIL (${proj}): vvp exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -891,19 +891,19 @@ pass_dtw() {
         fi
     fi
 
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         out_files=("${proj_tmp}"/output_*.txt)
-        if [ "${#out_files[@]}" -eq 0 ] || [ ! -e "${out_files[0]}" ]; then
+        if [[ "${#out_files[@]}" -eq 0 ]] || [[ ! -e "${out_files[0]}" ]]; then
             echo "FAIL (${proj}): testbench produced no output_*.txt"
             fail=$((fail + 1))
             failed_names+=("${proj}")
-        elif [ "${UPDATE}" -eq 1 ]; then
+        elif [[ "${UPDATE}" -eq 1 ]]; then
             rm -rf "${golden_proj}"
             mkdir -p "${golden_proj}"
             for f in "${out_files[@]}"; do cp "${f}" "${golden_proj}/"; done
             echo "UPDATED (${proj})  [sim UPDATED, ${#out_files[@]} file(s)]"
             pass=$((pass + 1))
-        elif [ ! -d "${golden_proj}" ]; then
+        elif [[ ! -d "${golden_proj}" ]]; then
             echo "FAIL (${proj}): no sim golden at ${golden_proj} (run --update?)"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -926,12 +926,12 @@ pass_dtw() {
             anchor_file="${proj_tmp}/output_dtw_1.txt"
             anchor_expect="459908"
             anchor_got=$(tr -d '[:space:]' <"${anchor_file}" 2>/dev/null)
-            if [ "${anchor_got}" != "${anchor_expect}" ]; then
+            if [[ "${anchor_got}" != "${anchor_expect}" ]]; then
                 echo "FAIL (${proj}): output_dtw_1 expected '${anchor_expect}' got '${anchor_got}'"
                 sim_fail=1
             fi
 
-            if [ ${sim_fail} -eq 0 ]; then
+            if [[ ${sim_fail} -eq 0 ]]; then
                 echo "PASS (${proj})  [sim OK, output_dtw_1=${anchor_expect}]"
                 pass=$((pass + 1))
             else
@@ -961,7 +961,7 @@ pass_link() {
     project_ok=1
     proc_vs=()
     for p in "${procs[@]}"; do
-        if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+        if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
             echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
             project_ok=0; break
         fi
@@ -973,7 +973,7 @@ pass_link() {
     # the C++ partners of the mixed pairs: built here, as the CPP phase
     # builds its tests (it runs after this pass)
     for p in link_cpp_recebe link_cpp_ping; do
-        [ "${project_ok}" -eq 1 ] || break
+        [[ "${project_ok}" -eq 1 ]] || break
         cp_dir="${proj_tmp}/cpp/${p}"
         if ! "${CPPC}" -o "${cp_dir}" "${proj_top}/../cpp/${p}.cpp" >/dev/null 2>&1 \
             || ! "${ASMCOMP}" -f 100 -c 100000 "${cp_dir}/${p}.asm" >/dev/null 2>&1; then
@@ -986,7 +986,7 @@ pass_link() {
         cp "${cp_dir}/${p}_data.mif" "${cp_dir}/${p}_inst.mif" "${proj_tmp}/"
     done
 
-    if [ "${project_ok}" -eq 1 ] && ! "${IVERILOG}" -g2012 -s link_tb -o "${proj_tmp}/${proj}.vvp" \
+    if [[ "${project_ok}" -eq 1 ]] && ! "${IVERILOG}" -g2012 -s link_tb -o "${proj_tmp}/${proj}.vvp" \
         "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
         "${HDL}/core.sv" "${HDL}/ula.sv" "${proc_vs[@]}" \
         "${proj_top}/link_tb.v" >/dev/null 2>&1; then
@@ -996,16 +996,16 @@ pass_link() {
         project_ok=0
     fi
 
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         pushd "${proj_tmp}" >/dev/null
         "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
         vvp_status=$?
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
             vvp_status=$?
         fi
         popd >/dev/null
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             echo "FAIL (${proj}): vvp exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -1013,8 +1013,8 @@ pass_link() {
         fi
     fi
 
-    if [ "${project_ok}" -eq 1 ]; then
-        if [ "${UPDATE}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
+        if [[ "${UPDATE}" -eq 1 ]]; then
             rm -rf "${golden_proj}"
             mkdir -p "${golden_proj}"
             cp "${proj_tmp}"/output_*.txt "${golden_proj}/"
@@ -1022,7 +1022,7 @@ pass_link() {
         fi
         sim_fail=0
         for f in output_link.txt output_pingpong.txt output_link_cpp.txt output_pingpong_cpp.txt; do
-            if [ ! -s "${proj_tmp}/${f}" ]; then
+            if [[ ! -s "${proj_tmp}/${f}" ]]; then
                 echo "FAIL (${proj}): the testbench wrote no ${f}"
                 sim_fail=1
             elif ! same "${proj_tmp}/${f}" "${golden_proj}/${f}"; then
@@ -1035,25 +1035,25 @@ pass_link() {
         want_pp=$(seq 1 16 | tr '\n' ' ')
         got_link=$(tr -d '\r' <"${proj_tmp}/output_link.txt" 2>/dev/null | tr '\n' ' ')
         got_pp=$(tr -d '\r' <"${proj_tmp}/output_pingpong.txt" 2>/dev/null | tr '\n' ' ')
-        if [ "${got_link}" != "${want_link}" ]; then
+        if [[ "${got_link}" != "${want_link}" ]]; then
             echo "FAIL (${proj}): envia->recebe got '${got_link}', want '${want_link}'"
             sim_fail=1
         fi
-        if [ "${got_pp}" != "${want_pp}" ]; then
+        if [[ "${got_pp}" != "${want_pp}" ]]; then
             echo "FAIL (${proj}): ping<->pong got '${got_pp}', want '${want_pp}'"
             sim_fail=1
         fi
         got_link_cpp=$(tr -d '\r' <"${proj_tmp}/output_link_cpp.txt" 2>/dev/null | tr '\n' ' ')
         got_pp_cpp=$(tr -d '\r' <"${proj_tmp}/output_pingpong_cpp.txt" 2>/dev/null | tr '\n' ' ')
-        if [ "${got_link_cpp}" != "${want_link}" ]; then
+        if [[ "${got_link_cpp}" != "${want_link}" ]]; then
             echo "FAIL (${proj}): envia(C+-)->recebe(C++) got '${got_link_cpp}', want '${want_link}'"
             sim_fail=1
         fi
-        if [ "${got_pp_cpp}" != "${want_pp}" ]; then
+        if [[ "${got_pp_cpp}" != "${want_pp}" ]]; then
             echo "FAIL (${proj}): ping(C++)<->pong(C+-) got '${got_pp_cpp}', want '${want_pp}'"
             sim_fail=1
         fi
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [sim OK, 16 values each way, in order; C+- and C+-/C++ pairs]"
             pass=$((pass + 1))
         else
@@ -1064,7 +1064,7 @@ pass_link() {
 
     # the same programs on two clocks (20 ns and 27.3 ns), LINKAS = 1
     # (docs/design/toma-and-cade.md section 8): checked against the sequences only
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         name2="LINK2"
         if ! "${IVERILOG}" -g2012 -s link2_tb -o "${proj_tmp}/${name2}.vvp" \
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
@@ -1077,13 +1077,13 @@ pass_link() {
             pushd "${proj_tmp}" >/dev/null
             "${VVP}" "${proj_tmp}/${name2}.vvp" >/dev/null 2>&1
             vvp_status=$?
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 vvp_once_more "${name2}" "${proj_tmp}/${name2}.vvp"
                 vvp_status=$?
             fi
             popd >/dev/null
             sim_fail=0
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 echo "FAIL (${name2}): vvp exited non-zero"
                 sim_fail=1
             else
@@ -1091,15 +1091,15 @@ pass_link() {
                 want_pp=$(seq 1 16 | tr '\n' ' ')
                 for f in output_link2_fs.txt output_link2_sf.txt output_pingpong2.txt; do
                     want="${want_link}"
-                    [ "${f}" = output_pingpong2.txt ] && want="${want_pp}"
+                    [[ "${f}" == output_pingpong2.txt ]] && want="${want_pp}"
                     got=$(tr -d '\r' <"${proj_tmp}/${f}" 2>/dev/null | tr '\n' ' ')
-                    if [ "${got}" != "${want}" ]; then
+                    if [[ "${got}" != "${want}" ]]; then
                         echo "FAIL (${name2}): ${f} got '${got}', want '${want}'"
                         sim_fail=1
                     fi
                 done
             fi
-            if [ ${sim_fail} -eq 0 ]; then
+            if [[ ${sim_fail} -eq 0 ]]; then
                 echo "PASS (${name2})  [two clocks, 20 ns / 27.3 ns: 16 values each way, in order]"
                 pass=$((pass + 1))
             else
@@ -1132,7 +1132,7 @@ pass_linkall() {
             pass=$((pass + 1))
         fi
     done
-    [ "${NO_SIM}" -eq 0 ] || return 0
+    [[ "${NO_SIM}" -eq 0 ]] || return 0
 
     proj="LINKALL"
     proj_top="${CMM_ROOT}/Tests/${proj}/TopLevel"
@@ -1142,7 +1142,7 @@ pass_linkall() {
     project_ok=1
     proc_vs=()
     for p in sapho_all sapho_all_a sapho_all_b; do
-        if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+        if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
             echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -1153,7 +1153,7 @@ pass_linkall() {
     done
     la_vs=("${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv"
         "${proc_vs[@]}" "${ROOT}/Scripts/hw/link_partner.v" "${proj_top}/linkall_tb.v")
-    if [ "${project_ok}" -eq 1 ] && [ -n "${VERILATOR:-}" ]; then
+    if [[ "${project_ok}" -eq 1 ]] && [[ -n "${VERILATOR:-}" ]]; then
         # five processors with every instruction: six times as fast under
         # Verilator, its build included, as under Icarus
         if ! { "${VERILATOR}" --cc --exe --main --timing --top-module linkall_tb --Mdir "${proj_tmp}/obj" -o sim \
@@ -1171,23 +1171,23 @@ pass_linkall() {
             failed_names+=("${proj}")
             project_ok=0
         fi
-    elif [ "${project_ok}" -eq 1 ]; then
+    elif [[ "${project_ok}" -eq 1 ]]; then
         if ! "${IVERILOG}" -g2012 -s linkall_tb -o "${proj_tmp}/${proj}.vvp" "${la_vs[@]}" >/dev/null 2>&1; then
             echo "FAIL (${proj}): iverilog exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
             project_ok=0
         fi
-        if [ "${project_ok}" -eq 1 ]; then
+        if [[ "${project_ok}" -eq 1 ]]; then
             pushd "${proj_tmp}" >/dev/null
             "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
             vvp_status=$?
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
                 vvp_status=$?
             fi
             popd >/dev/null
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 echo "FAIL (${proj}): vvp exited non-zero"
                 fail=$((fail + 1))
                 failed_names+=("${proj}")
@@ -1195,16 +1195,16 @@ pass_linkall() {
             fi
         fi
     fi
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         sim_fail=0
         la_a=$(python3 "${sa_dir}/model.py" 7)
         la_b=$(python3 "${sa_dir}/model.py" "${la_a}")
         for f in a1 b1 a2 b2; do
             want=${la_a}
-            [ "${f:0:1}" = b ] && want=${la_b}
+            [[ "${f:0:1}" == b ]] && want=${la_b}
             lines=$(grep -c '' "${proj_tmp}/output_${f}.txt" 2>/dev/null)
             other=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | grep -cvx -- "${want}")
-            if [ "${lines:-0}" -lt 12 ] || [ "${other}" -ne 0 ]; then
+            if [[ "${lines:-0}" -lt 12 ]] || [[ "${other}" -ne 0 ]]; then
                 echo "FAIL (${proj}): output_${f}.txt has ${lines:-0} lines, ${other} not ${want}"
                 sim_fail=1
             fi
@@ -1214,18 +1214,18 @@ pass_linkall() {
         while IFS= read -r v; do
             v="${v%$'\r'}"
             want=$(python3 "${sa_dir}/model.py" $((prev ^ 7)))
-            if [ "${v}" != "${want}" ]; then
+            if [[ "${v}" != "${want}" ]]; then
                 echo "FAIL (${proj}): fed back, line $((n + 1)) is ${v}, want model($((prev ^ 7))) = ${want}"
                 sim_fail=1; break
             fi
             prev=${v}
             n=$((n + 1))
         done <"${proj_tmp}/output_fb.txt"
-        [ "${n}" -ge 12 ] || {
-            [ "${sim_fail}" -eq 1 ] || echo "FAIL (${proj}): fed back, only ${n} lines"
+        [[ "${n}" -ge 12 ]] || {
+            [[ "${sim_fail}" -eq 1 ]] || echo "FAIL (${proj}): fed back, only ${n} lines"
             sim_fail=1
         }
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [sapho_all A -> B: one clock and two clocks, A = ${la_a}, B = ${la_b}; alone fed back, ${n} turns = model.py]"
             pass=$((pass + 1))
         else
@@ -1249,7 +1249,7 @@ pass_link3() {
     project_ok=1
     proc_vs=()
     for p in lk_chain_a lk_chain_b lk_chain_c lk_fan_w lk_echo lk_count lk_count7 lk_merge lk_flt_w lk_flt_r; do
-        if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+        if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
             echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -1259,7 +1259,7 @@ pass_link3() {
         cp "${WORK_DIR}/${p}/${p}/${p}_data.mif" "${WORK_DIR}/${p}/${p}/${p}_inst.mif" "${proj_tmp}/"
     done
     p=lk_cpp_chain_b
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         cp_dir="${proj_tmp}/cpp/${p}"
         if ! "${CPPC}" -o "${cp_dir}" "${proj_top}/../cpp/${p}.cpp" >/dev/null 2>&1 \
             || ! "${ASMCOMP}" -f 100 -c 100000 "${cp_dir}/${p}.asm" >/dev/null 2>&1; then
@@ -1272,7 +1272,7 @@ pass_link3() {
             cp "${cp_dir}/${p}_data.mif" "${cp_dir}/${p}_inst.mif" "${proj_tmp}/"
         fi
     fi
-    if [ "${project_ok}" -eq 1 ] && ! "${IVERILOG}" -g2012 -s link3_tb -o "${proj_tmp}/${proj}.vvp" \
+    if [[ "${project_ok}" -eq 1 ]] && ! "${IVERILOG}" -g2012 -s link3_tb -o "${proj_tmp}/${proj}.vvp" \
         "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
         "${HDL}/core.sv" "${HDL}/ula.sv" "${proc_vs[@]}" \
         "${proj_top}/link3_tb.v" >/dev/null 2>&1; then
@@ -1281,23 +1281,23 @@ pass_link3() {
         failed_names+=("${proj}")
         project_ok=0
     fi
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         pushd "${proj_tmp}" >/dev/null
         "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
         vvp_status=$?
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
             vvp_status=$?
         fi
         popd >/dev/null
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             echo "FAIL (${proj}): vvp exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
             project_ok=0
         fi
     fi
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         sim_fail=0
         for f in chain chain2 fan0 fan1 merge float; do
             case ${f} in
@@ -1308,12 +1308,12 @@ pass_link3() {
                 float) want=$(for n in $(seq 0 15); do echo $((n * 3)); done | tr '\n' ' ') ;;
             esac
             got=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | tr '\n' ' ')
-            if [ "${got}" != "${want}" ]; then
+            if [[ "${got}" != "${want}" ]]; then
                 echo "FAIL (${proj}): output_${f}.txt got '${got}', want '${want}'"
                 sim_fail=1
             fi
         done
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [chains (C+- and C++ middle), fan-out, fan-in, float: 16 values each, in order]"
             pass=$((pass + 1))
         else
@@ -1339,7 +1339,7 @@ pass_linkb() {
     project_ok=1
     proc_vs=()
     for p in lkb_w lkb_rs lkb_ra; do
-        if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+        if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
             echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
             fail=$((fail + 1))
             failed_names+=("${proj}")
@@ -1348,7 +1348,7 @@ pass_linkb() {
         proc_vs+=("${WORK_DIR}/${p}/${p}/${p}.sv")
         cp "${WORK_DIR}/${p}/${p}/${p}_data.mif" "${WORK_DIR}/${p}/${p}/${p}_inst.mif" "${proj_tmp}/"
     done
-    if [ "${project_ok}" -eq 1 ] && ! "${IVERILOG}" -g2012 -s linkb_tb -o "${proj_tmp}/${proj}.vvp" \
+    if [[ "${project_ok}" -eq 1 ]] && ! "${IVERILOG}" -g2012 -s linkb_tb -o "${proj_tmp}/${proj}.vvp" \
         "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
         "${HDL}/core.sv" "${HDL}/ula.sv" "${proc_vs[@]}" \
         "${proj_top}/linkb_tb.v" >/dev/null 2>&1; then
@@ -1357,23 +1357,23 @@ pass_linkb() {
         failed_names+=("${proj}")
         project_ok=0
     fi
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         pushd "${proj_tmp}" >/dev/null
         "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
         vvp_status=$?
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
             vvp_status=$?
         fi
         popd >/dev/null
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             echo "FAIL (${proj}): vvp exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${proj}")
             project_ok=0
         fi
     fi
-    if [ "${project_ok}" -eq 1 ]; then
+    if [[ "${project_ok}" -eq 1 ]]; then
         sim_fail=0
         for f in sync async; do
             case ${f} in
@@ -1381,12 +1381,12 @@ pass_linkb() {
                 async) want="$(seq 40 47 | tr '\n' ' ')$(seq 40 47 | tr '\n' ' ')30 31 32 5 6 7 30 31 32 77 " ;;
             esac
             got=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | tr '\n' ' ')
-            if [ "${got}" != "${want}" ]; then
+            if [[ "${got}" != "${want}" ]]; then
                 echo "FAIL (${proj}): output_${f}.txt got '${got}', want '${want}'"
                 sim_fail=1
             fi
         done
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [link bursts: a _sync link and a synchronized one, short and long blocks, words and blocks mixed]"
             pass=$((pass + 1))
         else
@@ -1407,7 +1407,7 @@ pass_itr() {
     rm -rf "${proj_tmp}"
     mkdir -p "${proj_tmp}"
     p=cmm_itr
-    if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+    if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
         echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
         fail=$((fail + 1))
         failed_names+=("${proj}")
@@ -1424,25 +1424,25 @@ pass_itr() {
             pushd "${proj_tmp}" >/dev/null
             "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
             vvp_status=$?
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
                 vvp_status=$?
             fi
             popd >/dev/null
             got=$(tr -d '\r' <"${proj_tmp}/output_itr.txt" 2>/dev/null | tr '\n' ' ')
             got_chg=$(tr -d '\r' <"${proj_tmp}/output_cheguei.txt" 2>/dev/null | tr '\n' ' ')
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 echo "FAIL (${proj}): vvp exited non-zero"
                 sim_fail=1
-            elif [ "${got}" != "100 200 300 " ]; then
+            elif [[ "${got}" != "100 200 300 " ]]; then
                 echo "FAIL (${proj}): port 0 got '${got}', want '100 200 300 '"
                 sim_fail=1
-            elif [ "${got_chg}" != "9 " ]; then
+            elif [[ "${got_chg}" != "9 " ]]; then
                 echo "FAIL (${proj}): cheguei rose '${got_chg}' times, want 9"
                 sim_fail=1
             fi
         fi
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [two restarts at #PRACA: 100 200 300; cheguei 9 times]"
             pass=$((pass + 1))
         else
@@ -1465,7 +1465,7 @@ pass_fifo() {
     rm -rf "${proj_tmp}"
     mkdir -p "${proj_tmp}"
     p="fifo_w"
-    if [ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]; then
+    if [[ ! -s "${WORK_DIR}/${p}/${p}/${p}.sv" ]]; then
         echo "FAIL (${proj}): ${p} artifacts missing - did its build pass?"
         fail=$((fail + 1))
         failed_names+=("${proj}")
@@ -1482,23 +1482,23 @@ pass_fifo() {
             pushd "${proj_tmp}" >/dev/null
             "${VVP}" "${proj_tmp}/${proj}.vvp" >/dev/null 2>&1
             vvp_status=$?
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 vvp_once_more "${proj}" "${proj_tmp}/${proj}.vvp"
                 vvp_status=$?
             fi
             popd >/dev/null
             want="1 2 3 4 5 6 7 8 11 12 13 14 "
             got=$(tr -d '\r' <"${proj_tmp}/output_fifo.txt" 2>/dev/null | tr '\n' ' ')
-            if [ ${vvp_status} -ne 0 ]; then
+            if [[ ${vvp_status} -ne 0 ]]; then
                 echo "FAIL (${proj}): vvp exited non-zero"
                 sim_fail=1
-            elif [ "${got}" != "${want}" ]; then
+            elif [[ "${got}" != "${want}" ]]; then
                 echo "FAIL (${proj}): the FIFO held '${got}', want '${want}'"
                 sim_fail=1
             fi
         fi
         # the FIFO alone (Scripts/hw/tb_fifo.v prints "0 of 3 failed")
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             if ! "${IVERILOG}" -g2012 -s tb_fifo -o "${proj_tmp}/tb_fifo.vvp" \
                 "${ROOT}/Scripts/hw/tb_fifo.v" "${HDL}/myFIFO.sv" >/dev/null 2>&1; then
                 echo "FAIL (${proj}): iverilog on tb_fifo.v exited non-zero"
@@ -1516,7 +1516,7 @@ pass_fifo() {
         # two clocks: myDCFIFO between a SAPHO writer and a SAPHO reader
         # (Tests/FIFO/fifo_r.cmm, built here), both clock ratios; then
         # Scripts/hw/tb_dcfifo.v both ways round ("0 of 4 failed")
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             r="fifo_r"
             rd="${proj_tmp}/${r}"
             mkdir -p "${rd}"
@@ -1528,7 +1528,7 @@ pass_fifo() {
                 cp "${rd}/${r}_data.mif" "${rd}/${r}_inst.mif" "${proj_tmp}/"
             fi
         fi
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             if ! "${IVERILOG}" -g2012 -s dcfifo_tb -o "${proj_tmp}/dcfifo.vvp" \
                 "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
                 "${HDL}/core.sv" "${HDL}/ula.sv" "${HDL}/myDCFIFO.sv" \
@@ -1540,25 +1540,25 @@ pass_fifo() {
                 pushd "${proj_tmp}" >/dev/null
                 "${VVP}" "${proj_tmp}/dcfifo.vvp" >/dev/null 2>&1
                 vvp_status=$?
-                if [ ${vvp_status} -ne 0 ]; then
+                if [[ ${vvp_status} -ne 0 ]]; then
                     vvp_once_more "${proj}" "${proj_tmp}/dcfifo.vvp"
                     vvp_status=$?
                 fi
                 popd >/dev/null
-                if [ ${vvp_status} -ne 0 ]; then
+                if [[ ${vvp_status} -ne 0 ]]; then
                     echo "FAIL (${proj}): vvp on dcfifo_tb.v exited non-zero"
                     sim_fail=1
                 fi
                 for f in output_dcfifo_fs.txt output_dcfifo_sf.txt; do
                     got=$(tr -d '\r' <"${proj_tmp}/${f}" 2>/dev/null | tr '\n' ' ')
-                    if [ "${got}" != "${want}" ]; then
+                    if [[ "${got}" != "${want}" ]]; then
                         echo "FAIL (${proj}): ${f} got '${got}', want '${want}'"
                         sim_fail=1
                     fi
                 done
             fi
         fi
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             for ratio in "-Ptb_dcfifo.WH=10 -Ptb_dcfifo.RH=13.65" "-Ptb_dcfifo.WH=13.65 -Ptb_dcfifo.RH=10"; do
                 # shellcheck disable=SC2086
                 if ! "${IVERILOG}" -g2012 -s tb_dcfifo ${ratio} -o "${proj_tmp}/tb_dcfifo.vvp" \
@@ -1575,7 +1575,7 @@ pass_fifo() {
                 fi
             done
         fi
-        if [ ${sim_fail} -eq 0 ]; then
+        if [[ ${sim_fail} -eq 0 ]]; then
             echo "PASS (${proj})  [one clock and two clocks: SAPHO -> FIFO -> 1..8, 11..14; tb_fifo 3/3, tb_dcfifo 4/4 both ways]"
             pass=$((pass + 1))
         else
@@ -1621,14 +1621,14 @@ pass_keyps2() {
         else
             vvp_capture "${proj}" "${kt}" "${kt}/k.vvp"
             k_out=${VVP_OUT}
-            if [ "$(printf '%s\n' "${k_out}" | grep -c ': ok$')" -ne 2 ]; then
+            if [[ "$(printf '%s\n' "${k_out}" | grep -c ': ok$')" -ne 2 ]]; then
                 printf '%s\n' "${k_out}" | grep "KEYPS2" | sed 's/^/    /'
                 echo "FAIL (${proj}): a processor did not echo the keys"
                 k_fail=1
             fi
         fi
     fi
-    if [ ${k_fail} -eq 0 ]; then
+    if [[ ${k_fail} -eq 0 ]]; then
         echo "PASS (${proj})  [C+- (US) and C++ (ABNT2) SAPHOs, 8 bits, echo the keys through myKeyPS2]"
         pass=$((pass + 1))
     else
@@ -1679,14 +1679,14 @@ pass_vgatext() {
         else
             vvp_capture "${proj}" "${vt}" "${vt}/v.vvp"
             v_out=${VVP_OUT}
-            if [ "$(printf '%s\n' "${v_out}" | grep -c ': ok$')" -ne 3 ]; then
+            if [[ "$(printf '%s\n' "${v_out}" | grep -c ': ok$')" -ne 3 ]]; then
                 printf '%s\n' "${v_out}" | grep "VGATEXT\|screen\|cursor" | sed 's/^/    /'
                 echo "FAIL (${proj}): a system did not show the keys"
                 v_fail=1
             fi
         fi
     fi
-    if [ ${v_fail} -eq 0 ]; then
+    if [[ ${v_fail} -eq 0 ]]; then
         echo "PASS (${proj})  [C+- (US) and C++ (ABNT2) SAPHOs, 8 bits: keyboard -> SAPHO -> screen; C++ <iostream>, 32 bits]"
         pass=$((pass + 1))
     else
@@ -1724,14 +1724,14 @@ pass_adv7513text() {
         else
             vvp_capture "${proj}" "${ht}" "${ht}/h.vvp"
             h_out=${VVP_OUT}
-            if [ "$(printf '%s\n' "${h_out}" | grep -c ': ok$')" -ne 1 ]; then
+            if [[ "$(printf '%s\n' "${h_out}" | grep -c ': ok$')" -ne 1 ]]; then
                 printf '%s\n' "${h_out}" | grep "ADV7513TEXT\|screen\|counter\|I2C\|scrolled" | sed 's/^/    /'
                 echo "FAIL (${proj}): the test card is not on the screen"
                 h_fail=1
             fi
         fi
     fi
-    if [ ${h_fail} -eq 0 ]; then
+    if [[ ${h_fail} -eq 0 ]]; then
         echo "PASS (${proj})  [C++ SAPHO, 8 bits, the DE10-Nano test card on myADV7513Text]"
         pass=$((pass + 1))
     else
@@ -1757,7 +1757,7 @@ pass_reset() {
     mkdir -p "${rtmp}"
 
     reset_ok=1
-    if [ ! -s "${WORK_DIR}/${rname}/${rname}/${rname}.sv" ]; then
+    if [[ ! -s "${WORK_DIR}/${rname}/${rname}/${rname}.sv" ]]; then
         echo "FAIL (${rtest}): ${rname} artifacts missing - did its build pass?"
         fail=$((fail + 1))
         failed_names+=("${rtest}")
@@ -1768,7 +1768,7 @@ pass_reset() {
         cp "${WORK_DIR}/${rname}/${rname}/${rname}_inst.mif" "${rtmp}/"
     fi
 
-    if [ "${reset_ok}" -eq 1 ]; then
+    if [[ "${reset_ok}" -eq 1 ]]; then
         if ! "${IVERILOG}" -g2012 -s reset_tb -o "${rtmp}/${rname}.vvp" \
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" \
             "${HDL}/core.sv" "${HDL}/ula.sv" \
@@ -1781,16 +1781,16 @@ pass_reset() {
         fi
     fi
 
-    if [ "${reset_ok}" -eq 1 ]; then
+    if [[ "${reset_ok}" -eq 1 ]]; then
         pushd "${rtmp}" >/dev/null
         "${VVP}" "${rtmp}/${rname}.vvp" >/dev/null 2>&1
         vvp_status=$?
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             vvp_once_more "${rtest}" "${rtmp}/${rname}.vvp"
             vvp_status=$?
         fi
         popd >/dev/null
-        if [ ${vvp_status} -ne 0 ]; then
+        if [[ ${vvp_status} -ne 0 ]]; then
             echo "FAIL (${rtest}): vvp exited non-zero"
             fail=$((fail + 1))
             failed_names+=("${rtest}")
@@ -1798,9 +1798,9 @@ pass_reset() {
         fi
     fi
 
-    if [ "${reset_ok}" -eq 1 ]; then
+    if [[ "${reset_ok}" -eq 1 ]]; then
         out_f="${rtmp}/output_reset.txt"
-        if [ ! -s "${out_f}" ]; then
+        if [[ ! -s "${out_f}" ]]; then
             echo "FAIL (${rtest}): testbench produced no output_reset.txt"
             fail=$((fail + 1))
             failed_names+=("${rtest}")
@@ -1816,7 +1816,7 @@ pass_reset() {
             nlines=$(grep -c '' "${out_f}")
             blen=$((nlines / nbursts))
             anchor_ok=1
-            if [ "${nlines}" -eq 0 ] || [ $((blen * nbursts)) -ne "${nlines}" ]; then
+            if [[ "${nlines}" -eq 0 ]] || [[ $((blen * nbursts)) -ne "${nlines}" ]]; then
                 anchor_ok=0
             else
                 head -n "${blen}" "${out_f}" >"${rtmp}/burst_boot.txt"
@@ -1825,19 +1825,19 @@ pass_reset() {
                     same "${rtmp}/burst_boot.txt" "${rtmp}/burst_rst.txt" || anchor_ok=0
                 done
             fi
-            if [ "${anchor_ok}" -eq 0 ]; then
+            if [[ "${anchor_ok}" -eq 0 ]]; then
                 echo "FAIL (${rtest}): a post-reset burst differs from the boot burst (${nlines} lines)"
                 fail=$((fail + 1))
                 failed_names+=("${rtest}")
             fi
 
-            if [ "${anchor_ok}" -eq 1 ]; then
-                if [ "${UPDATE}" -eq 1 ]; then
+            if [[ "${anchor_ok}" -eq 1 ]]; then
+                if [[ "${UPDATE}" -eq 1 ]]; then
                     mkdir -p "${golden_rst}"
                     cp "${out_f}" "${golden_rst}/"
                     echo "UPDATED (${rtest})  [burst repeated after 5 one-cycle mid-run resets]"
                     pass=$((pass + 1))
-                elif [ ! -f "${golden_rst}/output_reset.txt" ]; then
+                elif [[ ! -f "${golden_rst}/output_reset.txt" ]]; then
                     echo "FAIL (${rtest}): no golden at ${golden_rst} (run --update?)"
                     fail=$((fail + 1))
                     failed_names+=("${rtest}")
@@ -1860,7 +1860,7 @@ cpp_test() { # cpp_test <Tests/testN/>
     base="$(basename "${entry}")"
     # The test folder holds testN.cpp and its own files.
     src="${entry%/}/${base}.cpp"
-    if [ ! -f "${src}" ]; then
+    if [[ ! -f "${src}" ]]; then
         echo "FAIL (${base}): folder layout needs ${base}/${base}.cpp as entry"
         fail=$((fail + 1))
         failed_names+=("${base}"); return
@@ -1884,17 +1884,17 @@ cpp_test() { # cpp_test <Tests/testN/>
     # warnings.txt (optional): one expected cppcomp warning per line (a
     # substring); every one must appear, and no other warning may.
     wfile="${entry%/}/warnings.txt"
-    if [ -f "${wfile}" ]; then
+    if [[ -f "${wfile}" ]]; then
         wbad=""
-        while IFS= read -r w || [ -n "${w}" ]; do
+        while IFS= read -r w || [[ -n "${w}" ]]; do
             w="${w%$'\r'}"
-            [ -z "${w}" ] && continue
+            [[ -z "${w}" ]] && continue
             grep -qF -- "${w}" "${tmp}/cppcomp.log" || wbad="missing warning: ${w}"
         done <"${wfile}"
         wexp=$(grep -c . "${wfile}")
         wgot=$(grep -c 'warning:' "${tmp}/cppcomp.log")
-        [ -z "${wbad}" ] && [ "${wgot}" -ne "${wexp}" ] && wbad="${wgot} warnings, expected ${wexp}"
-        if [ -n "${wbad}" ]; then
+        [[ -z "${wbad}" ]] && [[ "${wgot}" -ne "${wexp}" ]] && wbad="${wgot} warnings, expected ${wexp}"
+        if [[ -n "${wbad}" ]]; then
             echo "FAIL (${base}): ${wbad}"
             fail=$((fail + 1))
             failed_names+=("${base}"); return
@@ -1920,7 +1920,7 @@ cpp_test() { # cpp_test <Tests/testN/>
 
     uproc="${od}/${prname}"
     tb="${od}/${prname}_tb.sv"
-    if [ ! -s "${uproc}.sv" ] || [ ! -s "${tb}" ]; then
+    if [[ ! -s "${uproc}.sv" ]] || [[ ! -s "${tb}" ]]; then
         echo "FAIL (${base}): asmcomp artifacts missing"
         fail=$((fail + 1))
         failed_names+=("${base}"); return
@@ -1928,8 +1928,8 @@ cpp_test() { # cpp_test <Tests/testN/>
 
     out="${od}/output_0.txt"
     infile="${entry%/}/${base}.in"
-    if [ -f "${infile}" ]; then
-        if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ -f "${infile}" ]]; then
+        if [[ "${NO_SIM}" -eq 1 ]]; then
             echo "PASS (${base})  [verilator sim skipped]"
             pass=$((pass + 1)); return
         fi
@@ -1939,21 +1939,21 @@ cpp_test() { # cpp_test <Tests/testN/>
         # PowerShell helper which propagates env reliably.
         gold="${entry%/}/golden.txt"
         exp=0
-        [ -f "${gold}" ] && exp=$(grep -c '' "${gold}")
+        [[ -f "${gold}" ]] && exp=$(grep -c '' "${gold}")
         clocks_file="${infile%.in}.clocks"
         clocks=200000000
-        [ -f "${clocks_file}" ] && clocks=$(cat "${clocks_file}" | tr -d '[:space:]')
+        [[ -f "${clocks_file}" ]] && clocks=$(cat "${clocks_file}" | tr -d '[:space:]')
         # On Windows the PowerShell helper works around bash->make env
         # stripping under MSYS2; elsewhere (Linux) Verilator runs straight
         # from bash -- no env boundary, no hardcoded paths.
-        if [ -z "${VERILATOR}" ]; then
+        if [[ -z "${VERILATOR}" ]]; then
             echo "FAIL (${base}): verilator not found (Scripts/setup.sh, docs/install.md)"
             fail=$((fail + 1))
             failed_names+=("${base}"); return
         fi
         if command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
             vlflags=()
-            [ -n "${YANC_VL_CFLAGS}" ] && vlflags=(-VlCflags "${YANC_VL_CFLAGS}")
+            [[ -n "${YANC_VL_CFLAGS}" ]] && vlflags=(-VlCflags "${YANC_VL_CFLAGS}")
             # PowerShell takes verilator_bin.exe for a program only through
             # PATHEXT, which it reads once, at its start. An MSYS2 bash
             # started from Git Bash has none, and PowerShell then refuses
@@ -1987,7 +1987,7 @@ cpp_test() { # cpp_test <Tests/testN/>
                 "${SIMMAIN}" "${uproc}.sv" \
                 "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv" \
                 "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" >/dev/null 2>&1 \
-                || [ ! -x "${vldir}/sim_${prname}" ]; then
+                || [[ ! -x "${vldir}/sim_${prname}" ]]; then
                 echo "FAIL (${base}): verilator"
                 fail=$((fail + 1))
                 failed_names+=("${base}"); return
@@ -2014,14 +2014,14 @@ cpp_test() { # cpp_test <Tests/testN/>
         # of the golden) -- once more (see vvp_once_more)
         gold_c="${entry%/}/golden.txt"
         died=0
-        [ ${vvp_status} -ne 0 ] && died=1
-        [ ! -s "${out}" ] && died=1
-        if [ ${died} -eq 0 ] && [ -f "${gold_c}" ]; then
+        [[ ${vvp_status} -ne 0 ]] && died=1
+        [[ ! -s "${out}" ]] && died=1
+        if [[ ${died} -eq 0 ]] && [[ -f "${gold_c}" ]]; then
             osz=$(tr -d '\r' <"${out}" | wc -c)
             gsz=$(tr -d '\r' <"${gold_c}" | wc -c)
-            if [ "${osz}" -lt "${gsz}" ] && head -c "${osz}" <(tr -d '\r' <"${gold_c}") | cmp -s - <(tr -d '\r' <"${out}"); then died=1; fi
+            if [[ "${osz}" -lt "${gsz}" ]] && head -c "${osz}" <(tr -d '\r' <"${gold_c}") | cmp -s - <(tr -d '\r' <"${out}"); then died=1; fi
         fi
-        [ ${died} -eq 1 ] && vvp_once_more "${base}" "${od}/${prname}.vvp"
+        [[ ${died} -eq 1 ]] && vvp_once_more "${base}" "${od}/${prname}.vvp"
         popd >/dev/null
         fst_text "${od}/${prname}_tb"
         if ! stack_check "${od}/${prname}_tb.vcd"; then
@@ -2029,24 +2029,24 @@ cpp_test() { # cpp_test <Tests/testN/>
             fail=$((fail + 1))
             failed_names+=("${base}"); return
         fi
-        if [ -f "${od}/${prname}_tb.vcd" ] && ! python3 "${ROOT}/Scripts/wave_map.py" "${od}" "${prname}" --vcd "${od}/${prname}_tb.vcd" >/dev/null; then
+        if [[ -f "${od}/${prname}_tb.vcd" ]] && ! python3 "${ROOT}/Scripts/wave_map.py" "${od}" "${prname}" --vcd "${od}/${prname}_tb.vcd" >/dev/null; then
             echo "FAIL (${base}): the waveform disagrees with the program (wave_map.py --vcd, above)"
             fail=$((fail + 1))
             failed_names+=("${base}"); return
         fi
     fi
-    if [ ! -f "${out}" ]; then
+    if [[ ! -f "${out}" ]]; then
         echo "FAIL (${base}): no simulation output"
         fail=$((fail + 1))
         failed_names+=("${base}"); return
     fi
 
     gold="${entry%/}/golden.txt"
-    if [ "${UPDATE}" -eq 1 ]; then
+    if [[ "${UPDATE}" -eq 1 ]]; then
         cp "${out}" "${gold}"
         echo "UPDATED (${base}): $(tr '\n' ' ' <"${out}")"
         pass=$((pass + 1))
-    elif [ ! -f "${gold}" ]; then
+    elif [[ ! -f "${gold}" ]]; then
         echo "FAIL (${base}): no golden at ${gold} (run --update?)"
         fail=$((fail + 1))
         failed_names+=("${base}")
@@ -2061,11 +2061,11 @@ cpp_test() { # cpp_test <Tests/testN/>
         # golden_toma_k.txt for it
         tbad=""
         for gt in "${entry%/}"/golden_toma_*.txt; do
-            [ -e "${gt}" ] || continue
+            [[ -e "${gt}" ]] || continue
             tk="${gt##*/golden_toma_}"
-            { [ -f "${od}/toma_${tk}" ] && same "${od}/toma_${tk}" "${gt}"; } || tbad="${tbad} toma_${tk}"
+            { [[ -f "${od}/toma_${tk}" ]] && same "${od}/toma_${tk}" "${gt}"; } || tbad="${tbad} toma_${tk}"
         done
-        if [ -n "${tbad}" ]; then
+        if [[ -n "${tbad}" ]]; then
             echo "FAIL (${base}): differs from its golden:${tbad}"
             fail=$((fail + 1))
             failed_names+=("${base}")
@@ -2180,11 +2180,11 @@ check_cmm_cov() {
 check_cmm_unit() {
     echo ""
     echo "==> cmmcomp unit tests"
-    if [ -x "${CMM_UNIT}" ] && "${CMM_UNIT}" 2>/dev/null; then
+    if [[ -x "${CMM_UNIT}" ]] && "${CMM_UNIT}" 2>/dev/null; then
         pass=$((pass + 1))
     else
         echo "FAIL (cmm_unit): a helper of cmmcomp fails its unit test (or it did not build)"
-        [ -x "${CMM_UNIT}" ] && "${CMM_UNIT}" 2>/dev/null | grep '^FAIL' | head -10 | sed 's/^/    /'
+        [[ -x "${CMM_UNIT}" ]] && "${CMM_UNIT}" 2>/dev/null | grep '^FAIL' | head -10 | sed 's/^/    /'
         fail=$((fail + 1))
         failed_names+=("cmm_unit")
     fi
@@ -2210,7 +2210,7 @@ check_constants() {
     # the same model end to end: C± brace lists of float
     # literals in every form, through cmmcomp and asmcomp, against the data
     # .mif word for word, at 32/23/8, 32/25/6, 16/10/5 and 32/23/8 #FROUND 1
-    if [ "${CPP_ONLY}" -eq 0 ]; then
+    if [[ "${CPP_ONLY}" -eq 0 ]]; then
         if python3 "${ROOT}/Scripts/check_const_e2e.py" "${CMMCOMP}" "${ASMCOMP}" "${SCRATCH}/const_e2e"; then
             pass=$((pass + 1))
         else
@@ -2231,10 +2231,10 @@ check_lint() {
     echo "==> HDL lint (Verilator)"
     lint_out=$(bash "${ROOT}/Scripts/hw/lint.sh" 2>&1)
     lint_rc=$?
-    if [ ${lint_rc} -eq 0 ]; then
+    if [[ ${lint_rc} -eq 0 ]]; then
         echo "PASS (hdl-lint): ${lint_out}"
         pass=$((pass + 1))
-    elif [ ${lint_rc} -eq 2 ]; then
+    elif [[ ${lint_rc} -eq 2 ]]; then
         echo "SKIP (hdl-lint): ${lint_out}"
     else
         echo "FAIL (hdl-lint):"
@@ -2273,8 +2273,8 @@ check_lint() {
 check_tb() { # check_tb <testbench>
     local t="$1" t_arg
     t_arg=""
-    [ "${t}" = tb_vgatext ] && t_arg=8                       # one width, three runs (640x480 twice, 800x600 with history)
-    [ "${t}" = tb_adv7513text ] && t_arg="8:1:11 8:1:11:600" # 640x480 and 800x600, the short wait
+    [[ "${t}" == tb_vgatext ]] && t_arg=8                       # one width, three runs (640x480 twice, 800x600 with history)
+    [[ "${t}" == tb_adv7513text ]] && t_arg="8:1:11 8:1:11:600" # 640x480 and 800x600, the short wait
     if t_out=$(bash "${ROOT}/Scripts/hw/${t}.sh" ${t_arg} 2>&1); then
         echo "PASS (${t}): $(printf '%s\n' "${t_out}" | grep -c ': ok') configurations"
         pass=$((pass + 1))
@@ -2311,7 +2311,7 @@ check_iss_diff() {
 check_iss_diff_vl() {
     # the first 8 seeds under Verilator as well (#223): its own build, about
     # 10 seconds a seed
-    if [ -n "${VERILATOR:-}" ]; then
+    if [[ -n "${VERILATOR:-}" ]]; then
         if t_out=$(YANC_EXE="${YANC}" VERILATOR="${VERILATOR}" YANC_VL_CFLAGS="${YANC_VL_CFLAGS:-}" bash "${ROOT}/Scripts/iss/iss_diff.sh" -s 1 -n 8 -V -q 2>&1); then
             echo "PASS (iss_diff-verilator): $(printf '%s\n' "${t_out}" | tail -1 | sed 's/^iss_diff: //')"
             pass=$((pass + 1))
@@ -2349,8 +2349,8 @@ check_iss_files() {
     echo "==> every test program on the instruction-set simulator, with its files"
     iss_c="${WORK_DIR}"
     iss_p="${WORK_CPP}"
-    [ "${CPP_ONLY}" -eq 1 ] && iss_c="-"
-    [ "${CMM_ONLY}" -eq 1 ] && iss_p="-"
+    [[ "${CPP_ONLY}" -eq 1 ]] && iss_c="-"
+    [[ "${CMM_ONLY}" -eq 1 ]] && iss_p="-"
     if t_out=$(bash "${ROOT}/Scripts/iss/iss_files.sh" -c "${iss_c}" -p "${iss_p}" -q 2>&1); then
         echo "PASS (iss_files): $(printf '%s\n' "${t_out}" | tail -1 | sed 's/^iss_files: //')"
         pass=$((pass + 1))
@@ -2369,7 +2369,7 @@ check_iss_files() {
 # simulator writes. About a minute; the whole suite the same way is
 # `bash Scripts/lean/lean_all.sh`, about 20 minutes, for a change to leancomp.
 check_lean() {
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (lean): --no-sim, the circuit runs under Icarus"
     elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1) \
         && ! printf '%s\n' "${l_out}" | tail -1 | grep -q 'not cover [1-9]'; then
@@ -2385,7 +2385,7 @@ check_lean() {
 
 # the smallest circuit of the same programs (yanc --lean=size)
 check_lean_size() {
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (lean=size): --no-sim, the circuit runs under Icarus"
     elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q -z $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') test97 2>&1) \
         && ! printf '%s\n' "${l_out}" | tail -1 | grep -q 'not cover [1-9]'; then
@@ -2462,15 +2462,15 @@ check_lean_fir() {
 
 # ---- 3g. the VHDL ------------------------------------------------------------
 check_vhdl() { # check_vhdl <i/n>: part i of n
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (vhdl $1): --no-sim, the circuits run under Icarus and GHDL"
     else
         l_out=$(JOBS=1 BIN="${BIN_DIR}" bash "${ROOT}/Scripts/vhdl/vhdl_all.sh" -q -k "$1" $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1)
         rc=$?
-        if [ ${rc} -eq 0 ]; then
+        if [[ ${rc} -eq 0 ]]; then
             echo "PASS (vhdl $1): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^vhdl_all: //')"
             pass=$((pass + 1))
-        elif [ ${rc} -eq 2 ]; then
+        elif [[ ${rc} -eq 2 ]]; then
             echo "SKIP (vhdl $1): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^vhdl_all: //')"
         else
             echo "FAIL (vhdl $1):"
@@ -2483,7 +2483,7 @@ check_vhdl() { # check_vhdl <i/n>: part i of n
 
 # the smallest circuits (yanc --lean=size) in VHDL: four short programs
 check_vhdl_size() {
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (vhdl=size): --no-sim, the circuits run under Icarus and GHDL"
     else
         l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/vhdl/vhdl_all.sh" -q -z -c 2000 cmm_switch cmm_arr_stat cmm_burst lk_count 2>&1)
@@ -2517,10 +2517,10 @@ check_sapho_all() {
     echo "==> SAPHO blocks (sapho_all)"
     sa="${CMM_ROOT}/Tests/sapho_all"
     sa_v="${WORK_DIR}/sapho_all/sapho_all/sapho_all.sv"
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         # --no-sim stops before asmcomp: there is no .sv to check
         echo "SKIP (sapho_all-blocks): --no-sim builds no .sv"
-    elif [ ! -s "${sa_v}" ]; then
+    elif [[ ! -s "${sa_v}" ]]; then
         echo "FAIL (sapho_all-blocks): ${sa_v} missing - did its build pass?"
         fail=$((fail + 1))
         failed_names+=("sapho_all-blocks")
@@ -2537,7 +2537,7 @@ check_sapho_all() {
     sa_want=$(python3 "${sa}/model.py" "${sa_in}")
     sa_lines=$(grep -c '' "${sa}/golden_sim/output_0.txt")
     sa_other=$(tr -d '\r' <"${sa}/golden_sim/output_0.txt" | grep -cvx -- "${sa_want}")
-    if [ "${sa_lines}" -gt 0 ] && [ "${sa_other}" -eq 0 ]; then
+    if [[ "${sa_lines}" -gt 0 ]] && [[ "${sa_other}" -eq 0 ]]; then
         echo "PASS (sapho_all-model): all ${sa_lines} golden lines = model.py(${sa_in}) = ${sa_want}"
         pass=$((pass + 1))
     else
@@ -2550,13 +2550,13 @@ check_sapho_all() {
     # simulation's toma_k.txt, which the ISS writes the same
     python3 "${sa}/model.py" "${sa_in}" --port1 | tr -d '\r' >"${TMP_DIR}/sa_port1.txt"
     sa_bad=$(tr -d '\r' <"${sa}/golden_sim/output_1.txt" | awk 'NR==FNR {w[NR-1]=$0; n=NR; next} $0 != w[(FNR-1)%n] {b++} END {print b+0; if (!FNR) print "no words"}' "${TMP_DIR}/sa_port1.txt" -)
-    if [ "${NO_SIM}" -eq 0 ]; then
+    if [[ "${NO_SIM}" -eq 0 ]]; then
         for k in 0 1; do
             python3 "${sa}/model.py" "${sa_in}" --toma${k} | tr -d '\r' >"${TMP_DIR}/sa_toma${k}.txt"
             same "${TMP_DIR}/sa_toma${k}.txt" "${WORK_DIR}/sapho_all/sapho_all/toma_${k}.txt" || sa_bad="${sa_bad} toma_${k}"
         done
     fi
-    if [ "${sa_bad}" = 0 ]; then
+    if [[ "${sa_bad}" == 0 ]]; then
         echo "PASS (sapho_all-bursts): the words of the port and link bursts = model.py"
         pass=$((pass + 1))
     else
@@ -2577,11 +2577,11 @@ check_sapho_min() {
     echo ""
     echo "==> the smallest processor (sapho_min)"
     sm_v="${WORK_DIR}/sapho_min/sapho_min/sapho_min.sv"
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (sapho_min-cells): --no-sim builds no .sv"
     elif ! command -v yosys >/dev/null 2>&1; then
         echo "SKIP (sapho_min-cells): no yosys on PATH"
-    elif [ ! -s "${sm_v}" ]; then
+    elif [[ ! -s "${sm_v}" ]]; then
         echo "FAIL (sapho_min-cells): ${sm_v} missing - did its build pass?"
         fail=$((fail + 1))
         failed_names+=("sapho_min-cells")
@@ -2602,11 +2602,11 @@ check_sapho_min() {
         sm_lut=$(awk '/Printing statistics/{n=""} $1 ~ /^[0-9]+$/ && $2 == "$lut" {n=$1} $2 ~ /^[0-9]+$/ && $1 == "$lut" {n=$2} END{print n}' "${sm_dir}/cells.log")
         sm_want_ff=$(awk '{ sub(/\r$/, "") } $1 == "FF"  {print $2}' "${CMM_ROOT}/Tests/sapho_min/cells.txt")
         sm_want_lut=$(awk '{ sub(/\r$/, "") } $1 == "LUT" {print $2}' "${CMM_ROOT}/Tests/sapho_min/cells.txt")
-        if [ -z "${sm_lut}" ]; then
+        if [[ -z "${sm_lut}" ]]; then
             echo "FAIL (sapho_min-cells): Yosys gave no count (see ${sm_dir}/cells.log)"
             fail=$((fail + 1))
             failed_names+=("sapho_min-cells")
-        elif [ "${sm_ff}" = "${sm_want_ff}" ] && [ "${sm_lut}" = "${sm_want_lut}" ]; then
+        elif [[ "${sm_ff}" == "${sm_want_ff}" ]] && [[ "${sm_lut}" == "${sm_want_lut}" ]]; then
             echo "PASS (sapho_min-cells): ${sm_ff} flip-flops, ${sm_lut} LUT4 = cells.txt"
             pass=$((pass + 1))
         else
@@ -2629,7 +2629,7 @@ check_fround_mean() {
     fm_lines=$(grep -c '' "${fm}/golden_sim/output_0.txt")
     fm_other=$(tr -d '\r' <"${fm}/golden_sim/output_0.txt" \
         | awk 'NR==FNR { m[FNR-1] = $0; n = FNR; next } $0 != m[(FNR-1) % n] { bad++ } END { print bad+0 }' "${fm_want}" -)
-    if [ "${fm_lines}" -gt 0 ] && [ "${fm_other}" -eq 0 ]; then
+    if [[ "${fm_lines}" -gt 0 ]] && [[ "${fm_other}" -eq 0 ]]; then
         echo "PASS (fround_mean-model): all ${fm_lines} golden lines = model.py 2 (final error $(tail -n 1 "${fm_want}") / 64 ULP)"
         pass=$((pass + 1))
     else
@@ -2647,7 +2647,7 @@ check_fround_mean() {
 check_fcond() {
     echo ""
     echo "==> Float and complex conditions against the host C compiler (fcond)"
-    if [ "${NO_SIM}" -eq 1 ]; then
+    if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (float-conditions): --no-sim"
     elif BIN="${BIN_DIR}" HDL="${HDL}" SHORT=1 bash "${ROOT}/Scripts/fcond/run.sh" "${WORK_DIR}/fcond" >"${WORK_DIR}/fcond.log" 2>&1; then
         echo "PASS (float-conditions)"
@@ -2695,11 +2695,11 @@ check_neg_cmm() {
     neg_listed=("manifest.txt" "nowarn.txt") # every file of NegTests/ must be run (4b2 checks)
     while IFS='|' read -r fixture expect; do
         fixture="${fixture%$'\r'}"
-        expect="${expect%$'\r'}"                      # tolerate CRLF manifest
+        expect="${expect%$'\r'}"                        # tolerate CRLF manifest
         case "${fixture}" in '' | \#*) continue ;; esac # skip blanks/comments
         name="neg:${fixture%.cmm}"
         neg_listed+=("${fixture}")
-        if [ ! -f "${neg_dir}/${fixture}" ]; then
+        if [[ ! -f "${neg_dir}/${fixture}" ]]; then
             echo "FAIL (${name}): fixture missing (${neg_dir}/${fixture})"
             fail=$((fail + 1))
             failed_names+=("${name}"); continue
@@ -2710,11 +2710,11 @@ check_neg_cmm() {
         out="$("${CMMCOMP}" -o "${neg_work}/p" --sarif "${neg_work}/log.sarif" "${neg_work}/${fixture}" 2>&1)"
         rc=$?
         printf '%s\n' "${out}" >"${neg_work}/said.txt"
-        if [ "${rc}" -eq 0 ]; then
+        if [[ "${rc}" -eq 0 ]]; then
             echo "FAIL (${name}): compiled (exit 0) but should have been rejected"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ "${rc}" -ge 128 ]; then
+        elif [[ "${rc}" -ge 128 ]]; then
             echo "FAIL (${name}): crashed (exit ${rc}) instead of a clean error"
             fail=$((fail + 1))
             failed_names+=("${name}")
@@ -2723,7 +2723,7 @@ check_neg_cmm() {
             echo "    got: $(printf '%s' "${out}" | head -1)"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]; then
+        elif [[ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]]; then
             # a rejected program leaves no .asm or table behind (#94 N)
             echo "FAIL (${name}): rejected, but left $(ls "${neg_work}/p" | tr '\n' ' ')in its output folder"
             fail=$((fail + 1))
@@ -2761,12 +2761,12 @@ check_neg_cmm() {
         printf '%s\n' "${out}" >"${neg_work}/said.txt"
         printed=0
         printf '%s' "${out}" | grep -qF "${forbid}" && printed=1
-        if [ "${rc}" -ne 0 ]; then
+        if [[ "${rc}" -ne 0 ]]; then
             echo "FAIL (${name}): rejected (exit ${rc}), should compile"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ "${printed}" -ne "${want}" ]; then
-            if [ "${want}" -eq 1 ]; then
+        elif [[ "${printed}" -ne "${want}" ]]; then
+            if [[ "${want}" -eq 1 ]]; then
                 echo "FAIL (${name}): did not print '${forbid}'"
             else echo "FAIL (${name}): printed '${forbid}'"; fi
             fail=$((fail + 1))
@@ -2777,7 +2777,7 @@ check_neg_cmm() {
             fail=$((fail + 1))
             failed_names+=("${name}")
         else
-            if [ "${want}" -eq 1 ]; then
+            if [[ "${want}" -eq 1 ]]; then
                 echo "PASS (${name}): printed \"${forbid}\""
             else echo "PASS (${name}): compiled without \"${forbid}\""; fi
             pass=$((pass + 1))
@@ -2795,7 +2795,7 @@ check_neg_cmm() {
         neg_listed+=("${fixture}.cmm" "${fixture}.asm")
         rm -rf "${neg_work}"
         mkdir -p "${neg_work}/p"
-        if [ -f "${CMM_ROOT}/NegTests/${fixture}.asm" ]; then # written by hand: asmcomp alone
+        if [[ -f "${CMM_ROOT}/NegTests/${fixture}.asm" ]]; then # written by hand: asmcomp alone
             cp "${CMM_ROOT}/NegTests/${fixture}.asm" "${neg_work}/p/"
         else
             cp "${CMM_ROOT}/NegTests/${fixture}.cmm" "${neg_work}/"
@@ -2808,15 +2808,15 @@ check_neg_cmm() {
         out="$("${ASMCOMP}" --sarif "${neg_work}/log.sarif" "${neg_work}/p/${fixture}.asm" 2>&1)"
         rc=$?
         printf '%s\n' "${out}" >"${neg_work}/said.txt"
-        if [ "${rc}" -eq 0 ]; then
+        if [[ "${rc}" -eq 0 ]]; then
             echo "FAIL (${name}): asmcomp accepted it"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ "${rc}" -ge 128 ] || ! printf '%s' "${out}" | grep -qF "${expect}"; then
+        elif [[ "${rc}" -ge 128 ]] || ! printf '%s' "${out}" | grep -qF "${expect}"; then
             echo "FAIL (${name}): exit ${rc}, missing '${expect}'"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ -e "${neg_work}/p/${fixture}.sv" ]; then
+        elif [[ -e "${neg_work}/p/${fixture}.sv" ]]; then
             echo "FAIL (${name}): refused, but the .sv was written"
             fail=$((fail + 1))
             failed_names+=("${name}")
@@ -2839,7 +2839,7 @@ check_neg_cmm() {
     out="$("${ASMCOMP}" --lang=en "${neg_work}/circuit_once.asm" 2>&1)"
     rc=$?
     n=$(printf '%s\n' "${out}" | grep -c 'int to float converter')
-    if [ "${rc}" -eq 0 ] && [ "${n}" -eq 1 ]; then
+    if [[ "${rc}" -eq 0 ]] && [[ "${n}" -eq 1 ]]; then
         echo "PASS (asm:circuit_once)"
         pass=$((pass + 1))
     else
@@ -2852,10 +2852,10 @@ check_neg_cmm() {
     for f in "${CMM_ROOT}"/NegTests/*; do
         f=$(basename "${f}")
         listed=0
-        for l in "${neg_listed[@]}"; do [ "${l}" = "${f}" ] && {
+        for l in "${neg_listed[@]}"; do [[ "${l}" == "${f}" ]] && {
             listed=1; break
         }; done
-        if [ ${listed} -eq 0 ]; then
+        if [[ ${listed} -eq 0 ]]; then
             echo "FAIL (neg:${f}): in NegTests/ but in no list, so it never runs"
             fail=$((fail + 1))
             failed_names+=("neg:${f}")
@@ -2878,7 +2878,7 @@ check_neg_cpp() {
         lang="${lang%$'\r'}"
         case "${fixture}" in '' | \#*) continue ;; esac
         name="cppneg:${fixture%.cpp}"
-        if [ ! -f "${neg_dir}/${fixture}" ]; then
+        if [[ ! -f "${neg_dir}/${fixture}" ]]; then
             echo "FAIL (${name}): fixture missing (${neg_dir}/${fixture})"
             fail=$((fail + 1))
             failed_names+=("${name}"); continue
@@ -2888,11 +2888,11 @@ check_neg_cpp() {
         out="$(YANC_LANG="${lang:-en}" "${CPPC}" -o "${neg_work}/p" --sarif "${neg_work}/tmp/log.sarif" "${neg_dir}/${fixture}" 2>&1)"
         rc=$?
         printf '%s\n' "${out}" >"${neg_work}/tmp/said.txt"
-        if [ "${rc}" -eq 0 ]; then
+        if [[ "${rc}" -eq 0 ]]; then
             echo "FAIL (${name}): compiled (exit 0) but should have been rejected"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ "${rc}" -ge 128 ]; then
+        elif [[ "${rc}" -ge 128 ]]; then
             echo "FAIL (${name}): crashed (exit ${rc}) instead of a clean error"
             fail=$((fail + 1))
             failed_names+=("${name}")
@@ -2901,7 +2901,7 @@ check_neg_cpp() {
             echo "    got: $(printf '%s' "${out}" | head -1)"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]; then
+        elif [[ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]]; then
             # a rejected program leaves no .asm or table behind (#94 N)
             echo "FAIL (${name}): rejected, but left $(ls "${neg_work}/p" | tr '\n' ' ')in its output folder"
             fail=$((fail + 1))
@@ -2935,19 +2935,19 @@ check_driver() {
     mkdir -p "${drv}"
     cp -r "${CMM_ROOT}/Tests/sw_test" "${drv}/sw_test"
     cp -r "${CPP_ROOT}/Tests/test1" "${drv}/test1"
-    (cd "${drv}/sw_test" && "${YANC}" sw_test.cmm >/dev/null 2>&1) && [ -f "${drv}/sw_test/sw_test.sv" ] \
+    (cd "${drv}/sw_test" && "${YANC}" sw_test.cmm >/dev/null 2>&1) && [[ -f "${drv}/sw_test/sw_test.sv" ]] \
         && diff -q --strip-trailing-cr "${drv}/sw_test/golden.asm" "${drv}/sw_test/sw_test.asm" >/dev/null
     r1=$?
-    (cd "${drv}/sw_test" && rm -f sw_test.asm sw_test.sv && "${YANC}" -S sw_test.cmm >/dev/null 2>&1 && [ ! -f sw_test.sv ] \
-        && "${YANC}" sw_test.asm >/dev/null 2>&1) && [ -f "${drv}/sw_test/sw_test.sv" ]
+    (cd "${drv}/sw_test" && rm -f sw_test.asm sw_test.sv && "${YANC}" -S sw_test.cmm >/dev/null 2>&1 && [[ ! -f sw_test.sv ]] \
+        && "${YANC}" sw_test.asm >/dev/null 2>&1) && [[ -f "${drv}/sw_test/sw_test.sv" ]]
     r2=$?
     (cd "${drv}/test1" && "${YANC}" -o by_yanc test1.cpp >/dev/null 2>&1 && "${CPPC}" -o direct test1.cpp >/dev/null 2>&1) \
-        && diff -q --strip-trailing-cr "${drv}/test1/by_yanc/test1.asm" "${drv}/test1/direct/test1.asm" >/dev/null && [ -f "${drv}/test1/by_yanc/test1.sv" ]
+        && diff -q --strip-trailing-cr "${drv}/test1/by_yanc/test1.asm" "${drv}/test1/direct/test1.asm" >/dev/null && [[ -f "${drv}/test1/by_yanc/test1.sv" ]]
     r3=$?
     printf 'void main()\n{\n    int a = 1\n}\n' >"${drv}/bad.cmm"
     cp "${CMM_ROOT}/Tests/cmm_bigin/golden.asm" "${drv}/bad-name.asm" # an .asm names the processor too
     (cd "${drv}" && ! "${YANC}" bad.cmm >/dev/null 2>&1 && ! "${YANC}" bad.txt >/dev/null 2>&1 \
-        && ! "${YANC}" bad-name.asm >/dev/null 2>&1 && [ ! -f bad-name.sv ])
+        && ! "${YANC}" bad-name.asm >/dev/null 2>&1 && [[ ! -f bad-name.sv ]])
     r4=$?
     # a folder with accents and spaces: the tools work in UTF-8 on every system,
     # the Verilog names its files relative to the output folder (no absolute
@@ -2957,12 +2957,12 @@ check_driver() {
     mkdir -p "${acc}"
     cp "${CMM_ROOT}/Tests/cmm_bigin/cmm_bigin.cmm" "${acc}/eco.cmm"
     cp "${CMM_ROOT}/Tests/cmm_bigin/input_0.txt" "${acc}/"
-    (cd "${drv}" && "${YANC}" "Pasta Ação ü/eco.cmm" >/dev/null 2>&1) && [ -f "${acc}/eco.sv" ] && [ ! -e "${drv}/eco" ] \
+    (cd "${drv}" && "${YANC}" "Pasta Ação ü/eco.cmm" >/dev/null 2>&1) && [[ -f "${acc}/eco.sv" ]] && [[ ! -e "${drv}/eco" ]] \
         && grep -q '^srcdir .*/Pasta Ação ü$' "${acc}/prog_log.txt" \
         && ! grep -E '(fopen|readmem[bh]|FILE)\("(/|[A-Za-z]:)' "${acc}/eco.sv" "${acc}/eco_tb.sv" >/dev/null \
         && grep -q '"\./input_0\.txt"' "${acc}/eco_tb.sv"
     r5=$?
-    if [ "${r5}" -eq 0 ] && [ "${NO_SIM}" -eq 0 ]; then
+    if [[ "${r5}" -eq 0 ]] && [[ "${NO_SIM}" -eq 0 ]]; then
         (cd "${acc}" && "${IVERILOG}" -g2012 -s eco_tb -o eco.vvp eco_tb.sv eco.sv \
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv" >/dev/null 2>&1 \
             && "${VVP}" eco.vvp >/dev/null 2>&1) \
@@ -2977,9 +2977,9 @@ check_driver() {
     mkdir -p "${hand}"
     grep -v '^#PRNAME' "${CMM_ROOT}/Tests/cmm_bigin/golden.asm" >"${hand}/eco_hand.asm"
     cp "${CMM_ROOT}/Tests/cmm_bigin/input_0.txt" "${hand}/"
-    (cd "${drv}" && "${YANC}" hand/eco_hand.asm >/dev/null 2>&1) && [ -f "${hand}/eco_hand_tb.sv" ]
+    (cd "${drv}" && "${YANC}" hand/eco_hand.asm >/dev/null 2>&1) && [[ -f "${hand}/eco_hand_tb.sv" ]]
     r6=$?
-    if [ "${r6}" -eq 0 ] && [ "${NO_SIM}" -eq 0 ]; then
+    if [[ "${r6}" -eq 0 ]] && [[ "${NO_SIM}" -eq 0 ]]; then
         (cd "${hand}" && "${IVERILOG}" -g2012 -s eco_hand_tb -o h.vvp eco_hand_tb.sv eco_hand.sv \
             "${HDL}/addr_dec.sv" "${HDL}/instr_dec.sv" "${HDL}/processor.sv" "${HDL}/core.sv" "${HDL}/ula.sv" >/dev/null 2>&1 \
             && "${VVP}" h.vvp >/dev/null 2>&1) \
@@ -2998,13 +2998,13 @@ check_driver() {
     (cd "${dead}" && "${YANC}" dead.asm >/dev/null 2>&1 && ! "${YANC}" bad.asm >/dev/null 2>&1) \
         && grep -q '\.MINSTS(4)' "${dead}/dead.sv" && ! grep -q '\.DIV(1)' "${dead}/dead.sv" \
         && cmp -s "${dead}/dead.asm" "${dead}/orig.txt" \
-        && [ ! -e "${dead}/dead_reach.asm" ] && [ ! -e "${dead}/bad_reach.asm" ]
+        && [[ ! -e "${dead}/dead_reach.asm" ]] && [[ ! -e "${dead}/bad_reach.asm" ]]
     r7=$?
     # --lean writes the dedicated circuit beside the processor, in one file that
     # names no other; with -S, which stops before the processor, it is an error (#266)
     cp -r "${CMM_ROOT}/Tests/proc_sim" "${drv}/lean"
     (cd "${drv}/lean" && "${YANC}" --lean --no-measure proc_sim.cmm >lean.out 2>&1 && ! "${YANC}" --lean -S proc_sim.cmm >/dev/null 2>&1) \
-        && [ -s "${drv}/lean/proc_sim.sv" ] && grep -q '^module proc_sim_lean ' "${drv}/lean/proc_sim_lean.sv" \
+        && [[ -s "${drv}/lean/proc_sim.sv" ]] && grep -q '^module proc_sim_lean ' "${drv}/lean/proc_sim_lean.sv" \
         && grep -q '^module proc_sim_lean_ula #($' "${drv}/lean/proc_sim_lean.sv" \
         && ! grep -qE 'readmem|\.mif|`include' "${drv}/lean/proc_sim_lean.sv" \
         && grep -q '^Processor or dedicated circuit' "${drv}/lean/lean.out" && grep -qE '^(Verdict|Guess)' "${drv}/lean/lean.out"
@@ -3033,7 +3033,7 @@ check_driver() {
     # vhdlcomp stops at what it does not know, naming the line, and writes nothing
     printf 'module m (input clk, input a, output reg q);\nalways @(negedge clk) q <= a;\nendmodule\n' >"${drv}/lean/m.sv"
     (cd "${drv}/lean" && "${YANC}" --single --lean --no-measure --vhdl proc_sim.cmm >/dev/null 2>&1 && ! "${YANC}" --vhdl proc_sim.cmm >/dev/null 2>&1 \
-        && ! "${BIN_DIR}/vhdlcomp${EXE}" m.sv >/dev/null 2>m.err && [ ! -e m.vhd ] && grep -q 'line 2' m.err) \
+        && ! "${BIN_DIR}/vhdlcomp${EXE}" m.sv >/dev/null 2>m.err && [[ ! -e m.vhd ]] && grep -q 'line 2' m.err) \
         && grep -q '^entity proc_sim_single is' "${drv}/lean/proc_sim_single.vhd" \
         && grep -q '^entity proc_sim_lean is' "${drv}/lean/proc_sim_lean.vhd"
     r11=$?
@@ -3075,7 +3075,7 @@ check_driver() {
             && ! "${YANC}" --lang=${l} --lean --no-measure --sarif i.sarif "Erro ü/i.cmm" >i.out 2>&1 \
             && ! "${BIN_DIR}/vhdlcomp${EXE}" --lang=${l} --sarif v.sarif lean/m.sv >/dev/null 2>&1) \
             && grep -q '"error".*/d\.txt"}, "region": {"startLine": 2}' "${drv}/d.sarif" && grep -q '"error".*#ITRAD.*"locations": \[\]' "${drv}/i.sarif" \
-            && grep -q '"error".*/m\.sv"}, "region": {"startLine": 2}' "${drv}/v.sarif" && [ -z "$(find "${drv}" -maxdepth 1 -name '*.part')" ] || r12=1
+            && grep -q '"error".*/m\.sv"}, "region": {"startLine": 2}' "${drv}/v.sarif" && [[ -z "$(find "${drv}" -maxdepth 1 -name '*.part')" ]] || r12=1
         if command -v python3 >/dev/null 2>&1; then
             for f in c:c.txt d:d.out; do
                 python3 "${ROOT}/Scripts/check_sarif.py" "${drv}/${f%%:*}.sarif" "${drv}/${f#*:}" "${drv}" || r12=1
@@ -3096,25 +3096,24 @@ check_driver() {
         mkdir "${wr}/${f}" # a folder where the file goes
         "${ASMCOMP}" "${wr}/w.asm" >"${wr}/out" 2>"${wr}/err"
         rc=$?
-        [ ${rc} -eq 1 ] && grep -qF "${f}" "${wr}/err" && ! grep -q 'good to go' "${wr}/out" || r13=1
+        [[ ${rc} -eq 1 ]] && grep -qF "${f}" "${wr}/err" && ! grep -q 'good to go' "${wr}/out" || r13=1
         rmdir "${wr}/${f}"
     done
     "${ASMCOMP}" "${wr}/w.asm" >/dev/null 2>&1 || r13=1
     : >"${wr}/w_inst.mif"
     "${BIN_DIR}/leancomp${EXE}" --no-measure "${wr}/w.sv" >"${wr}/out" 2>&1
     rc=$?
-    [ ${rc} -eq 1 ] && grep -qF 'w_inst.mif has no instruction' "${wr}/out" || r13=1
+    [[ ${rc} -eq 1 ]] && grep -qF 'w_inst.mif has no instruction' "${wr}/out" || r13=1
     if gcc -O2 -Wall -Werror -o "${wr}/comp2gtkw${EXE}" "${ROOT}/Scripts/comp2gtkw.c" -lm; then
         ones=$(printf '%0300d' 0 | tr 0 1)
-        [ "$(printf '%s\n' "${ones}" xz 00010111 0000010000000011"01110000"11101000 | "${wr}/comp2gtkw${EXE}" | tr -d '\r' | tr '\n' ' ')" \
-            = "${ones} xz 00010111 0.000 -2.000i " ] || r13=1
+        [[ "$(printf '%s\n' "${ones}" xz 00010111 0000010000000011"01110000"11101000 | "${wr}/comp2gtkw${EXE}" | tr -d '\r' | tr '\n' ' ')" == "${ones} xz 00010111 0.000 -2.000i " ]] || r13=1
     else
         r13=1
     fi
     for t in "1 C+- to Verilog, .asm = golden" "2 -S then the .asm" "3 C++ .asm = cppcomp's" "4 errors stop it" "5 a folder with accents and spaces" "6 an .asm on its own" "7 an uncalled routine of an .asm" "8 --lean, the dedicated circuit in one file" "9 --single, the processor in one file" "10 --lean of a program with #PIPELN" "11 --vhdl, that file in VHDL" "12 --sarif, the errors and warnings as data" "13 a file it cannot write or read stops it"; do
         n="${t%% *}"
         eval "r=\$r${n}"
-        if [ "${r}" -eq 0 ]; then
+        if [[ "${r}" -eq 0 ]]; then
             echo "PASS (yanc:${t#* })"
             pass=$((pass + 1))
         else
@@ -3156,16 +3155,16 @@ check_api() {
 # seconds, so they run alone, at the end.
 shopt -s globstar nullglob
 SIM=0
-[ "${NO_SIM}" -eq 0 ] && SIM=1
+[[ "${NO_SIM}" -eq 0 ]] && SIM=1
 CMM=0
-[ "${CPP_ONLY}" -eq 0 ] && CMM=1
+[[ "${CPP_ONLY}" -eq 0 ]] && CMM=1
 CPP=0
-[ "${CMM_ONLY}" -eq 0 ] && CPP=1
+[[ "${CMM_ONLY}" -eq 0 ]] && CPP=1
 PY=0
 command -v python3 >/dev/null 2>&1 && PY=1
 on() {
     local x
-    for x in "$@"; do [ "${x}" -eq 1 ] || return 1; done
+    for x in "$@"; do [[ "${x}" -eq 1 ]] || return 1; done
 } # on <flag...>: all of them
 
 # the longest first, so that the run does not end waiting for one of them
@@ -3182,7 +3181,7 @@ if on ${CMM}; then
     for d in "${CMM_ROOT}"/Tests/*/; do
         d="${d%/}"
         t="${d##*/}"
-        [ -f "${d}/${t}.cmm" ] && job "${t}" cmm_test "${d}/${t}.cmm"
+        [[ -f "${d}/${t}.cmm" ]] && job "${t}" cmm_test "${d}/${t}.cmm"
     done
 fi
 if on ${CPP}; then
@@ -3250,17 +3249,17 @@ echo "the longest: $(head -5 "${JOB_DIR}/seconds.txt" | awk '{printf "%s%s %d s"
 # ---- 5. summary ------------------------------------------------------------
 
 echo ""
-if [ "${#retried_names[@]}" -gt 0 ]; then
+if [[ "${#retried_names[@]}" -gt 0 ]]; then
     echo "retried (simulation died, likely short of memory): $(printf '%s ' "${retried_names[@]}")"
 fi
 echo "===== ${pass} passed, ${fail} failed ====="
-if [ "${fail}" -ne 0 ]; then
+if [[ "${fail}" -ne 0 ]]; then
     echo "failed: $(printf '%s ' "${failed_names[@]}")"
     exit 1
 fi
 
 # write the new baseline if --update-size was requested
-if [ "${UPDATE_SIZE}" -eq 1 ]; then
+if [[ "${UPDATE_SIZE}" -eq 1 ]]; then
     {
         echo "# num_ins ratchet: each line is \"<prname> <count>\"."
         echo "# Captures the number of real instructions cmmcomp emits per example"
@@ -3270,7 +3269,7 @@ if [ "${UPDATE_SIZE}" -eq 1 ]; then
         # bash's `set -u` raises "unbound variable" on ${assoc[$key]} even
         # when the key is in ${!assoc[@]} (seen on bash 5.2). Build the
         # output lines first, then sort, then print.
-        if [ "${#SIZE_CURRENT[@]}" -gt 0 ]; then
+        if [[ "${#SIZE_CURRENT[@]}" -gt 0 ]]; then
             set +u
             lines=""
             for name in "${!SIZE_CURRENT[@]}"; do

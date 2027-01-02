@@ -35,7 +35,7 @@ cd "${ROOT_DIR}"
 
 # --- Pick the simulator (--sim iverilog|verilator, default iverilog) ---------
 SIM=iverilog
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --sim)
             SIM="${2:-}"; shift 2
@@ -60,17 +60,17 @@ case "${SIM}" in
 esac
 
 # --- Tools: the binaries and the chosen simulator; GTKWave only to view -----
-[ -x "${YANC_BIN}/cmmcomp" ] || {
+[[ -x "${YANC_BIN}/cmmcomp" ]] || {
     echo "[multi_proc] binaries missing in ${YANC_BIN} - run Scripts/setup.sh first."; exit 1
 }
 # without GTKWave the run still simulates and writes the .fst and .gtkw (#117)
-[ -n "${GTKWAVE}" ] || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
-if [ "${SIM}" = iverilog ]; then
-    [ -n "${IVERILOG}" ] || {
+[[ -n "${GTKWAVE}" ]] || echo "[multi_proc] gtkwave not found - simulating anyway; the waveform files are written but not opened (Scripts/setup.sh, docs/install.md)."
+if [[ "${SIM}" == iverilog ]]; then
+    [[ -n "${IVERILOG}" ]] || {
         echo "[multi_proc] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
     }
 else
-    [ -n "${VERILATOR}" ] || {
+    [[ -n "${VERILATOR}" ]] || {
         echo "[multi_proc] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
     }
 fi
@@ -125,13 +125,13 @@ TOP_V=("${TOPL_DIR}"/*.v)
 PRO_V=()
 for i in "${PROC_LIST[@]}"; do PRO_V+=("${TMP_DIR}/${i}/${i}.sv"); done
 
-if [ "${SIM}" = iverilog ]; then
+if [[ "${SIM}" == iverilog ]]; then
     echo "#### Running Icarus"
     "${IVERILOG}" -g2012 -s "${TB}" -o "${TMP_DIR}/${PROJET}.vvp" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
 
     # Stage the files the run reads with relative paths into the CWD (= TMP_DIR).
     echo "#### Running VVP"
-    for f in "${TOPL_DIR}"/*.txt; do [ -e "${f}" ] && cp "${f}" .; done
+    for f in "${TOPL_DIR}"/*.txt; do [[ -e "${f}" ]] && cp "${f}" .; done
     for i in "${PROC_LIST[@]}"; do
         cp "${TMP_DIR}/${i}/${i}_inst.mif" .
         cp "${TMP_DIR}/${i}/${i}_data.mif" .
@@ -146,7 +146,7 @@ else
         "${VL_WARN[@]}" --Mdir "${VL_DIR}" "${HDL_V[@]}" "${PRO_V[@]}" "${TOP_V[@]}"
 
     # Stage the files the run reads with relative paths into the CWD (= TMP_DIR).
-    for f in "${TOPL_DIR}"/*.txt; do [ -e "${f}" ] && cp "${f}" .; done
+    for f in "${TOPL_DIR}"/*.txt; do [[ -e "${f}" ]] && cp "${f}" .; done
     for i in "${PROC_LIST[@]}"; do
         cp "${TMP_DIR}/${i}/${i}_inst.mif" .
         cp "${TMP_DIR}/${i}/${i}_data.mif" .
@@ -161,7 +161,7 @@ fi
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------
 echo "#### Generating the .gtkw layout (gen_gtkw)${GTKWAVE:+ and launching GTKWave}"
 "${BIN_DIR}/gen_gtkw" "${TMP_DIR}/${TB}.fst" "${TMP_DIR}/${TB}.gtkw" "${TMP_DIR}" "${BIN_DIR}/comp2gtkw"
-if [ -n "${GTKWAVE}" ]; then
+if [[ -n "${GTKWAVE}" ]]; then
     "${GTKWAVE}" $(gtkwave_opts) "${TMP_DIR}/${TB}.fst" -a "${TMP_DIR}/${TB}.gtkw"
 else
     echo "[multi_proc] no gtkwave: the waveform is ${TMP_DIR}/${TB}.fst, its layout ${TMP_DIR}/${TB}.gtkw"

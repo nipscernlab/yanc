@@ -28,7 +28,7 @@ ROOT_DIR="$(cd "${SCRIPTS_DIR}/.." && pwd)"
 YANC_BIN="${ROOT_DIR}/bin"
 
 # Resolved tool paths cached by Scripts/setup.sh (machine-specific, gitignored)
-[ -f "${SCRIPTS_DIR}/tools.local.sh" ] && . "${SCRIPTS_DIR}/tools.local.sh"
+[[ -f "${SCRIPTS_DIR}/tools.local.sh" ]] && . "${SCRIPTS_DIR}/tools.local.sh"
 
 # PATH fallbacks for anything the cache did not provide
 : "${IVERILOG:=$(command -v iverilog 2>/dev/null || true)}"
@@ -54,7 +54,7 @@ gtkwave_opts() {
 # _GLIBCXX_ASSERTIONS libstdc++ drops its extern template for basic_string,
 # so the compiler instantiates the constructor itself (#117). Every Verilator
 # call passes it as -CFLAGS; empty on Linux. A value already set is kept.
-if [ -z "${YANC_VL_CFLAGS+set}" ]; then
+if [[ -z "${YANC_VL_CFLAGS+set}" ]]; then
     case "$(uname -s)" in
         MINGW* | MSYS* | UCRT* | CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;;
         *) YANC_VL_CFLAGS="" ;;

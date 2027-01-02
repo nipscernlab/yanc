@@ -33,7 +33,7 @@ set -e
 PROC=$1
 DEV=${2:-5CSEMA5F31C6}
 FAM=${3:-Cyclone V}
-[ -n "${PROC}" ] || {
+[[ -n "${PROC}" ]] || {
     echo "usage: [FR=n] [TAG=x] fmax.sh <proc> [device] [family]"; exit 1
 }
 
@@ -43,10 +43,10 @@ WORK="${ROOT}/.smoke/work/${PROC}/${PROC}"
 OUT="${ROOT}/.smoke/hw"
 DIR="${OUT}/${PROC}_${DEV}${TAG:+_${TAG}}"
 
-[ -f "${WORK}/${PROC}.sv" ] || {
+[[ -f "${WORK}/${PROC}.sv" ]] || {
     echo "no ${WORK}/${PROC}.sv -- run Scripts/regress.sh first"; exit 1
 }
-[ -x "${QUARTUS}/quartus_map" ] || {
+[[ -x "${QUARTUS}/quartus_map" ]] || {
     echo "Quartus not at ${QUARTUS} (set QUARTUS=...)"; exit 1
 }
 
@@ -58,7 +58,7 @@ cp "${WORK}/${PROC}.sv" .
 # sit in the project folder, or the program memory is empty and the fit
 # times a processor pruned to nothing
 cp "${WORK}/${PROC}_data.mif" "${WORK}/${PROC}_inst.mif" .
-[ -n "${FR}" ] && sed -i "s/\.FROUND([0-9])/.FROUND(${FR})/" "${PROC}.sv"
+[[ -n "${FR}" ]] && sed -i "s/\.FROUND([0-9])/.FROUND(${FR})/" "${PROC}.sv"
 
 HDL=${HDL:-${ROOT}/SAPHO} # HDL=<dir>: time a modified copy of SAPHO/ (an experiment) instead
 HDLW=$(cygpath -m "${HDL}" 2>/dev/null || echo "${HDL}")
@@ -98,7 +98,7 @@ if grep -qiE "can't (find|read).*\.mif|memory initialization file.*(not|n't)" ma
 fi
 # MAPONLY=1: stop after synthesis (minutes, not the hour of a fit) and report
 # its area estimate -- enough to compare two variants' logic, not their clock
-if [ -n "${MAPONLY}" ]; then
+if [[ -n "${MAPONLY}" ]]; then
     EST=$(grep -m1 'Estimate of Logic utilization (ALMs needed)' ${PROC}.map.rpt | awk -F';' '{print $3}' | tr -d ' ')
     echo "${PROC} ${DEV}${TAG:+ (${TAG})}: synthesis estimate ALMs=${EST} (MAPONLY)" | tee -a "${OUT}/fmax.txt"
     exit 0

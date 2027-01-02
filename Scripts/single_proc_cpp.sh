@@ -21,7 +21,7 @@ cd "${ROOT_DIR}"
 # --- Args: --sim iverilog|verilator (default iverilog), --no-view ------------
 SIM=iverilog
 VIEW=1
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --sim)
             SIM="${2:-}"; shift 2
@@ -49,19 +49,19 @@ case "${SIM}" in
 esac
 
 # --- Tools: binaries always, the chosen simulator, GTKWave only if viewing --
-[ -x "${YANC_BIN}/cppcomp" ] || {
+[[ -x "${YANC_BIN}/cppcomp" ]] || {
     echo "[single_proc_cpp] binaries missing in ${YANC_BIN} - run Scripts/setup.sh first."; exit 1
 }
-if [ "${SIM}" = iverilog ]; then
-    [ -n "${IVERILOG}" ] || {
+if [[ "${SIM}" == iverilog ]]; then
+    [[ -n "${IVERILOG}" ]] || {
         echo "[single_proc_cpp] iverilog not found - run Scripts/setup.sh (or install iverilog)."; exit 1
     }
 else
-    [ -n "${VERILATOR}" ] || {
+    [[ -n "${VERILATOR}" ]] || {
         echo "[single_proc_cpp] verilator not found - run Scripts/setup.sh (or install verilator)."; exit 1
     }
 fi
-[ "${VIEW}" = 1 ] && [ -z "${GTKWAVE}" ] && {
+[[ "${VIEW}" == 1 ]] && [[ -z "${GTKWAVE}" ]] && {
     echo "[single_proc_cpp] gtkwave not found - run Scripts/setup.sh, or pass --no-view."; exit 1
 }
 
@@ -98,7 +98,7 @@ echo "#### Running the Assembler (asmcomp)"
 
 # --- Build + run the simulation ---------------------------------------------
 UPROC="${TMP_PRO}/${PROC}"
-if [ "${SIM}" = iverilog ]; then
+if [[ "${SIM}" == iverilog ]]; then
     echo "#### Running Icarus"
     TB_MOD="${PROC}_tb"
     (cd "${HDL_DIR}" && "${IVERILOG}" -g2012 -s "${TB_MOD}" -o "${TMP_PRO}/${PROC}.vvp" \
@@ -130,7 +130,7 @@ fi
 # --- View in GTKWave (layout built by gen_gtkw) -----------------------------
 echo "#### Generating the .gtkw layout (gen_gtkw)"
 "${BIN_DIR}/gen_gtkw" "${WAVE}" "${GTKW_OUT}" "${SRC_DIR}" "${BIN_DIR}/comp2gtkw"
-if [ "${VIEW}" = 0 ]; then
+if [[ "${VIEW}" == 0 ]]; then
     echo "#### --no-view: skipping GTKWave. Waveform: ${WAVE}"
     cd "${ROOT_DIR}"; exit 0
 fi

@@ -16,7 +16,7 @@
 # run. Exit status 1 on any difference.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "${ROOT}" || exit 1
-if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
+if [[ "${OS:-}" == "Windows_NT" ]]; then EXE=".exe"; else EXE=""; fi
 BIN=${BIN:-${ROOT}/bin}
 T=Compilers/CMMComp/Tests
 N=${CKSTEP:-1}
@@ -34,7 +34,7 @@ for p in lkb_w lkb_rs lkb_ra; do
             echo "FAIL (lean_linkb): ${p} does not build: $(tail -1 "${W}/${p}/yanc.log")"; exit 1
         }
     # with options, leancomp runs again with them (--async 0: every memory registered)
-    if [ $# -gt 0 ]; then "${BIN}/leancomp${EXE}" "${W}/${p}/${p}.sv" "$@" >"${W}/${p}/lean.log" 2>&1 || {
+    if [[ $# -gt 0 ]]; then "${BIN}/leancomp${EXE}" "${W}/${p}/${p}.sv" "$@" >"${W}/${p}/lean.log" 2>&1 || {
         echo "FAIL (lean_linkb): leancomp $* on ${p}"; exit 1
     }; fi
     cp "${W}/${p}"/${p}_*.mif "${W}/"
@@ -45,9 +45,9 @@ n=0
 for combo in 000 100 010 001 110 101 011 111; do
     tb="${W}/tb_${combo}.v"
     s=$(cat "${T}/LINKB/TopLevel/linkb_tb.v")
-    [ "${combo:0:1}" = 1 ] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_w  W /lkb_w_lean W /')
-    [ "${combo:1:1}" = 1 ] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_rs S /lkb_rs_lean S /')
-    [ "${combo:2:1}" = 1 ] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_ra A /lkb_ra_lean A /')
+    [[ "${combo:0:1}" == 1 ]] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_w  W /lkb_w_lean W /')
+    [[ "${combo:1:1}" == 1 ]] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_rs S /lkb_rs_lean S /')
+    [[ "${combo:2:1}" == 1 ]] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_ra A /lkb_ra_lean A /')
     printf '%s\n' "${s}" >"${tb}"
     (cd "${W}" && iverilog -g2012 -s linkb_tb -o "c${combo}.vvp" "tb_${combo}.v" lkb_w/lkb_w.sv lkb_rs/lkb_rs.sv lkb_ra/lkb_ra.sv \
         lkb_w/lkb_w_lean.sv lkb_rs/lkb_rs_lean.sv lkb_ra/lkb_ra_lean.sv $(for f in ${HDL}; do echo "${ROOT}/${f}"; done) >"iv_${combo}.log" 2>&1 \
@@ -57,14 +57,14 @@ for combo in 000 100 010 001 110 101 011 111; do
         }
     mv "${W}/output_sync.txt" "${W}/sync_${combo}.txt"
     mv "${W}/output_async.txt" "${W}/async_${combo}.txt"
-    if [ "${combo}" = 000 ]; then
+    if [[ "${combo}" == 000 ]]; then
         for o in sync async; do
             case ${o} in
                 sync) want=$(echo $(seq 10 17) $(seq 20 27) 30 31 32 20 21 22 23 99) ;;
                 async) want=$(echo $(seq 40 47) $(seq 40 47) 30 31 32 5 6 7 30 31 32 77) ;;
             esac
             got=$(echo $(tr -d '\r' <"${W}/${o}_000.txt"))
-            [ "${got}" = "${want}" ] || {
+            [[ "${got}" == "${want}" ]] || {
                 echo "FAIL (lean_linkb): the processors at #CKSTEP ${N} give, on the ${o} link, ${got}"
                 fail=1
             }
@@ -79,7 +79,7 @@ for combo in 000 100 010 001 110 101 011 111; do
             }
     fi
 done
-[ ${fail} -eq 0 ] || {
+[[ ${fail} -eq 0 ]] || {
     echo "lean_linkb: the runs are in .smoke/lean_linkb_${N}/"; exit 1
 }
 ls=$(grep -c '' "${W}/sync_000.txt")

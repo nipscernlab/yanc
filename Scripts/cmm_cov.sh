@@ -46,7 +46,7 @@ cp -r "${ROOT}/Compilers/CMMComp/Includes" "${T}/Macros" # cmmcomp looks for ../
 # the source lists come from the Makefile, the only place they are written
 SRC=$(make -s -C "${ROOT}" print-CMMCOMP_C)
 COMMON=$(for f in $(make -s -C "${ROOT}" print-CMMCOMP_COMMON); do printf '%s ' "${C}/${f}"; done)
-[ -n "${SRC}" ] && [ -n "${COMMON}" ] || {
+[[ -n "${SRC}" ]] && [[ -n "${COMMON}" ]] || {
     echo "cmm_cov: no source list from the Makefile"; exit 1
 }
 (cd "${S}" && gcc -O0 -w -o "${T}/bin/cmmcomp.exe" ${SRC} lex.yy.c y.tab.c cov.c ${COMMON} -lm) \
@@ -57,7 +57,7 @@ COMMON=$(for f in $(make -s -C "${ROOT}" print-CMMCOMP_COMMON); do printf '%s ' 
 bad=0
 for d in "${ROOT}"/Compilers/CMMComp/Tests/*/; do
     t=$(basename "${d}")
-    [ -f "${d}/${t}.cmm" ] && [ -f "${d}/golden.asm" ] || continue
+    [[ -f "${d}/${t}.cmm" ]] && [[ -f "${d}/golden.asm" ]] || continue
     cp -r "${d}" "${T}/w/${t}"
     COV_OUT="${T}/hits/${t}" "${T}/bin/cmmcomp.exe" -o "${T}/w/${t}/out" "${T}/w/${t}/${t}.cmm" >/dev/null 2>&1
     touch "${T}/hits/${t}"
@@ -68,7 +68,7 @@ for d in "${ROOT}"/Compilers/CMMComp/Tests/*/; do
         bad=$((bad + 1))
     fi
 done
-[ ${bad} -eq 0 ] || exit 1
+[[ ${bad} -eq 0 ]] || exit 1
 
 python3 - "${T}" "${MODE}" "${ROOT}/Compilers/CMMComp/Tests" "${ROOT}/Scripts/regress.sh" <<'EOF'
 import collections, os, re, sys

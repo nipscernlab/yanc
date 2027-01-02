@@ -25,7 +25,7 @@ v="$2"
 nout="${3:-1}"
 mode="${4:-}"
 p="${D}/${v}"
-[ -f "${D}/in.txt" ] || echo 0 >"${D}/in.txt"
+[[ -f "${D}/in.txt" ]] || echo 0 >"${D}/in.txt"
 o="${p}/${v}" # the output folder
 rm -rf "${o}" "${p}/vl"
 cd "${R}"
@@ -35,7 +35,7 @@ echo "instructions: $(grep -vc '^#' "${a}")"
 "${B}/asmcomp.exe" -f 100 -c 5000000 "${a}" >/dev/null 2>&1 || {
     echo "asmcomp failed"; exit 1
 }
-if [ "${mode}" = prof ]; then
+if [[ "${mode}" == prof ]]; then
     sed "s/PCSIG/${v}__DOT__pc_sim_val/" "${P}/sim_prof.cpp" >"${p}/sim_prof_${v}.cpp"
     harness="${p}/sim_prof_${v}.cpp"
     extra="+define+YANC_TRACE --public-flat-rw"
@@ -53,4 +53,4 @@ verilator --cc --exe --build --top-module "${v}" --prefix Vtop -o "sim_${v}" ${e
     }
 cd "${o}"
 "${p}/vl/sim_${v}" "${D}/in.txt" "${o}/out.txt" 20000000 "${nout}" 2>/dev/null | grep CYCLES
-if [ "${mode}" = prof ]; then python3 "${P}/prof_report.py" "${o}" "${v}"; fi
+if [[ "${mode}" == prof ]]; then python3 "${P}/prof_report.py" "${o}" "${v}"; fi

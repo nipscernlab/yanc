@@ -15,7 +15,7 @@ for C in "US 2000 4 0" "US 25000 4 0" "ABNT2 2000 4 0" "ABNT2 25000 4 0" "US 200
     "US 2000 4 1" "ABNT2 25000 4 1"; do
     set -- ${C}
     ICARUS=""
-    [ "${C}" = "US 2000 4 0" ] && ICARUS=-i
+    [[ "${C}" == "US 2000 4 0" ]] && ICARUS=-i
     tb_run ${ICARUS} tb_keyps2 "LAYOUT=\"$1\" CLK_KHZ=$2 DEPTH=$3 LINK_SYNC=$4" SAPHO/myKeyPS2.sv || rc=1
 done
 exit ${rc}
