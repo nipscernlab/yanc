@@ -34,6 +34,16 @@ it's a refactor or feature, explain what motivated it.
 - [ ] (For language/codegen changes) inspected the generated .asm / .sv
 -->
 
+## Audit
+
+<!-- AGENTS.md, "Auditing a change". The pull request is a draft until this is filled. -->
+
+- Size: full / short / none, because
+- Rounds, and the commit of the last one:
+- Findings, and what happened to each:
+- Not checked:
+- Result: clean / not clean / none needed
+
 ## Anything reviewers should look at carefully
 
 <!--
