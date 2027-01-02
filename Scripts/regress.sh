@@ -2166,20 +2166,20 @@ check_lean_fir() {
 }
 
 # ---- 3g. the VHDL ------------------------------------------------------------
-check_vhdl() {
+check_vhdl() {   # check_vhdl <i/n>: part i of n
     if [ "$NO_SIM" -eq 1 ]; then
-        echo "SKIP (vhdl): --no-sim, the circuits run under Icarus and GHDL"
+        echo "SKIP (vhdl $1): --no-sim, the circuits run under Icarus and GHDL"
     else
-        l_out=$(JOBS=$JOBS_IN BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); rc=$?
+        l_out=$(JOBS=1 BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q -k "$1" $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); rc=$?
         if [ $rc -eq 0 ]; then
-            echo "PASS (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+            echo "PASS (vhdl $1): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
             pass=$((pass + 1))
         elif [ $rc -eq 2 ]; then
-            echo "SKIP (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+            echo "SKIP (vhdl $1): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
         else
-            echo "FAIL (vhdl):"
+            echo "FAIL (vhdl $1):"
             printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
-            fail=$((fail + 1)); failed_names+=("vhdl")
+            fail=$((fail + 1)); failed_names+=("vhdl-${1%/*}")
         fi
     fi
 }
@@ -2757,6 +2757,7 @@ PY=0; command -v python3 >/dev/null 2>&1 && PY=1
 on() { local x; for x in "$@"; do [ "$x" -eq 1 ] || return 1; done; }   # on <flag...>: all of them
 
 # the longest first, so that the run does not end waiting for one of them
+on $SIM && for i in 1 2 3 4 5 6; do job "vhdl-$i" check_vhdl "$i/6"; done
 if on $CMM $SIM; then
     for t in tb_ula tb_keyps2 tb_adv7513text tb_vgatext tb_alu tb_nrm tb_dec_reset tb_ret_priority \
              tb_praca_restart tb_ckstep tb_toaqui_return tb_div_monitor tb_scl tb_fft_size; do
@@ -2784,7 +2785,6 @@ if on $SIM; then
     job lean_linkb check_lean_linkb
     job single check_single
     job lean_fir check_lean_fir
-    job vhdl check_vhdl
     job vhdl_size check_vhdl_size
 fi
 job lean_area check_lean_area

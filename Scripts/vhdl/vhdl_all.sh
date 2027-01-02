@@ -1,7 +1,7 @@
 #!/bin/bash
 # The VHDL vhdlcomp writes against the Verilog it was written from (#275).
 #
-# Usage:  bash Scripts/vhdl/vhdl_all.sh [-q] [-z] [-c cycles] [-p directives] [test ...]
+# Usage:  bash Scripts/vhdl/vhdl_all.sh [-q] [-z] [-c cycles] [-p directives] [-k i/n] [test ...]
 #
 # Each test named (a folder of Compilers/CMMComp/Tests or
 # Compilers/CPPComp/Tests; with none, every one) is built with
@@ -35,19 +35,23 @@
 #   -z   the dedicated circuit is the smallest one (yanc --lean=size)
 #   -c   clocks to run (default 10000)
 #   -p   lines put at the start of the program, as '#CKSTEP 5'
+#   -k   part i of n: the tests i, i+n, i+2n ... of the list; edge5.v and sv1.sv
+#        go with part 1. The regression runs the parts side by side
 #
 # The tools come from BIN (default: bin/). JOBS tests run at once (default 4).
-# With -z the folder is .smoke/vhdl_all--size, so both may run side by side.
+# With -z the folder is .smoke/vhdl_all--size, and with -k its name ends in the
+# part, so that they may run side by side.
 # Exit status 1 on any failure, 2 without ghdl or iverilog.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
-QUIET=0; SIZE=; PRE=; CYC=10000; SIM=2000
+QUIET=0; SIZE=; PRE=; CYC=10000; SIM=2000; PART=1; PARTS=1
 while :; do
     case "$1" in
         -q) QUIET=1; shift ;;
         -z) SIZE=--size; shift ;;
         -c) CYC=$2; shift 2 ;;
         -p) PRE=$2; shift 2 ;;
+        -k) PART=${2%/*}; PARTS=${2#*/}; shift 2 ;;
         *)  break ;;
     esac
 done
@@ -56,7 +60,8 @@ if [ "${OS:-}" = "Windows_NT" ]; then EXE=".exe"; else EXE=""; fi
 BIN=$(cd "${BIN:-$ROOT/bin}" && pwd); JOBS=${JOBS:-4}; LIMIT=${LIMIT:-300}
 for x in ghdl iverilog; do command -v $x >/dev/null || { echo "vhdl_all: no $x"; exit 2; }; done
 [ -x "$BIN/vhdlcomp$EXE" ] || { echo "vhdl_all: no $BIN/vhdlcomp$EXE (run make, or set BIN)"; exit 1; }
-OUT="$ROOT/.smoke/vhdl_all$SIZE"; rm -rf "$OUT"; mkdir -p "$OUT"
+OUT="$ROOT/.smoke/vhdl_all$SIZE"; [ "$PARTS" -eq 1 ] || OUT="$OUT-$PART"
+rm -rf "$OUT"; mkdir -p "$OUT"
 
 # the pins of the module, "name width" a line, from its port list
 pins() { awk -v m="$2" '$1=="module" && $2==m {on=1; next} on && /^(input|output)/ {
@@ -195,10 +200,17 @@ if [ $# -eq 0 ]; then
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
                  t=$(basename "$d"); [ -f "$d$t.cmm" ] || [ -f "$d$t.cpp" ] && echo "$t"; done)
 fi
-r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in ${OUT#"$ROOT/"}/edge5/)"; exit 1; }
-rm -rf "$OUT/edge5"
-r=$(sv) || { echo "FAIL (vhdl:sv1): $r (its run is in ${OUT#"$ROOT/"}/sv1/)"; exit 1; }
-rm -rf "$OUT/sv1"
+if [ "$PARTS" -gt 1 ]; then
+    all=("$@"); set --
+    for ((i = PART - 1; i < ${#all[@]}; i += PARTS)); do set -- "$@" "${all[i]}"; done
+    [ $# -gt 0 ] || { echo "vhdl_all: part $PART of $PARTS has no test"; exit 1; }
+fi
+if [ "$PART" -eq 1 ]; then
+    r=$(edge) || { echo "FAIL (vhdl:edge5): $r (its run is in ${OUT#"$ROOT/"}/edge5/)"; exit 1; }
+    rm -rf "$OUT/edge5"
+    r=$(sv) || { echo "FAIL (vhdl:sv1): $r (its run is in ${OUT#"$ROOT/"}/sv1/)"; exit 1; }
+    rm -rf "$OUT/sv1"
+fi
 for t in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
     one "$t" >> "$OUT/result.txt" &
