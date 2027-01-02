@@ -19,6 +19,9 @@ in the code), **measured**, **deduced** (reasoned, to be checked),
 **general knowledge** (not from this repository, to be checked before it
 is used for a decision).
 
+> The scripts `check.sh` and `mem.sh` (`mem.v`) of the MAC study left the repository on 2027-01-02,
+> when nothing used them any more; they are in commit aa062364.
+
 ## 1. How this started
 
 Item 31 of TODO.md (the Dirac output `out(p, c|a⟩)` multiplies by 1) led to

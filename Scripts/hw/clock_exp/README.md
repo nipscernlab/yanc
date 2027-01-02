@@ -34,13 +34,8 @@ The five from `dsp` to `twopath` are the methods of
 
 ```sh
 python3 Scripts/hw/clock_exp/make_variants.py
-bash Scripts/hw/clock_exp/eq_norm.sh                       # SAPHO/'s tree count against the old chain
 HDL=$PWD/.smoke/hw/clock_exp/addr TAG=de10_addr bash Scripts/hw/fmax.sh sapho_all 5CSEBA6U23I7
 ```
-
-`mux_x_cost.py` measures in Yosys what an unused `ula_mux` input tied to `x`
-still costs: `python3 Scripts/hw/clock_exp/mux_x_cost.py` (2026-10-15: 235
-against 229 LUT4 for an integer set, 306 against 253 for a float set).
 
 `tb_fops.v` drives the whole ALU on the eight operations that go through the
 normaliser, with normalised operands (`RAW=0`, as programs make them) and
@@ -49,11 +44,10 @@ variant's prints with `pnorm`'s in five formats and rounding levels
 (the reference print is cached in `eqf_ref/`). Only `RAW=0` has to be equal:
 `rshort` and `twopath` assume normalised operands.
 
-`tb_norm.v` drives `ula_norm` with random inputs biased to many leading
-zeros and to zero mantissas and prints every output; `eq_norm.sh` runs it
-on the original chain (the `base` copy) and on `SAPHO/ula.sv` (or on a
-variant: `eq_norm.sh lzc`) in nine formats and rounding levels and compares
-the prints.
+The scripts that proved the tree count equal to the old chain (`eq_norm.sh`,
+`tb_norm.v`), that timed every normaliser (`fit_normalisers_resume.sh`) and that
+measured an unused input of `ula_mux` (`mux_x_cost.py`) did their work and left
+on 2027-01-02; they are in commit aa062364.
 
 What the timed variants do NOT have yet, so a program run on them is wrong:
 the compilers of their base (1cbf4bb) write each division as three words
