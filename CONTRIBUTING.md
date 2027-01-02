@@ -29,7 +29,8 @@ clean checkout, `make` builds the eight tools into `bin/`.
    eight tools with `-O2 -Wall -Werror` on Windows and on Linux, runs
    cmmcomp → asmcomp on every test in `Compilers/CMMComp/Tests/`, runs the
    README quick start and builds the manual with every warning an error.
-   It also fails on a C or C++ file that clang-format would change.
+   It also fails on a C, C++, Verilog, shell or Python file that its
+   formatter would change, and on a warning of ruff in the Python.
    If your change breaks any of these, the PR will be blocked. CI does not
    compare goldens or simulate: run `Scripts/regress.sh --no-sim` before
    you push, and the whole `Scripts/regress.sh` once for a batch of pull
@@ -59,7 +60,7 @@ git ls-files '*.c' '*.h' '*.cpp' | xargs clang-format -i
 
 Verilog is laid out by verible-verilog-format v0.0-4318-g18044dc8, from the
 [Verible releases](https://github.com/chipsalliance/verible/releases), with
-the laboratory's settings. CI does not check it yet:
+the laboratory's settings:
 
 ```sh
 git ls-files '*.v' '*.sv' | xargs verible-verilog-format --flagfile=verible-format.flags --inplace
@@ -68,6 +69,18 @@ git ls-files '*.v' '*.sv' | xargs verible-verilog-format --flagfile=verible-form
 The tables of one row per operation in `SAPHO/` stand between
 `// verilog_format: off` and `// verilog_format: on`: the formatter would
 spread each row over nine lines.
+
+Python is laid out and checked by ruff 0.17, with `ruff.toml`, and the shell
+scripts are laid out by shfmt 3.15.0, which reads `.editorconfig`:
+
+```sh
+ruff format
+ruff check
+git ls-files '*.sh' | xargs shfmt -w
+```
+
+ShellCheck and the Verilog linter still have warnings to correct, and CI does
+not run them yet.
 
 ### Comments
 

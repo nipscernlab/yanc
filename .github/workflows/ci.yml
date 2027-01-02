@@ -307,11 +307,48 @@ jobs:
           python -m pip install -r docs/requirements.txt
           python -m sphinx -W --keep-going -b html docs docs/_build/html
 
-  # The laboratory's formatter in check mode (GUIDELINES.md section 6). Only C
-  # and C++: the other languages join as their files are formatted.
+  # The layout of the Verilog and of the shell scripts. The laboratory's jobs
+  # check the layout together with a clean lint, which these two have not yet,
+  # and its Verilog job takes one file only (nipscernlab/.github#40). Each part
+  # leaves when its language is turned on in code-style below. The versions and
+  # the checksums are those of the laboratory's jobs.
+  layout:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Verible and shfmt
+        env:
+          VERIBLE_VERSION: v0.0-4318-g18044dc8
+          VERIBLE_SHA256: b8a949679a10ee2f469c2966e251ff9e39c738938897691e92cbdedc89f7e88d
+          SHFMT_VERSION: v3.15.0
+          SHFMT_SHA256: f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o verible.tar.gz "https://github.com/chipsalliance/verible/releases/download/${VERIBLE_VERSION}/verible-${VERIBLE_VERSION}-linux-static-x86_64.tar.gz"
+          echo "${VERIBLE_SHA256}  verible.tar.gz" | sha256sum --check
+          tar -xzf verible.tar.gz -C bin --strip-components=2 --wildcards '*/bin/verible-verilog-format'
+          curl -sSfL -o shfmt "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64"
+          echo "${SHFMT_SHA256}  shfmt" | sha256sum --check
+          install -m 755 shfmt bin/shfmt
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Verilog and SystemVerilog, verible-verilog-format
+        run: |
+          git ls-files -z '*.v' '*.vh' '*.sv' '*.svh' \
+            | xargs -0 verible-verilog-format --flagfile=verible-format.flags --inplace --verify
+      - name: Shell, shfmt
+        run: git ls-files -z '*.sh' '*.bash' | xargs -0 shfmt --diff
+
+  # The laboratory's formatters and linters in check mode (GUIDELINES.md section
+  # 6). The other languages join as their files are formatted.
   code-style:
     permissions:
       contents: read
     uses: nipscernlab/.github/.github/workflows/code-style.yml@77e39ddf1a0be3b3f3c92bdf27ca3502d2b34dbd
     with:
       c: true
+      python: true
