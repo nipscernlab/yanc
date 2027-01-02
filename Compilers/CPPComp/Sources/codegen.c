@@ -1063,6 +1063,270 @@ static expr *generic_select(expr *e) {
 
 // ---- type inference (lightweight; fills e->etype bottom-up) ----------------
 
+static type *type_of_ident(expr *e) {
+    strct_field *mf = cur_class_member(e->sval);
+    if (mf) { // unqualified data member
+        return mf->ftype;
+    }
+    sym *stat = cur_class_static(e->sval);
+    sym *s = stat ? stat : st_find(e->sval);
+    if (!s) {
+        msg_error(e->line, MSG_ERR_UNDEFINED, e->sval);
+    }
+    if (s->stype && s->stype->is_ref) {
+        return s->stype->base; // peel reference
+    } else {
+        return s->stype;
+    }
+}
+
+// pointer arithmetic: p + n and p - n step n elements, p - q counts elements;
+// an element of k words scales by k (as ++ does, gen_preinc). The scaled operand
+// is marked so a second inference does not scale it again. NULL when neither is
+// a pointer to more than a word.
+static type *type_of_pointer_sum(expr *e, type *lt, type *rt) {
+    type *pt = type_is_ptr_or_arr(lt)                        ? lt
+               : (e->op == OP_ADD && type_is_ptr_or_arr(rt)) ? rt
+                                                             : NULL;
+    int k = pt && pt->base ? type_size_words(pt->base) : 1;
+    if (pt && k > 1) {
+        if (type_is_ptr_or_arr(lt) && type_is_ptr_or_arr(rt)) { // p - q
+            if (!(e->a->kind == E_BINOP && e->a->ival == PTR_SCALED)) {
+                expr *d = ast_binop(OP_SUB, e->a, e->b, e->line);
+                d->ival = PTR_SCALED;
+                e->op = OP_DIV;
+                e->a = d;
+                e->b = ast_int_lit(k, e->line);
+                infer_type(e->a);
+                infer_type(e->b);
+            }
+            return t_int();
+        }
+        expr **n = (pt == lt) ? &e->b : &e->a; // the integer side
+        if (type_is_int(infer_type(*n)) && !((*n)->kind == E_BINOP && (*n)->ival == PTR_SCALED)) {
+            *n = ast_binop(OP_MUL, *n, ast_int_lit(k, e->line), e->line);
+            (*n)->ival = PTR_SCALED;
+            infer_type(*n);
+        }
+        return pt;
+    }
+    return NULL;
+}
+
+static type *type_of_binop(expr *e) {
+    type *lt = infer_type(e->a);
+    type *rt = infer_type(e->b);
+    if (lt && lt->kind == TY_STRUCT) { // overloaded operator -> its return type
+        const char *opm = op_method_name(e->op);
+        func *fo = NULL;
+        char *masm = opm ? method_call_label(lt, opm, &e->b, 1, &fo) : NULL;
+        if (masm) {
+            sym *ms = fo ? NULL : st_find(masm);
+            free(masm);
+            type *rt = fo ? fo->ret : (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
+            // a reference result is its referent: `cout << a << b`
+            // calls operator<< on what the first one returned
+            return (rt && rt->is_ref) ? rt->base : rt;
+        }
+    }
+    switch (e->op) {
+    case OP_EQ:
+    case OP_NE:
+    case OP_LT:
+    case OP_GT:
+    case OP_LE:
+    case OP_GE:
+    case OP_LAND:
+    case OP_LOR:
+    case OP_MOD:
+    case OP_BAND:
+    case OP_BOR:
+    case OP_BXOR:
+    case OP_SHL:
+    case OP_SHR:
+        return t_int();
+    default:
+        if ((e->op == OP_ADD || e->op == OP_SUB) && lt && rt) {
+            type *pt = type_of_pointer_sum(e, lt, rt);
+            if (pt) {
+                return pt;
+            }
+        }
+        if (lt && rt && (type_is_float(lt) || type_is_float(rt))) {
+            return t_float();
+        } else if (type_is_ptr_or_arr(lt)) {
+            return lt;
+        } else if (type_is_ptr_or_arr(rt)) {
+            return rt;
+        } else {
+            return t_int();
+        }
+    }
+}
+
+static type *type_of_unop(expr *e) {
+    type *t = infer_type(e->a);
+    if (e->op == OP_LNOT) {
+        return t_int();
+    } else if (e->op == OP_BNOT) { // ~ keeps an unsigned operand unsigned:
+        return (t && t->kind == TY_INT && !t->is_signed && !t->is_bool)
+                   ? t_uint()
+                   : t_int(); // ~0u >> 1 shifts in a zero (#128)
+    } else {
+        return t;
+    }
+}
+
+static type *type_of_element(expr *e) {
+    type *bt = infer_type(e->a);
+    infer_type(e->b);
+    if (bt && (bt->kind == TY_PTR || bt->kind == TY_ARRAY)) {
+        return bt->base;
+    } else if (bt && bt->kind == TY_STRUCT && bt->tag) { // overloaded operator[]
+        char *masm = resolve_method(bt, "op_index");
+        if (masm) {
+            sym *ms = st_find(masm);
+            free(masm);
+            type *rt = (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
+            return (rt && rt->is_ref) ? rt->base : rt; // peel reference
+        }
+    }
+    msg_error(e->line, MSG_ERR_SUBSCRIPT);
+}
+
+// a method call: the return type comes from the mangled method symbol
+static type *type_of_method_call(expr *e) {
+    type *ct = infer_type(e->a->a);
+    if (e->a->kind == E_PMEMBER) {
+        ct = ct ? ct->base : NULL;
+    }
+    if (ct && ct->kind == TY_STRUCT && ct->tag) {
+        func *fo = NULL;
+        char *ml = method_call_label(ct, e->a->member, e->args, e->n_args, &fo);
+        free(ml);
+        if (fo) { // an overloaded method
+            return fo->ret;
+        }
+        char *masm = cg_mangle_method(ct->tag, e->a->member);
+        sym *s = st_find(masm);
+        free(masm);
+        return (s && s->kind == SK_FUNC) ? s->stype : t_int();
+    } else {
+        return t_int();
+    }
+}
+
+// what a call the compiler answers itself returns; NULL when fn is not one. in(),
+// out() and the others are not declared identifiers; the last three are written
+// by the parser. A cade takes the type of the variable it goes to.
+static type *type_of_builtin(const char *fn) {
+    static const char *const ints[] = {"in", "cade", "cade_sync"};
+    static const char *const floats[] = {"fcade", "fcade_sync"};
+    static const char *const voids[] = {
+        "out", "toma", "toma_sync", "free", "__zerofill", "__construct_members", "__construct_at"};
+    for (size_t i = 0; i < sizeof ints / sizeof *ints; i++) {
+        if (!strcmp(fn, ints[i])) {
+            return t_int();
+        }
+    }
+    for (size_t i = 0; i < sizeof floats / sizeof *floats; i++) {
+        if (!strcmp(fn, floats[i])) {
+            return t_float();
+        }
+    }
+    for (size_t i = 0; i < sizeof voids / sizeof *voids; i++) {
+        if (!strcmp(fn, voids[i])) {
+            return t_void();
+        }
+    }
+    return strcmp(fn, "malloc") ? NULL : t_ptr(t_void());
+}
+
+// a call by name: a builtin, a template, a function or a method of this class
+static type *type_of_named_call(expr *e) {
+    const char *fn = e->a->sval;
+    type *bt = type_of_builtin(fn);
+    if (bt) {
+        return bt;
+    }
+    func *tm = find_template(fn); // template call: substituted return type
+    if (tm && tm->n_params == e->n_args) {
+        type *ta[CPP_TPARAM_MAX] = {0};
+        deduce_targs(tm, e->args, e->n_args, ta);
+        for (int i = 0; i < e->n_gtypes && i < CPP_TPARAM_MAX; i++) {
+            ta[i] = e->gtypes[i]; // explicit args
+        }
+        return subst_type(tm->ret, ta, tm->n_tparams);
+    }
+    func *ov = resolve_overload(fn, e->args, e->n_args);
+    if (ov) { // the matching overload's return type
+        return ov->ret;
+    }
+    sym *s = st_find(fn);
+    if (s) {
+        return s->stype;
+    }
+    if (cur_method_class) { // unqualified sibling-method call -> this->fn()
+        func *fo = NULL;
+        char *ml = method_call_label(cur_method_class, fn, e->args, e->n_args, &fo);
+        free(ml);
+        if (fo) { // an overloaded method
+            return fo->ret;
+        }
+        char *masm = resolve_method(cur_method_class, fn);
+        int vslot = vtbl_slot(cur_method_class, fn);
+        if (masm) {
+            sym *ms = st_find(masm);
+            free(masm);
+            return (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
+        }
+        if (vslot >= 0) {
+            return t_int();
+        }
+    }
+    msg_error(e->line, MSG_ERR_UNDEFINED_FUNC, fn);
+    return NULL;
+}
+
+static type *type_of_call(expr *e) {
+    for (int i = 0; i < e->n_args; i++) {
+        infer_type(e->args[i]);
+    }
+    if (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) {
+        return type_of_method_call(e);
+    }
+    if (e->a->kind == E_IDENT) {
+        return type_of_named_call(e);
+    }
+    // indirect call via (*fp)(...) — the callee holds a function ID, not
+    // a dereferenceable pointer, so don't type-check the deref itself.
+    return t_int();
+}
+
+// a.m and p->m, with st the struct
+static type *type_of_member(expr *e, type *st) {
+    sym *stat = struct_static_sym(st, e->member);
+    if (stat) {
+        return stat->stype;
+    }
+    strct_field *f = t_struct_find(st, e->member);
+    if (!f) {
+        msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
+    }
+    return f->ftype;
+}
+
+static type *type_of_ternary(expr *e) {
+    // the two branches meet in one type: a float if either is one, as in
+    // C++ (#128: c ? 1 : 2.5f took the int branch's type and its bits)
+    infer_type(e->a);
+    type *bt = infer_type(e->b), *ct = infer_type(e->c);
+    return (bt && ct && (type_is_float(bt) || type_is_float(ct)) &&
+            (type_is_float(bt) || type_is_int(bt)) && (type_is_float(ct) || type_is_int(ct)))
+               ? t_float()
+               : bt;
+}
+
 static type *infer_type(expr *e) {
     if (!e) {
         return NULL;
@@ -1083,265 +1347,25 @@ static type *infer_type(expr *e) {
     case E_STRING_LIT:
         e->etype = t_ptr(t_char());
         break;
-    case E_IDENT: {
-        strct_field *mf = cur_class_member(e->sval);
-        if (mf) {
-            e->etype = mf->ftype;
-            break;
-        } // unqualified data member
-        sym *stat = cur_class_static(e->sval);
-        sym *s = stat ? stat : st_find(e->sval);
-        if (!s) {
-            msg_error(e->line, MSG_ERR_UNDEFINED, e->sval);
-        }
-        if (s->stype && s->stype->is_ref) {
-            e->etype = s->stype->base; // peel reference
-        } else {
-            e->etype = s->stype;
-        }
+    case E_IDENT:
+        e->etype = type_of_ident(e);
         break;
-    }
-    case E_BINOP: {
-        type *lt = infer_type(e->a);
-        type *rt = infer_type(e->b);
-        if (lt && lt->kind == TY_STRUCT) { // overloaded operator -> its return type
-            const char *opm = op_method_name(e->op);
-            func *fo = NULL;
-            char *masm = opm ? method_call_label(lt, opm, &e->b, 1, &fo) : NULL;
-            if (masm) {
-                sym *ms = fo ? NULL : st_find(masm);
-                free(masm);
-                type *rt = fo ? fo->ret : (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
-                // a reference result is its referent: `cout << a << b`
-                // calls operator<< on what the first one returned
-                e->etype = (rt && rt->is_ref) ? rt->base : rt;
-                break;
-            }
-        }
-        switch (e->op) {
-        case OP_EQ:
-        case OP_NE:
-        case OP_LT:
-        case OP_GT:
-        case OP_LE:
-        case OP_GE:
-        case OP_LAND:
-        case OP_LOR:
-            e->etype = t_int();
-            break;
-        case OP_MOD:
-        case OP_BAND:
-        case OP_BOR:
-        case OP_BXOR:
-        case OP_SHL:
-        case OP_SHR:
-            e->etype = t_int();
-            break;
-        default:
-            // pointer arithmetic: p + n and p - n step n elements, p - q
-            // counts elements; an element of k words scales by k (as ++
-            // does, gen_expr E_PREINC). The scaled operand is marked so a
-            // second inference does not scale it again.
-            if ((e->op == OP_ADD || e->op == OP_SUB) && lt && rt) {
-                type *pt = type_is_ptr_or_arr(lt)                        ? lt
-                           : (e->op == OP_ADD && type_is_ptr_or_arr(rt)) ? rt
-                                                                         : NULL;
-                int k = pt && pt->base ? type_size_words(pt->base) : 1;
-                if (pt && k > 1) {
-                    if (type_is_ptr_or_arr(lt) && type_is_ptr_or_arr(rt)) { // p - q
-                        if (!(e->a->kind == E_BINOP && e->a->ival == PTR_SCALED)) {
-                            expr *d = ast_binop(OP_SUB, e->a, e->b, e->line);
-                            d->ival = PTR_SCALED;
-                            e->op = OP_DIV;
-                            e->a = d;
-                            e->b = ast_int_lit(k, e->line);
-                            infer_type(e->a);
-                            infer_type(e->b);
-                        }
-                        e->etype = t_int();
-                        break;
-                    }
-                    expr **n = (pt == lt) ? &e->b : &e->a; // the integer side
-                    if (type_is_int(infer_type(*n)) &&
-                        !((*n)->kind == E_BINOP && (*n)->ival == PTR_SCALED)) {
-                        *n = ast_binop(OP_MUL, *n, ast_int_lit(k, e->line), e->line);
-                        (*n)->ival = PTR_SCALED;
-                        infer_type(*n);
-                    }
-                    e->etype = pt;
-                    break;
-                }
-            }
-            if (lt && rt && (type_is_float(lt) || type_is_float(rt))) {
-                e->etype = t_float();
-            } else if (type_is_ptr_or_arr(lt)) {
-                e->etype = lt;
-            } else if (type_is_ptr_or_arr(rt)) {
-                e->etype = rt;
-            } else {
-                e->etype = t_int();
-            }
-            break;
-        }
+    case E_BINOP:
+        e->etype = type_of_binop(e);
         break;
-    }
-    case E_UNOP: {
-        type *t = infer_type(e->a);
-        if (e->op == OP_LNOT) {
-            e->etype = t_int();
-        } else if (e->op == OP_BNOT) { // ~ keeps an unsigned operand unsigned:
-            e->etype = (t && t->kind == TY_INT && !t->is_signed && !t->is_bool)
-                           ? t_uint()
-                           : t_int(); // ~0u >> 1 shifts in a zero (#128)
-        } else {
-            e->etype = t;
-        }
+    case E_UNOP:
+        e->etype = type_of_unop(e);
         break;
-    }
     case E_ASSIGN:
         infer_type(e->b);
         e->etype = infer_type(e->a);
         break;
-    case E_INDEX: {
-        type *bt = infer_type(e->a);
-        infer_type(e->b);
-        if (bt && (bt->kind == TY_PTR || bt->kind == TY_ARRAY)) {
-            e->etype = bt->base;
-        } else if (bt && bt->kind == TY_STRUCT && bt->tag) { // overloaded operator[]
-            char *masm = resolve_method(bt, "op_index");
-            if (masm) {
-                sym *ms = st_find(masm);
-                free(masm);
-                type *rt = (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
-                e->etype = (rt && rt->is_ref) ? rt->base : rt;
-            } // peel reference
-            else {
-                msg_error(e->line, MSG_ERR_SUBSCRIPT);
-            }
-        } else {
-            msg_error(e->line, MSG_ERR_SUBSCRIPT);
-        }
+    case E_INDEX:
+        e->etype = type_of_element(e);
         break;
-    }
-    case E_CALL: {
-        for (int i = 0; i < e->n_args; i++) {
-            infer_type(e->args[i]);
-        }
-        if (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) {
-            // method call: return type comes from the mangled method symbol
-            type *ct = infer_type(e->a->a);
-            if (e->a->kind == E_PMEMBER) {
-                ct = ct ? ct->base : NULL;
-            }
-            if (ct && ct->kind == TY_STRUCT && ct->tag) {
-                func *fo = NULL;
-                char *ml = method_call_label(ct, e->a->member, e->args, e->n_args, &fo);
-                free(ml);
-                if (fo) {
-                    e->etype = fo->ret;
-                    break;
-                } // an overloaded method
-                char *masm = cg_mangle_method(ct->tag, e->a->member);
-                sym *s = st_find(masm);
-                free(masm);
-                e->etype = (s && s->kind == SK_FUNC) ? s->stype : t_int();
-            } else {
-                e->etype = t_int();
-            }
-            break;
-        }
-        if (e->a->kind == E_IDENT) {
-            const char *fn = e->a->sval;
-            // builtins: in() returns int, out() returns void; both are not "declared" identifiers
-            if (!strcmp(fn, "in")) {
-                e->etype = t_int();
-                break;
-            }
-            if (!strcmp(fn, "out")) {
-                e->etype = t_void();
-                break;
-            }
-            if (!strcmp(fn, "toma") || !strcmp(fn, "toma_sync")) {
-                e->etype = t_void();
-                break;
-            }
-            if (!strcmp(fn, "cade") || !strcmp(fn, "cade_sync")) {
-                e->etype = t_int();
-                break;
-            } // x = cade(k);  takes x's type
-            if (!strcmp(fn, "fcade") || !strcmp(fn, "fcade_sync")) {
-                e->etype = t_float();
-                break;
-            } // x = fcade(k); takes x's type
-            if (!strcmp(fn, "malloc")) {
-                e->etype = t_ptr(t_void());
-                break;
-            }
-            if (!strcmp(fn, "free")) {
-                e->etype = t_void();
-                break;
-            }
-            if (!strcmp(fn, "__zerofill")) {
-                e->etype = t_void();
-                break;
-            } // synth DMI aggregate zero-fill
-            if (!strcmp(fn, "__construct_members")) {
-                e->etype = t_void();
-                break;
-            } // synth ctor prologue
-            if (!strcmp(fn, "__construct_at")) {
-                e->etype = t_void();
-                break;
-            } // synth member ctor call
-            func *tm = find_template(fn); // template call: substituted return type
-            if (tm && tm->n_params == e->n_args) {
-                type *ta[CPP_TPARAM_MAX] = {0};
-                deduce_targs(tm, e->args, e->n_args, ta);
-                for (int i = 0; i < e->n_gtypes && i < CPP_TPARAM_MAX; i++) {
-                    ta[i] = e->gtypes[i]; // explicit args
-                }
-                e->etype = subst_type(tm->ret, ta, tm->n_tparams);
-                break;
-            }
-            func *ov = resolve_overload(fn, e->args, e->n_args);
-            if (ov) {
-                e->etype = ov->ret;
-                break;
-            } // pick the matching overload's return type
-            sym *s = st_find(fn);
-            if (s) {
-                e->etype = s->stype;
-                break;
-            }
-            if (cur_method_class) { // unqualified sibling-method call -> this->fn()
-                func *fo = NULL;
-                char *ml = method_call_label(cur_method_class, fn, e->args, e->n_args, &fo);
-                free(ml);
-                if (fo) {
-                    e->etype = fo->ret;
-                    break;
-                } // an overloaded method
-                char *masm = resolve_method(cur_method_class, fn);
-                int vslot = vtbl_slot(cur_method_class, fn);
-                if (masm) {
-                    sym *ms = st_find(masm);
-                    free(masm);
-                    e->etype = (ms && ms->kind == SK_FUNC) ? ms->stype : t_int();
-                    break;
-                }
-                if (vslot >= 0) {
-                    e->etype = t_int();
-                    break;
-                }
-            }
-            msg_error(e->line, MSG_ERR_UNDEFINED_FUNC, fn);
-        } else {
-            // indirect call via (*fp)(...) — the callee holds a function ID, not
-            // a dereferenceable pointer, so don't type-check the deref itself.
-            e->etype = t_int();
-        }
+    case E_CALL:
+        e->etype = type_of_call(e);
         break;
-    }
     case E_ADDR:
         e->etype = t_ptr(infer_type(e->a));
         break;
@@ -1358,16 +1382,7 @@ static type *infer_type(expr *e) {
         if (!t || t->kind != TY_STRUCT) {
             msg_error(e->line, MSG_ERR_DOT);
         }
-        sym *stat = struct_static_sym(t, e->member);
-        if (stat) {
-            e->etype = stat->stype;
-            break;
-        } // static data member via instance
-        strct_field *f = t_struct_find(t, e->member);
-        if (!f) {
-            msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
-        }
-        e->etype = f->ftype;
+        e->etype = type_of_member(e, t);
         break;
     }
     case E_PMEMBER: {
@@ -1375,16 +1390,7 @@ static type *infer_type(expr *e) {
         if (!t || t->kind != TY_PTR || !t->base || t->base->kind != TY_STRUCT) {
             msg_error(e->line, MSG_ERR_ARROW);
         }
-        sym *stat = struct_static_sym(t->base, e->member);
-        if (stat) {
-            e->etype = stat->stype;
-            break;
-        } // static data member via pointer
-        strct_field *f = t_struct_find(t->base, e->member);
-        if (!f) {
-            msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
-        }
-        e->etype = f->ftype;
+        e->etype = type_of_member(e, t->base);
         break;
     }
     case E_PREINC:
@@ -1423,18 +1429,9 @@ static type *infer_type(expr *e) {
         infer_type(e->a);
         e->etype = t_int();
         break;
-    case E_TERNARY: {
-        // the two branches meet in one type: a float if either is one, as in
-        // C++ (#128: c ? 1 : 2.5f took the int branch's type and its bits)
-        infer_type(e->a);
-        type *bt = infer_type(e->b), *ct = infer_type(e->c);
-        e->etype =
-            (bt && ct && (type_is_float(bt) || type_is_float(ct)) &&
-             (type_is_float(bt) || type_is_int(bt)) && (type_is_float(ct) || type_is_int(ct)))
-                ? t_float()
-                : bt;
+    case E_TERNARY:
+        e->etype = type_of_ternary(e);
         break;
-    }
     case E_COMMA:
         infer_type(e->a);
         e->etype = infer_type(e->b);
@@ -1800,227 +1797,246 @@ static void gen_load_this(void) {
     }
 }
 
-static void gen_addr(expr *e) {
-    switch (e->kind) {
-    case E_IDENT: {
-        strct_field *mf = cur_class_member(e->sval);
-        if (mf) {
-            gen_load_this();
-            if (mf->offset > 0) {
-                emit("ADD %d", mf->offset);
-            }
-            return;
+// &name
+static void addr_of_ident(expr *e) {
+    strct_field *mf = cur_class_member(e->sval);
+    if (mf) {
+        gen_load_this();
+        if (mf->offset > 0) {
+            emit("ADD %d", mf->offset);
         }
-        sym *stat = cur_class_static(e->sval);
-        sym *s = stat ? stat : st_find(e->sval);
-        if (!s) {
-            msg_error(e->line, MSG_ERR_UNDEFINED, e->sval);
+        return;
+    }
+    sym *stat = cur_class_static(e->sval);
+    sym *s = stat ? stat : st_find(e->sval);
+    if (!s) {
+        msg_error(e->line, MSG_ERR_UNDEFINED, e->sval);
+    }
+    // `&f` is f itself: its dispatch-table id, the value a function pointer
+    // holds (LEA would take f's name for a data word, a 0)
+    if (s->kind == SK_FUNC) {
+        int id = fp_id_of(e->sval);
+        if (id < 0) {
+            msg_internal("function '%s' not in dispatch table", e->sval);
         }
-        // `&f` is f itself: its dispatch-table id, the value a function pointer
-        // holds (LEA would take f's name for a data word, a 0)
-        if (s->kind == SK_FUNC) {
-            int id = fp_id_of(e->sval);
-            if (id < 0) {
-                msg_internal("function '%s' not in dispatch table", e->sval);
-            }
-            emit("LOD %d", id);
-            return;
-        }
-        // reference: its lvalue address is the address it stores (the referent)
-        if (s->stype && s->stype->is_ref) {
-            if (s->is_frame) {
-                emit("LOD __fp");
-                if (s->frame_off) {
-                    emit("ADD %d", s->frame_off);
-                }
-                emit("LDI 0");
-            } else {
-                emit("LOD %s", s->asm_name);
-            }
-            return;
-        }
-        // frame local/param of a recursive function: address is __fp + offset;
-        // an array or struct parameter's slot holds the object's address, as
-        // its word does below (#128: f(P p, int n) read p from the slot itself)
+        emit("LOD %d", id);
+        return;
+    }
+    // reference: its lvalue address is the address it stores (the referent)
+    if (s->stype && s->stype->is_ref) {
         if (s->is_frame) {
             emit("LOD __fp");
             if (s->frame_off) {
                 emit("ADD %d", s->frame_off);
             }
-            if (s->kind == SK_PARAM && s->stype &&
-                (s->stype->kind == TY_ARRAY || s->stype->kind == TY_STRUCT)) {
-                emit("LDI 0");
-            }
-            return;
-        }
-        // array/struct params hold the address of the object, so loading the
-        // variable's value yields that address; everything else is addressed
-        // by name via LEA.
-        if (s->kind == SK_PARAM && s->stype &&
-            (s->stype->kind == TY_ARRAY || s->stype->kind == TY_STRUCT)) {
-            emit("LOD %s", s->asm_name);
+            emit("LDI 0");
         } else {
-            emit("LEA %s", s->asm_name);
+            emit("LOD %s", s->asm_name);
         }
         return;
     }
+    // frame local/param of a recursive function: address is __fp + offset;
+    // an array or struct parameter's slot holds the object's address, as
+    // its word does below (#128: f(P p, int n) read p from the slot itself)
+    if (s->is_frame) {
+        emit("LOD __fp");
+        if (s->frame_off) {
+            emit("ADD %d", s->frame_off);
+        }
+        if (s->kind == SK_PARAM && s->stype &&
+            (s->stype->kind == TY_ARRAY || s->stype->kind == TY_STRUCT)) {
+            emit("LDI 0");
+        }
+        return;
+    }
+    // array/struct params hold the address of the object, so loading the
+    // variable's value yields that address; everything else is addressed
+    // by name via LEA.
+    if (s->kind == SK_PARAM && s->stype &&
+        (s->stype->kind == TY_ARRAY || s->stype->kind == TY_STRUCT)) {
+        emit("LOD %s", s->asm_name);
+    } else {
+        emit("LEA %s", s->asm_name);
+    }
+}
+
+// overloaded subscript returning a reference: the call yields the
+// referent's address, which IS this lvalue's address.
+static void addr_of_subscript(expr *e, type *bt) {
+    char *masm = resolve_method(bt, "op_index");
+    if (masm) {
+        sym *ms = st_find(masm);
+        { // the WRITE side of a tiny operator[] (`a[i] = x`): the
+            // expanded body of a reference-returning accessor yields
+            // the element's address, which is this lvalue's address
+            func *cf = func_by_label(masm);
+            expr *bd = cf ? inlinable_body(cf) : NULL;
+            if (bd && cf->ret && cf->ret->is_ref && inline_call(cf, bd, e->a, &e->b, 1)) {
+                free(masm);
+                return;
+            }
+        }
+        gen_addr(e->a);
+        emit("PSH"); // this = &obj
+        type *pt = (ms && ms->param_types && ms->n_params > 1) ? ms->param_types[1] : NULL;
+        gen_arg(e->b, pt);
+        emit("CAL %s", masm);
+        free(masm);
+        return;
+    }
+    free(masm);
+    msg_error(e->line, MSG_ERR_NOT_LVALUE);
+}
+
+// one-word elements and an index that is a literal or a plain int
+// variable: `base; ADD idx` (the memory-operand form) where the stack
+// path took PSH, the index load and S_ADD; 0 when the index is neither
+static int addr_by_add(expr *e, type *bt) {
+    if (e->b && (e->b->kind == E_INT_LIT || e->b->kind == E_IDENT)) {
+        sym *r = e->b->kind == E_IDENT ? var_sym(e->b->sval) : NULL;
+        int ok =
+            e->b->kind == E_INT_LIT ||
+            (r && (r->kind == SK_LOCAL_VAR || r->kind == SK_PARAM || r->kind == SK_GLOBAL_VAR) &&
+             !r->is_frame && r->stype && r->stype->kind == TY_INT && !r->stype->is_ref);
+        if (ok) {
+            if (bt && bt->kind == TY_ARRAY) {
+                gen_addr(e->a);
+            } else {
+                gen_expr(e->a);
+            }
+            if (e->b->kind == E_INT_LIT) {
+                if (e->b->ival) {
+                    emit("ADD %lld", e->b->ival);
+                }
+            } else {
+                emit("ADD %s", r->asm_name);
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// &a[i]
+static void addr_of_element(expr *e) {
+    type *bt = infer_type(e->a);
+    if (bt && bt->kind == TY_STRUCT && bt->tag) {
+        addr_of_subscript(e, bt);
+        return;
+    }
+    int elem_sz = bt ? type_size_words(bt->base) : 1;
+    if (elem_sz == 1 && addr_by_add(e, bt)) {
+        return;
+    }
+    // compute base address into acc
+    if (bt && bt->kind == TY_ARRAY) {
+        // array lvalue: its address is the base (gen_addr handles a class
+        // member via implicit this, a global via LEA, a param via LOD)
+        gen_addr(e->a);
+    } else {
+        // pointer: its value IS the base address
+        gen_expr(e->a);
+    }
+    emit("PSH");    // stack: base
+    gen_expr(e->b); // acc: index
+    if (elem_sz > 1) {
+        emit("PSH");
+        emit("LOD %d", elem_sz);
+        emit("S_MLT");
+    }
+    emit("S_ADD"); // acc = base + idx*sz
+}
+
+// &a.m and &p->m, with st the struct
+static void addr_of_member(expr *e, type *st) {
+    sym *stat = struct_static_sym(st, e->member);
+    if (stat) { // a static member: the object is not addressed
+        emit("LEA %s", stat->asm_name);
+        return;
+    }
+    if (e->kind == E_MEMBER) {
+        gen_addr(e->a);
+    } else {
+        gen_expr(e->a); // ptr value
+    }
+    strct_field *f = t_struct_find(st, e->member);
+    if (!f) {
+        msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
+    }
+    if (f->offset > 0) {
+        emit("ADD %d", f->offset);
+    }
+}
+
+// the address a call or an overloaded operator yields
+static void addr_of_result(expr *e) {
+    // an overloaded operator or a method that returns a reference: the
+    // call yields the referent's address, which is this lvalue's address
+    // (`cout << a << b`: the second << works on what the first returned)
+    type *rt = NULL;
+    expr *oe = e->kind == E_BINOP                                    ? e->a
+               : (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) ? e->a->a
+                                                                     : NULL;
+    type *ot = oe ? infer_type(oe) : NULL;
+    if (e->kind == E_CALL && ot && e->a->kind == E_PMEMBER) {
+        ot = ot->base;
+    }
+    const char *mn = e->kind == E_BINOP                                    ? op_method_name(e->op)
+                     : (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) ? e->a->member
+                                                                           : NULL;
+    if (ot && ot->kind == TY_STRUCT && ot->tag && mn) {
+        func *fo = NULL;
+        char *masm = method_call_label(ot, mn, e->kind == E_BINOP ? &e->b : e->args,
+                                       e->kind == E_BINOP ? 1 : e->n_args, &fo);
+        sym *ms = (masm && !fo) ? st_find(masm) : NULL;
+        rt = fo ? fo->ret : ms ? ms->stype : NULL;
+        free(masm);
+    }
+    if (rt && rt->is_ref && rt->base && rt->base->kind == TY_STRUCT) {
+        gen_expr(e);
+        return;
+    }
+    // a call that returns a struct by value yields its result block's
+    // address, which is where the struct is (#131: f(7).x, and a copy
+    // constructor given make()); the block is the function's own, so it
+    // holds the value until that function is called again
+    if (e->kind == E_CALL) {
+        type *ct = infer_type(e);
+        if (ct && ct->kind == TY_STRUCT && !ct->is_ref) {
+            gen_expr(e);
+            return;
+        }
+    }
+    msg_error(e->line, MSG_ERR_NOT_LVALUE);
+}
+
+static void gen_addr(expr *e) {
+    switch (e->kind) {
+    case E_IDENT:
+        addr_of_ident(e);
+        return;
     case E_DEREF:
         // *p as lvalue: the address is the value of p
         gen_expr(e->a);
         return;
-    case E_INDEX: {
-        type *bt = infer_type(e->a);
-        // overloaded subscript returning a reference: the call yields the
-        // referent's address, which IS this lvalue's address.
-        if (bt && bt->kind == TY_STRUCT && bt->tag) {
-            char *masm = resolve_method(bt, "op_index");
-            if (masm) {
-                sym *ms = st_find(masm);
-                { // the WRITE side of a tiny operator[] (`a[i] = x`): the
-                    // expanded body of a reference-returning accessor yields
-                    // the element's address, which is this lvalue's address
-                    func *cf = func_by_label(masm);
-                    expr *bd = cf ? inlinable_body(cf) : NULL;
-                    if (bd && cf->ret && cf->ret->is_ref && inline_call(cf, bd, e->a, &e->b, 1)) {
-                        free(masm);
-                        return;
-                    }
-                }
-                gen_addr(e->a);
-                emit("PSH"); // this = &obj
-                type *pt = (ms && ms->param_types && ms->n_params > 1) ? ms->param_types[1] : NULL;
-                gen_arg(e->b, pt);
-                emit("CAL %s", masm);
-                free(masm);
-                return;
-            }
-            free(masm);
-            msg_error(e->line, MSG_ERR_NOT_LVALUE);
-        }
-        int elem_sz = bt ? type_size_words(bt->base) : 1;
-        // one-word elements and an index that is a literal or a plain int
-        // variable: `base; ADD idx` (the memory-operand form) where the stack
-        // path took PSH, the index load and S_ADD
-        if (elem_sz == 1 && e->b && (e->b->kind == E_INT_LIT || e->b->kind == E_IDENT)) {
-            sym *r = e->b->kind == E_IDENT ? var_sym(e->b->sval) : NULL;
-            int ok =
-                e->b->kind == E_INT_LIT ||
-                (r &&
-                 (r->kind == SK_LOCAL_VAR || r->kind == SK_PARAM || r->kind == SK_GLOBAL_VAR) &&
-                 !r->is_frame && r->stype && r->stype->kind == TY_INT && !r->stype->is_ref);
-            if (ok) {
-                if (bt && bt->kind == TY_ARRAY) {
-                    gen_addr(e->a);
-                } else {
-                    gen_expr(e->a);
-                }
-                if (e->b->kind == E_INT_LIT) {
-                    if (e->b->ival) {
-                        emit("ADD %lld", e->b->ival);
-                    }
-                } else {
-                    emit("ADD %s", r->asm_name);
-                }
-                return;
-            }
-        }
-        // compute base address into acc
-        if (bt && bt->kind == TY_ARRAY) {
-            // array lvalue: its address is the base (gen_addr handles a class
-            // member via implicit this, a global via LEA, a param via LOD)
-            gen_addr(e->a);
-        } else {
-            // pointer: its value IS the base address
-            gen_expr(e->a);
-        }
-        emit("PSH");    // stack: base
-        gen_expr(e->b); // acc: index
-        if (elem_sz > 1) {
-            emit("PSH");
-            emit("LOD %d", elem_sz);
-            emit("S_MLT");
-        }
-        emit("S_ADD"); // acc = base + idx*sz
+    case E_INDEX:
+        addr_of_element(e);
         return;
-    }
-    case E_MEMBER: {
-        type *st = infer_type(e->a);
-        sym *stat = struct_static_sym(st, e->member);
-        if (stat) {
-            emit("LEA %s", stat->asm_name);
-            return;
-        } // static via instance (object not addressed)
-        gen_addr(e->a);
-        strct_field *f = t_struct_find(st, e->member);
-        if (!f) {
-            msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
-        }
-        if (f->offset > 0) {
-            emit("ADD %d", f->offset);
-        }
+    case E_MEMBER:
+        addr_of_member(e, infer_type(e->a));
         return;
-    }
     case E_PMEMBER: {
-        type *st = infer_type(e->a);
-        if (!st || !st->base) {
+        type *pt = infer_type(e->a);
+        if (!pt || !pt->base) {
             msg_error(e->line, MSG_ERR_BAD_ARROW);
         }
-        sym *stat = struct_static_sym(st->base, e->member);
-        if (stat) {
-            emit("LEA %s", stat->asm_name);
-            return;
-        } // static via pointer (pointer not loaded)
-        gen_expr(e->a); // ptr value
-        strct_field *f = t_struct_find(st->base, e->member);
-        if (!f) {
-            msg_error(e->line, MSG_ERR_NO_SUCH_FIELD, e->member);
-        }
-        if (f->offset > 0) {
-            emit("ADD %d", f->offset);
-        }
+        addr_of_member(e, pt->base);
         return;
     }
     case E_BINOP:
-    case E_CALL: {
-        // an overloaded operator or a method that returns a reference: the
-        // call yields the referent's address, which is this lvalue's address
-        // (`cout << a << b`: the second << works on what the first returned)
-        type *rt = NULL;
-        expr *oe = e->kind == E_BINOP                                    ? e->a
-                   : (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) ? e->a->a
-                                                                         : NULL;
-        type *ot = oe ? infer_type(oe) : NULL;
-        if (e->kind == E_CALL && ot && e->a->kind == E_PMEMBER) {
-            ot = ot->base;
-        }
-        const char *mn = e->kind == E_BINOP ? op_method_name(e->op)
-                         : (e->a->kind == E_MEMBER || e->a->kind == E_PMEMBER) ? e->a->member
-                                                                               : NULL;
-        if (ot && ot->kind == TY_STRUCT && ot->tag && mn) {
-            func *fo = NULL;
-            char *masm = method_call_label(ot, mn, e->kind == E_BINOP ? &e->b : e->args,
-                                           e->kind == E_BINOP ? 1 : e->n_args, &fo);
-            sym *ms = (masm && !fo) ? st_find(masm) : NULL;
-            rt = fo ? fo->ret : ms ? ms->stype : NULL;
-            free(masm);
-        }
-        if (rt && rt->is_ref && rt->base && rt->base->kind == TY_STRUCT) {
-            gen_expr(e);
-            return;
-        }
-        // a call that returns a struct by value yields its result block's
-        // address, which is where the struct is (#131: f(7).x, and a copy
-        // constructor given make()); the block is the function's own, so it
-        // holds the value until that function is called again
-        if (e->kind == E_CALL) {
-            type *ct = infer_type(e);
-            if (ct && ct->kind == TY_STRUCT && !ct->is_ref) {
-                gen_expr(e);
-                return;
-            }
-        }
-        msg_error(e->line, MSG_ERR_NOT_LVALUE);
-    }
+    case E_CALL:
+        addr_of_result(e);
+        return;
     default:
         // a constant the parser made a literal keeps its name: ++ on it is
         // an assignment to a const (#132: said "not an lvalue")
@@ -7323,14 +7339,13 @@ static int is_label_only_nop(const char *t) {
     return t[0] == '@';
 }
 
-static void peephole(void) {
-    int w;
-    // pass 0: a store immediately followed by a reload of the SAME cell is
-    // redundant -- SET leaves the value in the accumulator, so the LOD is a
-    // no-op. (Same operand, no label on the LOD.)
-    //   SET x;     LOD x      -> SET x
-    //   SET_V a k; LOD_V a k  -> SET_V a k
-    w = 0;
+// a store immediately followed by a reload of the SAME cell is
+// redundant -- SET leaves the value in the accumulator, so the LOD is a
+// no-op. (Same operand, no label on the LOD.)
+//   SET x;     LOD x      -> SET x
+//   SET_V a k; LOD_V a k  -> SET_V a k
+static void drop_reloads(void) {
+    int w = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         if (w > 0 && !g_ibuf[w - 1].nofuse && !g_ibuf[r].nofuse) {
             const char *s = g_ibuf[w - 1].text, *l = g_ibuf[r].text;
@@ -7345,69 +7360,73 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
-    // pass 0b: a method's `this` word that nothing ever reads. A method takes
-    // `this` off the stack into <fn>_this, and an expanded accessor stores it
-    // there too, but when the body uses it only while it is still in the
-    // accumulator (pass 0 dropped that reload) no instruction reads the word:
-    // every SET of it is dead, and so is the word. SET leaves the accumulator
-    // as it was, so dropping it changes nothing else. Only `this`: a user
-    // variable nobody reads still shows in the waveform, `this` never does.
-    {
-        int nread = 0, cap = 64;
-        char **read = xmalloc(cap * sizeof(char *));
-        for (int r = 0; r < g_ibuf_n; r++) { // every name read anywhere
-            const char *t = g_ibuf[r].text;
-            int is_set = !g_ibuf[r].nofuse && !strncmp(t, "SET ", 4);
-            for (const char *p = t; *p;) {
-                while (*p == ' ' || *p == '\t') {
-                    p++;
-                }
-                const char *q = p;
-                while (*q && *q != ' ' && *q != '\t') {
-                    q++;
-                }
-                size_t len = (size_t)(q - p);
-                if (len > 5 && !strncmp(q - 5, "_this", 5) && !(is_set && p == t + 4)) {
-                    if (nread == cap) {
-                        cap *= 2;
-                        read = xrealloc(read, cap * sizeof(char *));
-                    }
-                    char *nm = xmalloc(len + 1);
-                    memcpy(nm, p, len);
-                    nm[len] = 0;
-                    read[nread++] = nm;
-                }
-                p = q;
+}
+
+// a method's `this` word that nothing ever reads. A method takes
+// `this` off the stack into <fn>_this, and an expanded accessor stores it
+// there too, but when the body uses it only while it is still in the
+// accumulator (pass 0 dropped that reload) no instruction reads the word:
+// every SET of it is dead, and so is the word. SET leaves the accumulator
+// as it was, so dropping it changes nothing else. Only `this`: a user
+// variable nobody reads still shows in the waveform, `this` never does.
+static void drop_unread_this(void) {
+    int nread = 0, cap = 64;
+    char **read = xmalloc(cap * sizeof(char *));
+    for (int r = 0; r < g_ibuf_n; r++) { // every name read anywhere
+        const char *t = g_ibuf[r].text;
+        int is_set = !g_ibuf[r].nofuse && !strncmp(t, "SET ", 4);
+        for (const char *p = t; *p;) {
+            while (*p == ' ' || *p == '\t') {
+                p++;
             }
-        }
-        w = 0;
-        for (int r = 0; r < g_ibuf_n; r++) {
-            const char *t = g_ibuf[r].text;
-            if (!g_ibuf[r].nofuse && !strncmp(t, "SET ", 4)) {
-                size_t len = strlen(t + 4);
-                int used = 1;
-                if (len > 5 && !strcmp(t + 4 + len - 5, "_this")) {
-                    used = 0;
-                    for (int k = 0; k < nread && !used; k++) {
-                        used = !strcmp(read[k], t + 4);
-                    }
-                }
-                if (!used) {
-                    free(g_ibuf[r].text);
-                    continue;
-                }
+            const char *q = p;
+            while (*q && *q != ' ' && *q != '\t') {
+                q++;
             }
-            g_ibuf[w++] = g_ibuf[r];
+            size_t len = (size_t)(q - p);
+            if (len > 5 && !strncmp(q - 5, "_this", 5) && !(is_set && p == t + 4)) {
+                if (nread == cap) {
+                    cap *= 2;
+                    read = xrealloc(read, cap * sizeof(char *));
+                }
+                char *nm = xmalloc(len + 1);
+                memcpy(nm, p, len);
+                nm[len] = 0;
+                read[nread++] = nm;
+            }
+            p = q;
         }
-        g_ibuf_n = w;
-        for (int k = 0; k < nread; k++) {
-            free(read[k]);
-        }
-        free(read);
     }
-    // pass 1: LOD <name>; <unary> -> <unary>_M <name>. Run first so the new _M
-    // op can then be picked up by the PSH pass below (PSH; NEG_M -> P_NEG_M).
-    w = 0;
+    int w = 0;
+    for (int r = 0; r < g_ibuf_n; r++) {
+        const char *t = g_ibuf[r].text;
+        if (!g_ibuf[r].nofuse && !strncmp(t, "SET ", 4)) {
+            size_t len = strlen(t + 4);
+            int used = 1;
+            if (len > 5 && !strcmp(t + 4 + len - 5, "_this")) {
+                used = 0;
+                for (int k = 0; k < nread && !used; k++) {
+                    used = !strcmp(read[k], t + 4);
+                }
+            }
+            if (!used) {
+                free(g_ibuf[r].text);
+                continue;
+            }
+        }
+        g_ibuf[w++] = g_ibuf[r];
+    }
+    g_ibuf_n = w;
+    for (int k = 0; k < nread; k++) {
+        free(read[k]);
+    }
+    free(read);
+}
+
+// LOD <name>; <unary> -> <unary>_M <name>. Run first so the new _M
+// op can then be picked up by the PSH pass below (PSH; NEG_M -> P_NEG_M).
+static void fuse_unaries(void) {
+    int w = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         if (w > 0 && !g_ibuf[w - 1].nofuse && !g_ibuf[r].nofuse) {
             char *fused = fuse_lod_unary(g_ibuf[w - 1].text, g_ibuf[r].text);
@@ -7422,8 +7441,11 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
-    // pass 2: PSH; <load> -> P_<load>   and   SET <x>; POP -> SET_P <x>
-    w = 0;
+}
+
+// PSH; <load> -> P_<load>   and   SET <x>; POP -> SET_P <x>
+static void fuse_stack_moves(void) {
+    int w = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         if (w > 0 && !g_ibuf[w - 1].nofuse && !g_ibuf[r].nofuse) {
             // a bare JMP to the label on the very next line just falls through:
@@ -7464,13 +7486,16 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
-    // pass 2b: a constant offset added to a pointer just before it is
-    // dereferenced rides in the raw base of the LDI / STI instead (the
-    // hardware adds the base to the acc / to the stack top):
-    //   ADD k; LDI 0        -> LDI k          reads mem[p + k]
-    //   ADD k; P_x; STI 0   -> P_x; STI k     the P_ op now pushes p, STI adds k
-    // k a non-negative integer literal; no label between, no verbatim asm.
-    w = 0;
+}
+
+// a constant offset added to a pointer just before it is
+// dereferenced rides in the raw base of the LDI / STI instead (the
+// hardware adds the base to the acc / to the stack top):
+//   ADD k; LDI 0        -> LDI k          reads mem[p + k]
+//   ADD k; P_x; STI 0   -> P_x; STI k     the P_ op now pushes p, STI adds k
+// k a non-negative integer literal; no label between, no verbatim asm.
+static void fuse_offsets(void) {
+    int w = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         int k;
         char end;
@@ -7505,13 +7530,16 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
-    // pass 3: an instruction that follows an unconditional JMP or a RET, and
-    // carries no label, cannot be reached: control either falls through (it
-    // cannot, the jump took it away) or arrives at a label (it has none). A
-    // directive (#array and the like) is not an instruction: it declares
-    // storage wherever it stands, and stays (#128: a local declared after a
-    // return in a switch lost its #array).
-    w = 0;
+}
+
+// an instruction that follows an unconditional JMP or a RET, and
+// carries no label, cannot be reached: control either falls through (it
+// cannot, the jump took it away) or arrives at a label (it has none). A
+// directive (#array and the like) is not an instruction: it declares
+// storage wherever it stands, and stays (#128: a local declared after a
+// return in a switch lost its #array).
+static void drop_unreachable(void) {
+    int w = 0;
     int dead = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         const char *t = g_ibuf[r].text;
@@ -7528,12 +7556,15 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
-    // pass 4: a label rides on the next instruction instead of on a NOP of its
-    // own, which is how cmmcomp writes labels (`@main @Lwh1 LOD 1`) and what
-    // the assembler expects. Emitting `@L NOP` cost one instruction -- one
-    // cycle -- per label, around a tenth of a C++ program. Runs LAST: the
-    // passes above match on a bare mnemonic, which a label in front would hide.
-    w = 0;
+}
+
+// a label rides on the next instruction instead of on a NOP of its
+// own, which is how cmmcomp writes labels (`@main @Lwh1 LOD 1`) and what
+// the assembler expects. Emitting `@L NOP` cost one instruction -- one
+// cycle -- per label, around a tenth of a C++ program. Runs LAST: the
+// passes above match on a bare mnemonic, which a label in front would hide.
+static void hang_labels(void) {
+    int w = 0;
     for (int r = 0; r < g_ibuf_n; r++) {
         // collect a run of label-only NOPs, then hang their labels on whatever
         // real instruction follows (if any, and if it is not verbatim asm)
@@ -7578,6 +7609,19 @@ static void peephole(void) {
         g_ibuf[w++] = g_ibuf[r];
     }
     g_ibuf_n = w;
+}
+
+// what the code generator writes one instruction at a time, put together. The
+// order matters: each pass is fed by the ones before it, and hang_labels is the
+// last because the others match on a bare mnemonic.
+static void peephole(void) {
+    drop_reloads();
+    drop_unread_this();
+    fuse_unaries();
+    fuse_stack_moves();
+    fuse_offsets();
+    drop_unreachable();
+    hang_labels();
 }
 
 // write the buffer to the .asm and the pc_<proc>_mem.txt (one 20-bit line per
