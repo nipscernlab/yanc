@@ -222,6 +222,7 @@ CPP_DEFS="-DCFG_NUBITS=$CFG_NUBITS -DCFG_NUGAIN=$CFG_NUGAIN \
 # there are no machine-specific hardcoded tool paths here. A pre-set env var
 # (e.g. CI, or a non-default Verilator) still wins.
 . "$ROOT/Scripts/env.sh"
+. "$ROOT/Scripts/vl_make.sh"
 
 # Every Icarus run writes its waveform as FST, as the manual's commands do
 # (vvp -fst): IVERILOG_DUMPER is how vvp takes that option from the
@@ -1041,22 +1042,37 @@ pass_linkall() {
         proc_vs+=("$WORK_DIR/$p/$p/$p.sv")
         cp "$WORK_DIR/$p/$p/${p}_data.mif" "$WORK_DIR/$p/$p/${p}_inst.mif" "$proj_tmp/"
     done
-    if [ "$project_ok" -eq 1 ] && ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" \
-            "$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" \
-            "$HDL/core.sv" "$HDL/ula.sv" "${proc_vs[@]}" \
-            "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v" >/dev/null 2>&1; then
-        echo "FAIL ($proj): iverilog exited non-zero"
-        fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
-    fi
-    if [ "$project_ok" -eq 1 ]; then
-        pushd "$proj_tmp" >/dev/null
-        "$VVP" "$proj_tmp/$proj.vvp" >/dev/null 2>&1
-        vvp_status=$?
-        if [ $vvp_status -ne 0 ]; then vvp_once_more "$proj" "$proj_tmp/$proj.vvp"; vvp_status=$?; fi
-        popd >/dev/null
-        if [ $vvp_status -ne 0 ]; then
-            echo "FAIL ($proj): vvp exited non-zero"
+    la_vs=("$HDL/addr_dec.sv" "$HDL/instr_dec.sv" "$HDL/processor.sv" "$HDL/core.sv" "$HDL/ula.sv"
+           "${proc_vs[@]}" "$ROOT/Scripts/hw/link_partner.v" "$proj_top/linkall_tb.v")
+    if [ "$project_ok" -eq 1 ] && [ -n "${VERILATOR:-}" ]; then
+        # five processors with every instruction: six times as fast under
+        # Verilator, its build included, as under Icarus
+        if ! { "$VERILATOR" --cc --exe --main --timing --top-module linkall_tb --Mdir "$proj_tmp/obj" -o sim \
+                -Wno-fatal -Wno-lint -Wno-style --x-assign unique --x-initial unique \
+                ${YANC_VL_CFLAGS:+-CFLAGS "$YANC_VL_CFLAGS"} "${la_vs[@]}" &&
+               vl_make "$proj_tmp/obj" Vlinkall_tb sim "$proj_tmp/runtime"; } >"$proj_tmp/verilator.log" 2>&1; then
+            echo "FAIL ($proj): Verilator does not build it"
+            grep -iE 'error|undefined' "$proj_tmp/verilator.log" | head -5 | sed 's/^/    /'
             fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        elif ! (cd "$proj_tmp" && ./obj/sim +verilator+rand+reset+2 +verilator+seed+1) >/dev/null 2>&1; then
+            echo "FAIL ($proj): the simulation exited non-zero"
+            fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        fi
+    elif [ "$project_ok" -eq 1 ]; then
+        if ! "$IVERILOG" -g2012 -s linkall_tb -o "$proj_tmp/$proj.vvp" "${la_vs[@]}" >/dev/null 2>&1; then
+            echo "FAIL ($proj): iverilog exited non-zero"
+            fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+        fi
+        if [ "$project_ok" -eq 1 ]; then
+            pushd "$proj_tmp" >/dev/null
+            "$VVP" "$proj_tmp/$proj.vvp" >/dev/null 2>&1
+            vvp_status=$?
+            if [ $vvp_status -ne 0 ]; then vvp_once_more "$proj" "$proj_tmp/$proj.vvp"; vvp_status=$?; fi
+            popd >/dev/null
+            if [ $vvp_status -ne 0 ]; then
+                echo "FAIL ($proj): vvp exited non-zero"
+                fail=$((fail + 1)); failed_names+=("$proj"); project_ok=0
+            fi
         fi
     fi
     if [ "$project_ok" -eq 1 ]; then
@@ -2150,20 +2166,20 @@ check_lean_fir() {
 }
 
 # ---- 3g. the VHDL ------------------------------------------------------------
-check_vhdl() {
+check_vhdl() {   # check_vhdl <i/n>: part i of n
     if [ "$NO_SIM" -eq 1 ]; then
-        echo "SKIP (vhdl): --no-sim, the circuits run under Icarus and GHDL"
+        echo "SKIP (vhdl $1): --no-sim, the circuits run under Icarus and GHDL"
     else
-        l_out=$(JOBS=$JOBS_IN BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); rc=$?
+        l_out=$(JOBS=1 BIN="$BIN_DIR" bash "$ROOT/Scripts/vhdl/vhdl_all.sh" -q -k "$1" $(grep -v '^#' "$ROOT/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); rc=$?
         if [ $rc -eq 0 ]; then
-            echo "PASS (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+            echo "PASS (vhdl $1): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
             pass=$((pass + 1))
         elif [ $rc -eq 2 ]; then
-            echo "SKIP (vhdl): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
+            echo "SKIP (vhdl $1): $(printf '%s\n' "$l_out" | tail -1 | sed 's/^vhdl_all: //')"
         else
-            echo "FAIL (vhdl):"
+            echo "FAIL (vhdl $1):"
             printf '%s\n' "$l_out" | tail -14 | sed 's/^/    /'
-            fail=$((fail + 1)); failed_names+=("vhdl")
+            fail=$((fail + 1)); failed_names+=("vhdl-${1%/*}")
         fi
     fi
 }
@@ -2741,6 +2757,7 @@ PY=0; command -v python3 >/dev/null 2>&1 && PY=1
 on() { local x; for x in "$@"; do [ "$x" -eq 1 ] || return 1; done; }   # on <flag...>: all of them
 
 # the longest first, so that the run does not end waiting for one of them
+on $SIM && for i in 1 2 3 4 5 6; do job "vhdl-$i" check_vhdl "$i/6"; done
 if on $CMM $SIM; then
     for t in tb_ula tb_keyps2 tb_adv7513text tb_vgatext tb_alu tb_nrm tb_dec_reset tb_ret_priority \
              tb_praca_restart tb_ckstep tb_toaqui_return tb_div_monitor tb_scl tb_fft_size; do
@@ -2768,7 +2785,6 @@ if on $SIM; then
     job lean_linkb check_lean_linkb
     job single check_single
     job lean_fir check_lean_fir
-    job vhdl check_vhdl
     job vhdl_size check_vhdl_size
 fi
 job lean_area check_lean_area

@@ -23,10 +23,10 @@
 // Run: bash Scripts/hw/tb_adv7513text.sh
 module tb;
 
-    parameter NUBITS = 8;
-    parameter LINK_SYNC = 1;
-    parameter WAIT_BITS = 0;  // 0: the block's own for the mode
-    parameter RESOLUCAO = 480;
+    parameter integer NUBITS = 8;
+    parameter integer LINK_SYNC = 1;
+    parameter integer WAIT_BITS = 0;  // 0: the block's own for the mode
+    parameter integer RESOLUCAO = 480;
 
     // the mode, written here apart from the blocks: the line in pixels, the pixel
     // clock in MHz, the text
@@ -93,8 +93,12 @@ module tb;
 
     // ------------------------------------------------- the screen: the reference --
 
+    // from the second edge on: at the first one no register has been reset yet,
+    // and the two screens hold whatever the simulator gave them
+    reg seen_edge = 0;
+    always @(posedge clk) seen_edge <= 1;
     always @(posedge clk)
-        if ({valeu, hs, vs, ativo, tx_d} !== {valeu_r, hs_r, vs_r, ativo_r, {24{pixel_r}}}) begin
+        if (seen_edge && {valeu, hs, vs, ativo, tx_d} !== {valeu_r, hs_r, vs_r, ativo_r, {24{pixel_r}}}) begin
             errs = errs + 1;
             if (errs < 20)
                 $display(
@@ -294,10 +298,10 @@ module tb;
         $display("  writes done %0.1f ms after reset (first START at %0.1f ms)",
                  ($realtime - t_rel) / 1e6 - 100 * H_TOTAL * 40 / 1e6, (t_first - t_rel) / 1e6);
         // a second reset: the eleven writes again, after the wait
-        rst = 1;
+        rst <= 1;
         repeat (10) @(posedge clk);
-        rst = 0;
-        t_rel = $realtime;
+        rst <= 0;
+        t_rel   = $realtime;
         t_first = -1;
         wait (dut.fim);
         repeat (100 * H_TOTAL) @(posedge clk);

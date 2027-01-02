@@ -60,10 +60,15 @@ rewritten with LF only by a fresh clone or, with no uncommitted work, by
 ## Testing
 
 ```sh
-bash Scripts/regress.sh            # the whole regression (about 25 minutes)
+bash Scripts/regress.sh            # the whole regression (about 18 minutes)
 bash Scripts/regress.sh --no-sim   # without simulating anything (a few minutes)
 bash Scripts/regress.sh --only=cmm_exp,test46,tb_ula   # only these tests and checks
 ```
+
+The longest simulations (the testbenches of the arithmetic unit, the keyboard
+and the screens, and the five linked processors of `LINKALL`) run under
+Verilator when it is installed, and under Icarus otherwise, with the same
+checks and a much longer wait.
 
 The regression builds the tools, compiles every test and compares its
 assembly with the golden one, assembles it, checks with

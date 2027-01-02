@@ -31,11 +31,11 @@
 // Run: bash Scripts/hw/tb_vgatext.sh
 module tb;
 
-    parameter NUBITS     = 8;
-    parameter LINK_SYNC  = 0;
-    parameter SKEW       = 0;
-    parameter RESOLUCAO  = 480;
-    parameter HIST_LINES = 0;
+    parameter integer NUBITS     = 8;
+    parameter integer LINK_SYNC  = 0;
+    parameter integer SKEW       = 0;
+    parameter integer RESOLUCAO  = 480;
+    parameter integer HIST_LINES = 0;
 
     reg clk = 0, rst = 1;
     always #20 clk = ~clk;  // 25 MHz
@@ -459,10 +459,10 @@ module tb;
         // once waits for the screen to be cleared and is carried out
         mon = 0;
         @(posedge clk);
-        rst = 1;
-        t   = 0;
+        rst <= 1;
+        t = 0;
         repeat (5) @(posedge clk);
-        rst = 0;
+        rst <= 0;
         toma("Q");
         if (wait_cycles < CELLS) begin
             errs = errs + 1;
@@ -475,9 +475,9 @@ module tb;
         // the block alone resets while T = C = 1: no stale word is taken
         if (t == 1'b0) toma("R");
         @(posedge clk);
-        rst = 1;
+        rst <= 1;
         repeat (5) @(posedge clk);
-        rst = 0;
+        rst <= 0;
         repeat (CELLS + 100) @(posedge clk);
         if (valeu !== t) begin
             errs = errs + 1;

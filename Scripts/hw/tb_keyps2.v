@@ -34,9 +34,9 @@
 module tb;
 
     parameter LAYOUT = "US";
-    parameter CLK_KHZ = 2000;  // small by default: the same circuit, fewer cycles to simulate
-    parameter DEPTH = 4;  // the block's default
-    parameter LINK_SYNC = 0;  // the block's default: the reader on another clock
+    parameter integer CLK_KHZ = 2000;  // small by default: the same circuit, fewer cycles to simulate
+    parameter integer DEPTH = 4;  // the block's default
+    parameter integer LINK_SYNC = 0;  // the block's default: the reader on another clock
 
     localparam ABNT2 = (LAYOUT == "ABNT2");
 
@@ -474,9 +474,9 @@ module tb;
             repeat (100) @(posedge clk);
         end
         @(posedge clk);
-        rst = 1;
+        rst <= 1;
         repeat (5) @(posedge clk);
-        rst = 0;
+        rst <= 0;
         repeat (2000) @(posedge clk);  // a phantom would be read here
         tap(letter[3]);
         want("d");  // and the link still works
