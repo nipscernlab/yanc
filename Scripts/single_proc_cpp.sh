@@ -15,8 +15,9 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# shellcheck source=Scripts/env.sh
 . "${SELF_DIR}/env.sh"
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit
 
 # --- Args: --sim iverilog|verilator (default iverilog), --no-view ------------
 SIM=iverilog
@@ -84,7 +85,7 @@ TMP_PRO="${SRC_DIR}/${PROC}" # the output folder: asm, Verilog, tables, sim cwd
 VL_DIR="${TMP_PRO}/vl"
 
 mkdir -p "${WORK}"
-cp -r "${SRC_PROC}" "${SRC_DIR}"
+cp -R "${SRC_PROC}" "${SRC_DIR}"
 mkdir -p "${TMP_PRO}"
 
 # --- Compile: C++ -> asm -> Verilog -----------------------------------------
@@ -105,7 +106,7 @@ if [[ "${SIM}" == iverilog ]]; then
         "${TMP_PRO}/${PROC}_tb.sv" "${UPROC}.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv)
 
     echo "#### Running VVP"
-    cd "${TMP_PRO}"
+    cd "${TMP_PRO}" || exit
     "${VVP}" "${PROC}.vvp" -fst
     WAVE="${TMP_PRO}/${TB_MOD}.fst"
     GTKW_OUT="${TMP_PRO}/${TB_MOD}.gtkw"
@@ -121,7 +122,7 @@ else
         "${HDL_DIR}/addr_dec.sv" "${HDL_DIR}/instr_dec.sv"
 
     echo "#### Running the Verilator simulation"
-    cd "${TMP_PRO}"
+    cd "${TMP_PRO}" || exit
     "${VL_DIR}/V${PROC}_tb"
     WAVE="${TMP_PRO}/${PROC}_tb.fst"
     GTKW_OUT="${TMP_PRO}/${PROC}_tb.gtkw"
@@ -132,9 +133,10 @@ echo "#### Generating the .gtkw layout (gen_gtkw)"
 "${BIN_DIR}/gen_gtkw" "${WAVE}" "${GTKW_OUT}" "${SRC_DIR}" "${BIN_DIR}/comp2gtkw"
 if [[ "${VIEW}" == 0 ]]; then
     echo "#### --no-view: skipping GTKWave. Waveform: ${WAVE}"
-    cd "${ROOT_DIR}"; exit 0
+    cd "${ROOT_DIR}" || exit; exit 0
 fi
 echo "#### Launching GTKWave"
+# shellcheck disable=SC2046 # the words are the options
 "${GTKWAVE}" $(gtkwave_opts) "${WAVE}" -a "${GTKW_OUT}"
 
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit

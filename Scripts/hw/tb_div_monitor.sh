@@ -19,6 +19,6 @@ if ! iverilog -g2012 -s tb -o "${TMP}/tb.vvp" Scripts/hw/tb_div_monitor.v "${TMP
     echo "tb_div_monitor: ELABORATION FAILED"
     head -10 "${TMP}/e.log"; exit 1
 fi
-out=$(cd "${TMP}" && vvp -n tb.vvp | grep -v '\$finish')
+out=$(cd "${TMP}" && vvp -n tb.vvp | grep -vF "\$finish")
 echo "${out}" | head -12
 case ${out} in *FAIL*) exit 1 ;; *": ok"*) exit 0 ;; *) exit 1 ;; esac

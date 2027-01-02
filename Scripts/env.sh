@@ -28,6 +28,7 @@ ROOT_DIR="$(cd "${SCRIPTS_DIR}/.." && pwd)"
 YANC_BIN="${ROOT_DIR}/bin"
 
 # Resolved tool paths cached by Scripts/setup.sh (machine-specific, gitignored)
+# shellcheck source=/dev/null
 [[ -f "${SCRIPTS_DIR}/tools.local.sh" ]] && . "${SCRIPTS_DIR}/tools.local.sh"
 
 # PATH fallbacks for anything the cache did not provide
@@ -45,7 +46,7 @@ gtkwave_opts() {
     local help o
     help="$("${GTKWAVE}" --help 2>&1 || true)"
     for o in --dark --zoom-fit --left-justify; do
-        case "${help}" in *"${o}"*) printf ' %s' "${o}" ;; esac
+        case "${help}" in *"${o}"*) printf ' %s' "${o}" ;; *) ;; esac
     done
 }
 

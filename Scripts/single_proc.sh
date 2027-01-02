@@ -22,8 +22,9 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# shellcheck source=Scripts/env.sh
 . "${SELF_DIR}/env.sh"
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit
 
 # --- Pick the simulator (--sim iverilog|verilator, default iverilog) ---------
 SIM=iverilog
@@ -89,7 +90,7 @@ TMP_PRO="${SRC_DIR}/${PROC}" # the output folder: asm, Verilog, tables, sim cwd
 VL_DIR="${TMP_PRO}/vl"       # Verilator obj_dir
 
 mkdir -p "${WORK}"
-cp -r "${SRC_PROC}" "${SRC_DIR}"
+cp -R "${SRC_PROC}" "${SRC_DIR}"
 
 # --- Compile: C+- -> asm -> Verilog -----------------------------------------
 echo "#### Running the CMM compiler"
@@ -112,7 +113,7 @@ if [[ "${SIM}" == iverilog ]]; then
         "${TMP_PRO}/${PROC}_tb.sv" "${UPROC}.sv" addr_dec.sv instr_dec.sv processor.sv core.sv ula.sv)
 
     echo "#### Running VVP"
-    cd "${TMP_PRO}"
+    cd "${TMP_PRO}" || exit
     "${VVP}" "${PROC}.vvp" -fst
     WAVE="${TMP_PRO}/${TB_MOD}.fst"
     GTKW_OUT="${TMP_PRO}/${TB_MOD}.gtkw"
@@ -135,7 +136,7 @@ else
     # cd into TMP_PRO: <proc>.sv $readmemb("pc_<proc>_mem.txt") and the tb's
     # $dumpfile are relative to the CWD. The tb self-terminates at $finish.
     echo "#### Running the Verilator simulation"
-    cd "${TMP_PRO}"
+    cd "${TMP_PRO}" || exit
     "${VL_DIR}/V${PROC}_tb"
     WAVE="${TMP_PRO}/${PROC}_tb.fst"
     GTKW_OUT="${TMP_PRO}/${PROC}_tb.gtkw"
@@ -145,9 +146,10 @@ fi
 echo "#### Generating the .gtkw layout (gen_gtkw)${GTKWAVE:+ and launching GTKWave}"
 "${BIN_DIR}/gen_gtkw" "${WAVE}" "${GTKW_OUT}" "${SRC_DIR}" "${BIN_DIR}/comp2gtkw"
 if [[ -n "${GTKWAVE}" ]]; then
+    # shellcheck disable=SC2046 # the words are the options
     "${GTKWAVE}" $(gtkwave_opts) "${WAVE}" -a "${GTKW_OUT}"
 else
     echo "[single_proc] no gtkwave: the waveform is ${WAVE}, its layout ${GTKW_OUT}"
 fi
 
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit

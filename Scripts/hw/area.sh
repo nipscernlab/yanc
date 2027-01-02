@@ -49,7 +49,7 @@ ltp -noff
 YS
     (cd "${OUT}" && yosys -q -l "${tag}.log" "${tag}.ys" >/dev/null 2>&1)
     local luts depth
-    luts=$(grep -E '^\s+\$lut\s+[0-9]+' "${OUT}/${tag}.log" | tail -1 | awk '{print $2}')
+    luts=$(grep -E "^\s+\\\$lut\s+[0-9]+" "${OUT}/${tag}.log" | tail -1 | awk '{print $2}')
     depth=$(grep -oE 'length=[0-9]+' "${OUT}/${tag}.log" | tail -1 | cut -d= -f2)
     if [[ -z "${luts}" ]]; then
         echo "${NUBITS:-32}/${NBMANT:-23}/${NBEXPO:-8} FROUND=${FR}/${label}: FAILED (see ${OUT}/${tag}.log)"; return 1
@@ -58,6 +58,7 @@ YS
 }
 
 for cfg in "$@"; do
+    # shellcheck disable=SC2086 # the words are the arguments
     case ${cfg} in
         fadd) run fadd F_ADD F_SU1 F_SU2 ;;
         fmlt) run fmlt F_MLT ;;

@@ -61,6 +61,7 @@ if [[ ${VL} -eq 1 ]]; then
     [[ -n "${VERILATOR}" ]] || {
         echo "iss_diff: -V and no verilator (Scripts/setup.sh)"; exit 1
     }
+    # shellcheck source=Scripts/vl_make.sh
     . Scripts/vl_make.sh
     if [[ -z "${YANC_VL_CFLAGS+set}" ]]; then
         case "$(uname -s)" in MINGW* | MSYS* | UCRT* | CLANG*) YANC_VL_CFLAGS="-D_GLIBCXX_ASSERTIONS" ;; *) YANC_VL_CFLAGS="" ;; esac
@@ -68,7 +69,8 @@ if [[ ${VL} -eq 1 ]]; then
     # Verilator's g++ needs a temporary folder in Windows form (regress.sh)
     if command -v cygpath >/dev/null 2>&1; then
         mkdir -p /tmp
-        export TMP="$(cygpath -m /tmp)" TEMP="$(cygpath -m /tmp)" TMPDIR="$(cygpath -m /tmp)"
+        TMP="$(cygpath -m /tmp)"
+        export TMP TEMP="${TMP}" TMPDIR="${TMP}"
     fi
 fi
 
@@ -88,7 +90,7 @@ compare() { # <simulator> <trace>
     awk -v c="${first}" '$1 >= c && $1 < c + 3' "${d}/b" | sed 's/^/    /'
     if [[ -n "${ISS_KEEP}" ]]; then
         mkdir -p "${ISS_KEEP}"
-        cp -r "${d}" "${ISS_KEEP}/"
+        cp -R "${d}" "${ISS_KEEP}/"
         echo "  kept in ${ISS_KEEP}/s${seed}"
     fi
     return 1
@@ -111,25 +113,27 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     [[ $((seed % 4)) -eq 3 ]] && itr="--link"
     pfa=()
     pfi=()
-    pfp=""
+    pfp=()
     if [[ $((seed % 8)) -eq 7 ]]; then
         pfa=(--partner "${d}/partner.txt")
         pfi=(-p "${d}/partner.txt")
-        pfp=" +P=partner.txt"
+        pfp=(+P=partner.txt)
     fi
-    if ! ${PY} -I Scripts/iss/rand_asm.py "${seed}" --size ${SIZE} ${itr} "${pfa[@]}" >"${d}/rnd.asm" 2>"${d}/gen.log"; then
+    if ! ${PY} -I Scripts/iss/rand_asm.py "${seed}" --size "${SIZE}" ${itr:+"${itr}"} "${pfa[@]}" >"${d}/rnd.asm" 2>"${d}/gen.log"; then
         echo "FAIL (seed ${seed}): rand_asm.py"
         cat "${d}/gen.log"
         fail=$((fail + 1))
-        failed+=(${seed})
-        [[ ${KEEP} -eq 1 ]] && continue || break
+        failed+=("${seed}")
+        [[ ${KEEP} -eq 1 ]] && continue
+        break
     fi
     if ! (cd "${d}" && "${YANC}" rnd.asm >yanc.log 2>&1); then
         echo "FAIL (seed ${seed}): the program does not build"
         tail -5 "${d}/yanc.log"
         fail=$((fail + 1))
-        failed+=(${seed})
-        [[ ${KEEP} -eq 1 ]] && continue || break
+        failed+=("${seed}")
+        [[ ${KEEP} -eq 1 ]] && continue
+        break
     fi
 
     # the run's length, and the interrupt cycles inside its first half
@@ -137,12 +141,13 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         echo "FAIL (seed ${seed}): sapho_iss"
         cat "${d}/iss0.err"
         fail=$((fail + 1))
-        failed+=(${seed})
-        [[ ${KEEP} -eq 1 ]] && continue || break
+        failed+=("${seed}")
+        [[ ${KEEP} -eq 1 ]] && continue
+        break
     fi
     ncyc=$(awk '/^cycles/ {print $2}' "${d}/iss0.err")
     icyc=""
-    plus=""
+    plus=()
     idef=""
     if [[ "${itr}" == "--itr" ]]; then
         idef="-DITR"
@@ -157,16 +162,17 @@ for ((seed = S0; seed < S0 + N; seed++)); do
             hot=$(awk -v h="${half}" '$1 == "inc" && $2 < h {print $2}' "${d}/hot")
             [[ -n "${hot}" ]] || hot=$(awk -v h="${half}" '$1 == "stk" && $2 < h {print $2}' "${d}/hot")
             if [[ -n "${hot}" ]]; then
+                # shellcheck disable=SC2086 # the words are the arguments
                 set -- ${hot}
                 k=$(((seed / 4) % $# + 1))
                 a=${!k}
             fi
         fi
         icyc="${a}"
-        plus="+ITR0=${a}"
+        plus=("+ITR0=${a}")
         if [[ $((seed % 4)) -eq 0 ]] && [[ ${b} -ne ${a} ]]; then
             icyc="${a},${b}"
-            plus="${plus} +ITR1=${b}"
+            plus+=("+ITR1=${b}")
         fi
         # a restart makes the run longer: measure it again with the pulses
         "${ISS}" "${d}/rnd.sv" "${d}/rnd_inst.mif" "${d}/rnd_data.mif" -i "${icyc}" >/dev/null 2>"${d}/iss0.err"
@@ -177,8 +183,9 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         echo "FAIL (seed ${seed}): sapho_iss"
         cat "${d}/iss.err"
         fail=$((fail + 1))
-        failed+=(${seed})
-        [[ ${KEEP} -eq 1 ]] && continue || break
+        failed+=("${seed}")
+        [[ ${KEEP} -eq 1 ]] && continue
+        break
     fi
 
     nu=$(grep -o '\.NUBITS([0-9]*)' "${d}/rnd.sv" | grep -o '[0-9]*')
@@ -192,11 +199,11 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     lc=0
     for k in 0 1 2; do
         grep -q "output toma_${k}," "${d}/rnd.sv" && {
-            ldef+=(T${k})
+            ldef+=("T${k}")
             lt=$((lt | 1 << k))
         }
         grep -q "output cade_${k}," "${d}/rnd.sv" && {
-            ldef+=(C${k})
+            ldef+=("C${k}")
             lc=$((lc | 1 << k))
         }
     done
@@ -204,24 +211,25 @@ for ((seed = S0; seed < S0 + N; seed++)); do
     ldef+=("LT=3'd${lt}" "LC=3'd${lc}")
     ivl=()
     for x in "${ldef[@]}"; do ivl+=("-D${x}"); done
-    plus="${plus} +LS=${seed}${pfp}"
-    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU="${nu}" -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef} ${cdef} "${ivl[@]}" \
+    plus+=("+LS=${seed}" "${pfp[@]}")
+    if ! iverilog -g2012 -s tb -DPROC=rnd -DPINST=dut.p_rnd -DNU="${nu}" -DNI=$((ni + 1)) -DNO=$((no + 1)) ${idef:+"${idef}"} ${cdef:+"${cdef}"} "${ivl[@]}" \
         -o "${d}/tb.vvp" Scripts/iss/tb_iss.v "${d}/rnd.sv" \
         "${H}/processor.sv" "${H}/core.sv" "${H}/ula.sv" "${H}/addr_dec.sv" "${H}/instr_dec.sv" 2>"${d}/iv.log"; then
         echo "FAIL (seed ${seed}): elaboration"
         head -5 "${d}/iv.log"
         fail=$((fail + 1))
-        failed+=(${seed})
-        [[ ${KEEP} -eq 1 ]] && continue || break
+        failed+=("${seed}")
+        [[ ${KEEP} -eq 1 ]] && continue
+        break
     fi
-    (cd "${d}" && vvp -n tb.vvp +N="${ncyc}" +T=rtl.trace ${plus} >vvp.log 2>&1)
+    (cd "${d}" && vvp -n tb.vvp +N="${ncyc}" +T=rtl.trace "${plus[@]}" >vvp.log 2>&1)
 
     # in cycle order, the lines of one cycle in one order on both sides
     LC_ALL=C sort -k1,1n -k2 "${d}/iss.trace" >"${d}/a"
     ok=1
     compare Icarus "${d}/rtl.trace" || ok=0
     if [[ ${ok} -eq 1 ]] && [[ ${VL} -eq 1 ]]; then
-        vdef=(+define+YANC_TRACE +define+PROC=rnd +define+PINST=dut.p_rnd +define+NU=${nu}
+        vdef=(+define+YANC_TRACE +define+PROC=rnd +define+PINST=dut.p_rnd +define+NU="${nu}"
             +define+NI=$((ni + 1)) +define+NO=$((no + 1)))
         [[ -n "${idef}" ]] && vdef+=(+define+ITR)
         [[ -n "${cdef}" ]] && vdef+=(+define+CAL)
@@ -235,7 +243,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
             grep -m3 -i error "${d}/vl.log"
             ok=0
         else
-            (cd "${d}" && ./obj_dir/simv +N="${ncyc}" +T=vl.trace ${plus} >vlrun.log 2>&1)
+            (cd "${d}" && ./obj_dir/simv +N="${ncyc}" +T=vl.trace "${plus[@]}" >vlrun.log 2>&1)
             compare Verilator "${d}/vl.trace" || ok=0
         fi
     fi
@@ -244,7 +252,7 @@ for ((seed = S0; seed < S0 + N; seed++)); do
         [[ ${QUIET} -eq 1 ]] || echo "PASS (seed ${seed})  [$(sed -n 2p "${d}/rnd.asm" | sed 's#// rand_asm.py [0-9]* --size [0-9]*##'), ${ncyc} cycles${icyc:+, interrupt at ${icyc}}$([[ ${VL} -eq 1 ]] && echo ', Icarus and Verilator')]"
     else
         fail=$((fail + 1))
-        failed+=(${seed})
+        failed+=("${seed}")
         [[ ${KEEP} -eq 1 ]] || break
     fi
 done

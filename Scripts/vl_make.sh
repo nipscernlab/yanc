@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the scripts that build many models with Verilator.
 #
 #   vl_make <folder> <prefix> <target> <runtime>

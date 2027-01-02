@@ -45,4 +45,4 @@ for try in 1 2 3; do
     echo "VIVADO FAILED"
     grep -m5 'ERROR' vivado.log; exit 1
 done
-cat result.txt | tee -a "${OUT}/vfmax.txt"
+tee -a "${OUT}/vfmax.txt" <result.txt

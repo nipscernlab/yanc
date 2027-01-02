@@ -16,7 +16,7 @@ VL=$(command -v verilator_bin || command -v verilator_bin.exe || command -v veri
 # Windows build does not always know (MSYS2 UCRT64: <prefix>/share/verilator)
 if [[ -z "${VERILATOR_ROOT}" ]]; then
     vr="$(dirname "${VL}")/../share/verilator"
-    [[ -d "${vr}" ]] && export VERILATOR_ROOT=$(cd "${vr}" && { pwd -W 2>/dev/null || pwd; })
+    [[ -d "${vr}" ]] && VERILATOR_ROOT=$(cd "${vr}" && { pwd -W 2>/dev/null || pwd; }) && export VERILATOR_ROOT
 fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

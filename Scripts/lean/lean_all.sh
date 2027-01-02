@@ -48,16 +48,25 @@ fi
 }
 
 if [[ $# -eq 0 ]]; then
+    # shellcheck disable=SC2046 # the words are the arguments
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
         t=$(basename "${d}")
         [[ -f "${d}${t}.cmm" ]] || [[ -f "${d}${t}.cpp" ]] && echo "${t}"
     done)
 fi
 
+# first_of <path>...: the first that exists
+first_of() {
+    local f
+    for f in "$@"; do [[ -e "${f}" ]] && {
+        printf '%s\n' "${f}"; return
+    }; done
+}
+
 one() { # one <test>: its line, PASS, SKIP or FAIL
     local t="$1" d src w r
-    d=$(ls -d "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/" 2>/dev/null | head -1)
-    src=$(ls "${d}${t}.cmm" "${d}${t}.cpp" 2>/dev/null | head -1)
+    d=$(first_of "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/")
+    src=$(first_of "${d}${t}.cmm" "${d}${t}.cpp")
     [[ -n "${src}" ]] || {
         echo "FAIL (lean:${t}): no such test"; return
     }
@@ -67,7 +76,7 @@ one() { # one <test>: its line, PASS, SKIP or FAIL
     "${BIN}/yanc${EXE}" "${w}/$(basename "${src}")" >"${w}/yanc.log" 2>&1 || {
         echo "FAIL (lean:${t}): yanc did not build it"; return
     }
-    r=$(LEANCOMP="${BIN}/leancomp${EXE}" ISS="${OUT}/bin/sapho_iss${EXE}" bash Scripts/lean/lean_check.sh "${w}/${t}.sv" ${SINGLE} 2>&1 | tail -1)
+    r=$(LEANCOMP="${BIN}/leancomp${EXE}" ISS="${OUT}/bin/sapho_iss${EXE}" bash Scripts/lean/lean_check.sh "${w}/${t}.sv" ${SINGLE:+"${SINGLE}"} 2>&1 | tail -1)
     case "${r}" in
         PASS* | SKIP*)
             echo "${r}"

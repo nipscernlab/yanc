@@ -128,6 +128,8 @@
 # 8 at most; JOBS=1 runs them one by one), and the lines of each come out when
 # it ends. .smoke/jobs/seconds.txt has the time of each.
 
+# shellcheck disable=SC2329 # job runs the checks by their names
+
 set -uo pipefail
 
 # Force TMP/TEMP to a writable Windows path. mingw g++ -- invoked deep
@@ -143,7 +145,8 @@ set -uo pipefail
 # and would leave a junk "./C:" folder in the repo root.
 if command -v cygpath >/dev/null 2>&1; then
     mkdir -p /tmp
-    export TMP="$(cygpath -m /tmp)"
+    TMP="$(cygpath -m /tmp)"
+    export TMP
     export TEMP="${TMP}"
     export TMPDIR="${TMP}"
 fi
@@ -226,7 +229,9 @@ CPP_DEFS="-DCFG_NUBITS=${CFG_NUBITS} -DCFG_NUGAIN=${CFG_NUGAIN} \
 # loads the setup.sh cache (tools.local.sh) and falls back to a PATH lookup, so
 # there are no machine-specific hardcoded tool paths here. A pre-set env var
 # (e.g. CI, or a non-default Verilator) still wins.
+# shellcheck source=Scripts/env.sh
 . "${ROOT}/Scripts/env.sh"
+# shellcheck source=Scripts/vl_make.sh
 . "${ROOT}/Scripts/vl_make.sh"
 
 # Every Icarus run writes its waveform as FST, as the manual's commands do
@@ -238,7 +243,7 @@ export IVERILOG_DUMPER=fst
 declare -A SIZE_BASELINE
 if [[ -f "${SIZE_BASELINE_FILE}" ]]; then
     while read -r name val || [[ -n "${name}" ]]; do
-        case "${name}" in '' | \#*) continue ;; esac
+        case "${name}" in '' | \#*) continue ;; *) ;; esac
         val="${val%$'\r'}"
         [[ -n "${val}" ]] && SIZE_BASELINE[${name}]="${val}"
     done <"${SIZE_BASELINE_FILE}"
@@ -250,7 +255,7 @@ declare -A SIZE_CURRENT
 declare -A SIM_CLOCKS
 if [[ "${UPDATE}" -eq 0 ]]; then
     while read -r name val || [[ -n "${name}" ]]; do
-        case "${name}" in '' | \#*) continue ;; esac
+        case "${name}" in '' | \#*) continue ;; *) ;; esac
         SIM_CLOCKS[${name}]="${val%$'\r'}"
     done <"${CMM_ROOT}/Tests/sim_clocks.txt"
 fi
@@ -387,6 +392,7 @@ stack_check() { # stack_check <tb.vcd>
 
 # ---- 1. build the 4 binaries ------------------------------------------------
 
+# shellcheck disable=SC2046,SC2086 # the lists of the Makefile are words on purpose
 if [[ "${SKIP_BUILD}" -eq 0 ]]; then
     echo "==> building cmmcomp + cppcomp + asmcomp + yanc"
     mkdir -p "${BIN_DIR}"
@@ -411,6 +417,7 @@ if [[ "${SKIP_BUILD}" -eq 0 ]]; then
             UTF8RES="${SCRATCH}/utf8_res.o"
             (cd "${ROOT}/Compilers/common" && windres -O coff utf8.rc "${UTF8RES}")
             ;;
+        *) ;;
     esac
 
     pushd "${ROOT}/Compilers/CMMComp/Sources" >/dev/null
@@ -421,11 +428,12 @@ if [[ "${SKIP_BUILD}" -eq 0 ]]; then
         $(mk_list CMMCOMP_COMMON ../../common/) ${UTF8RES} ${CMM_STACK} -lm
     # cmmcomp's helpers one by one (UnitTest/cmm_unit_test.c): every object of
     # cmmcomp, the parser's main renamed so the test's own runs
-    gcc -O2 -Wall -Werror -c -Dmain=cmmcomp_main -o "${BIN_DIR}/cmm_ytab.o" y.tab.c \
+    if ! { gcc -O2 -Wall -Werror -c -Dmain=cmmcomp_main -o "${BIN_DIR}/cmm_ytab.o" y.tab.c \
         && gcc -O2 -Wall -Werror $(mk_list CMM_WARN) -o "${CMM_UNIT}" ../UnitTest/cmm_unit_test.c \
             $(mk_list CMMCOMP_C) lex.yy.c "${BIN_DIR}/cmm_ytab.o" \
-            $(mk_list CMMCOMP_COMMON ../../common/) ${UTF8RES} -lm \
-        || rm -f "${CMM_UNIT}"
+            $(mk_list CMMCOMP_COMMON ../../common/) ${UTF8RES} -lm; }; then
+        rm -f "${CMM_UNIT}"
+    fi
     rm -f lex.yy.c y.tab.c y.tab.h "${BIN_DIR}/cmm_ytab.o"
     popd >/dev/null
 
@@ -546,6 +554,7 @@ job_show() { # the jobs that ended since the last time
                 failed) failed_names+=("${a}${b:+ ${b}}${c:+ ${c}}") ;;
                 retried) retried_names+=("${a}") ;;
                 size) SIZE_CURRENT[${a}]="${b}" ;;
+                *) ;;
             esac
         done <"${f}.end"
     done
@@ -601,7 +610,7 @@ cmm_test() { # cmm_test <file.cmm>
 
     work_proc="${WORK_DIR}/${prname}"
     rm -rf "${work_proc}"
-    cp -r "${proc_dir_rel}" "${work_proc}"
+    cp -R "${proc_dir_rel}" "${work_proc}"
 
     out="${work_proc}/${prname}" # the output folder
     tmp="${out}"
@@ -1306,6 +1315,7 @@ pass_link3() {
                 fan1) want=$(seq 100 115 | tr '\n' ' ') ;;
                 merge) want=$(for n in $(seq 0 15); do echo $((n * 1000 + n * 7)); done | tr '\n' ' ') ;;
                 float) want=$(for n in $(seq 0 15); do echo $((n * 3)); done | tr '\n' ' ') ;;
+                *) ;;
             esac
             got=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | tr '\n' ' ')
             if [[ "${got}" != "${want}" ]]; then
@@ -1379,6 +1389,7 @@ pass_linkb() {
             case ${f} in
                 sync) want="$(seq 10 17 | tr '\n' ' ')$(seq 20 27 | tr '\n' ' ')30 31 32 20 21 22 23 99 " ;;
                 async) want="$(seq 40 47 | tr '\n' ' ')$(seq 40 47 | tr '\n' ' ')30 31 32 5 6 7 30 31 32 77 " ;;
+                *) ;;
             esac
             got=$(tr -d '\r' <"${proj_tmp}/output_${f}.txt" 2>/dev/null | tr '\n' ' ')
             if [[ "${got}" != "${want}" ]]; then
@@ -1506,7 +1517,7 @@ pass_fifo() {
             else
                 vvp_capture "${proj}" "${proj_tmp}" "${proj_tmp}/tb_fifo.vvp"
                 tbf=${VVP_OUT}
-                if ! printf '%s' "${tbf}" | grep -q "^0 of 3 failed"; then
+                if ! grep -q "^0 of 3 failed" <<<"${tbf}"; then
                     echo "FAIL (${proj}): tb_fifo.v:"
                     printf '%s\n' "${tbf}" | grep FAIL
                     sim_fail=1
@@ -1568,7 +1579,7 @@ pass_fifo() {
                 fi
                 vvp_capture "${proj}" "${proj_tmp}" "${proj_tmp}/tb_dcfifo.vvp"
                 tbf=${VVP_OUT}
-                if ! printf '%s' "${tbf}" | grep -q "^0 of 4 failed"; then
+                if ! grep -q "^0 of 4 failed" <<<"${tbf}"; then
                     echo "FAIL (${proj}): tb_dcfifo.v (${ratio}):"
                     printf '%s\n' "${tbf}" | grep FAIL
                     sim_fail=1
@@ -1942,7 +1953,7 @@ cpp_test() { # cpp_test <Tests/testN/>
         [[ -f "${gold}" ]] && exp=$(grep -c '' "${gold}")
         clocks_file="${infile%.in}.clocks"
         clocks=200000000
-        [[ -f "${clocks_file}" ]] && clocks=$(cat "${clocks_file}" | tr -d '[:space:]')
+        [[ -f "${clocks_file}" ]] && clocks=$(tr -d '[:space:]' <"${clocks_file}")
         # On Windows the PowerShell helper works around bash->make env
         # stripping under MSYS2; elsewhere (Linux) Verilator runs straight
         # from bash -- no env boundary, no hardcoded paths.
@@ -2275,6 +2286,7 @@ check_tb() { # check_tb <testbench>
     t_arg=""
     [[ "${t}" == tb_vgatext ]] && t_arg=8                       # one width, three runs (640x480 twice, 800x600 with history)
     [[ "${t}" == tb_adv7513text ]] && t_arg="8:1:11 8:1:11:600" # 640x480 and 800x600, the short wait
+    # shellcheck disable=SC2086 # the words are the arguments
     if t_out=$(bash "${ROOT}/Scripts/hw/${t}.sh" ${t_arg} 2>&1); then
         echo "PASS (${t}): $(printf '%s\n' "${t_out}" | grep -c ': ok') configurations"
         pass=$((pass + 1))
@@ -2368,11 +2380,12 @@ check_iss_files() {
 # circuit under Icarus must write the output_N.txt the instruction-set
 # simulator writes. About a minute; the whole suite the same way is
 # `bash Scripts/lean/lean_all.sh`, about 20 minutes, for a change to leancomp.
+mapfile -t lean_list < <(tr -d '\r' <"${ROOT}/Scripts/lean/regress_list.txt" | grep -v -e '^#' -e '^ *$')
 check_lean() {
     if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (lean): --no-sim, the circuit runs under Icarus"
-    elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') 2>&1) \
-        && ! printf '%s\n' "${l_out}" | tail -1 | grep -q 'not cover [1-9]'; then
+    elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q "${lean_list[@]}" 2>&1) \
+        && ! grep -q 'not cover [1-9]' <<<"${l_out##*$'\n'}"; then
         echo "PASS (lean): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^lean_all: //')"
         pass=$((pass + 1))
     else
@@ -2387,8 +2400,8 @@ check_lean() {
 check_lean_size() {
     if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (lean=size): --no-sim, the circuit runs under Icarus"
-    elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q -z $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') test97 2>&1) \
-        && ! printf '%s\n' "${l_out}" | tail -1 | grep -q 'not cover [1-9]'; then
+    elif l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q -z "${lean_list[@]}" test97 2>&1) \
+        && ! grep -q 'not cover [1-9]' <<<"${l_out##*$'\n'}"; then
         echo "PASS (lean=size): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^lean_all: //')"
         pass=$((pass + 1))
     else
@@ -2423,7 +2436,7 @@ check_lean_area() {
 check_lean_linkb() {
     for n in 1 5; do # and with the counted step (#CKSTEP 5, #270)
         if l_out=$(CKSTEP=${n} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_linkb.sh" 2>&1); then
-            echo "$(printf '%s\n' "${l_out}" | tail -1)"
+            printf '%s\n' "${l_out}" | tail -1
             pass=$((pass + 1))
         else
             printf '%s\n' "${l_out}" | tail -6
@@ -2436,7 +2449,7 @@ check_lean_linkb() {
 # the processor in one file (yanc --single): the same programs and sapho_all,
 # which the circuit refuses (#PRACA), the same outputs
 check_single() {
-    if l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q -s $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1); then
+    if l_out=$(JOBS=${JOBS_IN} BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_all.sh" -q -s "${lean_list[@]}" sapho_all 2>&1); then
         echo "PASS (single): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^lean_all: //')"
         pass=$((pass + 1))
     else
@@ -2451,7 +2464,7 @@ check_single() {
 # against a reference computed apart from YANC (Scripts/lean/lean_fir.sh)
 check_lean_fir() {
     if l_out=$(BIN="${BIN_DIR}" bash "${ROOT}/Scripts/lean/lean_fir.sh" 2>&1); then
-        echo "$(printf '%s\n' "${l_out}" | tail -1)"
+        printf '%s\n' "${l_out}" | tail -1
         pass=$((pass + 1))
     else
         printf '%s\n' "${l_out}" | tail -6
@@ -2465,7 +2478,7 @@ check_vhdl() { # check_vhdl <i/n>: part i of n
     if [[ "${NO_SIM}" -eq 1 ]]; then
         echo "SKIP (vhdl $1): --no-sim, the circuits run under Icarus and GHDL"
     else
-        l_out=$(JOBS=1 BIN="${BIN_DIR}" bash "${ROOT}/Scripts/vhdl/vhdl_all.sh" -q -k "$1" $(grep -v '^#' "${ROOT}/Scripts/lean/regress_list.txt" | tr -d '\r') sapho_all 2>&1)
+        l_out=$(JOBS=1 BIN="${BIN_DIR}" bash "${ROOT}/Scripts/vhdl/vhdl_all.sh" -q -k "$1" "${lean_list[@]}" sapho_all 2>&1)
         rc=$?
         if [[ ${rc} -eq 0 ]]; then
             echo "PASS (vhdl $1): $(printf '%s\n' "${l_out}" | tail -1 | sed 's/^vhdl_all: //')"
@@ -2695,8 +2708,8 @@ check_neg_cmm() {
     neg_listed=("manifest.txt" "nowarn.txt") # every file of NegTests/ must be run (4b2 checks)
     while IFS='|' read -r fixture expect; do
         fixture="${fixture%$'\r'}"
-        expect="${expect%$'\r'}"                        # tolerate CRLF manifest
-        case "${fixture}" in '' | \#*) continue ;; esac # skip blanks/comments
+        expect="${expect%$'\r'}"                              # tolerate CRLF manifest
+        case "${fixture}" in '' | \#*) continue ;; *) ;; esac # skip blanks/comments
         name="neg:${fixture%.cmm}"
         neg_listed+=("${fixture}")
         if [[ ! -f "${neg_dir}/${fixture}" ]]; then
@@ -2718,14 +2731,14 @@ check_neg_cmm() {
             echo "FAIL (${name}): crashed (exit ${rc}) instead of a clean error"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif ! printf '%s' "${out}" | grep -qF "${expect}"; then
+        elif ! grep -qF "${expect}" <<<"${out}"; then
             echo "FAIL (${name}): exit ${rc} but missing diagnostic '${expect}'"
             echo "    got: $(printf '%s' "${out}" | head -1)"
             fail=$((fail + 1))
             failed_names+=("${name}")
         elif [[ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]]; then
             # a rejected program leaves no .asm or table behind (#94 N)
-            echo "FAIL (${name}): rejected, but left $(ls "${neg_work}/p" | tr '\n' ' ')in its output folder"
+            echo "FAIL (${name}): rejected, but left $(cd "${neg_work}/p" && printf '%s ' *)in its output folder"
             fail=$((fail + 1))
             failed_names+=("${name}")
         elif command -v python3 >/dev/null 2>&1 \
@@ -2744,15 +2757,14 @@ check_neg_cmm() {
     while IFS='|' read -r fixture forbid; do
         fixture="${fixture%$'\r'}"
         forbid="${forbid%$'\r'}"
-        case "${fixture}" in '' | \#*) continue ;; esac
+        case "${fixture}" in '' | \#*) continue ;; *) ;; esac
         name="warn:${fixture%.cmm}"
         neg_listed+=("${fixture}")
         want=0
-        case "${forbid}" in +*)
+        if [[ "${forbid}" == +* ]]; then
             want=1
             forbid="${forbid#+}"
-            ;;
-        esac
+        fi
         rm -rf "${neg_work}"
         mkdir -p "${neg_work}"
         cp "${neg_dir}/${fixture}" "${neg_work}/p.cmm"
@@ -2760,7 +2772,7 @@ check_neg_cmm() {
         rc=$?
         printf '%s\n' "${out}" >"${neg_work}/said.txt"
         printed=0
-        printf '%s' "${out}" | grep -qF "${forbid}" && printed=1
+        grep -qF "${forbid}" <<<"${out}" && printed=1
         if [[ "${rc}" -ne 0 ]]; then
             echo "FAIL (${name}): rejected (exit ${rc}), should compile"
             fail=$((fail + 1))
@@ -2812,7 +2824,7 @@ check_neg_cmm() {
             echo "FAIL (${name}): asmcomp accepted it"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif [[ "${rc}" -ge 128 ]] || ! printf '%s' "${out}" | grep -qF "${expect}"; then
+        elif [[ "${rc}" -ge 128 ]] || ! grep -qF "${expect}" <<<"${out}"; then
             echo "FAIL (${name}): exit ${rc}, missing '${expect}'"
             fail=$((fail + 1))
             failed_names+=("${name}")
@@ -2876,7 +2888,7 @@ check_neg_cpp() {
         fixture="${fixture%$'\r'}"
         expect="${expect%$'\r'}"
         lang="${lang%$'\r'}"
-        case "${fixture}" in '' | \#*) continue ;; esac
+        case "${fixture}" in '' | \#*) continue ;; *) ;; esac
         name="cppneg:${fixture%.cpp}"
         if [[ ! -f "${neg_dir}/${fixture}" ]]; then
             echo "FAIL (${name}): fixture missing (${neg_dir}/${fixture})"
@@ -2896,14 +2908,14 @@ check_neg_cpp() {
             echo "FAIL (${name}): crashed (exit ${rc}) instead of a clean error"
             fail=$((fail + 1))
             failed_names+=("${name}")
-        elif ! printf '%s' "${out}" | grep -qF "${expect}"; then
+        elif ! grep -qF "${expect}" <<<"${out}"; then
             echo "FAIL (${name}): exit ${rc} but missing diagnostic '${expect}'"
             echo "    got: $(printf '%s' "${out}" | head -1)"
             fail=$((fail + 1))
             failed_names+=("${name}")
         elif [[ -n "$(ls -A "${neg_work}/p" 2>/dev/null)" ]]; then
             # a rejected program leaves no .asm or table behind (#94 N)
-            echo "FAIL (${name}): rejected, but left $(ls "${neg_work}/p" | tr '\n' ' ')in its output folder"
+            echo "FAIL (${name}): rejected, but left $(cd "${neg_work}/p" && printf '%s ' *)in its output folder"
             fail=$((fail + 1))
             failed_names+=("${name}")
         elif command -v python3 >/dev/null 2>&1 \
@@ -2927,14 +2939,15 @@ check_neg_cpp() {
 # above, is written beside its source (#199) and simulates there; an .asm
 # with no compiler tables beside it assembles and simulates, and loses the
 # routines nobody calls (#175).
+# shellcheck disable=SC2034 # r1 to r13 are read by their numbers, at the end
 check_driver() {
     echo ""
     echo "==> yanc (the driver)"
     drv="${SCRATCH}/work_yanc"
     rm -rf "${drv}"
     mkdir -p "${drv}"
-    cp -r "${CMM_ROOT}/Tests/sw_test" "${drv}/sw_test"
-    cp -r "${CPP_ROOT}/Tests/test1" "${drv}/test1"
+    cp -R "${CMM_ROOT}/Tests/sw_test" "${drv}/sw_test"
+    cp -R "${CPP_ROOT}/Tests/test1" "${drv}/test1"
     (cd "${drv}/sw_test" && "${YANC}" sw_test.cmm >/dev/null 2>&1) && [[ -f "${drv}/sw_test/sw_test.sv" ]] \
         && diff -q --strip-trailing-cr "${drv}/sw_test/golden.asm" "${drv}/sw_test/sw_test.asm" >/dev/null
     r1=$?
@@ -3002,7 +3015,7 @@ check_driver() {
     r7=$?
     # --lean writes the dedicated circuit beside the processor, in one file that
     # names no other; with -S, which stops before the processor, it is an error (#266)
-    cp -r "${CMM_ROOT}/Tests/proc_sim" "${drv}/lean"
+    cp -R "${CMM_ROOT}/Tests/proc_sim" "${drv}/lean"
     (cd "${drv}/lean" && "${YANC}" --lean --no-measure proc_sim.cmm >lean.out 2>&1 && ! "${YANC}" --lean -S proc_sim.cmm >/dev/null 2>&1) \
         && [[ -s "${drv}/lean/proc_sim.sv" ]] && grep -q '^module proc_sim_lean ' "${drv}/lean/proc_sim_lean.sv" \
         && grep -q '^module proc_sim_lean_ula #($' "${drv}/lean/proc_sim_lean.sv" \
@@ -3027,7 +3040,7 @@ check_driver() {
         && grep -q '^module proc_sim_single ' "${drv}/lean/proc_sim_single.sv" \
         && grep -q '^module proc_sim_single_processor #($' "${drv}/lean/proc_sim_single.sv" \
         && grep -q "mem\[0\] = " "${drv}/lean/proc_sim_single.sv" \
-        && ! grep -qE '\$readmem|`include|`ifdef YANC_SIM_VIS' "${drv}/lean/proc_sim_single.sv"
+        && ! grep -qE "\\\$readmem|\`include|\`ifdef YANC_SIM_VIS" "${drv}/lean/proc_sim_single.sv"
     r9=$?
     # --vhdl writes that file in VHDL too, goes only with --single or --lean, and
     # vhdlcomp stops at what it does not know, naming the line, and writes nothing
@@ -3092,7 +3105,7 @@ check_driver() {
     cp "${CMM_ROOT}/Tests/sw_test/golden.asm" "${wr}/w.asm"
     r13=0
     for f in w_inst.mif w_data.mif w.sv w_tb.sv trad_opcode.txt data_map.txt app_log.txt; do
-        rm -rf "${wr}/${f}"
+        rm -rf "${wr:?}/${f}"
         mkdir "${wr}/${f}" # a folder where the file goes
         "${ASMCOMP}" "${wr}/w.asm" >"${wr}/out" 2>"${wr}/err"
         rc=$?
@@ -3146,6 +3159,7 @@ check_api() {
         fi
     }
     api_run conformance python3 "${ROOT}/tests/conformance/run_cases.py" --program yanc -- "${api_yanc}" serve --stdio
+    # shellcheck disable=SC2046 # the lists of the Makefile are words on purpose
     api_run "own tests" python3 "${ROOT}/Scripts/check_api.py" "${api_yanc}" -- gcc -O1 $(mk_list YANC_SRC "${ROOT}/Compilers/Driver/") $(mk_list YANC_COMMON "${ROOT}/Compilers/common/")
 }
 
@@ -3203,8 +3217,8 @@ if on "${SIM}"; then
     job vhdl_size check_vhdl_size
 fi
 job lean_area check_lean_area
-on ${PY} && command -v g++ >/dev/null 2>&1 && job fcond check_fcond
-if on ${PY}; then
+on "${PY}" && command -v g++ >/dev/null 2>&1 && job fcond check_fcond
+if on "${PY}"; then
     job tables check_tables
     job cmm_cov check_cmm_cov
     job constants check_constants
@@ -3213,7 +3227,7 @@ else
 fi
 on "${CMM}" && job cmm_unit check_cmm_unit
 on "${CMM}" && job hdl_lint check_lint
-on "${CMM}" ${PY} && job fround_mean check_fround_mean
+on "${CMM}" "${PY}" && job fround_mean check_fround_mean
 on "${CMM}" && job neg_cmm check_neg_cmm
 on "${CPP}" && job neg_cpp check_neg_cpp
 job yanc check_driver
@@ -3235,12 +3249,12 @@ if on "${CMM}"; then
     fi
 fi
 job iss_files check_iss_files
-on "${CMM}" ${PY} && job sim_clocks check_sim_clocks
-on "${CMM}" ${PY} && job sapho_all-blocks check_sapho_all
+on "${CMM}" "${PY}" && job sim_clocks check_sim_clocks
+on "${CMM}" "${PY}" && job sapho_all-blocks check_sapho_all
 on "${CMM}" && job sapho_min check_sapho_min
 job_wait
 
-on "${CMM}" "${CPP}" ${PY} && job api check_api
+on "${CMM}" "${CPP}" "${PY}" && job api check_api
 job_wait
 printf '%s\n' "${job_secs[@]}" | sort -rn >"${JOB_DIR}/seconds.txt"
 echo ""

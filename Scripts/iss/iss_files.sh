@@ -128,7 +128,7 @@ if [[ "${WP}" != "-" ]]; then
         st=$?
         why=""
         [[ ${st} -ne 0 ]] && why=" the ISS stopped (status ${st})"
-        same "${d}/golden.txt" "${o}/output_0.txt" ${lines} || why="${why} output_0.txt differs from golden.txt"
+        same "${d}/golden.txt" "${o}/output_0.txt" ${lines:+"${lines}"} || why="${why} output_0.txt differs from golden.txt"
         for g in "${d}"/golden_toma_*.txt; do
             [[ -e "${g}" ]] || continue
             b=$(basename "${g}")

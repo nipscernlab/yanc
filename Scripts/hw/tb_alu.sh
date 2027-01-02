@@ -12,13 +12,14 @@ trap 'rm -rf "$TMP"' EXIT
 rc=0
 
 for FMT in "8 4 3" "16 10 5" "32 23 8" "64 52 11"; do
+    # shellcheck disable=SC2086 # the words are the arguments
     set -- ${FMT}
     for L in 0 1 2; do
         if iverilog -g2012 -s tb -Ptb.NUBITS="$1" -Ptb.MAN="$2" -Ptb.EXP="$3" -Ptb.FROUND="${L}" -Ptb.N="${N}" \
             -o "${TMP}/tb.vvp" Scripts/hw/tb_alu.v SAPHO/ula.sv 2>"${TMP}/e.log"; then
-            out=$(vvp -n "${TMP}/tb.vvp" | grep -v '\$finish')
+            out=$(vvp -n "${TMP}/tb.vvp" | grep -vF "\$finish")
             echo "${out}"
-            case ${out} in *FAIL*) rc=1 ;; esac
+            case ${out} in *FAIL*) rc=1 ;; *) ;; esac
         else
             echo "$1/$2/$3 FROUND=${L}: ELABORATION FAILED"
             head -10 "${TMP}/e.log"

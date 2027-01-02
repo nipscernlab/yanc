@@ -50,7 +50,7 @@ for a in "$@"; do [[ "${a}" == "--single" ]] && {
     O=
 }; done
 
-msg=$("${LEAN}" "${DIR}/${NAME}.sv" ${O} "$@" 2>&1) || {
+msg=$("${LEAN}" "${DIR}/${NAME}.sv" ${O:+"${O}"} "$@" 2>&1) || {
     echo "SKIP (${S}:${NAME}): $(echo "${msg}" | head -1)"
     rm -rf "${W}"; exit 2
 }

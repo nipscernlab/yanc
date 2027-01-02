@@ -88,6 +88,7 @@ pkg_name() {
             verilator) echo "${MINGW_PACKAGE_PREFIX}-verilator ${MINGW_PACKAGE_PREFIX}-lz4 ${MINGW_PACKAGE_PREFIX}-libatomic make ${MINGW_PACKAGE_PREFIX}-gcc ${MINGW_PACKAGE_PREFIX}-python" ;;
             gtkwave) echo "${MINGW_PACKAGE_PREFIX}-gtkwave" ;;
             make | bison | flex | diffutils | unzip) echo "$1" ;;
+            *) ;;
         esac
         return
     fi
@@ -101,13 +102,14 @@ pkg_name() {
         gtkwave) echo gtkwave ;;
         diffutils) echo diffutils ;;
         python) case "${PKG}" in apt | dnf | zypper) echo python3 ;; *) echo python ;; esac ;;
+        *) ;;
     esac
 }
 
 # want <command> <logical-tool> <required|optional> <note>
 # Returns 0 if the command is available afterwards.
 want() {
-    local cmd="$1" tool="$2" need="$3" note="${4:-}"
+    local cmd="$1" tool="$2" note="${4:-}" # $3 is for who reads the call
     if command -v "${cmd}" >/dev/null 2>&1; then return 0; fi
     local p
     p="$(pkg_name "${tool}")"
@@ -118,6 +120,7 @@ want() {
         read -r -p "        Install '${p}' via ${PKG} now? [y/N] " ans
         case "${ans}" in
             y | Y) eval "${PKG_INSTALL} ${p}" || echo "        install failed." ;;
+            *) ;;
         esac
     else
         echo "        Install it with your package manager (package: ${p:-${cmd}})."
@@ -154,6 +157,7 @@ if [[ "${build_ok}" == 1 ]] && ! has_zlib; then
         read -r -p "        Install '${zp}' via ${PKG} now? [y/N] " ans
         case "${ans}" in
             y | Y) eval "${PKG_INSTALL} ${zp}" || echo "        install failed." ;;
+            *) ;;
         esac
     else
         echo "        Install zlib's development package with your package manager."
@@ -207,6 +211,7 @@ check_cxx_toolchain
 # setup just drives it. $1 may be "clean all" to force a full rebuild.
 build_bins() {
     echo "[build] Building YANC binaries via make into ${YANC_BIN}"
+    # shellcheck disable=SC2086 # the words are the arguments
     make -C "${ROOT_DIR}" BIN="${YANC_BIN}" ${1:-all}
 }
 
@@ -330,6 +335,7 @@ if [[ "${PKG}" == msys2 ]] && command -v verilator >/dev/null 2>&1 && [[ ! -f "$
     read -r -p "        Install '$(pkg_name lz4)' via ${PKG} now? [y/N] " ans
     case "${ans}" in
         y | Y) eval "${PKG_INSTALL} $(pkg_name lz4)" || echo "        install failed." ;;
+        *) ;;
     esac
 fi
 # MSYS2's gcc ships libatomic apart since 16.2.0-9, and an update of gcc
@@ -341,6 +347,7 @@ if [[ "${PKG}" == msys2 ]] && command -v verilator >/dev/null 2>&1 && [[ ! -f "$
     read -r -p "        Install '$(pkg_name libatomic)' via ${PKG} now? [y/N] " ans
     case "${ans}" in
         y | Y) eval "${PKG_INSTALL} $(pkg_name libatomic)" || echo "        install failed." ;;
+        *) ;;
     esac
 fi
 want gtkwave gtkwave optional "needed to view the waveform" || true

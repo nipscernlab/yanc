@@ -12,6 +12,6 @@ if ! iverilog -g2012 -s tb -o "${TMP}/tb.vvp" Scripts/hw/tb_nrm.v SAPHO/ula.sv 2
     echo "tb_nrm: ELABORATION FAILED"
     head -10 "${TMP}/e.log"; exit 1
 fi
-out=$(vvp -n "${TMP}/tb.vvp" | grep -v '\$finish')
+out=$(vvp -n "${TMP}/tb.vvp" | grep -vF "\$finish")
 echo "${out}"
 case ${out} in *FAIL*) exit 1 ;; *": ok"*) exit 0 ;; *) exit 1 ;; esac

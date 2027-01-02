@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the tb_*.sh of the long testbenches: builds and runs one
 # configuration of a testbench of this folder.
 #
@@ -14,7 +15,9 @@
 # Prints what the bench prints. Status 1 when it does not build, when a line
 # says FAIL or when no line says ": ok".
 
+# shellcheck source=Scripts/env.sh
 . Scripts/env.sh
+# shellcheck source=Scripts/vl_make.sh
 . Scripts/vl_make.sh
 
 # g++ needs its temporary folder in Windows form under MSYS2
@@ -57,7 +60,7 @@ tb_run() {
     else
         out=$("${VVP}" -n "${d}/tb.vvp" 2>&1) || rc=1
     fi
-    printf '%s\n' "${out}" | tr -d '\r' | grep -vE '\$finish|^- S i m|^- Verilator:'
+    printf '%s\n' "${out}" | tr -d '\r' | grep -vE "\\\$finish|^- S i m|^- Verilator:"
     case ${out} in *FAIL*) rc=1 ;; *": ok"*) ;; *) rc=1 ;; esac
     [[ ${rc} -eq 0 ]] || echo "${params}: FAIL (${sim})"
     rm -rf "${d}"

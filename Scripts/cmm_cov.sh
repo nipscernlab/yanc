@@ -42,13 +42,14 @@ C="${T}/Compilers/common"
     echo "cmm_cov: bison/flex failed"; exit 1
 }
 mkdir -p "${T}/bin" "${T}/w" "${T}/hits"
-cp -r "${ROOT}/Compilers/CMMComp/Includes" "${T}/Macros" # cmmcomp looks for ../Macros next to its bin/
+cp -R "${ROOT}/Compilers/CMMComp/Includes" "${T}/Macros" # cmmcomp looks for ../Macros next to its bin/
 # the source lists come from the Makefile, the only place they are written
 SRC=$(make -s -C "${ROOT}" print-CMMCOMP_C)
 COMMON=$(for f in $(make -s -C "${ROOT}" print-CMMCOMP_COMMON); do printf '%s ' "${C}/${f}"; done)
 [[ -n "${SRC}" ]] && [[ -n "${COMMON}" ]] || {
     echo "cmm_cov: no source list from the Makefile"; exit 1
 }
+# shellcheck disable=SC2086 # the words are the arguments
 (cd "${S}" && gcc -O0 -w -o "${T}/bin/cmmcomp.exe" ${SRC} lex.yy.c y.tab.c cov.c ${COMMON} -lm) \
     || {
         echo "cmm_cov: the numbered copy did not build"; exit 1
@@ -58,7 +59,7 @@ bad=0
 for d in "${ROOT}"/Compilers/CMMComp/Tests/*/; do
     t=$(basename "${d}")
     [[ -f "${d}/${t}.cmm" ]] && [[ -f "${d}/golden.asm" ]] || continue
-    cp -r "${d}" "${T}/w/${t}"
+    cp -R "${d}" "${T}/w/${t}"
     COV_OUT="${T}/hits/${t}" "${T}/bin/cmmcomp.exe" -o "${T}/w/${t}/out" "${T}/w/${t}/${t}.cmm" >/dev/null 2>&1
     touch "${T}/hits/${t}"
     tr -d '\r' <"${T}/w/${t}/out/${t}.asm" >"${T}/a.txt" 2>/dev/null

@@ -1,2 +1,3 @@
 # Reference ShellCheck configuration of nipscernlab, GUIDELINES.md section 6.
 enable=all
+external-sources=true

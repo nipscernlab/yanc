@@ -39,7 +39,7 @@ for p in lkb_w lkb_rs lkb_ra; do
     }; fi
     cp "${W}/${p}"/"${p}"_*.mif "${W}/"
 done
-HDL="SAPHO/processor.sv SAPHO/core.sv SAPHO/ula.sv SAPHO/addr_dec.sv SAPHO/instr_dec.sv"
+hdl=("${ROOT}"/SAPHO/{processor,core,ula,addr_dec,instr_dec}.sv)
 fail=0
 n=0
 for combo in 000 100 010 001 110 101 011 111; do
@@ -50,7 +50,7 @@ for combo in 000 100 010 001 110 101 011 111; do
     [[ "${combo:2:1}" == 1 ]] && s=$(printf '%s\n' "${s}" | sed 's/^lkb_ra A /lkb_ra_lean A /')
     printf '%s\n' "${s}" >"${tb}"
     (cd "${W}" && iverilog -g2012 -s linkb_tb -o "c${combo}.vvp" "tb_${combo}.v" lkb_w/lkb_w.sv lkb_rs/lkb_rs.sv lkb_ra/lkb_ra.sv \
-        lkb_w/lkb_w_lean.sv lkb_rs/lkb_rs_lean.sv lkb_ra/lkb_ra_lean.sv $(for f in ${HDL}; do echo "${ROOT}/${f}"; done) >"iv_${combo}.log" 2>&1 \
+        lkb_w/lkb_w_lean.sv lkb_rs/lkb_rs_lean.sv lkb_ra/lkb_ra_lean.sv "${hdl[@]}" >"iv_${combo}.log" 2>&1 \
         && vvp -n "c${combo}.vvp" >"vvp_${combo}.log" 2>&1) || {
             echo "FAIL (lean_linkb): combination ${combo} does not run: $(head -2 "${W}/iv_${combo}.log" | tr '\n' ' ')"
             fail=1; continue
@@ -60,10 +60,11 @@ for combo in 000 100 010 001 110 101 011 111; do
     if [[ "${combo}" == 000 ]]; then
         for o in sync async; do
             case ${o} in
-                sync) want=$(echo $(seq 10 17) $(seq 20 27) 30 31 32 20 21 22 23 99) ;;
-                async) want=$(echo $(seq 40 47) $(seq 40 47) 30 31 32 5 6 7 30 31 32 77) ;;
+                sync) want="$(seq -s ' ' 10 17) $(seq -s ' ' 20 27) 30 31 32 20 21 22 23 99" ;;
+                async) want="$(seq -s ' ' 40 47) $(seq -s ' ' 40 47) 30 31 32 5 6 7 30 31 32 77" ;;
+                *) ;;
             esac
-            got=$(echo $(tr -d '\r' <"${W}/${o}_000.txt"))
+            got=$(tr -d '\r' <"${W}/${o}_000.txt" | xargs)
             [[ "${got}" == "${want}" ]] || {
                 echo "FAIL (lean_linkb): the processors at #CKSTEP ${N} give, on the ${o} link, ${got}"
                 fail=1
@@ -71,12 +72,11 @@ for combo in 000 100 010 001 110 101 011 111; do
         done
     else
         n=$((n + 1))
-        cmp -s <(tr -d '\r' <"${W}/sync_000.txt") <(tr -d '\r' <"${W}/sync_${combo}.txt") \
-            && cmp -s <(tr -d '\r' <"${W}/async_000.txt") <(tr -d '\r' <"${W}/async_${combo}.txt") \
-            || {
-                echo "FAIL (lean_linkb): writer, _sync reader, other reader as ${combo} (1: the dedicated circuit) differ from the processors"
-                fail=1
-            }
+        if ! { cmp -s <(tr -d '\r' <"${W}/sync_000.txt") <(tr -d '\r' <"${W}/sync_${combo}.txt") \
+            && cmp -s <(tr -d '\r' <"${W}/async_000.txt") <(tr -d '\r' <"${W}/async_${combo}.txt"); }; then
+            echo "FAIL (lean_linkb): writer, _sync reader, other reader as ${combo} (1: the dedicated circuit) differ from the processors"
+            fail=1
+        fi
     fi
 done
 [[ ${fail} -eq 0 ]] || {

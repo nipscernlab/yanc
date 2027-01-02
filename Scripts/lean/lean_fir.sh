@@ -43,7 +43,7 @@ cmp -s <(tr -d '\r' <"${W}/ref.txt") <(tr -d '\r' <"${W}/run/output_0.txt") \
         echo "FAIL (lean_fir): the circuit's outputs are not ref.py's (line $(diff <(tr -d '\r' <"${W}/ref.txt") <(tr -d '\r' <"${W}/run/output_0.txt") | head -1)); the run is in .smoke/lean_fir/"; exit 1
     }
 for o in "" "--no-rotate"; do
-    r=$(LEANCOMP="${BIN}/leancomp${EXE}" ISS="${W}/bin/sapho_iss${EXE}" bash Scripts/lean/lean_check.sh "${W}/fir8.sv" ${o} 2>&1 | tail -1)
+    r=$(LEANCOMP="${BIN}/leancomp${EXE}" ISS="${W}/bin/sapho_iss${EXE}" bash Scripts/lean/lean_check.sh "${W}/fir8.sv" ${o:+"${o}"} 2>&1 | tail -1)
     case "${r}" in PASS*) ;; *)
         echo "FAIL (lean_fir): against the processor${o:+ with ${o}}: ${r}"; exit 1
         ;;

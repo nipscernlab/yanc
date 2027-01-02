@@ -23,12 +23,14 @@ cd "${D}" || exit 1
 fail=0
 # NUBITS MAN EXP FROUND
 for cfg in "32 23 8 0" "32 23 8 1" "32 23 8 2" "16 10 5 0" "16 10 5 2"; do
+    # shellcheck disable=SC2086 # the words are the arguments
     set -- ${cfg}
     for raw in 0 1; do
         P="-Ptb_fops.NUBITS=$1 -Ptb_fops.MAN=$2 -Ptb_fops.EXP=$3 -Ptb_fops.FROUND=$4 -Ptb_fops.RAW=${raw} -Ptb_fops.N=${N}"
         # the reference print is kept between runs (same tb, pnorm, cfg and N)
         C="${CACHE}/ref_${1}_${2}_${3}_${4}_${raw}_${N}.txt"
         if [[ ! -s "${C}" ]] || [[ "${C}" -ot "${REF}" ]] || [[ "${C}" -ot "${TB}" ]]; then
+            # shellcheck disable=SC2086 # the words are the arguments
             iverilog -g2012 -s tb_fops ${P} -o ref.vvp "${TB}" "${REF}" || {
                 echo "build ref failed: ${cfg}"
                 fail=1; continue
@@ -36,6 +38,7 @@ for cfg in "32 23 8 0" "32 23 8 1" "32 23 8 2" "16 10 5 0" "16 10 5 2"; do
             vvp -n ref.vvp | grep -v finish >"${C}.tmp" && mv "${C}.tmp" "${C}"
         fi
         cp "${C}" ref.txt
+        # shellcheck disable=SC2086 # the words are the arguments
         iverilog -g2012 -s tb_fops ${P} -o new.vvp "${TB}" "${NEW}" || {
             echo "build new failed: ${cfg}"
             fail=1; continue

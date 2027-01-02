@@ -24,7 +24,7 @@ one() { # one number of clocks a step
         echo "FAIL: the bench does not elaborate at #CKSTEP ${n}"
         head -10 "${TMP}/${n}/e.log"; return
     fi
-    out=$(cd "${TMP}/${n}" && vvp -n tb.vvp | grep -v '\$finish')
+    out=$(cd "${TMP}/${n}" && vvp -n tb.vvp | grep -vF "\$finish")
     echo "${out}" | head -12
 }
 
@@ -48,11 +48,12 @@ lean() { # the same, with the dedicated circuit
         echo "FAIL: the bench does not elaborate on the dedicated circuit at #CKSTEP ${n}"
         head -10 "${d}/e.log"; return
     fi
-    out=$(cd "${d}" && vvp -n tb.vvp | grep -v '\$finish')
+    out=$(cd "${d}" && vvp -n tb.vvp | grep -vF "\$finish")
     echo "${out}" | sed 's/^ckstep /ckstep, dedicated circuit, /' | head -12
 }
 
-for n in ${@:-1 3 4 5 8 16}; do
+[[ $# -gt 0 ]] || set -- 1 3 4 5 8 16
+for n in "$@"; do
     one "${n}" >"${TMP}/out_${n}" &
     lean "${n}" >"${TMP}/out_lean_${n}" &
 done

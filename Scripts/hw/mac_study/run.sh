@@ -13,6 +13,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 HDL=${1:-${ROOT}/SAPHO}
 OUT="${ROOT}/.smoke/hw/mac_study"
 for F in "32 23 8" "16 10 5"; do
+    # shellcheck disable=SC2086 # the words are the arguments
     set -- ${F}
     D="${OUT}/$1"
     mkdir -p "${D}"

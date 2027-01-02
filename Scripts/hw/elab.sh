@@ -12,7 +12,9 @@ rc=0
 
 for L in 0 1 2; do
     for FMT in "32 23 8" "16 10 5"; do
+        # shellcheck disable=SC2086 # the words are the arguments
         set -- ${FMT}
+        # shellcheck disable=SC2086 # the words are the arguments
         if iverilog -g2012 -s ula -Pula.FROUND="${L}" -Pula.NUBITS="$1" -Pula.NBMANT="$2" -Pula.NBEXPO="$3" \
             ${OPS} -o /dev/null SAPHO/ula.sv 2>"${TMP}/e.log"; then
             echo "$1/$2/$3 FROUND=${L}: ok"

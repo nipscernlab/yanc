@@ -30,8 +30,9 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# shellcheck source=Scripts/env.sh
 . "${SELF_DIR}/env.sh"
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit
 
 # --- Pick the simulator (--sim iverilog|verilator, default iverilog) ---------
 SIM=iverilog
@@ -105,9 +106,9 @@ VL_DIR="${TMP_DIR}/vl"
 # Each processor compiles into its output folder Temp/<proc>/, which is also
 # what gen_gtkw reads (one folder per processor under Temp/).
 mkdir -p "${TMP_DIR}" "${TOPL_DIR}"
-cp -r "${TESTS_DIR}/${PROJET}/TopLevel/." "${TOPL_DIR}/"
+cp -R "${TESTS_DIR}/${PROJET}/TopLevel/." "${TOPL_DIR}/"
 for i in "${PROC_LIST[@]}"; do
-    cp -r "${TESTS_DIR}/${i}" "${USER_DIR}/${i}"
+    cp -R "${TESTS_DIR}/${i}" "${USER_DIR}/${i}"
 done
 
 # --- Compile each processor: C+- -> asm -> Verilog --------------------------
@@ -119,7 +120,7 @@ for i in "${PROC_LIST[@]}"; do
 done
 
 # --- Build + run the simulation ---------------------------------------------
-cd "${TMP_DIR}"
+cd "${TMP_DIR}" || exit
 HDL_V=("${HDL_DIR}"/*.sv)
 TOP_V=("${TOPL_DIR}"/*.v)
 PRO_V=()
@@ -162,9 +163,10 @@ fi
 echo "#### Generating the .gtkw layout (gen_gtkw)${GTKWAVE:+ and launching GTKWave}"
 "${BIN_DIR}/gen_gtkw" "${TMP_DIR}/${TB}.fst" "${TMP_DIR}/${TB}.gtkw" "${TMP_DIR}" "${BIN_DIR}/comp2gtkw"
 if [[ -n "${GTKWAVE}" ]]; then
+    # shellcheck disable=SC2046 # the words are the options
     "${GTKWAVE}" $(gtkwave_opts) "${TMP_DIR}/${TB}.fst" -a "${TMP_DIR}/${TB}.gtkw"
 else
     echo "[multi_proc] no gtkwave: the waveform is ${TMP_DIR}/${TB}.fst, its layout ${TMP_DIR}/${TB}.gtkw"
 fi
 
-cd "${ROOT_DIR}"
+cd "${ROOT_DIR}" || exit

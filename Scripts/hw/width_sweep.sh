@@ -24,9 +24,9 @@ for W in ${WIDTHS}; do
     echo "################ W=${W} ################"
     python3 "${S}/gen_vectors.py" "${W}" "${N}" 1 "${D}/vec_${W}.txt" >/dev/null || exit 1
 
-    if iverilog -g2012 -s tb -Ptb.W=${W} -Ptb.VEC=\"${D}/vec_${W}.txt\" -o "${D}/tb_${W}.vvp" "${S}/tb_width.v" "${S}/ops.v" 2>"${D}/iv_${W}.log"; then
+    if iverilog -g2012 -s tb -Ptb.W="${W}" -Ptb.VEC="\"${D}/vec_${W}.txt\"" -o "${D}/tb_${W}.vvp" "${S}/tb_width.v" "${S}/ops.v" 2>"${D}/iv_${W}.log"; then
         s=$(date +%s%N)
-        vvp -n "${D}/tb_${W}.vvp" | grep -v '\$finish'
+        vvp -n "${D}/tb_${W}.vvp" | grep -vF "\$finish"
         e=$(date +%s%N)
         echo "  icarus run: $(ms "${s}" "${e}") ms"
     else
@@ -39,7 +39,8 @@ for W in ${WIDTHS}; do
     rm -rf "${O}"
     mkdir -p "${O}"
     s=$(date +%s%N)
-    if verilator --cc --exe --build -j 4 ${VW} --x-assign fast -GW=${W} --top-module ops -Mdir "${O}" \
+    # shellcheck disable=SC2086 # the words are the arguments
+    if verilator --cc --exe --build -j 4 ${VW} --x-assign fast -GW="${W}" --top-module ops -Mdir "${O}" \
         "${S}/ops.v" "${S}/sim_width.cpp" >"${D}/vl_${W}.log" 2>&1; then
         e=$(date +%s%N)
         echo "  verilator build: $(ms "${s}" "${e}") ms"

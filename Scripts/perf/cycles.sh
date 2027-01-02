@@ -28,7 +28,7 @@ p="${D}/${v}"
 [[ -f "${D}/in.txt" ]] || echo 0 >"${D}/in.txt"
 o="${p}/${v}" # the output folder
 rm -rf "${o}" "${p}/vl"
-cd "${R}"
+cd "${R}" || exit
 "${B}/cppcomp.exe" -o "${o}" "${p}/${v}.cpp" >/dev/null || exit 1
 a="${o}/${v}.asm"
 echo "instructions: $(grep -vc '^#' "${a}")"
@@ -43,6 +43,7 @@ else
     harness="${P}/sim_cyc.cpp"
     extra=""
 fi
+# shellcheck disable=SC2086 # the words are the arguments
 verilator --cc --exe --build --top-module "${v}" --prefix Vtop -o "sim_${v}" ${extra} \
     -Wno-lint -Wno-UNOPTFLAT -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-WIDTH \
     -Wno-CASEINCOMPLETE -Wno-IMPLICIT -Wno-COMBDLY --no-timing --Mdir "${p}/vl" \
@@ -51,6 +52,6 @@ verilator --cc --exe --build --top-module "${v}" --prefix Vtop -o "sim_${v}" ${e
     >"${p}/vl.log" 2>&1 || {
         echo "verilator failed (see ${p}/vl.log)"; exit 1
     }
-cd "${o}"
+cd "${o}" || exit
 "${p}/vl/sim_${v}" "${D}/in.txt" "${o}/out.txt" 20000000 "${nout}" 2>/dev/null | grep CYCLES
 if [[ "${mode}" == prof ]]; then python3 "${P}/prof_report.py" "${o}" "${v}"; fi

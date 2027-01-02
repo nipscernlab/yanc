@@ -22,7 +22,7 @@ if ! iverilog -g2012 -s tb -o "${TMP}/tb.vvp" Scripts/hw/tb_praca_restart.v "${T
     echo "tb_praca_restart: ELABORATION FAILED"
     head -10 "${TMP}/e.log"; exit 1
 fi
-out=$(cd "${TMP}" && vvp -n tb.vvp | grep -v '\$finish')
+out=$(cd "${TMP}" && vvp -n tb.vvp | grep -vF "\$finish")
 echo "${out}"
 case ${out} in *"while toma(0) waits"*) ;; *)
     echo "FAIL: no warning for the pulse during TOM 0"; exit 1

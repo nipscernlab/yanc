@@ -29,6 +29,7 @@ if [ "${MSYS2}" = 1 ]; then
         exit 0
     fi
     # After MSYS2's own folders, so that nothing here shadows them.
+    # shellcheck disable=SC2016 # the shell that reads the file expands PATH
     if ! printf '# YANC on the PATH, written by %s\nexport PATH="$PATH:%s"\n' \
         "${HERE}/install.sh" "${HERE}/bin" >"${PROFILE}" 2>/dev/null; then
         echo "cannot write ${PROFILE}; add this line to ~/.bashrc instead:"
@@ -89,14 +90,15 @@ if [ "${MSYS2}" = 1 ]; then
     fi
     P=${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}
     pk=""
-    case "${missing}" in *iverilog* | *vvp*) pk="${pk} ${P}-iverilog" ;; esac
-    case "${missing}" in *gtkwave*) pk="${pk} ${P}-gtkwave" ;; esac
+    case "${missing}" in *iverilog* | *vvp*) pk="${pk} ${P}-iverilog" ;; *) ;; esac
+    case "${missing}" in *gtkwave*) pk="${pk} ${P}-gtkwave" ;; *) ;; esac
     if [ -n "${pk}" ]; then
         echo "missing:${missing}"
         printf "install them now with  pacman -S%s ? [y/N] " "${pk}"
         ans=""
         read -r ans || ans=""
-        case "${ans}" in y | Y) pacman -S --needed --noconfirm ${pk} ;; esac
+        # shellcheck disable=SC2086 # the words are the packages
+        case "${ans}" in y | Y) pacman -S --needed --noconfirm ${pk} ;; *) ;; esac
     fi
     if [ -n "${vl_missing}" ]; then
         vk="${P}-verilator ${P}-lz4 ${P}-libatomic make ${P}-gcc ${P}-python"
@@ -104,14 +106,15 @@ if [ "${MSYS2}" = 1 ]; then
         printf "install it now with  pacman -S %s ? [y/N] " "${vk}"
         ans=""
         read -r ans || ans=""
-        case "${ans}" in y | Y) pacman -S --needed --noconfirm ${vk} ;; esac
+        # shellcheck disable=SC2086 # the words are the packages
+        case "${ans}" in y | Y) pacman -S --needed --noconfirm ${vk} ;; *) ;; esac
     fi
     if [ -n "${ys_missing}" ]; then
         echo "Yosys (optional) is missing: with it, yanc --lean compares the logic of the processor and of the dedicated circuit."
         printf "install it now with  pacman -S %s ? [y/N] " "${P}-yosys"
         ans=""
         read -r ans || ans=""
-        case "${ans}" in y | Y) pacman -S --needed --noconfirm "${P}-yosys" ;; esac
+        case "${ans}" in y | Y) pacman -S --needed --noconfirm "${P}-yosys" ;; *) ;; esac
     fi
     echo "Open a NEW UCRT64 terminal and type: yanc -h"
 else
@@ -120,5 +123,6 @@ else
     [ -n "${ys_missing}" ] && echo "Yosys (optional) is missing: with it, yanc --lean compares the logic of the processor and of the dedicated circuit  (e.g. sudo apt install yosys)"
     case ":${PATH}:" in
         *":${DEST}:"*) echo "try: yanc -h" ;;
+        *) ;;
     esac
 fi

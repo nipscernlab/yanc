@@ -50,6 +50,7 @@ fail=0
 told=
 for m in size speed; do
     # logic (Yosys)  <processor's> LUTs, <n> flip-flops   <circuit's> LUTs, <n> flip-flops: ...
+    # shellcheck disable=SC2046 # the words are the arguments
     set -- $(grep 'logic (Yosys)' "${OUT}/${m}.log" | grep -oE '[0-9]+ (LUTs|flip-flops)' | grep -oE '^[0-9]+')
     if [[ $# -ne 4 ]]; then
         echo "FAIL (lean_area ${m}): no measure"

@@ -41,7 +41,7 @@ stale=0
 for m in "${MUTANTS[@]}"; do
     IFS='|' read -r name file expr <<<"${m}"
     rm -rf "${TMP}/H"
-    cp -r SAPHO "${TMP}/H"
+    cp -R SAPHO "${TMP}/H"
     sed -i "${expr}" "${TMP}/H/${file}"
     if cmp -s "SAPHO/${file}" "${TMP}/H/${file}"; then
         echo "STALE   ${name}: the change no longer applies to ${file}"

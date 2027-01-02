@@ -9,6 +9,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${1:-${ROOT}/.smoke/fcond}
 BIN=${BIN:-${ROOT}/.smoke/bin}
 HDL=${HDL:-${ROOT}/SAPHO}
+# shellcheck source=Scripts/env.sh
 . "${ROOT}/Scripts/env.sh" >/dev/null 2>&1
 IV=${IVERILOG:-iverilog}
 VV=${VVP:-vvp}

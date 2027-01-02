@@ -88,6 +88,14 @@ OUT="${ROOT}/.smoke/vhdl_all${SIZE}"
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
 
+# first_of <path>...: the first that exists
+first_of() {
+    local f
+    for f in "$@"; do [[ -e "${f}" ]] && {
+        printf '%s\n' "${f}"; return
+    }; done
+}
+
 # the pins of the module, "name width" a line, from its port list
 pins() { awk -v m="$2" '$1=="module" && $2==m {on=1; next} on && /^(input|output)/ {
              d=$1; w=1; l=$0; sub(/^(input|output) */, "", l); sub(/^signed */, "", l)
@@ -109,7 +117,7 @@ edge() {
     }
     { ghdl -a --std=93 edge5.vhd edge5_tb.vhd && ghdl -e --std=93 -o "edge5_tb${EXE}" edge5_tb && "./edge5_tb${EXE}" --ieee-asserts=disable-at-0; } >log 2>&1 \
         || {
-            echo "$(grep -m1 -E 'error|failure' log)"; return 1
+            grep -m1 -E 'error|failure' log; return 1
         }
 }
 
@@ -139,9 +147,9 @@ sv() {
             || {
                 echo "GHDL, VHDL-${s}: $(grep -m1 error log)"; return 1
             }
-        [[ "$(wc -l <sv1.txt)" -eq 3000 ]] && cmp -s sv1.txt <(tr -d '\r' <sv1_vhdl.txt) || {
+        if [[ "$(wc -l <sv1.txt)" -ne 3000 ]] || ! cmp -s sv1.txt <(tr -d '\r' <sv1_vhdl.txt); then
             echo "VHDL-${s} gives other values"; return 1
-        }
+        fi
     done
     ghdl --synth --std=93 --workdir=93 sv1 >/dev/null 2>log || {
         echo "GHDL does not synthesize it: $(grep -m1 error log)"; return 1
@@ -237,7 +245,9 @@ check() {
         echo "ok ${n}"; return 0
     fi
     # in GHDL itself: one file a port, the value at each clock the port is written
-    local wo=$(awk '$2=="out_en" {print $3}' "${m}.pins") wd=$(awk '$2=="out_sig" {print $3}' "${m}.pins")
+    local wo wd
+    wo=$(awk '$2=="out_en" {print $3}' "${m}.pins")
+    wd=$(awk '$2=="out_sig" {print $3}' "${m}.pins")
     {
         echo "library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all; use std.textio.all;"
         echo "entity ${m}_vtb is end entity; architecture sim of ${m}_vtb is"
@@ -265,8 +275,8 @@ check() {
 
 one() {
     local t=$1 d src w r k res=""
-    d=$(ls -d "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/" 2>/dev/null | head -1)
-    src=$(ls "${d}${t}.cmm" "${d}${t}.cpp" 2>/dev/null | head -1)
+    d=$(first_of "Compilers/CMMComp/Tests/${t}/" "Compilers/CPPComp/Tests/${t}/")
+    src=$(first_of "${d}${t}.cmm" "${d}${t}.cpp")
     [[ -n "${src}" ]] || {
         echo "FAIL (vhdl:${t}): no such test"; return
     }
@@ -280,7 +290,7 @@ one() {
     "${BIN}/yanc${EXE}" --single "${w}/$(basename "${src}")" >"${w}/yanc.log" 2>&1 || {
         echo "FAIL (vhdl:${t}): yanc did not build it"; return
     }
-    "${BIN}/leancomp${EXE}" ${SIZE} --no-measure "${w}/${t}.sv" >"${w}/lean.log" 2>&1 || rm -f "${w}/${t}_lean.sv"
+    "${BIN}/leancomp${EXE}" ${SIZE:+"${SIZE}"} --no-measure "${w}/${t}.sv" >"${w}/lean.log" 2>&1 || rm -f "${w}/${t}_lean.sv"
     for k in single lean; do
         [[ -f "${w}/${t}_${k}.sv" ]] || {
             res="${res}, no dedicated circuit"; continue
@@ -296,6 +306,7 @@ one() {
 }
 
 if [[ $# -eq 0 ]]; then
+    # shellcheck disable=SC2046 # the words are the arguments
     set -- $(for d in Compilers/CMMComp/Tests/*/ Compilers/CPPComp/Tests/*/; do
         t=$(basename "${d}")
         [[ -f "${d}${t}.cmm" ]] || [[ -f "${d}${t}.cpp" ]] && echo "${t}"
