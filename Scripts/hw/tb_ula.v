@@ -38,19 +38,19 @@
 // Run: bash Scripts/hw/tb_ula.sh   (formats x #FROUND levels)
 module tb;
 
-    parameter NUBITS = 32;
-    parameter MAN = 23;
-    parameter EXP = 8;
-    parameter FROUND = 0;
-    parameter NUGAIN = 128;
-    parameter N = 2000;
+    parameter integer NUBITS = 32;
+    parameter integer MAN = 23;
+    parameter integer EXP = 8;
+    parameter integer FROUND = 0;
+    parameter integer NUGAIN = 128;
+    parameter integer N = 2000;
     // 0: the ALU without F_ADD, F_SU1 and F_SU2, where at FROUND >= 1 I2F aligns
     // itself and takes the normaliser's direct path (#155), a circuit the ALU
     // with every operation never builds
-    parameter ADDS = 1;
+    parameter integer ADDS = 1;
     // 0: without DIV and MOD, where F_DIV has its own array; with them it shares
     // the integer's (#151)
-    parameter DIVS = 1;
+    parameter integer DIVS = 1;
 
     localparam signed [EXP:0] EMIN = -(1 << (EXP - 1));  // minimum exponent
     localparam signed [EXP:0] EMAX = (1 << (EXP - 1)) - 1;  // maximum exponent
@@ -240,8 +240,11 @@ module tb;
     // exponent stays within a double's range for EXP <= 10
     function real fval;
         input [NUBITS-1:0] w;
+        integer e;  // not inside the **: Verilator 5.050 loses the sign of f_exp there
         begin
-            fval = f_man(w) * (2.0 ** (f_exp(w) - MAN));
+            e = f_exp(w);
+            e = e - MAN;
+            fval = f_man(w) * (2.0 ** e);
             if (f_sgn(w)) fval = -fval;
         end
     endfunction
@@ -585,7 +588,8 @@ module tb;
                 6'd25: ref_op = ref_i2f(b);  // I2F
                 6'd26: ref_op = ref_i2f(a);  // I2F_M
                 6'd46: ref_op = ref_frot(b);  // F_ROT
-                6'd6: ref_op = (b != 0) ? a / b : (a < 0) ? 1 : -1;  // DIV (QUO); x / 0, #34
+                // DIV (QUO): x / 0 is #34's; INT_MIN / -1 is INT_MIN, and Verilator's `/` gives 0
+                6'd6: ref_op = (b == 0) ? ((a < 0) ? 1 : -1) : (b == -1) ? -a : a / b;
                 6'd8: ref_op = (b != 0) ? a % b : a;  // MOD (REM); x % 0 is x
                 6'd7: ref_op = ref_fdiv(a, b);  // F_DIV (F_QUO)
                 default: ref_op = {NUBITS{1'bx}};
