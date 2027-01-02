@@ -2638,11 +2638,11 @@ check_sapho_min() {
 check_fround_mean() {
     fm="${CMM_ROOT}/Tests/cmm_fround_mean"
     fm_want="${SCRATCH}/fround_mean_model.txt"
-    python3 "${fm}/model.py" 2 | tr -d '\r' >"${fm_want}"
+    python3 "${fm}/model.py" 2 | tr -d '\r' >"${fm_want}" # a model that fails leaves it empty
     fm_lines=$(grep -c '' "${fm}/golden_sim/output_0.txt")
     fm_other=$(tr -d '\r' <"${fm}/golden_sim/output_0.txt" \
         | awk 'NR==FNR { m[FNR-1] = $0; n = FNR; next } $0 != m[(FNR-1) % n] { bad++ } END { print bad+0 }' "${fm_want}" -)
-    if [[ "${fm_lines}" -gt 0 ]] && [[ "${fm_other}" -eq 0 ]]; then
+    if [[ -s "${fm_want}" ]] && [[ "${fm_lines}" -gt 0 ]] && [[ "${fm_other}" -eq 0 ]]; then
         echo "PASS (fround_mean-model): all ${fm_lines} golden lines = model.py 2 (final error $(tail -n 1 "${fm_want}") / 64 ULP)"
         pass=$((pass + 1))
     else
